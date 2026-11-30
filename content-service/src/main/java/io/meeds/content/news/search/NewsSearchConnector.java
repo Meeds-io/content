@@ -82,6 +82,11 @@ public class NewsSearchConnector {
   @Value("${content.es.query.path:jar:/news-search-query.json}")
   private String                       searchQueryFilePath;
 
+  @Value("${exo.search.news.contributed.boost:1.0}")
+  private String                       contributedBoostValue;
+
+  private double                       contributedBoost = DEFAULT_CONTRIBUTED_BOOST;
+
   private String                       searchQuery;
 
   private static final Log       LOG                   = ExoLogger.getLogger(NewsSearchConnector.class);
@@ -93,6 +98,44 @@ public class NewsSearchConnector {
               "analyze_wildcard": true,
               "query": "@term@"}
               },""";
+
+  /**
+   * The term clause when a search contributor found articles by their form
+   * values: the searched text or the contributed article ids, at least one of
+   * them. It sits under {@code must}, in the {@code bool} whose {@code filter}
+   * holds the permissions and the favorites, and never in the outer
+   * {@code should} of the tags: a contributed article is returned only when
+   * the viewer may see it and it carries a selected tag. The {@code ids} query
+   * matches the original language's document only, a translation's being
+   * {@code <id>-<lang>}.
+   */
+  public static final String     SEARCH_QUERY_TERM_WITH_CONTRIBUTED_IDS = """
+      "must":{
+        "bool":{
+          "should": [
+            { "query_string" :{
+                "fields": ["body", "posterName", "summary","title"],
+                "default_operator": "AND",
+                "analyze_wildcard": true,
+                "query": "@term@"}
+            },
+            { "ids": {
+                "values": [@contributed_ids@],
+                "boost": @contributed_boost@}
+            }
+          ],
+          "minimum_should_match": 1
+        }
+      },""";
+
+  /** The contributed ids' boost when none is configured or the value is invalid. */
+  public static final double     DEFAULT_CONTRIBUTED_BOOST = 1.0d;
+
+  /** The smallest boost accepted for contributed ids. */
+  public static final double     MIN_CONTRIBUTED_BOOST     = 0.1d;
+
+  /** The largest boost accepted for contributed ids. */
+  public static final double     MAX_CONTRIBUTED_BOOST     = 10d;
 
   public static final String     DEFAULT_SORTING_QUERY = """
           {
@@ -131,10 +174,50 @@ public class NewsSearchConnector {
   // characters
   private static final int       MAX_SEARCHED_TEXT_LENGTH            = 256;
 
+  /**
+   * Reads the search query template and the contributed articles' boost.
+   */
   @PostConstruct
   public void init() {
     retrieveSearchQuery();
+    contributedBoost = parseContributedBoost(contributedBoostValue);
   }
+
+  /**
+   * Reads the contributed articles' boost: a number from
+   * {@link #MIN_CONTRIBUTED_BOOST} to {@link #MAX_CONTRIBUTED_BOOST}; an unset
+   * value gives the default, and an invalid one the default and a warning.
+   *
+   * @param value the property's value
+   * @return the boost
+   */
+  static double parseContributedBoost(String value) {
+    if (StringUtils.isBlank(value)) {
+      return DEFAULT_CONTRIBUTED_BOOST;
+    }
+    try {
+      double boost = Double.parseDouble(value.trim());
+      if (boost >= MIN_CONTRIBUTED_BOOST && boost <= MAX_CONTRIBUTED_BOOST) {
+        return boost;
+      }
+    } catch (NumberFormatException e) {
+      // falls through to the warning
+    }
+    LOG.warn("Property exo.search.news.contributed.boost '{}' is not a number from {} to {}, the default {} is used",
+             value,
+             MIN_CONTRIBUTED_BOOST,
+             MAX_CONTRIBUTED_BOOST,
+             DEFAULT_CONTRIBUTED_BOOST);
+    return DEFAULT_CONTRIBUTED_BOOST;
+  }
+
+  /**
+   * Searches the articles whose activity's stream owner the viewer follows.
+   *
+   * @param viewerIdentity the viewer
+   * @param filter the search filters, and the contributed article ids
+   * @return the matching articles' documents
+   */
   public List<NewsESSearchResult> search(Identity viewerIdentity, NewsFilter filter) {
     if (viewerIdentity == null) {
       throw new IllegalArgumentException("Viewer identity is mandatory");
@@ -164,9 +247,17 @@ public class NewsSearchConnector {
     return buildResult(jsonResponse);
   }
 
+  /**
+   * Fills the search query template in one pass.
+   *
+   * @param viewerIdentity the viewer
+   * @param streamFeedOwnerIds the identity ids whose articles the viewer may see
+   * @param filter the search filters, and the contributed article ids
+   * @return the query
+   */
   private String buildQueryStatement(Identity viewerIdentity, Set<Long> streamFeedOwnerIds, NewsFilter filter) {
     Map<String, List<String>> metadataFilters = buildMetadataFilter(filter, viewerIdentity);
-    String termQuery = buildTermQueryStatement(filter.getSearchText());
+    String termQuery = buildTermQueryStatement(filter.getSearchText(), filter.getContributedIds());
     String favoriteQuery = buildFavoriteQueryStatement(metadataFilters.get(FavoriteService.METADATA_TYPE.getName()));
     String tagsQuery = buildTagsQueryStatement(metadataFilters.get(TagService.METADATA_TYPE.getName()));
     String sortQuery = buildSortQueryStatement(filter);
@@ -179,6 +270,13 @@ public class NewsSearchConnector {
                                        sortQuery, String.valueOf(filter.getOffset()), String.valueOf(filter.getLimit()) });
   }
 
+  /**
+   * Maps the search response's hits to results, each with its index document
+   * id.
+   *
+   * @param jsonResponse the search response
+   * @return the results, in the hits' order
+   */
   @SuppressWarnings("rawtypes")
   private List<NewsESSearchResult> buildResult(String jsonResponse) {
     LOG.debug("Search Query response from ES : {} ", jsonResponse);
@@ -216,6 +314,8 @@ public class NewsSearchConnector {
           }
         }
         newsSearchResult.setId(id);
+        Object documentId = jsonHitObject.get("_id");
+        newsSearchResult.setDocumentId(documentId == null ? null : String.valueOf(documentId));
         newsSearchResult.setLang(language);
         newsSearchResult.setExcerpts(excerpts);
 
@@ -227,7 +327,15 @@ public class NewsSearchConnector {
     return results;
   }
 
-  private String buildTermQueryStatement(String term) {
+  /**
+   * The term clause: the searched text as query_string words, or, when a
+   * search contributor found articles, that text or the contributed ids.
+   *
+   * @param term the searched text
+   * @param contributedIds the contributed article ids, empty for none
+   * @return the clause, empty when the text is blank
+   */
+  private String buildTermQueryStatement(String term, List<String> contributedIds) {
     if (StringUtils.isBlank(term)) {
       return "";
     }
@@ -249,7 +357,33 @@ public class NewsSearchConnector {
                                 .collect(Collectors.joining(" "));
     // The term is spliced into a JSON string: escape it so that a quote or a
     // backslash typed by the user can't close the string and alter the query
-    return SEARCH_QUERY_TERM.replace("@term@", JSONValue.escape(wildcardTerm));
+    String escapedTerm = JSONValue.escape(wildcardTerm);
+    String contributedIdsValues = buildContributedIdsValues(contributedIds);
+    if (contributedIdsValues.isEmpty()) {
+      return SEARCH_QUERY_TERM.replace("@term@", escapedTerm);
+    }
+    // One pass: a replaced value is never scanned again
+    return StringUtils.replaceEach(SEARCH_QUERY_TERM_WITH_CONTRIBUTED_IDS,
+                                   new String[] { "@term@", "@contributed_ids@", "@contributed_boost@" },
+                                   new String[] { escapedTerm, contributedIdsValues, String.valueOf(contributedBoost) });
+  }
+
+  /**
+   * The contributed ids as the values of an {@code ids} query, each written as
+   * a JSON string through {@link JSONValue#escape(String)}, a second gate after
+   * the search-match service's id grammar.
+   *
+   * @param contributedIds the contributed article ids
+   * @return the values, comma separated, or empty when there is none
+   */
+  private String buildContributedIdsValues(List<String> contributedIds) {
+    if (CollectionUtils.isEmpty(contributedIds)) {
+      return "";
+    }
+    return contributedIds.stream()
+                         .filter(StringUtils::isNotBlank)
+                         .map(id -> "\"" + JSONValue.escape(id) + "\"")
+                         .collect(Collectors.joining(","));
   }
 
   private Long parseLong(JSONObject hitSource, String key) {
