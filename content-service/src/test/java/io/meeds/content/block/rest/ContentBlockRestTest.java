@@ -238,6 +238,12 @@ public class ContentBlockRestTest extends AbstractSpringConfigurationTest { // N
     assertEquals(newButtonSettings(), JsonUtils.fromJsonString(contentBlockService.getBlock(name).settings(), LinkedHashMap.class));
 
     saveAsAdministrator("restUnknownBlockToSave", newButtonSettings()).andExpect(status().isNotFound());
+
+    // A save is refused to an anonymous caller before any block is read
+    registerAnonymousUser();
+    mockMvc.perform(put(REST_PATH + "restUnknownBlockToSave").content(toJsonString(newBlock(newButtonSettings())))
+                                                             .contentType(MediaType.APPLICATION_JSON))
+           .andExpect(status().isForbidden());
   }
 
   @Test

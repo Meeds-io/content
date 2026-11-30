@@ -157,6 +157,8 @@ public class ContentBlockSettingsUtilsTest {
     assertEquals("/portal/public/contact", ContentBlockSettingsUtils.toAllowedUrl("/portal/public/contact"));
     assertEquals("/", ContentBlockSettingsUtils.toAllowedUrl("/"));
     assertEquals("#pricing", ContentBlockSettingsUtils.toAllowedUrl("#pricing"));
+    // Characters a copy and paste leaves and nobody sees are not kept
+    assertEquals("https://example.com/a", ContentBlockSettingsUtils.toAllowedUrl("\uFEFFhttps://exam\u200Bple.com/a"));
   }
 
   @Test
