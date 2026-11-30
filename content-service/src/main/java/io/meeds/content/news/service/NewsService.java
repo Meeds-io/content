@@ -128,12 +128,22 @@ import io.meeds.notes.model.NotePageProperties;
 import io.meeds.social.category.model.CategoryObject;
 import io.meeds.social.category.service.CategoryLinkService;
 import io.meeds.social.report.service.ActivityReportService;
+import io.meeds.social.search.model.SearchFieldMatches;
+import io.meeds.social.search.model.SearchMatchRequest;
+import io.meeds.social.search.model.SearchMatches;
+import io.meeds.social.search.service.SearchMatchService;
 import lombok.SneakyThrows;
 
 @Service
 public class NewsService {
 
   public static final String       NEWS_ARTICLES_ROOT_NOTE_PAGE_NAME      = "Articles";
+
+  /**
+   * The unified-search content type of the news section, which the news
+   * search contributors declare.
+   */
+  public static final String       NEWS_SEARCH_CONTENT_TYPE               = "news";
 
   private static final String      HTML_AT_SYMBOL_PATTERN                 = "@";
 
@@ -325,6 +335,12 @@ public class NewsService {
 
   @Autowired
   private UserACL                  userAcl;
+
+  // required = false + null guard, as for activityReportService: a social
+  // @Service reached through the cross-WAR bridge at runtime, absent from this
+  // module's own Spring test contexts
+  @Autowired(required = false)
+  private SearchMatchService       searchMatchService;
 
   /**
    * Checks the fields a news creation request cannot do without, before
@@ -1278,14 +1294,20 @@ public class NewsService {
   }
 
   /**
-   * Search news by term
+   * Search news by term. With the filter's {@code fieldMatches} set, the
+   * articles a search contributor found by their form values are searched
+   * too, and each returned article whose original language's document a
+   * contributed id names carries what matched.
    *
-   * @param currentIdentity
-   * @param filter
+   * @param currentIdentity the viewer
+   * @param filter the search filters; its spaces are the social space ids
    * @return News Search Result
    */
   public List<NewsSearchResultEntity> search(org.exoplatform.social.core.identity.model.Identity currentIdentity,
                                              NewsFilter filter) {
+    // Asked before the spaces become identity ids: the contributors filter on
+    // social space ids
+    SearchMatches searchMatches = collectFieldMatches(currentIdentity, filter);
     if (CollectionUtils.isNotEmpty(filter.getSpaces())) {
       filter.setSpaces(SpaceUtils.getSpaceIdentityIds(currentIdentity.getRemoteId(), filter.getSpaces()));
     }
@@ -1293,7 +1315,11 @@ public class NewsService {
     return searchResults.stream().map(result -> {
       try {
         News news = getNewsArticleByIdAndLang(result.getId(), result.getLang());
-        return news != null ? EntityBuilder.toSearchResultEntity(result, news, getCurrentIdentity()) : null;
+        NewsSearchResultEntity entity = news != null ? EntityBuilder.toSearchResultEntity(result, news, getCurrentIdentity()) : null;
+        if (entity != null) {
+          entity.setFieldMatches(fieldMatchesOf(result, searchMatches));
+        }
+        return entity;
       } catch (Exception e) {
         LOG.error("Error when searching the news with id {}", result.getId(), e);
         return null;
@@ -1326,6 +1352,71 @@ public class NewsService {
     if (isUnknownPublicationState(state) && !state.equals(storedState)) {
       throw new InvalidPublicationStateException();
     }
+  }
+
+  /**
+   * Asks the news search contributors, once, for the articles matching the
+   * searched text in their own data, and adds the ids they found to the
+   * filter, so that the query returns those of them the viewer may see.
+   * Nothing is asked when the search does not ask for field matches, has no
+   * searched text, or when no contributor service is deployed.
+   *
+   * The contributors are asked for the page's end ({@code offset + limit},
+   * summed as a long so that it cannot wrap), capped at
+   * {@link SearchMatchService#MAX_CONTRIBUTED}, the most ids the service
+   * keeps, and at least 1: a client-chosen offset or limit never sizes a
+   * contributor's search. The contributed set therefore depends on the page
+   * asked, so offset paging is not stable with form-value matches: a caller
+   * grows the limit instead.
+   *
+   * @param currentIdentity the viewer
+   * @param filter the search filters, its spaces still the social space ids;
+   *          given the contributed ids
+   * @return what the contributors found, {@link SearchMatches#EMPTY} when
+   *         nothing was asked or found
+   */
+  SearchMatches collectFieldMatches(org.exoplatform.social.core.identity.model.Identity currentIdentity, NewsFilter filter) {
+    if (searchMatchService == null || !filter.isFieldMatches() || StringUtils.isBlank(filter.getSearchText())
+        || currentIdentity == null) {
+      return SearchMatches.EMPTY;
+    }
+    org.exoplatform.services.security.Identity viewer = userAcl.getUserIdentity(currentIdentity.getRemoteId());
+    if (viewer == null) {
+      return SearchMatches.EMPTY;
+    }
+    List<Long> spaceIds = filter.getSpaces() == null ? List.of()
+                                                     : filter.getSpaces()
+                                                             .stream()
+                                                             .filter(StringUtils::isNumeric)
+                                                             .map(Long::parseLong)
+                                                             .toList();
+    SearchMatchRequest request = new SearchMatchRequest(viewer,
+                                                        filter.getSearchText().trim(),
+                                                        spaceIds,
+                                                        (int) Math.min(Math.max((long) filter.getOffset() + filter.getLimit(), 1),
+                                                                       SearchMatchService.MAX_CONTRIBUTED),
+                                                        filter.getLocale() == null ? Locale.ENGLISH : filter.getLocale());
+    SearchMatches searchMatches = searchMatchService.collect(NEWS_SEARCH_CONTENT_TYPE, request, List.of());
+    if (searchMatches == null || searchMatches.ids() == null || searchMatches.ids().isEmpty()) {
+      return SearchMatches.EMPTY;
+    }
+    filter.setContributedIds(searchMatches.ids());
+    return searchMatches;
+  }
+
+  /**
+   * What matched for a returned article, when its index document is the one a
+   * contributed id names: a translation found by its text gets nothing.
+   *
+   * @param result the returned article's document
+   * @param searchMatches what the contributors found
+   * @return the match line, or null
+   */
+  static SearchFieldMatches fieldMatchesOf(NewsESSearchResult result, SearchMatches searchMatches) {
+    if (result == null || result.getDocumentId() == null || searchMatches == null || searchMatches.matches() == null) {
+      return null;
+    }
+    return searchMatches.matches().get(result.getDocumentId());
   }
 
   /**

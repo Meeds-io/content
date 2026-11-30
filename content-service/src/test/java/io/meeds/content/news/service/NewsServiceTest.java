@@ -123,14 +123,21 @@ import io.meeds.content.news.model.NewsLatestDraftObject;
 import io.meeds.content.news.model.filter.NewsFilter;
 import io.meeds.content.news.plugin.NewsCategoryPlugin;
 import io.meeds.content.news.plugin.NewsPageAttachmentPlugin;
+import io.meeds.content.news.rest.model.NewsSearchResultEntity;
 import io.meeds.content.news.search.NewsESSearchResult;
 import io.meeds.content.news.search.NewsSearchConnector;
+import io.meeds.content.news.utils.EntityBuilder;
 import io.meeds.content.news.utils.NewsUtils;
 import io.meeds.notes.model.NoteFeaturedImage;
 import io.meeds.notes.model.NotePageProperties;
 import io.meeds.social.category.model.CategoryObject;
 import io.meeds.social.category.service.CategoryLinkService;
 import io.meeds.social.report.service.ActivityReportService;
+import io.meeds.social.search.model.SearchFieldMatch;
+import io.meeds.social.search.model.SearchFieldMatches;
+import io.meeds.social.search.model.SearchMatchRequest;
+import io.meeds.social.search.model.SearchMatches;
+import io.meeds.social.search.service.SearchMatchService;
 
 @RunWith(MockitoJUnitRunner.Silent.class)
 public class NewsServiceTest {
@@ -179,6 +186,9 @@ public class NewsServiceTest {
 
   @Mock
   private ActivityReportService                        activityReportService;
+
+  @Mock
+  private SearchMatchService                           searchMatchService;
 
   @InjectMocks
   private NewsService                                  newsService;
@@ -2904,6 +2914,187 @@ public class NewsServiceTest {
     assertEquals(Long.toString(spaceIdentityId), filter.getSpaces().getFirst());
     verify(newsSearchConnector, times(1)).search(userIdentity, filter);
 
+  }
+
+  /**
+   * A field-match search asks the contributors once with the social space ids
+   * the REST layer received, before they become identity ids for the query,
+   * with the viewer's identity, the searched text, the number of results
+   * wanted and the locale; the connector then gets the identity ids and the
+   * contributed ids.
+   */
+  @Test
+  public void testSearchAsksTheContributorsWithTheSocialSpaceIds() {
+    NewsFilter filter = new NewsFilter();
+    filter.setSpaces(new ArrayList<>(List.of("1", "2")));
+    filter.setSearchText(" acme ");
+    filter.setFieldMatches(true);
+    filter.setLocale(Locale.FRENCH);
+    filter.setOffset(10);
+    filter.setLimit(20);
+    org.exoplatform.social.core.identity.model.Identity userIdentity =
+                                                                     mock(org.exoplatform.social.core.identity.model.Identity.class);
+    when(userIdentity.getRemoteId()).thenReturn("john");
+    when(userAcl.getUserIdentity("john")).thenReturn(johnIdentity);
+    SPACE_UTILS.when(() -> SpaceUtils.getSpaceIdentityIds(anyString(), anyList())).thenReturn(List.of("10", "20"));
+    ArgumentCaptor<SearchMatchRequest> request = ArgumentCaptor.forClass(SearchMatchRequest.class);
+    when(searchMatchService.collect(eq("news"), request.capture(), eq(List.of()))).thenReturn(new SearchMatches(List.of("5"),
+                                                                                                                   Map.of()));
+    when(newsSearchConnector.search(any(), any())).thenAnswer(invocation -> {
+      NewsFilter searched = invocation.getArgument(1);
+      assertEquals(List.of("10", "20"), searched.getSpaces());
+      assertEquals(List.of("5"), searched.getContributedIds());
+      return List.of();
+    });
+
+    newsService.search(userIdentity, filter);
+
+    verify(newsSearchConnector).search(any(), any());
+    assertEquals(List.of(1L, 2L), request.getValue().spaceIds());
+    assertSame(johnIdentity, request.getValue().viewer());
+    assertEquals("acme", request.getValue().term());
+    assertEquals(30, request.getValue().limit());
+    assertEquals(Locale.FRENCH, request.getValue().locale());
+  }
+
+  /**
+   * A large offset never sizes the contributors' search, even one whose sum
+   * with the limit would wrap an int: they are asked for at most the most ids
+   * the service keeps.
+   */
+  @Test
+  public void testALargeOffsetNeverSizesTheContributorsSearch() {
+    NewsFilter filter = new NewsFilter();
+    filter.setSearchText("acme");
+    filter.setFieldMatches(true);
+    filter.setOffset(Integer.MAX_VALUE);
+    filter.setLimit(10);
+    org.exoplatform.social.core.identity.model.Identity userIdentity =
+                                                                     mock(org.exoplatform.social.core.identity.model.Identity.class);
+    when(userIdentity.getRemoteId()).thenReturn("john");
+    when(userAcl.getUserIdentity("john")).thenReturn(johnIdentity);
+    ArgumentCaptor<SearchMatchRequest> request = ArgumentCaptor.forClass(SearchMatchRequest.class);
+    when(searchMatchService.collect(eq("news"), request.capture(), eq(List.of()))).thenReturn(SearchMatches.EMPTY);
+
+    newsService.collectFieldMatches(userIdentity, filter);
+
+    assertEquals(SearchMatchService.MAX_CONTRIBUTED, request.getValue().limit());
+  }
+
+  /**
+   * An empty page (offset and limit 0) still asks the contributors for one id,
+   * never for none.
+   */
+  @Test
+  public void testAnEmptyPageAsksTheContributorsForOneId() {
+    NewsFilter filter = new NewsFilter();
+    filter.setSearchText("acme");
+    filter.setFieldMatches(true);
+    filter.setOffset(0);
+    filter.setLimit(0);
+    org.exoplatform.social.core.identity.model.Identity userIdentity =
+                                                                     mock(org.exoplatform.social.core.identity.model.Identity.class);
+    when(userIdentity.getRemoteId()).thenReturn("john");
+    when(userAcl.getUserIdentity("john")).thenReturn(johnIdentity);
+    ArgumentCaptor<SearchMatchRequest> request = ArgumentCaptor.forClass(SearchMatchRequest.class);
+    when(searchMatchService.collect(eq("news"), request.capture(), eq(List.of()))).thenReturn(SearchMatches.EMPTY);
+
+    newsService.collectFieldMatches(userIdentity, filter);
+
+    assertEquals(1, request.getValue().limit());
+  }
+
+  /**
+   * A field-match search returns the contributed article with what matched,
+   * its original language's document being the one the contributed id names,
+   * and its translation found by its text without it. Its mutant is the line
+   * not attached to the returned article.
+   */
+  @Test
+  public void testSearchAttachesTheLineToTheContributedArticle() {
+    SearchFieldMatches line = new SearchFieldMatches("fas fa-list", "Form values",
+                                                     List.of(new SearchFieldMatch("Product", "<mark>X</mark>")), 0, null);
+    NewsFilter filter = new NewsFilter();
+    filter.setSearchText("acme");
+    filter.setFieldMatches(true);
+    filter.setLimit(10);
+    org.exoplatform.social.core.identity.model.Identity userIdentity =
+                                                                     mock(org.exoplatform.social.core.identity.model.Identity.class);
+    when(userIdentity.getRemoteId()).thenReturn("john");
+    when(userAcl.getUserIdentity("john")).thenReturn(johnIdentity);
+    when(searchMatchService.collect(eq("news"), any(), anyList())).thenReturn(new SearchMatches(List.of("5"),
+                                                                                                 Map.of("5", line)));
+    NewsESSearchResult original = new NewsESSearchResult();
+    original.setId("5");
+    original.setDocumentId("5");
+    NewsESSearchResult translation = new NewsESSearchResult();
+    translation.setId("5");
+    translation.setLang("fr");
+    translation.setDocumentId("5-fr");
+    when(newsSearchConnector.search(any(), any())).thenReturn(List.of(original, translation));
+    NewsService service = spy(newsService);
+    News article = new News();
+    article.setId("5");
+    doReturn(article).when(service).getNewsArticleByIdAndLang("5", null);
+    doReturn(article).when(service).getNewsArticleByIdAndLang("5", "fr");
+
+    try (MockedStatic<EntityBuilder> entityBuilder = mockStatic(EntityBuilder.class)) {
+      entityBuilder.when(() -> EntityBuilder.toSearchResultEntity(any(), any(), any()))
+                   .thenAnswer(invocation -> new NewsSearchResultEntity());
+
+      List<NewsSearchResultEntity> results = service.search(userIdentity, filter);
+
+      assertEquals(2, results.size());
+      assertSame(line, results.get(0).getFieldMatches());
+      assertNull(results.get(1).getFieldMatches());
+    }
+  }
+
+  /**
+   * Nothing is asked of the contributors when the search does not ask for
+   * field matches or has no searched text, and the filter then carries no
+   * contributed id.
+   */
+  @Test
+  public void testSearchDoesNotAskTheContributorsOutsideAFieldMatchSearch() {
+    org.exoplatform.social.core.identity.model.Identity userIdentity =
+                                                                     mock(org.exoplatform.social.core.identity.model.Identity.class);
+    when(userIdentity.getRemoteId()).thenReturn("john");
+    when(userAcl.getUserIdentity("john")).thenReturn(johnIdentity);
+    NewsFilter noFieldMatches = new NewsFilter();
+    noFieldMatches.setSearchText("acme");
+    NewsFilter blankText = new NewsFilter();
+    blankText.setFieldMatches(true);
+    blankText.setTagNames(List.of("tag"));
+
+    newsService.search(userIdentity, noFieldMatches);
+    newsService.search(userIdentity, blankText);
+
+    verify(searchMatchService, never()).collect(anyString(), any(), anyList());
+    assertNull(noFieldMatches.getContributedIds());
+    assertNull(blankText.getContributedIds());
+  }
+
+  /**
+   * A line is attached to the returned article whose index document is the
+   * one a contributed id names, never to a translation's document.
+   */
+  @Test
+  public void testFieldMatchesAreAttachedByIndexDocumentId() {
+    SearchFieldMatches line = new SearchFieldMatches("fas fa-list", "Form values",
+                                                     List.of(new SearchFieldMatch("Product", "<mark>X</mark>")), 0, null);
+    SearchMatches searchMatches = new SearchMatches(List.of("5"), Map.of("5", line));
+    NewsESSearchResult original = new NewsESSearchResult();
+    original.setId("5");
+    original.setDocumentId("5");
+    NewsESSearchResult translation = new NewsESSearchResult();
+    translation.setId("5");
+    translation.setLang("fr");
+    translation.setDocumentId("5-fr");
+
+    assertSame(line, NewsService.fieldMatchesOf(original, searchMatches));
+    assertNull(NewsService.fieldMatchesOf(translation, searchMatches));
+    assertNull(NewsService.fieldMatchesOf(original, SearchMatches.EMPTY));
   }
 
   @Test
