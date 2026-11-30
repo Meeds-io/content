@@ -116,8 +116,10 @@ import io.meeds.content.news.model.NewsLatestDraftObject;
 import io.meeds.content.news.model.filter.NewsFilter;
 import io.meeds.content.news.plugin.NewsCategoryPlugin;
 import io.meeds.content.news.plugin.NewsPageAttachmentPlugin;
+import io.meeds.content.news.rest.model.NewsSearchResultEntity;
 import io.meeds.content.news.search.NewsESSearchResult;
 import io.meeds.content.news.search.NewsSearchConnector;
+import io.meeds.content.news.utils.EntityBuilder;
 import io.meeds.content.news.utils.NewsUtils;
 import io.meeds.notes.model.NoteFeaturedImage;
 import io.meeds.notes.model.NotePageProperties;
@@ -1533,6 +1535,52 @@ public class NewsServiceTest {
     assertEquals("acme", request.getValue().term());
     assertEquals(30, request.getValue().limit());
     assertEquals(Locale.FRENCH, request.getValue().locale());
+  }
+
+  /**
+   * A field-match search returns the contributed article with what matched,
+   * its original language's document being the one the contributed id names,
+   * and its translation found by its text without it. Its mutant is the line
+   * not attached to the returned article.
+   */
+  @Test
+  public void testSearchAttachesTheLineToTheContributedArticle() {
+    SearchFieldMatches line = new SearchFieldMatches("fas fa-list", "Form values",
+                                                     List.of(new SearchFieldMatch("Product", "<mark>X</mark>")), 0, null);
+    NewsFilter filter = new NewsFilter();
+    filter.setSearchText("acme");
+    filter.setFieldMatches(true);
+    filter.setLimit(10);
+    org.exoplatform.social.core.identity.model.Identity userIdentity =
+                                                                     mock(org.exoplatform.social.core.identity.model.Identity.class);
+    when(userIdentity.getRemoteId()).thenReturn("john");
+    when(userAcl.getUserIdentity("john")).thenReturn(johnIdentity);
+    when(searchMatchService.collect(eq("news"), any(), anyList())).thenReturn(new SearchMatches(List.of("5"),
+                                                                                                 Map.of("5", line)));
+    NewsESSearchResult original = new NewsESSearchResult();
+    original.setId("5");
+    original.setDocumentId("5");
+    NewsESSearchResult translation = new NewsESSearchResult();
+    translation.setId("5");
+    translation.setLang("fr");
+    translation.setDocumentId("5-fr");
+    when(newsSearchConnector.search(any(), any())).thenReturn(List.of(original, translation));
+    NewsService service = spy(newsService);
+    News article = new News();
+    article.setId("5");
+    doReturn(article).when(service).getNewsArticleByIdAndLang("5", null);
+    doReturn(article).when(service).getNewsArticleByIdAndLang("5", "fr");
+
+    try (MockedStatic<EntityBuilder> entityBuilder = mockStatic(EntityBuilder.class)) {
+      entityBuilder.when(() -> EntityBuilder.toSearchResultEntity(any(), any(), any()))
+                   .thenAnswer(invocation -> new NewsSearchResultEntity());
+
+      List<NewsSearchResultEntity> results = service.search(userIdentity, filter);
+
+      assertEquals(2, results.size());
+      assertSame(line, results.get(0).getFieldMatches());
+      assertNull(results.get(1).getFieldMatches());
+    }
   }
 
   /**

@@ -61,44 +61,6 @@ import jakarta.annotation.PostConstruct;
 @Component
 public class NewsSearchConnector {
 
-  @Autowired
-  private ConfigurationManager   configurationManager;
-
-  @Autowired
-  private IdentityManager        identityManager;
-
-  @Autowired
-  private ActivityStorage        activityStorage;
-
-  @Autowired
-  private ElasticSearchingClient client;
-
-  @Value("${content.es.index:news_alias}")
-  private String                 index;
-
-  @Value("${content.search.type:news}")
-  private String                 searchType;
-
-  @Value("${content.es.query.path:jar:/news-search-query.json}")
-  private String                       searchQueryFilePath;
-
-  @Value("${exo.search.news.contributed.boost:1.0}")
-  private String                       contributedBoostValue;
-
-  private double                       contributedBoost = DEFAULT_CONTRIBUTED_BOOST;
-
-  private String                       searchQuery;
-
-  private static final Log       LOG                   = ExoLogger.getLogger(NewsSearchConnector.class);
-
-  public static final String     SEARCH_QUERY_TERM     = """
-      "must":{ "query_string" :{
-              "fields": ["body", "posterName", "summary","title"],
-              "default_operator": "AND",
-              "analyze_wildcard": true,
-              "query": "@term@"}
-              },""";
-
   /**
    * The term clause when a search contributor found articles by their form
    * values: the searched text or the contributed article ids, at least one of
@@ -136,6 +98,44 @@ public class NewsSearchConnector {
 
   /** The largest boost accepted for contributed ids. */
   public static final double     MAX_CONTRIBUTED_BOOST     = 10d;
+
+  @Autowired
+  private ConfigurationManager   configurationManager;
+
+  @Autowired
+  private IdentityManager        identityManager;
+
+  @Autowired
+  private ActivityStorage        activityStorage;
+
+  @Autowired
+  private ElasticSearchingClient client;
+
+  @Value("${content.es.index:news_alias}")
+  private String                 index;
+
+  @Value("${content.search.type:news}")
+  private String                 searchType;
+
+  @Value("${content.es.query.path:jar:/news-search-query.json}")
+  private String                       searchQueryFilePath;
+
+  @Value("${exo.search.news.contributed.boost:1.0}")
+  private String                       contributedBoostValue;
+
+  private double                       contributedBoost = DEFAULT_CONTRIBUTED_BOOST;
+
+  private String                       searchQuery;
+
+  private static final Log       LOG                   = ExoLogger.getLogger(NewsSearchConnector.class);
+
+  public static final String     SEARCH_QUERY_TERM     = """
+      "must":{ "query_string" :{
+              "fields": ["body", "posterName", "summary","title"],
+              "default_operator": "AND",
+              "analyze_wildcard": true,
+              "query": "@term@"}
+              },""";
 
   public static final String     DEFAULT_SORTING_QUERY = """
           {
