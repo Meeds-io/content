@@ -401,7 +401,8 @@ public class NewsMcpToolTest {
   public void anArticlePostedOnlyInItsSpaceIsNoDraft() throws Exception { // NOSONAR
     News news = postedInItsSpace(mockNews());
     when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(Collections.singletonList(news));
-    when(spaceService.getSpaceById(SPACE_ID)).thenReturn(mockSpace());
+    Space space = mockSpace();
+    when(spaceService.getSpaceById(SPACE_ID)).thenReturn(space);
 
     NewsModel model = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, null, null)).get(0);
 
@@ -429,7 +430,8 @@ public class NewsMcpToolTest {
 
     News scheduled = withState(NewsService.STAGED, null);
     when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(Collections.singletonList(scheduled));
-    when(spaceService.getSpaceById(SPACE_ID)).thenReturn(mockSpace());
+    Space space = mockSpace();
+    when(spaceService.getSpaceById(SPACE_ID)).thenReturn(space);
     NewsModel model = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, null, null)).get(0);
     assertFalse(model.isDraft());
     assertEquals(NewsMcpTool.STATE_SCHEDULED, model.publicationState());
