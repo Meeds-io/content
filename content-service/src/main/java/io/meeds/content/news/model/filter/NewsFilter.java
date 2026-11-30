@@ -19,6 +19,7 @@
 package io.meeds.content.news.model.filter;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import lombok.Data;
@@ -57,5 +58,20 @@ public class NewsFilter {
   private String       sortDirection;
 
   private String       expand;
+
+  /**
+   * Whether the search also returns the articles a search contributor found
+   * by their form values, each with what matched.
+   */
+  private boolean      fieldMatches;
+
+  /** The viewer's language, for the labels of what matched. */
+  private Locale       locale;
+
+  /**
+   * The article ids the search contributors found, added to the query beside
+   * the searched text; empty for none.
+   */
+  private List<String> contributedIds;
 
 }

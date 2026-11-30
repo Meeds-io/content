@@ -32,4 +32,11 @@ public class NewsESSearchResult {
   private List<String> excerpts;
 
   private String       lang;
+
+  /**
+   * The search index document id of the hit: the article id for its original
+   * language, {@code <id>-<lang>} for a translation. A search contributor's
+   * match line is attached by this id.
+   */
+  private String       documentId;
 }

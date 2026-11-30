@@ -19,6 +19,7 @@
 package io.meeds.content.news.search;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -51,8 +52,11 @@ import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnitRunner;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.exoplatform.commons.search.es.client.ElasticSearchingClient;
 import org.exoplatform.commons.utils.IOUtil;
@@ -306,7 +310,7 @@ public class NewsSearchConnectorTest {
     // Without a trailing wildcard on each word, query_string only matches a
     // whole token - searching by the first few letters of a title/body/
     // summary word (while the user is still typing) would return nothing.
-    String termQuery = ReflectionTestUtils.invokeMethod(newsSearchConnector, "buildTermQueryStatement", "ab cd");
+    String termQuery = ReflectionTestUtils.invokeMethod(newsSearchConnector, "buildTermQueryStatement", "ab cd", List.of());
 
     assertNotNull(termQuery);
     String expectedFragment = NewsSearchConnector.SEARCH_QUERY_TERM.replace("@term@", "ab* cd*");
@@ -315,7 +319,7 @@ public class NewsSearchConnectorTest {
 
   @Test
   public void testBuildTermQueryStatementReturnsEmptyForBlankTerm() {
-    String termQuery = ReflectionTestUtils.invokeMethod(newsSearchConnector, "buildTermQueryStatement", "   ");
+    String termQuery = ReflectionTestUtils.invokeMethod(newsSearchConnector, "buildTermQueryStatement", "   ", List.of());
     assertEquals("", termQuery);
   }
 
@@ -326,7 +330,7 @@ public class NewsSearchConnectorTest {
     // analyzer's lowercasing and never match a capitalized search term
     // (e.g. mobile keyboards auto-capitalizing the first word) against the
     // lowercased index tokens.
-    String termQuery = ReflectionTestUtils.invokeMethod(newsSearchConnector, "buildTermQueryStatement", "Meeds");
+    String termQuery = ReflectionTestUtils.invokeMethod(newsSearchConnector, "buildTermQueryStatement", "Meeds", List.of());
 
     assertNotNull(termQuery);
     assertTrue(termQuery.contains("\"analyze_wildcard\": true"));
@@ -434,6 +438,74 @@ public class NewsSearchConnectorTest {
     assertTrue(((JSONArray) permissions.get("permissions")).containsAll(Arrays.asList(10L, 20L)));
   }
 
+  /**
+   * With contributed ids, the term clause holds the query_string or the ids
+   * query, at least one, inside {@code must}; each id is written as a JSON
+   * string, so an id holding a quote cannot leave its value, and the outer
+   * {@code should} keeps the tags only. Parsed by a strict parser refusing
+   * duplicate keys and trailing tokens.
+   */
+  @Test
+  public void testBuildQueryStatementNestsTheContributedIdsInTheTermClause() throws Exception {// NOSONAR
+    String template = IOUtil.getStreamContentAsString(getClass().getClassLoader().getResourceAsStream("news-search-query.json"));
+    ReflectionTestUtils.setField(newsSearchConnector, "searchQuery", template);
+    NewsFilter filter = new NewsFilter();
+    filter.setSearchText("acme");
+    filter.setTagNames(Collections.singletonList("blue"));
+    filter.setContributedIds(List.of("5", "6\"],\"x\":[\""));
+    filter.setLimit(10);
+
+    String query = ReflectionTestUtils.invokeMethod(newsSearchConnector,
+                                                    "buildQueryStatement",
+                                                    mock(Identity.class),
+                                                    new HashSet<>(Arrays.asList(10L)),
+                                                    filter);
+
+    JsonNode bool = JsonMapper.builder()
+                              .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+                              .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                              .build()
+                              .readTree(query)
+                              .path("query")
+                              .path("bool");
+    JsonNode termClause = bool.path("must").path("bool");
+    assertEquals(1, termClause.path("minimum_should_match").asInt());
+    assertEquals("acme*", termClause.path("should").path(0).path("query_string").path("query").asString());
+    JsonNode ids = termClause.path("should").path(1).path("ids");
+    assertEquals(2, ids.path("values").size());
+    assertEquals("5", ids.path("values").path(0).asString());
+    assertEquals("6\"],\"x\":[\"", ids.path("values").path(1).asString());
+    assertEquals(1.0d, ids.path("boost").asDouble(), 0d);
+    assertEquals(1, bool.path("should").size());
+    assertTrue(bool.path("should").path(0).has("term"));
+  }
+
+  /**
+   * Without contributed ids the term clause is the query_string alone, as
+   * before.
+   */
+  @Test
+  public void testBuildTermQueryStatementWithoutContributedIdsHasNoIdsQuery() {
+    String termQuery = ReflectionTestUtils.invokeMethod(newsSearchConnector, "buildTermQueryStatement", "acme", List.of());
+    assertFalse(termQuery.contains("\"ids\""));
+    assertTrue(termQuery.contains("query_string"));
+  }
+
+  /**
+   * The contributed articles' boost is a number from 0.1 to 10; an unset,
+   * non-numeric or out-of-range value gives the default.
+   */
+  @Test
+  public void testParseContributedBoost() {
+    assertEquals(1.0d, NewsSearchConnector.parseContributedBoost(null), 0d);
+    assertEquals(2.5d, NewsSearchConnector.parseContributedBoost(" 2.5 "), 0d);
+    assertEquals(0.1d, NewsSearchConnector.parseContributedBoost("0.1"), 0d);
+    assertEquals(10d, NewsSearchConnector.parseContributedBoost("10"), 0d);
+    assertEquals(1.0d, NewsSearchConnector.parseContributedBoost("0.05"), 0d);
+    assertEquals(1.0d, NewsSearchConnector.parseContributedBoost("11"), 0d);
+    assertEquals(1.0d, NewsSearchConnector.parseContributedBoost("high"), 0d);
+  }
+
   @Test
   public void testBuildSortQueryStatementAcceptsOnlyAscOrDesc() throws Exception {// NOSONAR
     NewsFilter filter = new NewsFilter();
@@ -450,7 +522,7 @@ public class NewsSearchConnectorTest {
   }
 
   private String queryStringOf(String term) {
-    String termQuery = ReflectionTestUtils.invokeMethod(newsSearchConnector, "buildTermQueryStatement", term);
+    String termQuery = ReflectionTestUtils.invokeMethod(newsSearchConnector, "buildTermQueryStatement", term, List.of());
     JsonNode parsed = new ObjectMapper().readTree("{" + termQuery.substring(0, termQuery.lastIndexOf(',')) + "}");
     return parsed.path("must").path("query_string").path("query").asString();
   }

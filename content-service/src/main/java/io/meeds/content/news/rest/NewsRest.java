@@ -732,6 +732,13 @@ public class NewsRest {
     }
   }
 
+  /**
+   * Searches the articles the viewer may see. With {@code fieldMatches=true},
+   * the articles whose form values match the query are returned too, each with
+   * what matched, and the response is answered {@code no-store, private}.
+   *
+   * @return the matching articles, or 400 on an invalid input
+   */
   @GetMapping(path = "search", produces = MediaType.APPLICATION_JSON_VALUE)
   @Secured("users")
   @Operation(summary = "Search the list of news available with query", method = "GET", description = "Search the list of news available with query")
@@ -764,7 +771,10 @@ public class NewsRest {
                                                              String sortField,
                                                              @Parameter(description = "Sort sortDirection (asc or desc)")
                                                              @RequestParam(name = "sortDirection", required = false)
-                                                             String sortDirection) {
+                                                             String sortDirection,
+                                                             @Parameter(description = "Whether the search also returns the articles whose form values match the query, with what matched; the response is then never stored by a cache. The matched set depends on offset + limit, so page by growing limit, not by offset")
+                                                             @RequestParam(name = "fieldMatches", defaultValue = "false", required = false)
+                                                             boolean fieldMatches) {
 
     if (StringUtils.isBlank(query) && !favorites && CollectionUtils.isEmpty(tagNames)) {
       return ResponseEntity.badRequest().build();
@@ -793,6 +803,10 @@ public class NewsRest {
     }
     filter.setSortField(sortField);
     filter.setSortDirection(sortDirection);
+    if (fieldMatches) {
+      filter.setFieldMatches(true);
+      filter.setLocale(LocalizationFilter.getCurrentLocale());
+    }
     List<NewsSearchResultEntity> searchResults = newsService.search(currentIdentity, filter);
     searchResults.forEach(searchResult -> {
       Favorite favorite = new Favorite(NewsUtils.NEWS_METADATA_OBJECT_TYPE,
@@ -801,6 +815,11 @@ public class NewsRest {
               Long.parseLong(currentIdentity.getId()));
       searchResult.setFavorite(favoriteService.isFavorite(favorite));
     });
+    if (fieldMatches) {
+      // The form values reach only the viewers the forms rights allow: no
+      // cache may keep the response
+      return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate()).body(searchResults);
+    }
     return ResponseEntity.ok(searchResults);
   }
 
