@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -113,6 +114,8 @@ public class ContentBlockServiceEvictionTest {
     order.verify(contentBlockWriter).write(NAME, "{\"style\":\"text\"}");
     order.verify(contentBlockStorage).evictBlock(NAME);
     order.verify(listenerService).broadcast(ContentBlockService.BLOCK_UPDATED_EVENT, "editor", saved);
+    // Told once, and only after the eviction: a listener reads the saved block
+    verify(listenerService, times(1)).broadcast(anyString(), any(), any());
   }
 
   @Test
