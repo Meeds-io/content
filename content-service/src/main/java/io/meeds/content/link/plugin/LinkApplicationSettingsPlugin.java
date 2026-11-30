@@ -289,7 +289,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
 
   /**
    * The window's data names its source list only through
-   * {@link LinkData#getSourceName()}, which a site draft's export sets: the
+   * {@code LinkData#getSourceName()}, which a site draft's export sets: the
    * name its setting carries, in data a template stored, names none
    */
   private LinkSetting initialSetting(LinkData initial) {

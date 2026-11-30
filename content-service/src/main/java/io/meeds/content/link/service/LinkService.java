@@ -325,7 +325,7 @@ public class LinkService {
    * @param linkSettingName Target {@link LinkSetting} name
    * @param linkData {@link LinkData} containing {@link LinkSetting} and the
    *          {@link List} of {@link Link}. When it allows hiding and names
-   *          its source ({@link LinkData#getSourceName()}, which only a site
+   *          its source ({@code LinkData#getSourceName()}, which only a site
    *          draft's export sets), the users who hid that source keep the
    *          target hidden, provided the source still exists, allows hiding
    *          and the user importing it may read it: the window that imports

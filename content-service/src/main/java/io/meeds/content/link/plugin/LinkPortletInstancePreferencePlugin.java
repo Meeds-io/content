@@ -110,7 +110,7 @@ public class LinkPortletInstancePreferencePlugin implements PortletInstancePrefe
 
   /**
    * The exported data never names a list in its setting: only the
-   * {@link LinkData#getSourceName()} a site draft's export sets does
+   * {@code LinkData#getSourceName()} a site draft's export sets does
    */
   private LinkData toExport(LinkData linkData, String sourceName) {
     LinkSetting linkSetting = linkData.getLinkSetting() == null ? null : linkData.getLinkSetting().clone();
