@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -32,6 +33,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +47,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.orm.jpa.JpaSystemException;
 
 import org.exoplatform.services.listener.ListenerService;
+import org.exoplatform.services.resources.LocaleConfig;
 import org.exoplatform.services.resources.LocaleConfigService;
 import org.exoplatform.services.security.Identity;
 import org.exoplatform.services.security.MembershipEntry;
@@ -119,6 +122,25 @@ class ContentBlockServiceEvictionTest {
     order.verify(listenerService).broadcast(ContentBlockService.BLOCK_UPDATED_EVENT, "editor", saved);
     // Told once, and only after the eviction: a listener reads the saved block
     verify(listenerService, times(1)).broadcast(anyString(), any(), any());
+  }
+
+  @Test
+  void testTextStoredUnderARegionalFormOfThePlatformLanguage() throws Exception {
+    ContentBlock block = new ContentBlock(1L,
+                                          NAME,
+                                          ButtonBlockTypePlugin.TYPE,
+                                          ContentBlockScope.PAGE,
+                                          null,
+                                          null,
+                                          "{\"label\":{\"de\":\"Kontakt\",\"pt_BR\":\"Contato\"}}",
+                                          Instant.now());
+    when(contentBlockStorage.getBlock(NAME)).thenReturn(block);
+    LocaleConfig localeConfig = mock(LocaleConfig.class);
+    when(localeConfig.getLocale()).thenReturn(Locale.forLanguageTag("pt-BR"));
+    when(localeConfigService.getDefaultLocaleConfig()).thenReturn(localeConfig);
+
+    // Italian is not written: the platform's language is read, under the form it is stored with
+    assertEquals("Contato", contentBlockService.getBlockView(NAME, "it", EDITOR).settings().get("label"));
   }
 
   @Test
