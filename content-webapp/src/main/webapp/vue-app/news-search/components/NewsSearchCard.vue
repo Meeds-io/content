@@ -92,6 +92,9 @@
                   'text-truncate-3': !isMobile,
                 }"
                 v-sanitized-html-no-embed="summary"></div>
+              <search-field-matches
+                :field-matches="fieldMatches"
+                class="stretched-link-above" />
             </v-list-item-subtitle>
           </v-list-item-content>
         </v-list-item>
@@ -145,6 +148,9 @@ export default {
     },
     newsUpdateDate() {
       return this.result?.lastUpdatedTime;
+    },
+    fieldMatches() {
+      return this.result?.fieldMatches || null;
     },
     spaceUrl() {
       if (this.spaceId) {

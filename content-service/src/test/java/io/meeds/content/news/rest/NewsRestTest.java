@@ -65,6 +65,7 @@ import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -1598,12 +1599,12 @@ public class NewsRestTest {
     lenient().when(spaceService.getSpaceById(anyString())).thenReturn(new Space());
 
     // When
-    ResponseEntity response = newsRestController.search("q", "", 0, null, null,  10, false, null, null);
+    ResponseEntity response = newsRestController.search("q", "", 0, null, null,  10, false, null, null, false);
 
     // Then
     assertEquals(Response.Status.OK.getStatusCode(), response.getStatusCode().value());
 
-    response = newsRestController.search("", "", 0, null, null,  10, false, null, null);
+    response = newsRestController.search("", "", 0, null, null,  10, false, null, null, false);
 
     // Then
     assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), response.getStatusCode().value());
@@ -1638,7 +1639,7 @@ public class NewsRestTest {
     setCurrentUser(JOHN);
 
     // When
-    ResponseEntity response = newsRestController.search("query", "", -1, null, null,  10, false, null, null);
+    ResponseEntity response = newsRestController.search("query", "", -1, null, null,  10, false, null, null, false);
 
     // Then
     assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), response.getStatusCode().value());
@@ -1673,7 +1674,7 @@ public class NewsRestTest {
     setCurrentUser(JOHN);
 
     // When
-    ResponseEntity response = newsRestController.search("query", "", 0, null, null,  -1, false, null, null);
+    ResponseEntity response = newsRestController.search("query", "", 0, null, null,  -1, false, null, null, false);
 
     // Then
     assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), response.getStatusCode().value());
@@ -1698,7 +1699,7 @@ public class NewsRestTest {
     setCurrentUser(JOHN);
 
     // When
-    ResponseEntity response = newsRestController.search(text, "", 0, null, null,  10, false, null, null);
+    ResponseEntity response = newsRestController.search(text, "", 0, null, null,  10, false, null, null, false);
 
     // Then
     assertEquals(Response.Status.OK.getStatusCode(), response.getStatusCode().value());
@@ -1709,19 +1710,43 @@ public class NewsRestTest {
     assertFalse(newsList.get(1).isFavorite());
   }
 
+  /**
+   * A search asking for field matches passes the flag and the viewer's locale
+   * to the service and answers {@code no-store, private}; without it, the
+   * response carries no cache control, as before.
+   */
+  @Test
+  public void shouldAnswerNoStorePrivateWhenAskingForFieldMatches() {
+    setCurrentUser(JOHN);
+    ArgumentCaptor<NewsFilter> filter = ArgumentCaptor.forClass(NewsFilter.class);
+    when(newsService.search(any(org.exoplatform.social.core.identity.model.Identity.class), filter.capture()))
+        .thenReturn(new ArrayList<>());
+
+    ResponseEntity response = newsRestController.search("acme", "", 0, List.of(3L), null, 10, false, null, null, true);
+    assertEquals(Response.Status.OK.getStatusCode(), response.getStatusCode().value());
+    assertEquals("no-store, private", response.getHeaders().getCacheControl());
+    assertTrue(filter.getValue().isFieldMatches());
+    assertEquals(List.of("3"), filter.getValue().getSpaces());
+
+    response = newsRestController.search("acme", "", 0, null, null, 10, false, null, null, false);
+    assertEquals(Response.Status.OK.getStatusCode(), response.getStatusCode().value());
+    assertNull(response.getHeaders().getCacheControl());
+    assertFalse(filter.getValue().isFieldMatches());
+  }
+
   @Test
   public void shouldRefuseASortDirectionOtherThanAscOrDesc() {
     setCurrentUser(JOHN);
     lenient().when(newsService.search(any(org.exoplatform.social.core.identity.model.Identity.class), any(NewsFilter.class)))
              .thenReturn(new ArrayList<>());
 
-    ResponseEntity response = newsRestController.search("text", "", 0, null, null, 10, false, "date", "desc\"}");
+    ResponseEntity response = newsRestController.search("text", "", 0, null, null, 10, false, "date", "desc\"}", false);
     assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), response.getStatusCode().value());
     verify(newsService, never()).search(any(org.exoplatform.social.core.identity.model.Identity.class), any(NewsFilter.class));
 
-    response = newsRestController.search("text", "", 0, null, null, 10, false, "date", "ASC");
+    response = newsRestController.search("text", "", 0, null, null, 10, false, "date", "ASC", false);
     assertEquals(Response.Status.OK.getStatusCode(), response.getStatusCode().value());
-    response = newsRestController.search("text", "", 0, null, null, 10, false, "date", null);
+    response = newsRestController.search("text", "", 0, null, null, 10, false, "date", null, false);
     assertEquals(Response.Status.OK.getStatusCode(), response.getStatusCode().value());
   }
 
