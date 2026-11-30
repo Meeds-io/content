@@ -391,6 +391,58 @@ public class NewsMcpToolTest {
     tool.getNewsById(NEWS_ID, null);
   }
 
+  /**
+   * An article posted in its space and published to no news target is no
+   * draft: is_draft is false and publication_state is posted, while
+   * is_published stays false (EXO-95697).
+   * Mutant: is_draft computed again from is_published.
+   */
+  @Test
+  public void anArticlePostedOnlyInItsSpaceIsNoDraft() throws Exception { // NOSONAR
+    News news = postedInItsSpace(mockNews());
+    when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(Collections.singletonList(news));
+    Space space = mockSpace();
+    when(spaceService.getSpaceById(SPACE_ID)).thenReturn(space);
+
+    NewsModel model = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, null, null)).get(0);
+
+    assertFalse(model.isPublished());
+    assertFalse(model.isDraft());
+    assertEquals(NewsMcpTool.STATE_POSTED, model.publicationState());
+  }
+
+  /**
+   * Each stored publication state gives its own value, and only a draft is
+   * a draft; with no stored state, an article with an activity is posted and
+   * one without is a draft (EXO-95697).
+   * Mutants: a state mapped to another value; the fallback inverted or
+   * dropped; is_draft true for a scheduled article.
+   */
+  @Test
+  public void eachPublicationStateGivesItsOwnValue() throws Exception { // NOSONAR
+    assertEquals(NewsMcpTool.STATE_POSTED, NewsMcpTool.getPublicationState(withState(NewsService.POSTED, "99")));
+    assertEquals(NewsMcpTool.STATE_SCHEDULED, NewsMcpTool.getPublicationState(withState(NewsService.STAGED, null)));
+    assertEquals(NewsMcpTool.STATE_DRAFT, NewsMcpTool.getPublicationState(withState(NewsService.DRAFT, null)));
+    assertEquals(NewsMcpTool.STATE_DRAFT, NewsMcpTool.getPublicationState(withState(NewsService.DRAFT, "99")));
+    assertEquals(NewsMcpTool.STATE_POSTED, NewsMcpTool.getPublicationState(withState(null, "99")));
+    assertEquals(NewsMcpTool.STATE_DRAFT, NewsMcpTool.getPublicationState(withState(null, "")));
+    assertEquals(NewsMcpTool.STATE_DRAFT, NewsMcpTool.getPublicationState(withState(null, null)));
+
+    News scheduled = withState(NewsService.STAGED, null);
+    when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(Collections.singletonList(scheduled));
+    Space space = mockSpace();
+    when(spaceService.getSpaceById(SPACE_ID)).thenReturn(space);
+    NewsModel model = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, null, null)).get(0);
+    assertFalse(model.isDraft());
+    assertEquals(NewsMcpTool.STATE_SCHEDULED, model.publicationState());
+
+    News draft = withState(NewsService.DRAFT, null);
+    when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(Collections.singletonList(draft));
+    model = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, null, null)).get(0);
+    assertTrue(model.isDraft());
+    assertEquals(NewsMcpTool.STATE_DRAFT, model.publicationState());
+  }
+
   @Test
   public void getNewsListShouldUseDefaultPaginationAndMapNews() throws Exception { // NOSONAR
     News news = mockNews();
@@ -1872,6 +1924,19 @@ public class NewsMcpToolTest {
     lenient().when(news.isPublished()).thenReturn(false);
     lenient().when(news.isDeleted()).thenReturn(false);
     lenient().when(news.getPublicationState()).thenReturn(NewsService.POSTED);
+    return news;
+  }
+
+  /**
+   * @param state the stored publication state, or null
+   * @param activityId the article's activity id, or null
+   * @return an article with that state and activity, published to no target
+   */
+  private News withState(String state, String activityId) {
+    News news = mockNews();
+    lenient().when(news.isPublished()).thenReturn(false);
+    lenient().when(news.getPublicationState()).thenReturn(state);
+    lenient().when(news.getActivityId()).thenReturn(activityId);
     return news;
   }
 

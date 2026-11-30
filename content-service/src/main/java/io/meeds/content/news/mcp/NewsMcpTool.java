@@ -92,6 +92,15 @@ public class NewsMcpTool implements McpToolPlugin {
   /** The most articles a scan of the articles of a space reads in all. */
   static final int                SPACE_SCAN_MAX   = 250;
 
+  /** An article posted in its space's stream, whatever its news targets. */
+  static final String             STATE_POSTED     = "posted";
+
+  /** An article scheduled to be posted later, not visible in its space yet. */
+  static final String             STATE_SCHEDULED  = "scheduled";
+
+  /** An article never posted: only its author and the space's publishers see it. */
+  static final String             STATE_DRAFT      = "draft";
+
   private static final Log        LOG           = ExoLogger.getLogger(NewsMcpTool.class);
 
   private static final String     EDIT_NEWS_URL = "/portal/%s/news-editor?spaceId=%s&newsId=%s&type=latest_draft";
@@ -1156,6 +1165,7 @@ public class NewsMcpTool implements McpToolPlugin {
                                                          currentUserName);
     String baseUrl = CommonsUtils.getCurrentDomain();
     String pageUrl = StringUtils.isBlank(news.getUrl()) ? null : baseUrl + news.getUrl();
+    String publicationState = getPublicationState(news);
     return new NewsModel(Long.parseLong(news.getId()),
                          news.getTitle(),
                          news.getProperties().getSummary(),
@@ -1163,7 +1173,8 @@ public class NewsMcpTool implements McpToolPlugin {
                          pageUrl,
                          baseUrl + getNewsEditUrl(news, currentUserName),
                          news.isPublished(),
-                         !news.isPublished(),
+                         STATE_DRAFT.equals(publicationState),
+                         publicationState,
                          getPublicationDate(news),
                          news.getCommentsCount(),
                          news.getLikesCount(),
@@ -1180,6 +1191,36 @@ public class NewsMcpTool implements McpToolPlugin {
     return StringUtils.isBlank(news.getActivityId()) ? 0 : Long.parseLong(news.getActivityId());
   }
 
+  /**
+   * Tells where an article stands in its space, from its stored publication
+   * state: {@link #STATE_POSTED} once posted in the space's stream,
+   * {@link #STATE_SCHEDULED} while staged for a later post, {@link #STATE_DRAFT}
+   * when never posted. Publication to the news targets (homepage, sections) is
+   * a separate fact, {@code is_published}. An article with no stored state is
+   * posted when it has an activity, and a draft otherwise (EXO-95697).
+   *
+   * @param news the article
+   * @return the article's state for the agent, never null
+   */
+  static String getPublicationState(News news) {
+    String state = news.getPublicationState();
+    if (NewsService.POSTED.equals(state)) {
+      return STATE_POSTED;
+    } else if (NewsService.STAGED.equals(state)) {
+      return STATE_SCHEDULED;
+    } else if (NewsService.DRAFT.equals(state)) {
+      return STATE_DRAFT;
+    } else {
+      return StringUtils.isBlank(news.getActivityId()) ? STATE_DRAFT : STATE_POSTED;
+    }
+  }
+
+  /**
+   * Formats the article's publication date for the agent.
+   *
+   * @param news the article
+   * @return the date in the acting user's time zone, or null when it has none
+   */
   private String getPublicationDate(News news) {
     return news.getPublicationDate() == null ? null : formatDate(news.getPublicationDate());
   }
