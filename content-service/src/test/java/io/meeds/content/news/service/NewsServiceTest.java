@@ -1538,6 +1538,53 @@ public class NewsServiceTest {
   }
 
   /**
+   * A large offset never sizes the contributors' search, even one whose sum
+   * with the limit would wrap an int: they are asked for at most the most ids
+   * the service keeps.
+   */
+  @Test
+  public void testALargeOffsetNeverSizesTheContributorsSearch() {
+    NewsFilter filter = new NewsFilter();
+    filter.setSearchText("acme");
+    filter.setFieldMatches(true);
+    filter.setOffset(Integer.MAX_VALUE);
+    filter.setLimit(10);
+    org.exoplatform.social.core.identity.model.Identity userIdentity =
+                                                                     mock(org.exoplatform.social.core.identity.model.Identity.class);
+    when(userIdentity.getRemoteId()).thenReturn("john");
+    when(userAcl.getUserIdentity("john")).thenReturn(johnIdentity);
+    ArgumentCaptor<SearchMatchRequest> request = ArgumentCaptor.forClass(SearchMatchRequest.class);
+    when(searchMatchService.collect(eq("news"), request.capture(), eq(List.of()))).thenReturn(SearchMatches.EMPTY);
+
+    newsService.collectFieldMatches(userIdentity, filter);
+
+    assertEquals(SearchMatchService.MAX_CONTRIBUTED, request.getValue().limit());
+  }
+
+  /**
+   * An empty page (offset and limit 0) still asks the contributors for one id,
+   * never for none.
+   */
+  @Test
+  public void testAnEmptyPageAsksTheContributorsForOneId() {
+    NewsFilter filter = new NewsFilter();
+    filter.setSearchText("acme");
+    filter.setFieldMatches(true);
+    filter.setOffset(0);
+    filter.setLimit(0);
+    org.exoplatform.social.core.identity.model.Identity userIdentity =
+                                                                     mock(org.exoplatform.social.core.identity.model.Identity.class);
+    when(userIdentity.getRemoteId()).thenReturn("john");
+    when(userAcl.getUserIdentity("john")).thenReturn(johnIdentity);
+    ArgumentCaptor<SearchMatchRequest> request = ArgumentCaptor.forClass(SearchMatchRequest.class);
+    when(searchMatchService.collect(eq("news"), request.capture(), eq(List.of()))).thenReturn(SearchMatches.EMPTY);
+
+    newsService.collectFieldMatches(userIdentity, filter);
+
+    assertEquals(1, request.getValue().limit());
+  }
+
+  /**
    * A field-match search returns the contributed article with what matched,
    * its original language's document being the one the contributed id names,
    * and its translation found by its text without it. Its mutant is the line

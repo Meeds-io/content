@@ -1186,6 +1186,14 @@ public class NewsService {
    * Nothing is asked when the search does not ask for field matches, has no
    * searched text, or when no contributor service is deployed.
    *
+   * The contributors are asked for the page's end ({@code offset + limit},
+   * summed as a long so that it cannot wrap), capped at
+   * {@link SearchMatchService#MAX_CONTRIBUTED}, the most ids the service
+   * keeps, and at least 1: a client-chosen offset or limit never sizes a
+   * contributor's search. The contributed set therefore depends on the page
+   * asked, so offset paging is not stable with form-value matches: a caller
+   * grows the limit instead.
+   *
    * @param currentIdentity the viewer
    * @param filter the search filters, its spaces still the social space ids;
    *          given the contributed ids
@@ -1210,7 +1218,8 @@ public class NewsService {
     SearchMatchRequest request = new SearchMatchRequest(viewer,
                                                         filter.getSearchText().trim(),
                                                         spaceIds,
-                                                        filter.getOffset() + filter.getLimit(),
+                                                        (int) Math.min(Math.max((long) filter.getOffset() + filter.getLimit(), 1),
+                                                                       SearchMatchService.MAX_CONTRIBUTED),
                                                         filter.getLocale() == null ? Locale.ENGLISH : filter.getLocale());
     SearchMatches searchMatches = searchMatchService.collect(NEWS_SEARCH_CONTENT_TYPE, request, List.of());
     if (searchMatches == null || searchMatches.ids() == null || searchMatches.ids().isEmpty()) {

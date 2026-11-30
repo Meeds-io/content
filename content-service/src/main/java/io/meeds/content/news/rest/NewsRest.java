@@ -755,7 +755,7 @@ public class NewsRest {
                                                              @Parameter(description = "Sort sortDirection (asc or desc)")
                                                              @RequestParam(name = "sortDirection", required = false)
                                                              String sortDirection,
-                                                             @Parameter(description = "Whether the search also returns the articles whose form values match the query, with what matched; the response is then never stored by a cache")
+                                                             @Parameter(description = "Whether the search also returns the articles whose form values match the query, with what matched; the response is then never stored by a cache. The matched set depends on offset + limit, so page by growing limit, not by offset")
                                                              @RequestParam(name = "fieldMatches", defaultValue = "false", required = false)
                                                              boolean fieldMatches) {
 
