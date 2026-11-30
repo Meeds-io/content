@@ -25,7 +25,7 @@ import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 
 import org.exoplatform.commons.exception.ObjectNotFoundException;
@@ -45,10 +45,10 @@ import io.meeds.social.cms.service.CMSService;
 import io.meeds.social.util.JsonUtils;
 
 /**
- * The settings of the page builder applications kept as blocks. No method
- * of this service runs in a transaction of its caller:
- * {@link #saveBlock(String, Map, Identity)} evicts the cache and tells the
- * listeners after its own transaction has been committed.
+ * The settings of the page builder applications kept as blocks.
+ * {@link #saveBlock(String, Map, Identity)} must not be called inside a
+ * transaction: its write would join it, and the cache eviction and the
+ * listeners that follow would run before the commit.
  */
 @Service
 public class ContentBlockService {
@@ -115,10 +115,14 @@ public class ContentBlockService {
       try {
         ContentBlock block = contentBlockStorage.createBlock(name, type, ContentBlockScope.PAGE, null);
         broadcast(BLOCK_CREATED_EVENT, null, block);
-      } catch (DataIntegrityViolationException e) {
-        // Two first renders of the same window: the other one created it
-        LOG.debug("Block {} already created", name, e);
+      } catch (DataAccessException e) {
+        // Two first renders of the same window: when the other one created
+        // the block, the engine refused this one on the name's uniqueness
         contentBlockStorage.evictBlock(name);
+        if (contentBlockStorage.getBlock(name) == null) {
+          throw e;
+        }
+        LOG.debug("Block {} already created", name, e);
       }
     }
   }
@@ -249,17 +253,24 @@ public class ContentBlockService {
   private List<String> getLanguages(String language) {
     List<String> languages = new ArrayList<>();
     if (StringUtils.isNotBlank(language)) {
-      languages.add(language);
-      String normalized = language.replace('_', '-');
-      languages.add(normalized);
-      languages.add(normalized.replace('-', '_'));
-      languages.add(StringUtils.substringBefore(normalized, "-"));
+      addLanguageForms(languages, language);
     }
     if (localeConfigService.getDefaultLocaleConfig() != null) {
-      languages.add(localeConfigService.getDefaultLocaleConfig().getLocale().toLanguageTag());
-      languages.add(localeConfigService.getDefaultLocaleConfig().getLocale().getLanguage());
+      addLanguageForms(languages, localeConfigService.getDefaultLocaleConfig().getLocale().toLanguageTag());
     }
     return languages.stream().distinct().toList();
+  }
+
+  /**
+   * A text may be stored under either form of a regional language (pt-BR,
+   * pt_BR): both are read, then the language alone
+   */
+  private void addLanguageForms(List<String> languages, String language) {
+    String normalized = language.replace('_', '-');
+    languages.add(language);
+    languages.add(normalized);
+    languages.add(normalized.replace('-', '_'));
+    languages.add(StringUtils.substringBefore(normalized, "-"));
   }
 
   private long toMillis(ContentBlock block) {

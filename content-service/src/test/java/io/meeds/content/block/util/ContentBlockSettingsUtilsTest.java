@@ -27,11 +27,11 @@ import static io.meeds.content.block.model.ContentBlockField.object;
 import static io.meeds.content.block.model.ContentBlockField.richText;
 import static io.meeds.content.block.model.ContentBlockField.text;
 import static io.meeds.content.block.model.ContentBlockField.url;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mockStatic;
 
@@ -41,14 +41,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
 import org.exoplatform.commons.utils.HTMLSanitizer;
 
 import io.meeds.content.block.model.ContentBlockSchema;
 
-public class ContentBlockSettingsUtilsTest {
+class ContentBlockSettingsUtilsTest {
 
   private static final ContentBlockSchema SCHEMA = new ContentBlockSchema("test",
                                                                           List.of(text("label", 10),
@@ -65,7 +65,7 @@ public class ContentBlockSettingsUtilsTest {
                                                                                          integer("angle", 0, 360))));
 
   @Test
-  public void testAcceptedSettingsAreKept() {
+  void testAcceptedSettingsAreKept() {
     Map<String, Object> settings = new LinkedHashMap<>();
     settings.put("label", Map.of("en", "Read more"));
     settings.put("style", "primary");
@@ -80,7 +80,7 @@ public class ContentBlockSettingsUtilsTest {
   }
 
   @Test
-  public void testNullAndBlankValuesAreNotStored() {
+  void testNullAndBlankValuesAreNotStored() {
     Map<String, Object> settings = new HashMap<>();
     settings.put("style", null);
     settings.put("url", "  ");
@@ -95,13 +95,13 @@ public class ContentBlockSettingsUtilsTest {
   }
 
   @Test
-  public void testUnknownKeyIsRefused() {
+  void testUnknownKeyIsRefused() {
     assertRefused(ContentBlockSettingsUtils.UNKNOWN_FIELD, "onclick", "alert(1)");
     assertRefused(ContentBlockSettingsUtils.UNKNOWN_FIELD, "background", Map.of("image", "x"));
   }
 
   @Test
-  public void testValueOfAnotherKindIsRefused() {
+  void testValueOfAnotherKindIsRefused() {
     assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, "style", "danger");
     assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, "style", 1);
     assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, "sameTab", "true");
@@ -118,19 +118,19 @@ public class ContentBlockSettingsUtilsTest {
   }
 
   @Test
-  public void testIntegerBoundsAreAccepted() {
+  void testIntegerBoundsAreAccepted() {
     assertEquals(8, ContentBlockSettingsUtils.validate(SCHEMA, Map.of("size", 8)).get("size"));
     assertEquals(96, ContentBlockSettingsUtils.validate(SCHEMA, Map.of("size", 96L)).get("size"));
   }
 
   @Test
-  public void testTextLength() {
+  void testTextLength() {
     assertEquals(Map.of("en", "0123456789"), ContentBlockSettingsUtils.validate(SCHEMA, Map.of("label", Map.of("en", "0123456789"))).get("label"));
     assertRefused(ContentBlockSettingsUtils.TEXT_TOO_LONG, "label", Map.of("en", "01234567890"));
   }
 
   @Test
-  public void testTooManyLanguagesAreRefused() {
+  void testTooManyLanguagesAreRefused() {
     Map<String, String> label = new HashMap<>();
     for (int i = 0; i <= ContentBlockSettingsUtils.MAX_LANGUAGES; i++) {
       label.put("l" + (char) ('a' + i / 26) + (char) ('a' + i % 26), "x");
@@ -139,7 +139,7 @@ public class ContentBlockSettingsUtilsTest {
   }
 
   @Test
-  public void testColors() {
+  void testColors() {
     for (String valid : Arrays.asList("#fff", "#FFFA", "#a1B2c3", "#a1B2c3D4")) {
       assertEquals(valid, ContentBlockSettingsUtils.validate(SCHEMA, Map.of("textColor", valid)).get("textColor"));
     }
@@ -149,7 +149,7 @@ public class ContentBlockSettingsUtilsTest {
   }
 
   @Test
-  public void testAllowedLinkTargets() {
+  void testAllowedLinkTargets() {
     assertEquals("https://example.com/a", ContentBlockSettingsUtils.toAllowedUrl("https://example.com/a"));
     assertEquals("HTTP://example.com", ContentBlockSettingsUtils.toAllowedUrl("HTTP://example.com"));
     assertEquals("mailto:john@example.com", ContentBlockSettingsUtils.toAllowedUrl(" mailto:john@example.com "));
@@ -162,7 +162,7 @@ public class ContentBlockSettingsUtilsTest {
   }
 
   @Test
-  public void testRefusedLinkTargets() {
+  void testRefusedLinkTargets() {
     for (String refused : Arrays.asList("javascript:alert(1)",
                                         "JavaScript:alert(1)",
                                         "java\tscript:alert(1)",
@@ -180,7 +180,7 @@ public class ContentBlockSettingsUtilsTest {
                                         ":x",
                                         "",
                                         "   ")) {
-      assertNull(refused, ContentBlockSettingsUtils.toAllowedUrl(refused));
+      assertNull(ContentBlockSettingsUtils.toAllowedUrl(refused), refused);
     }
     assertNull(ContentBlockSettingsUtils.toAllowedUrl(null));
     assertNull(ContentBlockSettingsUtils.toAllowedUrl("https://example.com/" + "a".repeat(ContentBlockSettingsUtils.MAX_URL_LENGTH)));
@@ -189,12 +189,12 @@ public class ContentBlockSettingsUtilsTest {
   }
 
   @Test
-  public void testStoredLinkTargetHasNoWhitespace() {
+  void testStoredLinkTargetHasNoWhitespace() {
     assertEquals("https://example.com/a", ContentBlockSettingsUtils.validate(SCHEMA, Map.of("url", " https://exam\tple.com/a\n")).get("url"));
   }
 
   @Test
-  public void testResolveReadsEachTextInTheFirstLanguageStored() {
+  void testResolveReadsEachTextInTheFirstLanguageStored() {
     Map<String, Object> label = new LinkedHashMap<>();
     label.put("de", "Mehr");
     label.put("en", "More");
@@ -216,25 +216,25 @@ public class ContentBlockSettingsUtilsTest {
   }
 
   @Test
-  public void testResolveLeavesOutAKeyTheSchemaDoesNotHold() {
+  void testResolveLeavesOutAKeyTheSchemaDoesNotHold() {
     Map<String, Object> settings = Map.of("style", "primary", "removedKey", "x");
     assertEquals(Map.of("style", "primary"), ContentBlockSettingsUtils.resolve(SCHEMA, settings, List.of("en")));
   }
 
   @Test
-  public void testResolveSanitizesHtmlTexts() {
+  void testResolveSanitizesHtmlTexts() {
     Map<String, Object> settings = Map.of("body", Map.of("en", "<p>Hello</p><script>alert(1)</script>"),
                                           "label", Map.of("en", "<b>kept</b>"));
     Map<String, Object> resolved = ContentBlockSettingsUtils.resolve(SCHEMA, settings, List.of("en"));
     String body = (String) resolved.get("body");
-    assertTrue(body, body.contains("Hello"));
-    assertFalse(body, body.contains("script"));
+    assertTrue(body.contains("Hello"), body);
+    assertFalse(body.contains("script"), body);
     // A plain text is stored and read as typed: its reader prints it as text
     assertEquals("<b>kept</b>", resolved.get("label"));
   }
 
   @Test
-  public void testHtmlTextTheSanitizerFailsOnIsReadEmpty() {
+  void testHtmlTextTheSanitizerFailsOnIsReadEmpty() {
     Map<String, Object> settings = Map.of("body", Map.of("en", "<p>Hello</p>"), "style", "text");
     try (MockedStatic<HTMLSanitizer> sanitizer = mockStatic(HTMLSanitizer.class)) {
       sanitizer.when(() -> HTMLSanitizer.sanitize(anyString())).thenThrow(new AssertionError("policy"));

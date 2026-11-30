@@ -33,6 +33,7 @@ import java.util.Map;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 
 import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.portal.config.UserACL;
@@ -50,6 +51,7 @@ import io.meeds.content.block.entity.ContentBlockEntity;
 import io.meeds.content.block.model.ContentBlock;
 import io.meeds.content.block.model.ContentBlockView;
 import io.meeds.content.block.plugin.ButtonBlockTypePlugin;
+import io.meeds.content.block.storage.ContentBlockStorage;
 import io.meeds.content.block.util.ContentBlockSettingsUtils;
 import io.meeds.social.cms.service.CMSService;
 
@@ -72,6 +74,9 @@ public class ContentBlockServiceTest extends AbstractSpringConfigurationTest { /
 
   @Autowired
   private CMSService          cmsService;
+
+  @Autowired
+  private ContentBlockStorage contentBlockStorage;
 
   private LayoutService       layoutService;
 
@@ -100,6 +105,30 @@ public class ContentBlockServiceTest extends AbstractSpringConfigurationTest { /
     assertEquals(block.id(), contentBlockService.getBlock(name).id());
     restartTransaction();
     assertEquals(1, contentBlockDAO.count());
+  }
+
+  @Test
+  public void testTheEngineRefusesASecondBlockOfTheSameName() {
+    contentBlockStorage.createBlock("serviceDuplicateBlock", ButtonBlockTypePlugin.TYPE, ContentBlockScope.PAGE, null);
+    restartTransaction();
+    // What initBlock catches when two first renders of a window race
+    assertThrows(DataAccessException.class,
+                 () -> contentBlockStorage.createBlock("serviceDuplicateBlock", ButtonBlockTypePlugin.TYPE, ContentBlockScope.PAGE, null));
+  }
+
+  @Test
+  @SneakyThrows
+  public void testTextStoredUnderARegionalLanguageForm() {
+    String name = initBlock("serviceRegionalBlock", true);
+    Map<String, Object> label = new LinkedHashMap<>();
+    label.put("de", "Kontakt");
+    label.put("pt_BR", "Contato");
+    contentBlockService.saveBlock(name, Map.of("label", label), ADMINISTRATOR);
+
+    assertEquals("Contato", contentBlockService.getBlockView(name, "pt-BR", null).settings().get("label"));
+    assertEquals("Contato", contentBlockService.getBlockView(name, "pt_BR", null).settings().get("label"));
+    // Neither Italian nor the platform's language is written: the first one stored
+    assertEquals("Kontakt", contentBlockService.getBlockView(name, "it", null).settings().get("label"));
   }
 
   @Test

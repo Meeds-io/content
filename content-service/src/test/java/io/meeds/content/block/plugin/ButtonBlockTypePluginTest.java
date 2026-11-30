@@ -18,22 +18,22 @@
  */
 package io.meeds.content.block.plugin;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import io.meeds.content.block.util.ContentBlockSettingsUtils;
 
-public class ButtonBlockTypePluginTest {
+class ButtonBlockTypePluginTest {
 
   private final ButtonBlockTypePlugin plugin = new ButtonBlockTypePlugin();
 
   @Test
-  public void testButtonSettingsAreAccepted() {
+  void testButtonSettingsAreAccepted() {
     Map<String, Object> settings = new LinkedHashMap<>();
     settings.put("label", Map.of("en", "Contact us", "fr", "Contactez-nous"));
     settings.put("action", "link");
@@ -51,7 +51,7 @@ public class ButtonBlockTypePluginTest {
   }
 
   @Test
-  public void testButtonRefusesWhatItsSettingsDoNotOffer() {
+  void testButtonRefusesWhatItsSettingsDoNotOffer() {
     assertRefused(ContentBlockSettingsUtils.TEXT_TOO_LONG, "label", Map.of("en", "a".repeat(101)));
     assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, "action", "script");
     assertRefused(ContentBlockSettingsUtils.INVALID_URL, "url", "javascript:alert(1)");

@@ -18,8 +18,8 @@
  */
 package io.meeds.content.block.storage;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -27,9 +27,8 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.CacheManager;
@@ -38,7 +37,6 @@ import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.context.junit4.SpringRunner;
 
 import io.meeds.content.block.constant.ContentBlockScope;
 import io.meeds.content.block.dao.ContentBlockDAO;
@@ -50,8 +48,7 @@ import io.meeds.content.block.entity.ContentBlockEntity;
  * mock cannot show
  */
 @SpringBootTest(classes = { ContentBlockStorage.class, ContentBlockStorageTest.CacheTestConfiguration.class })
-@RunWith(SpringRunner.class)
-public class ContentBlockStorageTest {
+class ContentBlockStorageTest {
 
   private static final String NAME = "storageBlock";
 
@@ -73,8 +70,8 @@ public class ContentBlockStorageTest {
     }
   }
 
-  @Before
-  public void setUp() {
+  @BeforeEach
+  void setUp() {
     cacheManager.getCache(ContentBlockStorage.CACHE_NAME).clear();
     when(contentBlockDAO.save(any())).thenAnswer(invocation -> {
       ContentBlockEntity entity = invocation.getArgument(0);
@@ -86,7 +83,7 @@ public class ContentBlockStorageTest {
   }
 
   @Test
-  public void testBlockIsReadOnce() {
+  void testBlockIsReadOnce() {
     when(contentBlockDAO.findByName(NAME)).thenReturn(newEntity("{\"style\":\"primary\"}"));
 
     assertEquals("{\"style\":\"primary\"}", contentBlockStorage.getBlock(NAME).settings());
@@ -95,7 +92,7 @@ public class ContentBlockStorageTest {
   }
 
   @Test
-  public void testSaveSettingsLeavesTheCacheToItsCaller() {
+  void testSaveSettingsLeavesTheCacheToItsCaller() {
     when(contentBlockDAO.findByName(NAME)).thenReturn(newEntity(null));
     assertNull(contentBlockStorage.getBlock(NAME).settings());
 
@@ -109,13 +106,13 @@ public class ContentBlockStorageTest {
   }
 
   @Test
-  public void testSaveSettingsOfAMissingBlock() {
+  void testSaveSettingsOfAMissingBlock() {
     assertNull(contentBlockStorage.saveSettings("storageMissingBlock", "{}"));
     verify(contentBlockDAO, times(0)).save(any());
   }
 
   @Test
-  public void testCreateBlockEvictsTheCachedOne() {
+  void testCreateBlockEvictsTheCachedOne() {
     ContentBlockEntity first = newEntity(null);
     first.setType("first");
     when(contentBlockDAO.findByName(NAME)).thenReturn(first);

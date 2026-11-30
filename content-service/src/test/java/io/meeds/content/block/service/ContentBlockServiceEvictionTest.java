@@ -18,12 +18,13 @@
  */
 package io.meeds.content.block.service;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -33,13 +34,15 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Map;
 
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataAccessException;
+import org.springframework.orm.jpa.JpaSystemException;
 
 import org.exoplatform.services.listener.ListenerService;
 import org.exoplatform.services.resources.LocaleConfigService;
@@ -58,8 +61,8 @@ import io.meeds.social.cms.service.CMSService;
  * The order of a save: the block is written in its transaction, then
  * evicted, then the listeners are told
  */
-@RunWith(MockitoJUnitRunner.class)
-public class ContentBlockServiceEvictionTest {
+@ExtendWith(MockitoExtension.class)
+class ContentBlockServiceEvictionTest {
 
   private static final String      NAME   = "evictionBlock";
 
@@ -86,18 +89,18 @@ public class ContentBlockServiceEvictionTest {
   @InjectMocks
   private ContentBlockService      contentBlockService;
 
-  @Before
-  public void setUp() {
+  @BeforeEach
+  void setUp() {
     ContentBlock block = new ContentBlock(1L, NAME, ButtonBlockTypePlugin.TYPE, ContentBlockScope.PAGE, null, null, null, Instant.now());
-    when(contentBlockStorage.getBlock(NAME)).thenReturn(block);
-    when(contentBlockTypeRegistry.getSchema(ButtonBlockTypePlugin.TYPE)).thenReturn(new ButtonBlockTypePlugin().getSchema());
-    when(cmsService.getSetting(ContentBlockService.CONTENT_TYPE, NAME)).thenReturn(new CMSSetting());
-    when(cmsService.hasAccessPermission(EDITOR, ContentBlockService.CONTENT_TYPE, NAME)).thenReturn(true);
-    when(cmsService.hasEditPermission(EDITOR, ContentBlockService.CONTENT_TYPE, NAME)).thenReturn(true);
+    lenient().when(contentBlockStorage.getBlock(NAME)).thenReturn(block);
+    lenient().when(contentBlockTypeRegistry.getSchema(ButtonBlockTypePlugin.TYPE)).thenReturn(new ButtonBlockTypePlugin().getSchema());
+    lenient().when(cmsService.getSetting(ContentBlockService.CONTENT_TYPE, NAME)).thenReturn(new CMSSetting());
+    lenient().when(cmsService.hasAccessPermission(EDITOR, ContentBlockService.CONTENT_TYPE, NAME)).thenReturn(true);
+    lenient().when(cmsService.hasEditPermission(EDITOR, ContentBlockService.CONTENT_TYPE, NAME)).thenReturn(true);
   }
 
   @Test
-  public void testSaveBlockEvictsThenBroadcastsOnceWritten() throws Exception {
+  void testSaveBlockEvictsThenBroadcastsOnceWritten() throws Exception {
     ContentBlock saved = new ContentBlock(1L,
                                           NAME,
                                           ButtonBlockTypePlugin.TYPE,
@@ -119,7 +122,7 @@ public class ContentBlockServiceEvictionTest {
   }
 
   @Test
-  public void testSaveBlockEvictsWhenTheWriteFails() throws Exception {
+  void testSaveBlockEvictsWhenTheWriteFails() throws Exception {
     when(contentBlockWriter.write(eq(NAME), anyString())).thenThrow(new IllegalStateException("rolled back"));
 
     assertThrows(IllegalStateException.class, () -> contentBlockService.saveBlock(NAME, Map.of("style", "text"), EDITOR));
@@ -129,7 +132,7 @@ public class ContentBlockServiceEvictionTest {
   }
 
   @Test
-  public void testSaveBlockRefusedWritesNothing() throws Exception {
+  void testSaveBlockRefusedWritesNothing() throws Exception {
     IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
                                                       () -> contentBlockService.saveBlock(NAME, Map.of("style", "danger"), EDITOR));
     assertEquals(ContentBlockSettingsUtils.INVALID_VALUE, exception.getMessage());
@@ -137,6 +140,33 @@ public class ContentBlockServiceEvictionTest {
     verify(contentBlockWriter, never()).write(anyString(), any());
     verify(contentBlockStorage, never()).evictBlock(anyString());
     verify(listenerService, never()).broadcast(anyString(), any(), any());
+  }
+
+  @Test
+  void testInitBlockLostToAnotherFirstRender() {
+    String name = "evictionRacedBlock";
+    ContentBlock created = new ContentBlock(2L, name, ButtonBlockTypePlugin.TYPE, ContentBlockScope.PAGE, null, null, null, Instant.now());
+    // Not there when checked, there once the engine has refused the insert
+    when(contentBlockStorage.getBlock(name)).thenReturn(null, created);
+    when(contentBlockStorage.createBlock(name, ButtonBlockTypePlugin.TYPE, ContentBlockScope.PAGE, null))
+                                                                                                         .thenThrow(new JpaSystemException(new IllegalStateException("unique constraint violation")));
+
+    contentBlockService.initBlock(name, ButtonBlockTypePlugin.TYPE);
+
+    InOrder order = inOrder(contentBlockStorage);
+    order.verify(contentBlockStorage).createBlock(name, ButtonBlockTypePlugin.TYPE, ContentBlockScope.PAGE, null);
+    order.verify(contentBlockStorage).evictBlock(name);
+    verify(listenerService, never()).broadcast(anyString(), any(), any());
+  }
+
+  @Test
+  void testInitBlockFailureIsNotHiddenWhenNoBlockExists() {
+    String name = "evictionFailedBlock";
+    when(contentBlockStorage.getBlock(name)).thenReturn(null);
+    when(contentBlockStorage.createBlock(name, ButtonBlockTypePlugin.TYPE, ContentBlockScope.PAGE, null))
+                                                                                                         .thenThrow(new JpaSystemException(new IllegalStateException("connection lost")));
+
+    assertThrows(DataAccessException.class, () -> contentBlockService.initBlock(name, ButtonBlockTypePlugin.TYPE));
   }
 
 }
