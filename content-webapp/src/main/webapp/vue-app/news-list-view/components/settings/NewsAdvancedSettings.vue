@@ -115,10 +115,10 @@
       <v-list-item-action>
         <v-switch
           id="newsListAllowHideSwitch"
-          v-model="allowHide"
+          v-model="hideAllowed"
           :aria-label="$t('news.list.settings.drawer.advancedSettings.allowHide')"
           dense
-          @change="selectedOption('allowHide', allowHide)"
+          @change="selectedOption('allowHide', hideAllowed)"
           class="my-auto" />
       </v-list-item-action>
     </v-list-item>
@@ -254,10 +254,6 @@ export default {
       type: Boolean,
       default: false,
     },
-    allowHide: {
-      type: Boolean,
-      default: false,
-    },
     viewTemplate: {
       type: String,
       default: '',
@@ -272,6 +268,7 @@ export default {
     }
   },
   data: () => ({
+    hideAllowed: false,
     showArticleTitle: false,
     showArticleImage: false,
     showArticleSpace: false,
@@ -338,7 +335,7 @@ export default {
       this.limit = this.maxLimit !== null && Number(this.$root.limit) > this.maxLimit ? this.maxLimit : this.$root.limit;
       this.showHeader = this.viewTemplate === 'NewsSlider' || this.viewTemplate === 'NewsMosaic' || this.viewTemplate === 'NewsStories' ? false : this.$root.showHeader;
       this.showSeeAll = this.$root.showSeeAll;
-      this.allowHide = !!this.$root.allowHide;
+      this.hideAllowed = !!this.$root.allowHide;
       this.showArticleTitle = this.$root.showArticleTitle;
       this.showArticleImage = this.viewTemplate === 'NewsAlert' ? false : this.$root.showArticleImage;
       this.showArticleSummary = this.viewTemplate === 'NewsSlider' || this.viewTemplate === 'NewsLatest' || this.viewTemplate === 'NewsAlert' || this.viewTemplate === 'NewsMosaic' || this.viewTemplate === 'NewsStories' ? false : this.$root.showArticleSummary;
