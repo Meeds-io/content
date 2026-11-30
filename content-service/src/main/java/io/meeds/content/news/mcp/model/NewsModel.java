@@ -39,8 +39,13 @@ public record NewsModel(
                         String editUrl,
                         @JsonProperty("is_published")
                         boolean isPublished,
+                        // True only for an article never posted in its space (EXO-95697)
                         @JsonProperty("is_draft")
                         boolean isDraft,
+                        // posted, scheduled or draft: whether the article is in its
+                        // space's stream; is_published tells the news targets apart
+                        @JsonProperty("publication_state")
+                        String publicationState,
                         @JsonProperty("publication_date")
                         String publicationDate,
                         @JsonProperty("number_of_comments")
