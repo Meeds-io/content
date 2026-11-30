@@ -19,6 +19,9 @@
 package io.meeds.content.news.rest.model;
 
 import java.util.List;
+
+import io.meeds.social.search.model.SearchFieldMatches;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -56,5 +59,8 @@ public class NewsSearchResultEntity {
   private String            updaterUserName;
 
   private String            lang;
+
+  /** What matched in a search contributor's data, null when nothing did. */
+  private SearchFieldMatches fieldMatches;
 
 }

@@ -53,6 +53,9 @@ import org.exoplatform.social.core.storage.api.ActivityStorage;
 import io.meeds.content.elasticsearch.AbstractElasticsearchIT;
 import io.meeds.content.news.model.filter.NewsFilter;
 
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
 /**
  * Executes the query {@link NewsSearchConnector} builds from a searched text,
  * through the real {@code news-search-query.json}, against an index carrying
@@ -74,11 +77,31 @@ public class NewsSearchConnectorIT extends AbstractElasticsearchIT {
 
   private static final String     SLASH_BODY_ID   = "3";
 
+  private static final long       OTHER_OWNER_ID  = 2L;
+
+  /** An article the viewer may not see. */
+  private static final String     HIDDEN_ID       = "10";
+
+  /** An article of the viewer without the searched word nor a tag. */
+  private static final String     VISIBLE_ID      = "11";
+
+  /** An article of the viewer carrying the tag, without the searched word. */
+  private static final String     TAGGED_ID       = "12";
+
+  /** An article of the viewer holding the searched word, without a tag. */
+  private static final String     TEXT_ID         = "13";
+
+  private static final String     TAG             = "blue";
+
+  private static final JsonMapper JSON            = JsonMapper.builder().build();
+
   private static final HttpClient HTTP_CLIENT     = HttpClient.newHttpClient();
 
   private NewsSearchConnector     newsSearchConnector;
 
   private int                     lastStatus;
+
+  private String                  lastResponse;
 
   @BeforeAll
   static void createIndex() throws Exception {
@@ -91,6 +114,13 @@ public class NewsSearchConnectorIT extends AbstractElasticsearchIT {
     indexArticle(SLASH_TITLE_ID, "a/b test", "Results");
     indexArticle(WORD_TITLE_ID, "Roadmap items", "Nothing here");
     indexArticle(SLASH_BODY_ID, "Release notes", "Results of the c/d test");
+    indexDocument(HIDDEN_ID, HIDDEN_ID, "Secret", "nothing", OTHER_OWNER_ID, null, null);
+    indexDocument(VISIBLE_ID, VISIBLE_ID, "Pricing", "nothing", STREAM_OWNER_ID, null, null);
+    indexDocument(TAGGED_ID, TAGGED_ID, "Colors", "nothing", STREAM_OWNER_ID, TAG, null);
+    indexDocument(TEXT_ID, TEXT_ID, "Customers", "the acme account", STREAM_OWNER_ID, null, null);
+    // A translation of the visible article: its own document, holding the
+    // article's id in its id field
+    indexDocument(VISIBLE_ID + "-fr", VISIBLE_ID, "Tarifs", "rien", STREAM_OWNER_ID, null, "fr");
     send("POST", "/" + INDEX + "/_refresh", "");
   }
 
@@ -110,6 +140,7 @@ public class NewsSearchConnectorIT extends AbstractElasticsearchIT {
       HttpResponse<String> response = HTTP_CLIENT.send(request("POST", "/" + INDEX + "/_search", invocation.getArgument(0)),
                                                        BodyHandlers.ofString());
       lastStatus = response.statusCode();
+      lastResponse = response.body();
       return response.body();
     });
 
@@ -184,6 +215,89 @@ public class NewsSearchConnectorIT extends AbstractElasticsearchIT {
       search(term);
       assertEquals(200, lastStatus, () -> "The engine refused the query built from: " + term);
     }
+  }
+
+  /**
+   * A contributed article the viewer may not see is neither returned nor
+   * counted. Its mutant is the ids clause moved out of the {@code bool} whose
+   * {@code filter} holds the permissions.
+   */
+  @Test
+  void testContributedArticleTheViewerMayNotSeeIsNotReturned() {
+    assertEquals(List.of(), searchDocuments("zzz", List.of(HIDDEN_ID), null));
+    assertEquals(0, total());
+  }
+
+  /**
+   * A contributed article the viewer may see is returned although its text
+   * does not match, through its original language's document only.
+   */
+  @Test
+  void testContributedArticleIsReturnedByItsOriginalDocument() {
+    assertEquals(List.of(VISIBLE_ID), searchDocuments("zzz", List.of(VISIBLE_ID), null));
+    assertEquals(1, total());
+  }
+
+  /**
+   * A text hit and a contributed article are both returned.
+   */
+  @Test
+  void testTextHitsAndContributedArticlesAreReturned() {
+    List<String> documentIds = searchDocuments("acme", List.of(VISIBLE_ID), null);
+    assertEquals(2, documentIds.size());
+    assertTrue(documentIds.containsAll(List.of(TEXT_ID, VISIBLE_ID)));
+  }
+
+  /**
+   * With a tag selected, a contributed article without that tag is not
+   * returned, even when its text matches too, and one carrying it is. Its
+   * mutant is the ids clause put into the outer {@code should} of the tags.
+   */
+  @Test
+  void testTagConditionAppliesToContributedArticles() {
+    assertEquals(List.of(), searchDocuments("acme", List.of(TEXT_ID), TAG));
+    assertEquals(0, total());
+    assertEquals(List.of(), searchDocuments("zzz", List.of(VISIBLE_ID), TAG));
+    assertEquals(List.of(TAGGED_ID), searchDocuments("zzz", List.of(VISIBLE_ID, TAGGED_ID), TAG));
+  }
+
+  private List<String> searchDocuments(String term, List<String> contributedIds, String tag) {
+    NewsFilter filter = new NewsFilter();
+    filter.setSearchText(term);
+    filter.setLimit(10);
+    filter.setContributedIds(contributedIds);
+    if (tag != null) {
+      filter.setTagNames(List.of(tag));
+    }
+    lastStatus = 0;
+    List<String> documentIds = newsSearchConnector.search(mock(Identity.class), filter)
+                                                  .stream()
+                                                  .map(NewsESSearchResult::getDocumentId)
+                                                  .toList();
+    assertEquals(200, lastStatus, () -> "The engine refused the query: " + lastResponse);
+    return documentIds;
+  }
+
+  private int total() {
+    JsonNode total = JSON.readTree(lastResponse).path("hits").path("total");
+    return total.isObject() ? total.path("value").asInt() : total.asInt();
+  }
+
+  private static void indexDocument(String documentId,
+                                    String id,
+                                    String title,
+                                    String body,
+                                    long permission,
+                                    String tag,
+                                    String lang) throws Exception {
+    String extra = (tag == null ? "" : ", \"metadatas\": {\"tags\": [{\"metadataName\": \"%s\"}]}".formatted(tag))
+        + (lang == null ? "" : ", \"lang\": \"%s\"".formatted(lang));
+    send("PUT",
+         "/" + INDEX + "/_doc/" + documentId,
+         """
+             {"id": "%s", "title": "%s", "body": "%s", "summary": "", "posterName": "Root Root",
+              "permissions": [%d], "lastUpdatedTime": 1%s}
+             """.formatted(id, title, body, permission, extra));
   }
 
   private List<String> search(String term) {
