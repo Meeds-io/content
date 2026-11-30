@@ -1146,7 +1146,7 @@ public class NewsService {
   }
 
   /**
-   * Search news by term. With {@link NewsFilter#isFieldMatches()}, the
+   * Search news by term. With the filter's {@code fieldMatches} set, the
    * articles a search contributor found by their form values are searched
    * too, and each returned article whose original language's document a
    * contributed id names carries what matched.
