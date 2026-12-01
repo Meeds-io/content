@@ -192,14 +192,19 @@ export default {
       if (!this.chosenBackground) {
         this.settings.background.color = this.$buttonStyle.getDefaultBackgroundColor(style);
       }
+      this.applyTextDefault();
+    },
+    applyTextDefault() {
+      // A text color nobody chose follows the style and the background
       if (!this.chosenTextColor) {
-        this.settings.textColor = this.$buttonStyle.getDefaultTextColor(style);
+        this.settings.textColor = this.$buttonStyle.getTextColor({...this.settingsToStore, textColor: null});
       }
     },
     setBackground(background) {
-      // A picker sends its value back when it is cancelled: only another color is a choice
+      // Only another color is a choice: a change of the background's kind sends the same one back
       this.chosenBackground = this.chosenBackground || background.color !== this.settings.background.color;
       this.settings.background = background;
+      this.applyTextDefault();
     },
     setTextColor(textColor) {
       this.chosenTextColor = this.chosenTextColor || textColor !== this.settings.textColor;

@@ -133,10 +133,21 @@ export function getBackground(settings) {
 
 /**
  * @param {object} settings the settings of a Button
- * @returns {string} the color of its label and of its icon
+ * @returns {string} the color of its label and of its icon: the one chosen, else the more readable of a light
+ *          and a dark text on the background the Button has of its own, else the one of its style
  */
 export function getTextColor(settings) {
-  return settings?.textColor || getDefaultTextColor(settings?.style || 'primary');
+  if (settings?.textColor) {
+    return settings.textColor;
+  }
+  const style = settings?.style || 'primary';
+  const colors = settings?.background ? getBackgroundColors(settings) : [];
+  if (!colors.length) {
+    return getDefaultTextColor(style);
+  }
+  // Against a gradient, the color that stays the most readable on its two colors
+  const readability = textColor => Math.min(...colors.map(color => getContrast(textColor, color) || 0));
+  return readability(LIGHT_TEXT_COLOR) >= readability(DARK_TEXT_COLOR) ? LIGHT_TEXT_COLOR : DARK_TEXT_COLOR;
 }
 
 /**
@@ -166,8 +177,8 @@ export function getButtonStyle(settings) {
  * @param {boolean} chosenBackground whether the solid background color was picked, by this edit or an earlier one
  * @param {boolean} chosenTextColor whether the text color was chosen, by this edit or an earlier one
  * @returns {object} the settings to store: the values of the chosen action, background kind and icon position only.
- *          A color nobody chose is not stored: the Button then follows its style and the site's branding. A
- *          Button with a background of its own stores its text color with it.
+ *          A color nobody chose is not stored: the Button then follows its style, its background and the site's
+ *          branding.
  */
 export function toStoredSettings(settings, chosenBackground, chosenTextColor) {
   const stored = {
@@ -190,7 +201,7 @@ export function toStoredSettings(settings, chosenBackground, chosenTextColor) {
   } else if (background.color && chosenBackground) {
     stored.background = {type: 'color', color: background.color};
   }
-  if (chosenTextColor || stored.background) {
+  if (chosenTextColor) {
     stored.textColor = settings.textColor || null;
   }
   const icon = settings.icon || {};
@@ -233,7 +244,7 @@ export function toEditedSettings(settings, defaultLanguage) {
       center: CENTERS.includes(background.center) ? background.center : 'center',
       startAngle: Number.isInteger(background.startAngle) ? background.startAngle : 0,
     },
-    textColor: settings?.textColor || getDefaultTextColor(style),
+    textColor: getTextColor(settings),
     radius: radius ? {...radius} : null,
     icon: {
       position: ICON_POSITIONS.includes(icon.position) ? icon.position : 'none',
