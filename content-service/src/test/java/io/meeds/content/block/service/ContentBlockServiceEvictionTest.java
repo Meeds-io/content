@@ -19,7 +19,9 @@
 package io.meeds.content.block.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -33,6 +35,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -54,6 +57,8 @@ import org.exoplatform.services.security.MembershipEntry;
 
 import io.meeds.content.block.constant.ContentBlockScope;
 import io.meeds.content.block.model.ContentBlock;
+import io.meeds.content.block.model.ContentBlockField;
+import io.meeds.content.block.model.ContentBlockSchema;
 import io.meeds.content.block.plugin.ButtonBlockTypePlugin;
 import io.meeds.content.block.storage.ContentBlockStorage;
 import io.meeds.content.block.util.ContentBlockSettingsUtils;
@@ -141,6 +146,27 @@ class ContentBlockServiceEvictionTest {
 
     // Italian is not written: the platform's language is read, under the form it is stored with
     assertEquals("Contato", contentBlockService.getBlockView(NAME, "it", EDITOR).settings().get("label"));
+  }
+
+  @Test
+  void testReadForEditSanitizesAStoredHtmlText() throws Exception {
+    ContentBlock block = new ContentBlock(1L,
+                                          NAME,
+                                          "text",
+                                          ContentBlockScope.PAGE,
+                                          null,
+                                          null,
+                                          "{\"body\":{\"en\":\"<p>Hello</p><script>alert(1)</script>\"}}",
+                                          Instant.now());
+    when(contentBlockStorage.getBlock(NAME)).thenReturn(block);
+    when(contentBlockTypeRegistry.getSchema("text")).thenReturn(new ContentBlockSchema("text",
+                                                                                       List.of(ContentBlockField.richText("body",
+                                                                                                                          200))));
+
+    // A text stored before a sanitizer rule changed is not handed raw to its editor
+    String body = contentBlockService.getBlockForEdit(NAME, EDITOR).settings().get("body").toString();
+    assertTrue(body.contains("Hello"), body);
+    assertFalse(body.contains("script"), body);
   }
 
   @Test
