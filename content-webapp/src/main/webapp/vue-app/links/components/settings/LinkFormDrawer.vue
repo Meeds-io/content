@@ -167,7 +167,7 @@ export default {
           }),
         ],
         description: [
-          v => !v?.length || v.length < this.maxDescriptionLength || this.$t('links.input.exceedsMaxLength', {
+          v => !v?.length || v.length <= this.maxDescriptionLength || this.$t('links.input.exceedsMaxLength', {
             0: this.maxDescriptionLength,
           }),
         ],
