@@ -504,6 +504,30 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
 
   @Test
   @SneakyThrows
+  public void testSaveLinkSettingShowingAgainSavesNothingWhenClearingTheChoicesFails() {
+    String settingName = "linkShowAgainFailsSetting";
+    org.exoplatform.services.security.Identity admin = registerAdministratorUser("showAgainFailsAdmin");
+    LinkSetting linkSetting = initLinkSetting(settingName, "testShowAgainFails");
+    linkSetting.setAllowHide(true);
+    linkService.saveLinkSetting(linkSetting, null, admin);
+
+    HiddenApplicationService service = linkService.hiddenApplicationService;
+    HiddenApplicationService failing = mock(HiddenApplicationService.class);
+    doThrow(new IllegalStateException("clear failed")).when(failing).clearHiddenChoices(LinkService.LINK_APPLICATION_TYPE, settingName);
+    linkService.hiddenApplicationService = failing;
+    try {
+      LinkSetting changed = linkService.getLinkSettingByName(settingName);
+      changed.setSeeMore("/portal/changed");
+      assertThrows(IllegalStateException.class, () -> linkService.saveLinkSetting(changed, null, true, admin));
+    } finally {
+      linkService.hiddenApplicationService = service;
+    }
+    assertNull("A failed clear leaves the settings unsaved, so that saving again completes both",
+               linkService.getLinkSettingByName(settingName).getSeeMore());
+  }
+
+  @Test
+  @SneakyThrows
   public void testHideLinkSettingPermission() {
     String settingName = "linkHideRestrictedSetting";
     String pageReference = createPage("testHideLinkSettingPermission", ADMINISTRATORS_GROUP, ADMINISTRATORS_GROUP);
