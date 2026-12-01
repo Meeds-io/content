@@ -98,8 +98,13 @@ export default {
       this.previewMode = false;
     },
     editSettings() {
-      this.edit = true;
-      this.$nextTick().then(() => this.$refs.drawer.open());
+      // The drawer and the inputs it uses are loaded for an editor only
+      window.require(['SHARED/blockButtonSettings'], settings => settings.init()
+        .then(() => {
+          this.edit = true;
+          return this.$nextTick();
+        })
+        .then(() => this.$refs.drawer.open()));
     },
   },
 };

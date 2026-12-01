@@ -29,7 +29,6 @@ export const DIRECTIONS = [
 
 export const DEFAULT_ICON = 'fas fa-arrow-right';
 export const DEFAULT_ICON_SIZE = 16;
-export const DEFAULT_RADIUS = 4;
 export const DEFAULT_ANGLE = 90;
 export const FALLBACK_PRIMARY_COLOR = '#476A9C';
 export const SECONDARY_BACKGROUND_COLOR = '#E1E8EE';
@@ -130,12 +129,14 @@ export function getTextColor(settings) {
  * @returns {object} the CSS properties of the Button
  */
 export function getButtonStyle(settings) {
-  const radius = settings?.radius || {};
-  const corner = name => `${Number.isInteger(radius[name]) ? radius[name] : DEFAULT_RADIUS}px`;
+  const radius = settings?.radius;
   const textColor = getTextColor(settings);
   const style = {
     color: textColor,
-    'border-radius': `${corner('topLeft')} ${corner('topRight')} ${corner('bottomRight')} ${corner('bottomLeft')}`,
+    // With no radius of its own, the Button has the corners of the site's theme
+    'border-radius': radius
+      ? `${radius.topLeft}px ${radius.topRight}px ${radius.bottomRight}px ${radius.bottomLeft}px`
+      : 'var(--allPagesBorderRadius, 4px)',
     border: settings?.style === 'outline' ? `1px solid ${textColor}` : '1px solid transparent',
   };
   const background = getBackground(settings);
@@ -157,7 +158,7 @@ export function toStoredSettings(settings) {
     sameTab: !!settings.sameTab,
     style: settings.style,
     textColor: settings.textColor || null,
-    radius: settings.radius,
+    radius: settings.radius || null,
     alignment: settings.alignment,
   };
   const background = settings.background || {};
@@ -192,9 +193,8 @@ export function toEditedSettings(settings, defaultLanguage) {
   }
   const background = settings?.background || {};
   const primaryColor = getPrimaryColor();
-  const radius = settings?.radius || {};
+  const radius = settings?.radius;
   const icon = settings?.icon || {};
-  const corner = name => (Number.isInteger(radius[name]) ? radius[name] : DEFAULT_RADIUS);
   return {
     label,
     action: 'link',
@@ -211,12 +211,7 @@ export function toEditedSettings(settings, defaultLanguage) {
       startAngle: Number.isInteger(background.startAngle) ? background.startAngle : 0,
     },
     textColor: settings?.textColor || getDefaultTextColor(style),
-    radius: {
-      topLeft: corner('topLeft'),
-      topRight: corner('topRight'),
-      bottomRight: corner('bottomRight'),
-      bottomLeft: corner('bottomLeft'),
-    },
+    radius: radius ? {...radius} : null,
     icon: {
       position: ICON_POSITIONS.includes(icon.position) ? icon.position : 'none',
       name: icon.name || DEFAULT_ICON,

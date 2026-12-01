@@ -100,8 +100,10 @@
           {{ $t('contentBlock.warning.lowContrast') }}
         </v-alert>
 
-        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.button.radius') }}</div>
-        <block-button-radius-input v-model="settings.radius" />
+        <styling-border-radius-input
+          v-model="radius"
+          class="mt-4 block-button-radius"
+          @refresh="settings.radius = toRadius(radius)" />
 
         <div class="text-header mt-4 mb-2">{{ $t('contentBlock.button.icon') }}</div>
         <v-radio-group
@@ -183,6 +185,7 @@ export default {
     settings: null,
     originalSettings: null,
     originalBackgroundColor: null,
+    radius: null,
     storedBackground: false,
     storedTextColor: false,
     previousStyle: null,
@@ -250,7 +253,15 @@ export default {
         .then(block => {
           this.storedBackground = !!block?.settings?.background;
           this.storedTextColor = !!block?.settings?.textColor;
-          this.settings = this.$buttonStyle.toEditedSettings(block?.settings, this.$root.defaultLanguage);
+          const settings = this.$buttonStyle.toEditedSettings(block?.settings, this.$root.defaultLanguage);
+          // The shared radius input edits the four corners of the object it is given
+          this.radius = {
+            radiusTopLeft: settings.radius?.topLeft ?? null,
+            radiusTopRight: settings.radius?.topRight ?? null,
+            radiusBottomRight: settings.radius?.bottomRight ?? null,
+            radiusBottomLeft: settings.radius?.bottomLeft ?? null,
+          };
+          this.settings = settings;
           this.originalSettings = JSON.stringify(this.settings);
           this.originalBackgroundColor = this.settings.background.color;
           this.previousStyle = this.settings.style;
@@ -291,6 +302,16 @@ export default {
         })
         .finally(() => this.saving = false);
     },
+    toRadius(radius) {
+      const corners = [radius.radiusTopLeft, radius.radiusTopRight, radius.radiusBottomRight, radius.radiusBottomLeft];
+      // Switched off, the Button keeps the corners of the site's theme
+      return corners.every(Number.isInteger) ? {
+        topLeft: corners[0],
+        topRight: corners[1],
+        bottomRight: corners[2],
+        bottomLeft: corners[3],
+      } : null;
+    },
     close() {
       this.$refs.drawer.close();
     },
@@ -298,6 +319,7 @@ export default {
       this.settings = null;
       this.originalSettings = null;
       this.originalBackgroundColor = null;
+      this.radius = null;
       this.previousStyle = null;
       this.storedBackground = false;
       this.storedTextColor = false;

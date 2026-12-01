@@ -26,6 +26,7 @@ const config = {
     links: './src/main/webapp/vue-app/links/main.js',
     image: './src/main/webapp/vue-app/image/main.js',
     blockButton: './src/main/webapp/vue-app/blocks/button/main.js',
+    blockButtonSettings: './src/main/webapp/vue-app/blocks/button/settings.js',
   },
   output: {
     filename: 'js/[name].bundle.js',

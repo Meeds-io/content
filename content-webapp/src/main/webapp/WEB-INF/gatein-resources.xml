@@ -342,12 +342,6 @@
         <module>commonVueComponents</module>
       </depends>
       <depends>
-        <module>translationField</module>
-      </depends>
-      <depends>
-        <module>stylingInputs</module>
-      </depends>
-      <depends>
         <module>vue</module>
       </depends>
       <depends>
@@ -358,9 +352,6 @@
       </depends>
       <depends>
         <module>extensionRegistry</module>
-      </depends>
-      <depends>
-        <module>fontIcons</module>
       </depends>
     </module>
   </portlet>
@@ -423,6 +414,37 @@
       </depends>
     </module>
   </portlet>
+
+  <module>
+    <!-- The settings drawer of the Button application, loaded when an editor opens it: a visitor's page
+         does not load the styling inputs, the translation field nor the icon picker it uses. -->
+    <name>blockButtonSettings</name>
+    <script>
+      <minify>false</minify>
+      <path>/js/blockButtonSettings.bundle.js</path>
+    </script>
+    <depends>
+      <module>commonVueComponents</module>
+    </depends>
+    <depends>
+      <module>translationField</module>
+    </depends>
+    <depends>
+      <module>stylingInputs</module>
+    </depends>
+    <depends>
+      <module>fontIcons</module>
+    </depends>
+    <depends>
+      <module>vue</module>
+    </depends>
+    <depends>
+      <module>vuetify</module>
+    </depends>
+    <depends>
+      <module>eXoVueI18n</module>
+    </depends>
+  </module>
 
   <module>
     <name>newsTargetsManagement</name>

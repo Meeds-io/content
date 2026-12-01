@@ -18,16 +18,10 @@
  */
 import ButtonApp from './components/ButtonApp.vue';
 import ButtonView from './components/ButtonView.vue';
-import ButtonSettingsDrawer from './components/settings/ButtonSettingsDrawer.vue';
-import ButtonBackgroundInput from './components/settings/ButtonBackgroundInput.vue';
-import ButtonRadiusInput from './components/settings/ButtonRadiusInput.vue';
 
 const components = {
   'block-button-app': ButtonApp,
   'block-button-view': ButtonView,
-  'block-button-settings-drawer': ButtonSettingsDrawer,
-  'block-button-background-input': ButtonBackgroundInput,
-  'block-button-radius-input': ButtonRadiusInput,
 };
 
 for (const key in components) {
