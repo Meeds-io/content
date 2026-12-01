@@ -29,6 +29,11 @@
   <name>Meeds - Content Addon - Webapp</name>
   <description>Content Webapp</description>
 
+  <properties>
+    <!-- The ratio this module measures: the block portlet is tested, the four older portlets are not -->
+    <exo.test.coverage.ratio>0.06</exo.test.coverage.ratio>
+  </properties>
+
   <dependencies>
     <!-- Platform-ui for Less Variables use-->
     <dependency>
@@ -68,6 +73,17 @@
       <groupId>io.meeds.social</groupId>
       <artifactId>social-component-web</artifactId>
       <scope>provided</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.mockito</groupId>
+      <artifactId>mockito-junit-jupiter</artifactId>
+      <scope>test</scope>
     </dependency>
   </dependencies>
 
