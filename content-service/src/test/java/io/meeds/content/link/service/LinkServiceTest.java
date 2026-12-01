@@ -476,6 +476,34 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
 
   @Test
   @SneakyThrows
+  public void testSaveLinkSettingShowsTheApplicationAgainToTheUsersWhoHidIt() {
+    String settingName = "linkShowAgainSetting";
+    org.exoplatform.services.security.Identity user = registerInternalUser(USERNAME);
+    org.exoplatform.services.security.Identity admin = registerAdministratorUser("showAgainAdmin");
+    LinkSetting linkSetting = initLinkSetting(settingName, "testShowAgain");
+    linkSetting.setAllowHide(true);
+    linkService.saveLinkSetting(linkSetting, null, admin);
+    LinkSetting stored = linkService.getLinkSettingByName(settingName);
+    assertFalse("Nobody hid the application yet", linkService.isHiddenByUsers(stored, admin));
+
+    hiddenApplicationService.hide(LinkService.LINK_APPLICATION_TYPE, settingName, USERNAME);
+    assertTrue(linkService.isHiddenByUsers(stored, admin));
+    assertFalse("Only an editor is told that users hid it", linkService.isHiddenByUsers(stored, user));
+    assertFalse(linkService.isHiddenByUsers(stored, null));
+
+    linkService.saveLinkSetting(stored, null, false, admin);
+    assertTrue("Saving without showing it again keeps the choice", linkService.isHidden(stored, USERNAME));
+
+    assertThrows(IllegalAccessException.class, () -> linkService.saveLinkSetting(stored, null, true, user));
+    assertTrue("A user who can't edit the application shows it again to nobody", linkService.isHidden(stored, USERNAME));
+
+    linkService.saveLinkSetting(stored, null, true, admin);
+    assertFalse("The editor showed it again to the users who hid it", linkService.isHidden(stored, USERNAME));
+    assertFalse(linkService.isHiddenByUsers(stored, admin));
+  }
+
+  @Test
+  @SneakyThrows
   public void testHideLinkSettingPermission() {
     String settingName = "linkHideRestrictedSetting";
     String pageReference = createPage("testHideLinkSettingPermission", ADMINISTRATORS_GROUP, ADMINISTRATORS_GROUP);

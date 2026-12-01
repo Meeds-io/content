@@ -201,6 +201,46 @@ public class NewsListHiddenApplicationPluginTest {
     verify(hiddenApplicationService, never()).setHideAllowed(anyString(), anyString(), anyBoolean());
   }
 
+  @Test
+  public void showAgainClearsTheChoicesForAnEditorWhileTheWindowAllowsHiding() throws Exception {
+    Identity editor = new Identity("editor");
+    when(cmsService.hasEditPermission(editor, SETTING_TYPE, NAME)).thenReturn(true);
+
+    plugin.showAgain(NAME, editor);
+    verify(hiddenApplicationService, never()).clearHiddenChoices(anyString(), anyString());
+
+    when(hiddenApplicationService.isHideAllowed(APPLICATION_TYPE, NAME)).thenReturn(true);
+    plugin.showAgain(NAME, editor);
+    verify(hiddenApplicationService).clearHiddenChoices(APPLICATION_TYPE, NAME);
+  }
+
+  @Test
+  public void showAgainIsRefusedToAUserWhoCantEditTheWindow() {
+    Identity reader = new Identity("reader");
+    lenient().when(hiddenApplicationService.isHideAllowed(APPLICATION_TYPE, NAME)).thenReturn(true);
+
+    assertThrows(IllegalAccessException.class, () -> plugin.showAgain(NAME, reader));
+    assertThrows(IllegalAccessException.class, () -> plugin.showAgain(NAME, null));
+    verify(hiddenApplicationService, never()).clearHiddenChoices(anyString(), anyString());
+  }
+
+  @Test
+  public void isHiddenByUsersIsToldOnlyToAnEditorOfAWindowAllowingHiding() {
+    Identity editor = new Identity("editor");
+    lenient().when(cmsService.hasEditPermission(editor, SETTING_TYPE, NAME)).thenReturn(true);
+    lenient().when(hiddenApplicationService.isHiddenByUsers(APPLICATION_TYPE, NAME)).thenReturn(true);
+
+    assertFalse("The window doesn't allow hiding", plugin.isHiddenByUsers(NAME, editor));
+    when(hiddenApplicationService.isHideAllowed(APPLICATION_TYPE, NAME)).thenReturn(true);
+    assertTrue(plugin.isHiddenByUsers(NAME, editor));
+    assertFalse(plugin.isHiddenByUsers(NAME, new Identity("reader")));
+    assertFalse(plugin.isHiddenByUsers(NAME, null));
+    assertFalse(plugin.isHiddenByUsers(" ", editor));
+
+    when(hiddenApplicationService.isHiddenByUsers(APPLICATION_TYPE, NAME)).thenReturn(false);
+    assertFalse("Nobody hid it", plugin.isHiddenByUsers(NAME, editor));
+  }
+
   private void mockSetting() {
     when(cmsService.getSetting(SETTING_TYPE, NAME)).thenReturn(new CMSSetting(SETTING_TYPE, NAME, PAGE_REFERENCE, 0));
   }

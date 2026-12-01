@@ -487,6 +487,8 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
                                      "#SeeMore",
                                      links,
                                      false,
+                                     false,
+                                     false,
                                      false);
   }
 
@@ -560,6 +562,8 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
                                      true,
                                      "#SeeMore",
                                      links,
+                                     false,
+                                     false,
                                      false,
                                      false);
   }
