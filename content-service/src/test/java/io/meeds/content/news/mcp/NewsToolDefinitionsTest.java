@@ -28,6 +28,7 @@ import java.lang.reflect.Parameter;
 import java.net.URL;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -79,6 +80,26 @@ public class NewsToolDefinitionsTest {
       assertTrue(name + ": " + properties + " not all in " + parameters, parameters.containsAll(properties));
     });
     assertTrue(definitions.get("set_news_illustration").getInputSchema().contains("\"upload_id\""));
+  }
+
+  /**
+   * The two news listings require no argument, so a model with no space id
+   * leaves it out instead of inventing one, and both take a publication
+   * bound; their descriptions say what leaving the space or the term out does
+   * (EXO-95851). Mutants: target_space_id or query required again, the bound
+   * dropped, the descriptions reverted.
+   */
+  @Test
+  public void theNewsListingsRequireNoArgumentAndTakeAPublicationBound() {
+    Map<String, SimpleToolDefinition> definitions = shippedTools();
+    for (String name : List.of("get_news_list", "search_news")) {
+      JsonNode schema = JsonMapper.builder().build().readTree(definitions.get(name).getInputSchema());
+      assertEquals(name, 0, schema.path("required").size());
+      assertEquals(name, "string", schema.path("properties").path("published_since").path("type").asString());
+      assertTrue(name, definitions.get(name).getDescription().contains("published_since"));
+    }
+    assertTrue(definitions.get("get_news_list").getDescription().contains("when target_space_id is left out"));
+    assertTrue(definitions.get("search_news").getDescription().contains("Leave query out"));
   }
 
   /**
