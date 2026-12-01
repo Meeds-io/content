@@ -1,0 +1,72 @@
+/**
+ * This file is part of the Meeds project (https://meeds.io/).
+ *
+ * Copyright (C) 2020 - 2026 Meeds Association contact@meeds.io
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 3 of the License, or (at your option) any later version.
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
+ */
+package io.meeds.content.block.model;
+
+import java.util.List;
+
+import io.meeds.content.block.constant.ContentBlockFieldType;
+
+/**
+ * One key a block type accepts in its settings. {@code min} and
+ * {@code max} bound an integer, {@code max} alone bounds a text length.
+ */
+public record ContentBlockField(String name,
+                                ContentBlockFieldType type,
+                                List<String> values,
+                                int min,
+                                int max,
+                                List<ContentBlockField> fields) {
+
+  public static ContentBlockField text(String name, int maxLength) {
+    return new ContentBlockField(name, ContentBlockFieldType.TEXT, List.of(), 0, maxLength, List.of());
+  }
+
+  public static ContentBlockField richText(String name, int maxLength) {
+    return new ContentBlockField(name, ContentBlockFieldType.RICH_TEXT, List.of(), 0, maxLength, List.of());
+  }
+
+  public static ContentBlockField enumeration(String name, String... values) {
+    return new ContentBlockField(name, ContentBlockFieldType.ENUM, List.of(values), 0, 0, List.of());
+  }
+
+  public static ContentBlockField bool(String name) {
+    return new ContentBlockField(name, ContentBlockFieldType.BOOLEAN, List.of(), 0, 0, List.of());
+  }
+
+  public static ContentBlockField integer(String name, int min, int max) {
+    return new ContentBlockField(name, ContentBlockFieldType.INTEGER, List.of(), min, max, List.of());
+  }
+
+  public static ContentBlockField color(String name) {
+    return new ContentBlockField(name, ContentBlockFieldType.COLOR, List.of(), 0, 0, List.of());
+  }
+
+  public static ContentBlockField url(String name) {
+    return new ContentBlockField(name, ContentBlockFieldType.URL, List.of(), 0, 0, List.of());
+  }
+
+  public static ContentBlockField icon(String name) {
+    return new ContentBlockField(name, ContentBlockFieldType.ICON, List.of(), 0, 0, List.of());
+  }
+
+  public static ContentBlockField object(String name, ContentBlockField... fields) {
+    return new ContentBlockField(name, ContentBlockFieldType.OBJECT, List.of(), 0, 0, List.of(fields));
+  }
+
+}
