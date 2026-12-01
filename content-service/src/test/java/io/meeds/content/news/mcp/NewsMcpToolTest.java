@@ -663,6 +663,21 @@ public class NewsMcpToolTest {
    */
   @Test
   public void parsePublishedSinceReadsDatesAndDateTimes() {
+    // a zone other than UTC, so that a date read in the server's zone fails
+    TimeZone serverZone = TimeZone.getDefault();
+    TimeZone.setDefault(TimeZone.getTimeZone("Europe/Paris"));
+    try {
+      assertPublishedSinceReadings();
+    } finally {
+      TimeZone.setDefault(serverZone);
+    }
+  }
+
+  /**
+   * The readings {@link #parsePublishedSinceReadsDatesAndDateTimes()} checks,
+   * whatever the default zone.
+   */
+  private void assertPublishedSinceReadings() {
     assertNull(NewsMcpTool.parsePublishedSince(" "));
     assertNull(NewsMcpTool.parsePublishedSince(null));
     assertEquals(Long.valueOf(Instant.parse("2026-11-01T00:00:00Z").toEpochMilli()), NewsMcpTool.parsePublishedSince("2026-11-01"));

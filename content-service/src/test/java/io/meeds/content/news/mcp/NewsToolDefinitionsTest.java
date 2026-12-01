@@ -100,6 +100,11 @@ public class NewsToolDefinitionsTest {
     }
     assertTrue(definitions.get("get_news_list").getDescription().contains("when target_space_id is left out"));
     assertTrue(definitions.get("search_news").getDescription().contains("Leave query out"));
+    for (String name : List.of("get_news_list", "search_news")) {
+      // the scan bound applies to a dated listing too: a short page is never the end
+      assertTrue(name, definitions.get(name).getDescription().contains("With published_since, or in a run limited to a space"));
+      assertTrue(name, definitions.get(name).getInputSchema().contains("is read in UTC"));
+    }
   }
 
   /**
