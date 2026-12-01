@@ -153,12 +153,13 @@ export function getTextColor(settings) {
   if (!colors.length) {
     return getDefaultTextColor(style);
   }
-  // Against a gradient, the color that stays the most readable on its two colors
-  const readability = textColor => Math.min(...colors.map(color => getContrast(textColor, color) || 0));
-  if (!readability(LIGHT_TEXT_COLOR) && !readability(DARK_TEXT_COLOR)) {
+  const comparable = colors.filter(color => getContrast(LIGHT_TEXT_COLOR, color) !== null);
+  if (!comparable.length) {
     // A background too transparent to be compared: the text keeps the color of its style
     return getDefaultTextColor(style);
   }
+  // Against a gradient, the color that stays the most readable on the colors that can be compared
+  const readability = textColor => Math.min(...comparable.map(color => getContrast(textColor, color)));
   return readability(LIGHT_TEXT_COLOR) >= readability(DARK_TEXT_COLOR) ? LIGHT_TEXT_COLOR : DARK_TEXT_COLOR;
 }
 
