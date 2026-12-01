@@ -174,20 +174,18 @@ export function getButtonStyle(settings) {
 
 /**
  * @param {object} settings the settings a drawer edited
- * @param {boolean} chosenBackground whether the solid background color was picked, by this edit or an earlier one
- * @param {boolean} chosenTextColor whether the text color was chosen, by this edit or an earlier one
  * @returns {object} the settings to store: the values of the chosen action, background kind and icon position only.
- *          A color nobody chose is not stored: the Button then follows its style, its background and the site's
+ *          A color nobody picked is not stored: the Button then follows its style, its background and the site's
  *          branding.
  */
-export function toStoredSettings(settings, chosenBackground, chosenTextColor) {
+export function toStoredSettings(settings) {
   const stored = {
     label: settings.label,
     action: 'link',
     url: settings.url || null,
     sameTab: !!settings.sameTab,
     style: settings.style,
-    textColor: null,
+    textColor: settings.textColor || null,
     radius: settings.radius || null,
     alignment: settings.alignment,
   };
@@ -198,11 +196,8 @@ export function toStoredSettings(settings, chosenBackground, chosenTextColor) {
     stored.background = {type: 'radial', from: background.from, to: background.to, center: background.center};
   } else if (background.type === 'angular') {
     stored.background = {type: 'angular', from: background.from, to: background.to, startAngle: background.startAngle};
-  } else if (background.color && chosenBackground) {
+  } else if (background.color) {
     stored.background = {type: 'color', color: background.color};
-  }
-  if (chosenTextColor) {
-    stored.textColor = settings.textColor || null;
   }
   const icon = settings.icon || {};
   if (icon.position === 'before' || icon.position === 'after') {
@@ -236,15 +231,15 @@ export function toEditedSettings(settings, defaultLanguage) {
     style,
     background: {
       type: BACKGROUND_TYPES.includes(background.type) ? background.type : 'color',
-      // An outlined or a text Button has no background: its color field is empty until one is picked
-      color: background.color || getDefaultBackgroundColor(style),
+      // Empty until a color is picked: the field then shows the style's own, which is not stored
+      color: background.color || null,
       from: background.from || primaryColor,
       to: background.to || DARK_TEXT_COLOR,
       angle: Number.isInteger(background.angle) ? background.angle : DEFAULT_ANGLE,
       center: CENTERS.includes(background.center) ? background.center : 'center',
       startAngle: Number.isInteger(background.startAngle) ? background.startAngle : 0,
     },
-    textColor: getTextColor(settings),
+    textColor: settings?.textColor || null,
     radius: radius ? {...radius} : null,
     icon: {
       position: ICON_POSITIONS.includes(icon.position) ? icon.position : 'none',

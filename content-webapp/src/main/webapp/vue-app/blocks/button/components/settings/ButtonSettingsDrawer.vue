@@ -60,19 +60,20 @@
         <block-button-choice-input
           v-model="settings.style"
           :choices="$buttonStyle.STYLES"
-          name="style"
-          @input="applyStyleDefaults" />
+          name="style" />
 
         <div class="text-header mt-4 mb-2">{{ $t('contentBlock.button.background') }}</div>
         <block-button-background-input
-          :value="settings.background"
-          @input="setBackground" />
+          v-model="settings.background"
+          :default-color="defaultBackgroundColor" />
 
         <styling-color-picker
           :value="settings.textColor"
+          :placeholder="defaultTextColor"
           :label="$t('contentBlock.button.textColor')"
           class="mt-4 block-button-text-color"
-          @input="setTextColor" />
+          resettable
+          @input="settings.textColor = $event || null" />
         <v-alert
           v-if="lowContrast"
           type="warning"
@@ -120,8 +121,6 @@ export default {
     valid: false,
     settings: null,
     originalSettings: null,
-    chosenBackground: false,
-    chosenTextColor: false,
     maxLabelLength: 100,
   }),
   computed: {
@@ -146,15 +145,23 @@ export default {
       if (!this.settings) {
         return null;
       }
-      const settings = this.$buttonStyle.toStoredSettings(this.settings, this.chosenBackground, this.chosenTextColor);
+      const settings = this.$buttonStyle.toStoredSettings(this.settings);
       settings.url = settings.url?.trim() || null;
       return settings;
+    },
+    defaultBackgroundColor() {
+      return this.settings && this.$buttonStyle.getDefaultBackgroundColor(this.settings.style);
+    },
+    defaultTextColor() {
+      // The color the label has while none is picked: it follows the style and the background
+      return this.settings && this.$buttonStyle.getTextColor({...this.settingsToStore, textColor: null});
     },
     lowContrast() {
       // An outlined or a text Button with no background of its own shows on its section's, which is not known here
       return !!this.settings
         && (this.$buttonStyle.isFilled(this.settings.style) || !!this.settingsToStore.background)
-        && this.$blockColors.hasLowContrast(this.settings.textColor, this.$buttonStyle.getBackgroundColors(this.settingsToStore));
+        && this.$blockColors.hasLowContrast(this.$buttonStyle.getTextColor(this.settingsToStore),
+          this.$buttonStyle.getBackgroundColors(this.settingsToStore));
     },
     confirmCloseLabels() {
       return {
@@ -175,9 +182,6 @@ export default {
       this.$refs.drawer.open();
       return this.$blockService.getBlockForEdit(this.$root.name)
         .then(block => {
-          // A stored color was chosen: one nobody chose is not stored
-          this.chosenBackground = !!block?.settings?.background?.color;
-          this.chosenTextColor = !!block?.settings?.textColor;
           this.settings = this.$buttonStyle.toEditedSettings(block?.settings, this.$root.defaultLanguage);
           this.originalSettings = JSON.stringify(this.settings);
         })
@@ -186,29 +190,6 @@ export default {
           this.close();
         })
         .finally(() => this.loading = false);
-    },
-    applyStyleDefaults(style) {
-      // A color nobody chose follows the style
-      if (!this.chosenBackground) {
-        this.settings.background.color = this.$buttonStyle.getDefaultBackgroundColor(style);
-      }
-      this.applyTextDefault();
-    },
-    applyTextDefault() {
-      // A text color nobody chose follows the style and the background
-      if (!this.chosenTextColor) {
-        this.settings.textColor = this.$buttonStyle.getTextColor({...this.settingsToStore, textColor: null});
-      }
-    },
-    setBackground(background) {
-      // Only another color is a choice: a change of the background's kind sends the same one back
-      this.chosenBackground = this.chosenBackground || background.color !== this.settings.background.color;
-      this.settings.background = background;
-      this.applyTextDefault();
-    },
-    setTextColor(textColor) {
-      this.chosenTextColor = this.chosenTextColor || textColor !== this.settings.textColor;
-      this.settings.textColor = textColor;
     },
     save() {
       if (this.disabled) {
@@ -234,8 +215,6 @@ export default {
     reset() {
       this.settings = null;
       this.originalSettings = null;
-      this.chosenBackground = false;
-      this.chosenTextColor = false;
     },
   },
 };

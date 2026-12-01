@@ -35,9 +35,11 @@
     <styling-color-picker
       v-if="value.type === 'color'"
       :value="value.color"
+      :placeholder="defaultColor"
       :label="$t('contentBlock.button.background.colorField')"
       class="mt-2 block-button-background-color-field"
-      @input="set('color', $event)" />
+      resettable
+      @input="set('color', $event || null)" />
     <template v-else>
       <template v-if="value.type === 'linear'">
         <div class="text-color mt-3">{{ $t('contentBlock.button.background.direction') }}</div>
@@ -116,6 +118,11 @@ export default {
   props: {
     value: {
       type: Object,
+      default: null,
+    },
+    // The background color of the Button's style, shown while none is picked; null for a style with none
+    defaultColor: {
+      type: String,
       default: null,
     },
   },
