@@ -81,6 +81,7 @@ public class LinkSettingRestEntity {
    * Sent on save only: shows the application again to every user who hid it.
    * Never returned on read.
    */
+  @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
   private boolean              showAgain;
 
   @JsonProperty("vAlign")
