@@ -22,12 +22,19 @@ import static io.meeds.mcp.server.tool.util.McpToolPluginUtils.getInteger;
 import static io.meeds.mcp.server.util.McpToolUtils.formatDate;
 import static io.meeds.mcp.server.util.McpToolUtils.markdownToHtml;
 
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import org.apache.commons.collections4.CollectionUtils;
@@ -91,6 +98,9 @@ public class NewsMcpTool implements McpToolPlugin {
 
   /** The most articles a scan of the articles of a space reads in all. */
   static final int                SPACE_SCAN_MAX   = 250;
+
+  /** The refusal of an unreadable {@code published_since} (EXO-95851). */
+  static final String             MSG_PUBLISHED_SINCE_UNREADABLE = "The date '%s' can't be read. Pass published_since as an ISO-8601 date or date-time, such as 2026-11-01 or 2026-11-01T08:00:00Z.";
 
   /** An article posted in its space's stream, whatever its news targets. */
   static final String             STATE_POSTED     = "posted";
@@ -561,7 +571,9 @@ public class NewsMcpTool implements McpToolPlugin {
 
   /**
    * Lists the posted articles of a space, or of the spaces of the current
-   * user when no space is given, most recently updated first.
+   * user when no space is given, with those published to everyone in both
+   * cases, most recently updated first, optionally only those posted or
+   * scheduled on or after a date (EXO-95851).
    * <p>
    * In a run limited to a space (a space scope on the call), the list holds
    * only the articles the space scope accepts for the given space, those
@@ -574,16 +586,27 @@ public class NewsMcpTool implements McpToolPlugin {
    * {@value #SPACE_SCAN_MAX} articles are read: past that bound, the page
    * holds the articles kept so far, possibly fewer than exist.
    *
+   * <p>
+   * With a publication bound, the articles are read in chunks of
+   * {@value #SPACE_SCAN_CHUNK}, in the order of the plain list, and those
+   * published on or after the bound are kept, until the page is full, a
+   * chunk comes back empty or {@value #SPACE_SCAN_MAX} articles are read.
+   *
    * @param targetSpaceId the space whose articles are listed, null or not
-   *          positive for the spaces of the current user
+   *          positive for the spaces of the current user; those published to
+   *          everyone are listed too
    * @param offset the first article returned
    * @param limit the most articles returned
+   * @param publishedSince an ISO-8601 date or date-time: only the articles
+   *          published on or after it; blank for no bound
    * @return the articles
    */
   @SneakyThrows
   public List<NewsModel> getNewsList(Long targetSpaceId,
                                      Integer offset,
-                                     Integer limit) {
+                                     Integer limit,
+                                     String publishedSince) {
+    Long since = parsePublishedSince(publishedSince);
     String username = getCurrentUserName();
     org.exoplatform.services.security.Identity currentIdentity = userAcl.getUserIdentity(username);
     if (isSpaceScoped()) {
@@ -597,6 +620,7 @@ public class NewsMcpTool implements McpToolPlugin {
       return scanSpaceArticles(targetSpaceId,
                                getInteger(offset, DEFAULT_OFFSET),
                                getInteger(limit, DEFAULT_LIMIT),
+                               since,
                                (from, size) -> newsService.getNews(newsFilter(null,
                                                                               String.valueOf(targetSpaceId),
                                                                               from,
@@ -605,38 +629,57 @@ public class NewsMcpTool implements McpToolPlugin {
                                                                                     .map(news -> toNewsModel(news, space))
                                                                                     .toList();
     }
-    NewsFilter filter = newsFilter(null,
-                                   targetSpaceId != null && targetSpaceId.longValue() > 0 ? String.valueOf(targetSpaceId) : null,
-                                   getInteger(offset, DEFAULT_OFFSET),
-                                   getInteger(limit, DEFAULT_LIMIT));
-    List<News> newsList = newsService.getNews(filter, currentIdentity);
+    String spaceFilter = targetSpaceId != null && targetSpaceId.longValue() > 0 ? String.valueOf(targetSpaceId) : null;
+    List<News> newsList;
+    if (since == null) {
+      newsList = newsService.getNews(newsFilter(null,
+                                                spaceFilter,
+                                                getInteger(offset, DEFAULT_OFFSET),
+                                                getInteger(limit, DEFAULT_LIMIT)),
+                                     currentIdentity);
+    } else {
+      newsList = scanArticles(getInteger(offset, DEFAULT_OFFSET),
+                              getInteger(limit, DEFAULT_LIMIT),
+                              news -> isPublishedSince(news, since),
+                              (from, size) -> newsService.getNews(newsFilter(null, spaceFilter, from, size), currentIdentity));
+    }
     Space space = targetSpaceId == null ? null : spaceService.getSpaceById(targetSpaceId);
-    return newsList.stream().map(news -> toNewsModel(news, space)).toList();
+    return newsList.stream().map(news -> toNewsModel(news, spaceOf(news, space))).toList();
   }
 
   /**
    * Searches the articles matching a term, in a space or in the spaces of the
-   * current user when no space is given. A space is searched through its
+   * current user when no space is given; a blank term lists the articles as
+   * {@link #getNewsList(Long, Integer, Integer, String)} does (EXO-95851). A space is searched through its
    * identity, the one the article search filters the streams by; a space that
    * doesn't exist, or that the current user can't view, gives no article.
    * <p>
    * In a run limited to a space (a space scope on the call), the result holds
    * only the articles the space scope accepts for the given space, and that
    * the current user can view, as for {@link #getNewsList(Long, Integer,
-   * Integer)}. Without a space, such a run gets an empty list.
+   * Integer, String)}. Without a space, such a run gets an empty list. With a
+   * publication bound, the matching articles are read in chunks and kept as
+   * {@link #getNewsList(Long, Integer, Integer, String)} keeps them.
    *
-   * @param query the search term
+   * @param query the search term, blank to list the articles
    * @param targetSpaceId the space searched, null or not positive for the
    *          spaces of the current user
    * @param offset the first article returned
    * @param limit the most articles returned
+   * @param publishedSince an ISO-8601 date or date-time: only the articles
+   *          published on or after it; blank for no bound
    * @return the matching articles
    */
   @SneakyThrows
   public List<NewsModel> searchNews(String query,
                                     Long targetSpaceId,
                                     Integer offset,
-                                    Integer limit) {
+                                    Integer limit,
+                                    String publishedSince) {
+    if (StringUtils.isBlank(query)) {
+      return getNewsList(targetSpaceId, offset, limit, publishedSince);
+    }
+    Long since = parsePublishedSince(publishedSince);
     String currentUsername = getCurrentUserName();
     org.exoplatform.social.core.identity.model.Identity userIdentity = identityManager.getOrCreateUserIdentity(currentUsername);
     boolean spaceGiven = targetSpaceId != null && targetSpaceId.longValue() > 0;
@@ -654,18 +697,23 @@ public class NewsMcpTool implements McpToolPlugin {
       newsList = scanSpaceArticles(targetSpaceId,
                                    getInteger(offset, DEFAULT_OFFSET),
                                    getInteger(limit, DEFAULT_LIMIT),
+                                   since,
                                    (from, size) -> newsService.searchNews(newsFilter(query, spaceIdentityId, from, size),
                                                                           userIdentity));
-    } else {
+    } else if (since == null) {
       newsList = newsService.searchNews(newsFilter(query,
                                                    spaceIdentityId,
                                                    getInteger(offset, DEFAULT_OFFSET),
                                                    getInteger(limit, DEFAULT_LIMIT)),
                                         userIdentity);
+    } else {
+      newsList = scanArticles(getInteger(offset, DEFAULT_OFFSET),
+                              getInteger(limit, DEFAULT_LIMIT),
+                              news -> isPublishedSince(news, since),
+                              (from, size) -> newsService.searchNews(newsFilter(query, spaceIdentityId, from, size), userIdentity));
     }
     return newsList.stream()
-                   .map(news -> toNewsModel(news,
-                                            space == null ? spaceService.getSpaceById(news.getSpaceId()) : space))
+                   .map(news -> toNewsModel(news, spaceOf(news, space)))
                    .toList();
   }
 
@@ -1040,14 +1088,37 @@ public class NewsMcpTool implements McpToolPlugin {
    * @param spaceId the space of the run
    * @param offset the first kept article returned
    * @param limit the most kept articles returned
+   * @param since the publication bound in milliseconds, null for none: an
+   *          article published before it is not kept
    * @param reader reads a chunk of candidate articles
    * @return the page of kept articles
    * @throws Exception when the reader fails
    */
-  private List<News> scanSpaceArticles(long spaceId, int offset, int limit, ArticleChunkReader reader) throws Exception {
+  private List<News> scanSpaceArticles(long spaceId, int offset, int limit, Long since, ArticleChunkReader reader) throws Exception {
+    String username = getCurrentUserName();
+    return scanArticles(offset,
+                        limit,
+                        news -> isPublishedSince(news, since) && isArticleOfSpace(news, spaceId, username),
+                        reader);
+  }
+
+  /**
+   * Reads the articles the given reader returns, in its order, keeping those
+   * the predicate accepts: in chunks of {@value #SPACE_SCAN_CHUNK} articles,
+   * until one returns none, enough articles are kept for the page, or
+   * {@value #SPACE_SCAN_MAX} articles are read: past that bound, the page
+   * holds what was kept so far, possibly fewer articles than exist.
+   *
+   * @param offset the first kept article returned
+   * @param limit the most kept articles returned
+   * @param keep tells an article to keep
+   * @param reader reads a chunk of candidate articles
+   * @return the page of kept articles
+   * @throws Exception when the reader fails
+   */
+  private List<News> scanArticles(int offset, int limit, Predicate<News> keep, ArticleChunkReader reader) throws Exception {
     int usedOffset = Math.max(offset, 0);
     int wanted = usedOffset + Math.max(limit, 0);
-    String username = getCurrentUserName();
     List<News> kept = new ArrayList<>();
     int from = 0;
     boolean finished = false;
@@ -1058,7 +1129,7 @@ public class NewsMcpTool implements McpToolPlugin {
       from += SPACE_SCAN_CHUNK;
       for (int i = 0; i < read && kept.size() < wanted; i++) {
         News news = chunk.get(i);
-        if (news != null && isArticleOfSpace(news, spaceId, username)) {
+        if (news != null && keep.test(news)) {
           kept.add(news);
         }
       }
@@ -1088,6 +1159,72 @@ public class NewsMcpTool implements McpToolPlugin {
     }
     Long articleSpaceId = spaceScopeResolver.spaceOf(news.getId());
     return articleSpaceId != null && articleSpaceId.longValue() == spaceId && newsService.canViewNews(news, username);
+  }
+
+  /**
+   * An article published to everyone from another space comes in a space's
+   * listing too: it keeps its own space, which {@code toNewsModel} reads when
+   * none is given (EXO-95851).
+   *
+   * @param news an article
+   * @param space the space the listing was asked for, null for none
+   * @return that space when the article belongs to it, else null
+   */
+  private static Space spaceOf(News news, Space space) {
+    return space != null && String.valueOf(space.getSpaceId()).equals(news.getSpaceId()) ? space : null;
+  }
+
+  /**
+   * @param news an article
+   * @param since the publication bound in milliseconds, null for none
+   * @return true when there is no bound, or the article was published on or
+   *         after it; an article with no publication date is not kept under
+   *         a bound
+   */
+  private static boolean isPublishedSince(News news, Long since) {
+    return since == null || news.getPublicationDate() != null && news.getPublicationDate().getTime() >= since.longValue();
+  }
+
+  /**
+   * Reads the publication bound as the model passes it: an ISO-8601
+   * date-time with an offset, or a date-time or a date taken in UTC.
+   *
+   * @param publishedSince the bound, blank for none
+   * @return the bound in milliseconds, null for none
+   * @throws IllegalArgumentException when it can't be read
+   */
+  static Long parsePublishedSince(String publishedSince) {
+    if (StringUtils.isBlank(publishedSince)) {
+      return null;
+    }
+    String value = publishedSince.trim();
+    try {
+      Instant instant;
+      try {
+        instant = OffsetDateTime.parse(value).toInstant();
+      } catch (DateTimeParseException e) {
+        instant = parseWithoutOffset(value);
+      }
+      return instant.toEpochMilli();
+    } catch (DateTimeException | ArithmeticException e) {
+      // unreadable, or a year too far for a date in milliseconds
+      throw new IllegalArgumentException(MSG_PUBLISHED_SINCE_UNREADABLE.formatted(publishedSince));
+    }
+  }
+
+  /**
+   * Reads a date-time or a date without an offset, in UTC.
+   *
+   * @param value the date-time or the date
+   * @return the instant
+   * @throws DateTimeParseException when it is neither
+   */
+  private static Instant parseWithoutOffset(String value) {
+    try {
+      return LocalDateTime.parse(value).toInstant(ZoneOffset.UTC);
+    } catch (DateTimeParseException e) {
+      return LocalDate.parse(value).atStartOfDay(ZoneOffset.UTC).toInstant();
+    }
   }
 
   /**
