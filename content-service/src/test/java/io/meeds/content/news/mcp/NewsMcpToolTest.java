@@ -704,6 +704,27 @@ public class NewsMcpToolTest {
   }
 
   /**
+   * In a run limited to a space, a search with a blank term lists as the
+   * space scoped list does: another space's article is dropped. Mutant: the
+   * blank term handed to a plain list that skips the space scope.
+   */
+  @Test
+  public void spaceScopedSearchWithABlankTermKeepsOnlyTheArticlesOfTheSpace() throws Exception { // NOSONAR
+    actingIdentity = limitedTo(SPACE_ID);
+    when(spaceService.getSpaceById(SPACE_ID)).thenReturn(mockSpace());
+    News ofTheSpace = postedInItsSpace(mockNews("100", SPACE_ID, "of the space"));
+    News elsewhere = mockNews("13", 44L, "published elsewhere");
+    when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(List.of(ofTheSpace, elsewhere), List.of());
+    when(spaceScopeResolver.spaceOf("100")).thenReturn(SPACE_ID);
+    when(newsService.canViewNews(any(News.class), eq(USER))).thenReturn(true);
+
+    List<NewsModel> result = runWithStaticMocks(() -> tool.searchNews("", SPACE_ID, 0, 5, null));
+
+    assertEquals(List.of(100L), result.stream().map(NewsModel::id).toList());
+    verify(newsService, never()).searchNews(any(NewsFilter.class), any());
+  }
+
+  /**
    * A search with a publication bound reads the matching articles a chunk at
    * a time and keeps those published since the bound. Mutant: the bound
    * ignored on the search path.
@@ -2073,6 +2094,13 @@ public class NewsMcpToolTest {
    * @return the article, posted, not published to a target and not deleted,
    *         as the space scope keeps one
    */
+  private News postedInItsSpace(News news) {
+    lenient().when(news.isPublished()).thenReturn(false);
+    lenient().when(news.isDeleted()).thenReturn(false);
+    lenient().when(news.getPublicationState()).thenReturn(NewsService.POSTED);
+    return news;
+  }
+
   /**
    * @param news a mocked article
    * @param instant its publication instant, ISO-8601, null for none
@@ -2080,13 +2108,6 @@ public class NewsMcpToolTest {
    */
   private News publishedOn(News news, String instant) {
     lenient().when(news.getPublicationDate()).thenReturn(instant == null ? null : Date.from(Instant.parse(instant)));
-    return news;
-  }
-
-  private News postedInItsSpace(News news) {
-    lenient().when(news.isPublished()).thenReturn(false);
-    lenient().when(news.isDeleted()).thenReturn(false);
-    lenient().when(news.getPublicationState()).thenReturn(NewsService.POSTED);
     return news;
   }
 

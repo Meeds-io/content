@@ -586,6 +586,7 @@ public class NewsMcpTool implements McpToolPlugin {
    * {@value #SPACE_SCAN_MAX} articles are read: past that bound, the page
    * holds the articles kept so far, possibly fewer than exist.
    *
+   * <p>
    * With a publication bound, the articles are read in chunks of
    * {@value #SPACE_SCAN_CHUNK}, in the order of the plain list, and those
    * published on or after the bound are kept, until the page is full, a
