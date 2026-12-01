@@ -104,7 +104,11 @@ export default {
           this.edit = true;
           return this.$nextTick();
         })
-        .then(() => this.$refs.drawer.open()));
+        .then(() => this.$refs.drawer.open())
+        .catch(this.displayLoadingError), this.displayLoadingError);
+    },
+    displayLoadingError() {
+      this.$root.$emit('alert-message', this.$t('contentBlock.error.loading'), 'error');
     },
   },
 };

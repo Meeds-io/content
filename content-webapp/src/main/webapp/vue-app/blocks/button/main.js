@@ -33,6 +33,12 @@ export function init(appId, name, canEdit) {
           language: lang,
           defaultLanguage: eXo.env.portal.defaultLanguage,
           initialized: false,
+          // Read by the shared radius input when its switch is turned on
+          branding: {
+            themeStyle: {
+              borderRadius: window.getComputedStyle(document.documentElement).getPropertyValue('--allPagesBorderRadius')?.trim() || null,
+            },
+          },
         },
         computed: {
           hasLabel() {

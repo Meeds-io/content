@@ -16,6 +16,8 @@
  * along with this program; if not, write to the Free Software Foundation,
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
+import {getContrast} from '../../common/js/BlockColors.js';
+
 export const STYLES = ['primary', 'secondary', 'outline', 'text'];
 export const BACKGROUND_TYPES = ['color', 'linear', 'radial', 'angular'];
 export const CENTERS = ['center', 'top', 'bottom'];
@@ -31,18 +33,29 @@ export const DEFAULT_ICON = 'fas fa-arrow-right';
 export const DEFAULT_ICON_SIZE = 16;
 export const DEFAULT_ANGLE = 90;
 export const FALLBACK_PRIMARY_COLOR = '#476A9C';
-export const SECONDARY_BACKGROUND_COLOR = '#E1E8EE';
+export const FALLBACK_SECONDARY_COLOR = '#E1E8EE';
 export const LIGHT_TEXT_COLOR = '#FFFFFF';
 export const DARK_TEXT_COLOR = '#20282C';
 
 const HEX_PATTERN = /^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
+function getThemeColor(property, fallback) {
+  const color = window.getComputedStyle(document.documentElement).getPropertyValue(property)?.trim();
+  return HEX_PATTERN.test(color || '') ? color : fallback;
+}
+
 /**
  * @returns {string} the primary color of the site's branding, as a hex color
  */
 export function getPrimaryColor() {
-  const color = window.getComputedStyle(document.documentElement).getPropertyValue('--allPagesPrimaryColor')?.trim();
-  return HEX_PATTERN.test(color || '') ? color : FALLBACK_PRIMARY_COLOR;
+  return getThemeColor('--allPagesPrimaryColor', FALLBACK_PRIMARY_COLOR);
+}
+
+/**
+ * @returns {string} the secondary color of the site's branding, as a hex color
+ */
+export function getSecondaryColor() {
+  return getThemeColor('--allPagesSecondaryColor', FALLBACK_SECONDARY_COLOR);
 }
 
 /**
@@ -55,11 +68,12 @@ export function isFilled(style) {
 
 /**
  * @param {string} style the style of a Button
- * @returns {string} the background color the style has when none is set, null for a style with no background
+ * @returns {string} the background color the style has when none is set, read from the site's branding;
+ *          null for a style with no background
  */
 export function getDefaultBackgroundColor(style) {
   if (style === 'secondary') {
-    return SECONDARY_BACKGROUND_COLOR;
+    return getSecondaryColor();
   } else if (style === 'outline' || style === 'text') {
     return null;
   } else {
@@ -69,16 +83,25 @@ export function getDefaultBackgroundColor(style) {
 
 /**
  * @param {string} style the style of a Button
- * @returns {string} the text color the style has when none is set
+ * @returns {string} the text color the style has when none is set: the site's primary color on a style with
+ *          no background, else the more readable of a light and a dark text on the style's background
  */
 export function getDefaultTextColor(style) {
-  if (style === 'secondary') {
-    return DARK_TEXT_COLOR;
-  } else if (style === 'outline' || style === 'text') {
+  const background = getDefaultBackgroundColor(style);
+  if (!background) {
     return getPrimaryColor();
-  } else {
-    return LIGHT_TEXT_COLOR;
   }
+  return (getContrast(LIGHT_TEXT_COLOR, background) || 0) >= (getContrast(DARK_TEXT_COLOR, background) || 0)
+    ? LIGHT_TEXT_COLOR
+    : DARK_TEXT_COLOR;
+}
+
+/**
+ * @param {string} style the style of a Button
+ * @returns {string} the color its background field shows when none is set
+ */
+export function getBackgroundFieldColor(style) {
+  return getDefaultBackgroundColor(style) || getPrimaryColor();
 }
 
 /**
@@ -146,6 +169,10 @@ export function getButtonStyle(settings) {
   return style;
 }
 
+function isSameColor(first, second) {
+  return !!first && !!second && first.toLowerCase() === second.toLowerCase();
+}
+
 /**
  * @param {object} settings the settings a drawer edited
  * @returns {object} the settings to store: the values of the chosen action, background kind and icon position only
@@ -157,7 +184,8 @@ export function toStoredSettings(settings) {
     url: settings.url || null,
     sameTab: !!settings.sameTab,
     style: settings.style,
-    textColor: settings.textColor || null,
+    // A color equal to the style's own is not stored: the Button then follows its style and the site's branding
+    textColor: isSameColor(settings.textColor, getDefaultTextColor(settings.style)) ? null : settings.textColor || null,
     radius: settings.radius || null,
     alignment: settings.alignment,
   };
@@ -168,7 +196,7 @@ export function toStoredSettings(settings) {
     stored.background = {type: 'radial', from: background.from, to: background.to, center: background.center};
   } else if (background.type === 'angular') {
     stored.background = {type: 'angular', from: background.from, to: background.to, startAngle: background.startAngle};
-  } else if (background.color) {
+  } else if (background.color && !isSameColor(background.color, getBackgroundFieldColor(settings.style))) {
     stored.background = {type: 'color', color: background.color};
   }
   const icon = settings.icon || {};
@@ -203,7 +231,7 @@ export function toEditedSettings(settings, defaultLanguage) {
     style,
     background: {
       type: BACKGROUND_TYPES.includes(background.type) ? background.type : 'color',
-      color: background.color || getDefaultBackgroundColor(style) || primaryColor,
+      color: background.color || getBackgroundFieldColor(style),
       from: background.from || primaryColor,
       to: background.to || DARK_TEXT_COLOR,
       angle: Number.isInteger(background.angle) ? background.angle : DEFAULT_ANGLE,

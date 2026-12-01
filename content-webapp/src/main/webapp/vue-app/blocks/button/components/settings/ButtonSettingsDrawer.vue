@@ -51,37 +51,17 @@
           back-icon
           required />
 
-        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.button.link') }}</div>
-        <v-text-field
-          v-model="settings.url"
-          :rules="rules.url"
-          :placeholder="$t('contentBlock.button.link.placeholder')"
-          :aria-label="$t('contentBlock.button.link')"
-          class="pt-0 block-button-link-field"
-          maxlength="2000"
-          type="text"
-          outlined
-          dense />
-        <v-checkbox
-          v-model="settings.sameTab"
-          :label="$t('contentBlock.button.sameTab')"
-          class="mt-0 block-button-same-tab"
-          hide-details />
+        <block-button-link-input
+          :url="settings.url"
+          :same-tab="settings.sameTab"
+          @update:url="settings.url = $event"
+          @update:same-tab="settings.sameTab = $event" />
 
-        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.button.style') }}</div>
-        <v-radio-group
+        <block-button-choice-input
           v-model="settings.style"
-          class="my-0"
-          hide-details
-          row
-          @change="applyStyleDefaults">
-          <v-radio
-            v-for="style in $buttonStyle.STYLES"
-            :key="style"
-            :label="$t(`contentBlock.button.style.${style}`)"
-            :value="style"
-            :class="`block-button-style-${style}`" />
-        </v-radio-group>
+          :choices="$buttonStyle.STYLES"
+          name="style"
+          @input="applyStyleDefaults" />
 
         <div class="text-header mt-4 mb-2">{{ $t('contentBlock.button.background') }}</div>
         <block-button-background-input v-model="settings.background" />
@@ -100,59 +80,14 @@
           {{ $t('contentBlock.warning.lowContrast') }}
         </v-alert>
 
-        <styling-border-radius-input
-          v-model="radius"
-          class="mt-4 block-button-radius"
-          @refresh="settings.radius = toRadius(radius)" />
+        <block-button-radius-input v-model="settings.radius" />
 
-        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.button.icon') }}</div>
-        <v-radio-group
-          v-model="settings.icon.position"
-          class="my-0"
-          hide-details
-          row>
-          <v-radio
-            v-for="position in $buttonStyle.ICON_POSITIONS"
-            :key="position"
-            :label="$t(`contentBlock.button.icon.${position}`)"
-            :value="position"
-            :class="`block-button-icon-${position}`" />
-        </v-radio-group>
-        <template v-if="settings.icon.position !== 'none'">
-          <div class="d-flex align-center mt-2">
-            <v-icon :size="24" class="me-4 icon-default-color">{{ settings.icon.name }}</v-icon>
-            <font-icon-input
-              v-model="settings.icon.name"
-              class="my-auto block-button-icon-update"
-              button-label="contentBlock.button.icon.update"
-              no-label
-              no-icon
-              no-default />
-          </div>
-          <div class="d-flex align-center mt-2">
-            <div class="flex-grow-1 text-color">{{ $t('contentBlock.button.icon.size') }}</div>
-            <number-input
-              v-model="settings.icon.size"
-              :min="8"
-              :max="96"
-              :step="1"
-              class="ms-auto block-button-icon-size" />
-          </div>
-        </template>
+        <block-button-icon-input v-model="settings.icon" />
 
-        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.button.alignment') }}</div>
-        <v-radio-group
+        <block-button-choice-input
           v-model="settings.alignment"
-          class="my-0"
-          hide-details
-          row>
-          <v-radio
-            v-for="alignment in $buttonStyle.ALIGNMENTS"
-            :key="alignment"
-            :label="$t(`contentBlock.button.alignment.${alignment}`)"
-            :value="alignment"
-            :class="`block-button-alignment-${alignment}`" />
-        </v-radio-group>
+          :choices="$buttonStyle.ALIGNMENTS"
+          name="alignment" />
       </v-form>
     </template>
     <template #footer>
@@ -174,8 +109,6 @@
   </exo-drawer>
 </template>
 <script>
-const ALLOWED_LINK = /^(https?:\/\/|mailto:|tel:|#|\/(?![/\\]))/i;
-
 export default {
   data: () => ({
     drawer: false,
@@ -184,10 +117,6 @@ export default {
     valid: false,
     settings: null,
     originalSettings: null,
-    originalBackgroundColor: null,
-    radius: null,
-    storedBackground: false,
-    storedTextColor: false,
     previousStyle: null,
     maxLabelLength: 100,
   }),
@@ -197,9 +126,6 @@ export default {
         label: [
           v => !!v?.length || ' ',
           v => !v?.length || v.length <= this.maxLabelLength || this.$t('contentBlock.error.textTooLong'),
-        ],
-        url: [
-          v => !v?.trim()?.length || ALLOWED_LINK.test(v.trim()) || this.$t('contentBlock.error.invalidUrl'),
         ],
       };
     },
@@ -218,18 +144,12 @@ export default {
       }
       const settings = this.$buttonStyle.toStoredSettings(this.settings);
       settings.url = settings.url?.trim() || null;
-      if (!this.$buttonStyle.isFilled(settings.style)
-          && settings.background?.type === 'color'
-          && !this.storedBackground
-          && this.settings.background.color === this.originalBackgroundColor) {
-        // An outlined or a text Button has no background until one is chosen
-        delete settings.background;
-      }
       return settings;
     },
     lowContrast() {
-      // With no background of its own, the Button shows on its section's, which is not known here
-      return !!this.settingsToStore?.background
+      // An outlined or a text Button with no background of its own shows on its section's, which is not known here
+      return !!this.settings
+        && (this.$buttonStyle.isFilled(this.settings.style) || !!this.settingsToStore.background)
         && this.$blockColors.hasLowContrast(this.settings.textColor, this.$buttonStyle.getBackgroundColors(this.settingsToStore));
     },
     confirmCloseLabels() {
@@ -251,19 +171,8 @@ export default {
       this.$refs.drawer.open();
       return this.$blockService.getBlockForEdit(this.$root.name)
         .then(block => {
-          this.storedBackground = !!block?.settings?.background;
-          this.storedTextColor = !!block?.settings?.textColor;
-          const settings = this.$buttonStyle.toEditedSettings(block?.settings, this.$root.defaultLanguage);
-          // The shared radius input edits the four corners of the object it is given
-          this.radius = {
-            radiusTopLeft: settings.radius?.topLeft ?? null,
-            radiusTopRight: settings.radius?.topRight ?? null,
-            radiusBottomRight: settings.radius?.bottomRight ?? null,
-            radiusBottomLeft: settings.radius?.bottomLeft ?? null,
-          };
-          this.settings = settings;
+          this.settings = this.$buttonStyle.toEditedSettings(block?.settings, this.$root.defaultLanguage);
           this.originalSettings = JSON.stringify(this.settings);
-          this.originalBackgroundColor = this.settings.background.color;
           this.previousStyle = this.settings.style;
         })
         .catch(() => {
@@ -274,12 +183,10 @@ export default {
     },
     applyStyleDefaults(style) {
       // A color nobody chose follows the style
-      const defaultBackground = name => this.$buttonStyle.getDefaultBackgroundColor(name) || this.$buttonStyle.getPrimaryColor();
-      if (!this.storedBackground && this.settings.background.color === defaultBackground(this.previousStyle)) {
-        this.settings.background.color = defaultBackground(style);
-        this.originalBackgroundColor = this.settings.background.color;
+      if (this.settings.background.color === this.$buttonStyle.getBackgroundFieldColor(this.previousStyle)) {
+        this.settings.background.color = this.$buttonStyle.getBackgroundFieldColor(style);
       }
-      if (!this.storedTextColor && this.settings.textColor === this.$buttonStyle.getDefaultTextColor(this.previousStyle)) {
+      if (this.settings.textColor === this.$buttonStyle.getDefaultTextColor(this.previousStyle)) {
         this.settings.textColor = this.$buttonStyle.getDefaultTextColor(style);
       }
       this.previousStyle = style;
@@ -302,27 +209,13 @@ export default {
         })
         .finally(() => this.saving = false);
     },
-    toRadius(radius) {
-      const corners = [radius.radiusTopLeft, radius.radiusTopRight, radius.radiusBottomRight, radius.radiusBottomLeft];
-      // Switched off, the Button keeps the corners of the site's theme
-      return corners.every(Number.isInteger) ? {
-        topLeft: corners[0],
-        topRight: corners[1],
-        bottomRight: corners[2],
-        bottomLeft: corners[3],
-      } : null;
-    },
     close() {
       this.$refs.drawer.close();
     },
     reset() {
       this.settings = null;
       this.originalSettings = null;
-      this.originalBackgroundColor = null;
-      this.radius = null;
       this.previousStyle = null;
-      this.storedBackground = false;
-      this.storedTextColor = false;
     },
   },
 };

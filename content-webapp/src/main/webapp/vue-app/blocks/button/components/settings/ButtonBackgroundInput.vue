@@ -57,13 +57,14 @@
         <div class="d-flex align-center mt-2">
           <div class="flex-grow-1 text-color">{{ $t('contentBlock.button.background.angle') }}</div>
           <number-input
+            :key="`angle-${angleKey}`"
             :value="value.angle"
             :min="0"
             :max="360"
             :step="5"
             class="ms-auto block-button-background-angle"
             editable
-            @input="set('angle', $event)" />
+            @input="setAngle('angle', $event)" />
         </div>
       </template>
       <template v-else-if="value.type === 'radial'">
@@ -91,7 +92,7 @@
           :step="5"
           class="ms-auto block-button-background-start-angle"
           editable
-          @input="set('startAngle', $event)" />
+          @input="setAngle('startAngle', $event)" />
       </div>
       <styling-color-picker
         :value="value.from"
@@ -114,6 +115,9 @@ export default {
       default: null,
     },
   },
+  data: () => ({
+    angleKey: 0,
+  }),
   computed: {
     direction() {
       return this.$buttonStyle.DIRECTIONS.find(preset => preset.angle === this.value.angle)?.name || null;
@@ -133,7 +137,13 @@ export default {
       const preset = this.$buttonStyle.DIRECTIONS.find(direction => direction.name === name);
       if (preset) {
         this.set('angle', preset.angle);
+        // The number input reads its value when it is created only
+        this.angleKey++;
       }
+    },
+    setAngle(field, angle) {
+      const degrees = Math.round(Number(angle));
+      this.set(field, Number.isFinite(degrees) ? Math.min(360, Math.max(0, degrees)) : 0);
     },
   },
 };
