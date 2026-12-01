@@ -1,0 +1,15 @@
+{
+  "descriptors":[
+    {
+      "nameId":"website",
+      "names":{
+        "en":"layout.portletInstance.category.website.name"
+      },
+      "icon":"fa-globe",
+      "permissions":[
+        "*:/platform/users"
+      ],
+      "system":true
+    }
+  ]
+}
