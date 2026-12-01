@@ -146,16 +146,23 @@
     },
     {
       "name": "get_news_list",
-      "title": "Get articles by space",
-      "description": "Retrieve a paginated list of news for a space. In a run limited to a space, results stop after the first 250 articles scanned, so a short page does not mean the end.",
+      "title": "Get articles",
+      "description": "Lists articles, most recently updated first: those of one space and those published to everyone (not in a run limited to a space), or, when target_space_id is left out, those of every space you belong to and those published to everyone. published_since keeps only the articles posted or scheduled on or after a date. With published_since, or in a run limited to a space, results stop after the first 250 articles scanned, so a short page does not mean the end.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "target_space_id": { "type": "integer" },
+          "target_space_id": {
+            "type": "integer",
+            "description": "The space whose articles are listed. Leave it out to list the articles of every space you belong to and those published to everyone."
+          },
+          "published_since": {
+            "type": "string",
+            "description": "Only the articles first posted or scheduled on or after this date, each article's publicationDate: an ISO-8601 date or date-time, such as 2026-11-01 or 2026-11-01T00:00:00+01:00. A date alone, or a date-time without an offset, is read in UTC. Leave it out for no date bound."
+          },
           "offset": { "type": "integer" },
           "limit": { "type": "integer" }
         },
-        "required": ["target_space_id"]
+        "required": []
       },
       "annotations": {
         "readOnlyHint": true,
@@ -163,21 +170,28 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "space_scope": { "space_arg": "target_space_id", "when_absent": "use_scope", "allowed_args": ["offset", "limit"] }
+      "space_scope": { "space_arg": "target_space_id", "when_absent": "use_scope", "allowed_args": ["offset", "limit", "published_since"] }
     },
     {
       "name": "search_news",
       "title": "Search for articles",
-      "description": "Search news by a term within a space. In a run limited to a space, results stop after the first 250 articles scanned, so a short page does not mean the end.",
+      "description": "Searches articles by a term, in a space or in every space you belong to. Leave query out to list the articles as get_news_list does, those published to everyone included (not in a run limited to a space). published_since keeps only the articles posted or scheduled on or after a date. With published_since, or in a run limited to a space, results stop after the first 250 articles scanned, so a short page does not mean the end.",
       "input_schema": {
         "type": "object",
         "properties": {
-          "query": { "type": "string" },
+          "query": {
+            "type": "string",
+            "description": "The search term. Leave it out to list the articles, most recently updated first."
+          },
           "target_space_id": { "type": "integer" },
+          "published_since": {
+            "type": "string",
+            "description": "Only the articles first posted or scheduled on or after this date, each article's publicationDate: an ISO-8601 date or date-time, such as 2026-11-01 or 2026-11-01T00:00:00+01:00. A date alone, or a date-time without an offset, is read in UTC. Leave it out for no date bound."
+          },
           "offset": { "type": "integer" },
           "limit": { "type": "integer" }
         },
-        "required": ["query"]
+        "required": []
       },
       "annotations": {
         "readOnlyHint": true,
@@ -185,7 +199,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "space_scope": { "space_arg": "target_space_id", "when_absent": "use_scope", "allowed_args": ["query", "offset", "limit"] }
+      "space_scope": { "space_arg": "target_space_id", "when_absent": "use_scope", "allowed_args": ["query", "offset", "limit", "published_since"] }
     },
     {
       "name": "get_news_by_id",

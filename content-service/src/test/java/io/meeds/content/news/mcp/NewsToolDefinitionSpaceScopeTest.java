@@ -214,8 +214,8 @@ class NewsToolDefinitionSpaceScopeTest {
       assertEquals("target_space_id", scope.getSpaceArg(), name);
       assertTrue(scope.isUseScopeWhenAbsent(), name);
     });
-    assertEquals(List.of("offset", "limit"), allowed(tools.get("get_news_list")));
-    assertEquals(List.of("query", "offset", "limit"), allowed(tools.get("search_news")));
+    assertEquals(List.of("offset", "limit", "published_since"), allowed(tools.get("get_news_list")));
+    assertEquals(List.of("query", "offset", "limit", "published_since"), allowed(tools.get("search_news")));
   }
 
   /**
