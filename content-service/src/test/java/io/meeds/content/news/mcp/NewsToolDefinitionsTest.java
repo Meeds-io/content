@@ -103,6 +103,10 @@ public class NewsToolDefinitionsTest {
     assertTrue(definitions.get("get_news_list").getDescription().contains("when target_space_id is left out"));
     assertTrue(definitions.get("search_news").getDescription().contains("Leave query out"));
     for (String name : List.of("get_news_list", "search_news")) {
+      // a run limited to a space never gets another space's article published to everyone
+      assertTrue(name, definitions.get(name).getDescription().contains("those published to everyone (not in a run limited to a space)"));
+    }
+    for (String name : List.of("get_news_list", "search_news")) {
       // the scan bound applies to a dated listing too: a short page is never the end
       assertTrue(name, definitions.get(name).getDescription().contains("With published_since, or in a run limited to a space"));
       assertTrue(name, definitions.get(name).getInputSchema().contains("is read in UTC"));
@@ -129,12 +133,14 @@ public class NewsToolDefinitionsTest {
       replaced.put(tool.path("name").asString(), digests);
     });
     // the digests (jq -jcS '{description, input_schema}' | shasum -a 256) of the texts content shipped before:
-    // 981abe28c, then 3380e0aca
+    // 981abe28c, then 3380e0aca, then the text the test rig ran with this change before its space-scope wording
     assertEquals(Set.of("29d01274a47cb3afcbd076b3644b9bf5b968c4c5cc8850bdac78b18a0003664a",
-                        "dcbe29d379a54bf2117fe456cd17dc4dd7485ca641aa3a870ef4eb203cfc3cdb"),
+                        "dcbe29d379a54bf2117fe456cd17dc4dd7485ca641aa3a870ef4eb203cfc3cdb",
+                        "7d1f7b5d58bab1a7a2eb4a34b1c36276cb1cc026688095b83da14e217636e49a"),
                  replaced.get("get_news_list"));
     assertEquals(Set.of("0f48337fe5dea56877a848dc49a1c64444b44c952cf78e6ce3c4d95631ee3649",
-                        "eda7c7fe5053f1d9a17256b74dceddca5175330fadb5889b04a7baa44b24f082"),
+                        "eda7c7fe5053f1d9a17256b74dceddca5175330fadb5889b04a7baa44b24f082",
+                        "350b4dba647bb6309ed4f45610dc6017645246ff8e82275076ea551672de1789"),
                  replaced.get("search_news"));
     for (String name : List.of("get_news_list", "search_news")) {
       SimpleToolDefinition current = definitions.get(name);
@@ -143,7 +149,7 @@ public class NewsToolDefinitionsTest {
     }
     // the server's digest of the current text equals the jq recipe's
     SimpleToolDefinition list = definitions.get("get_news_list");
-    assertEquals("7d1f7b5d58bab1a7a2eb4a34b1c36276cb1cc026688095b83da14e217636e49a",
+    assertEquals("36f90fd3d55a94183cb6ea759777551289dbcc923a01774d3f0130d75e63c4ac",
                  McpToolUtils.definitionDigest(list.getDescription(), list.getInputSchema()));
   }
 
