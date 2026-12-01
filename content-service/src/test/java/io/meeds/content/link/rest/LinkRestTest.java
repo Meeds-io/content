@@ -186,6 +186,25 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
 
   @Test
   @SneakyThrows
+  public void testSaveLinkShowsTheApplicationAgainOnlyWhenAsked() {
+    LinkSetting linkSetting = initLinkSetting(LINK_SETTING_NAME, "testSaveLinkShowAgain", true);
+    linkSetting.setAllowHide(true);
+    linkService.saveLinkSetting(linkSetting, null);
+    registerInternalUser(USERNAME);
+    hiddenApplicationService.hide(LinkService.LINK_APPLICATION_TYPE, LINK_SETTING_NAME, USERNAME);
+    registerAdministratorUser(USERNAME);
+
+    saveLinkWithHidingOn(false).andExpect(status().isOk());
+    assertTrue("Saving without the flag keeps the choice",
+               hiddenApplicationService.isHidden(LinkService.LINK_APPLICATION_TYPE, LINK_SETTING_NAME, USERNAME));
+
+    saveLinkWithHidingOn(true).andExpect(status().isOk());
+    assertFalse("The flag shows the application again",
+                hiddenApplicationService.isHidden(LinkService.LINK_APPLICATION_TYPE, LINK_SETTING_NAME, USERNAME));
+  }
+
+  @Test
+  @SneakyThrows
   public void testGetLinkResponseCode() {
     String pageName = "testGetLink";
     LinkSetting linkSetting = initLinkSetting(LINK_SETTING_NAME, pageName, true);
@@ -404,6 +423,15 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
       responseBuilder.with(testSimpleUser());
     }
     return mockMvc.perform(responseBuilder);
+  }
+
+  @SneakyThrows
+  private ResultActions saveLinkWithHidingOn(boolean showAgain) {
+    LinkSettingRestEntity linkSettingEntity = newLinkSettingRestEntity();
+    linkSettingEntity.setAllowHide(true);
+    // showAgain is write-only: the client's JSON carries it, the entity's doesn't
+    String json = toJsonString(linkSettingEntity).replaceFirst("\\{", "{\"showAgain\":" + showAgain + ",");
+    return mockMvc.perform(put(getUrl()).content(json).contentType(MediaType.APPLICATION_JSON).with(testAdminUser()));
   }
 
   private ResultActions getLink(boolean user, boolean admin) {
