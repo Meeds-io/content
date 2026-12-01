@@ -149,11 +149,13 @@ public class NewsListViewPortlet extends CMSPortlet {
     if (allowHide != null) {
       saveHideAllowed(preferences.getValue(NAME, null), Boolean.parseBoolean(allowHide));
     }
-    preferences.store();
     if (Boolean.parseBoolean(request.getParameter(SHOW_AGAIN_PARAMETER))) {
-      // After the hiding option, which this save may have turned off
+      // After the hiding option, which this save may have turned off, and
+      // before the display options, as when turning the option off: a failure
+      // leaves them unsaved
       showAgain(preferences.getValue(NAME, null));
     }
+    preferences.store();
   }
 
   @Override
