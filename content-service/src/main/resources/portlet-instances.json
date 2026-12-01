@@ -1,6 +1,24 @@
 {
   "descriptors":[
     {
+      "nameId":"Button",
+      "categoryNameId":"website",
+      "portletName":"Button",
+      "names":{
+        "en":"layout.portletInstance.Button.name"
+      },
+      "descriptions":{
+        "en":"layout.portletInstance.Button.description"
+      },
+      "illustrationPath":"war:/../images/portlets/button.webp",
+      "preferences":[
+      ],
+      "permissions":[
+        "*:/platform/users"
+      ],
+      "system":true
+    },
+    {
       "nameId":"NewsListView",
       "categoryNameId":"content",
       "portletName":"NewsListView",
