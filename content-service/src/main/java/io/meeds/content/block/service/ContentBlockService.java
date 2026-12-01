@@ -46,9 +46,13 @@ import io.meeds.social.util.JsonUtils;
 
 /**
  * The settings of the page builder applications kept as blocks.
- * {@link #saveBlock(String, Map, Identity)} must not be called inside a
- * transaction: its write would join it, and the cache eviction and the
- * listeners that follow would run before the commit.
+ * {@link #saveBlock(String, Map, Identity)} and
+ * {@link #initBlock(String, String)} must not be called inside a
+ * transaction. The write of a save would join it, and the cache eviction and
+ * the listeners that follow would run before the commit. The insert of a
+ * first render would be refused by the engine at the caller's flush or
+ * commit, past the point where this service reads the block another render
+ * created.
  */
 @Service
 public class ContentBlockService {
@@ -149,7 +153,7 @@ public class ContentBlockService {
    * @param  name                    the block name
    * @param  identity                the reader
    * @return                         the block as stored, with every language
-   *                                 of each text
+   *                                 of each text, each HTML text sanitized
    * @throws ObjectNotFoundException when the block does not exist or the
    *                                   reader may not view it
    * @throws IllegalAccessException  when the reader may view the block and
@@ -158,7 +162,8 @@ public class ContentBlockService {
   public ContentBlockView getBlockForEdit(String name, Identity identity) throws ObjectNotFoundException,
                                                                           IllegalAccessException {
     ContentBlock block = getEditableBlock(name, identity);
-    return new ContentBlockView(block.name(), block.type(), parseSettings(block), true, toMillis(block));
+    Map<String, Object> settings = ContentBlockSettingsUtils.sanitize(getSchema(block), parseSettings(block));
+    return new ContentBlockView(block.name(), block.type(), settings, true, toMillis(block));
   }
 
   /**

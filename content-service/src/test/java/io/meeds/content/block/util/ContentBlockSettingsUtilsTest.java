@@ -62,7 +62,8 @@ class ContentBlockSettingsUtilsTest {
                                                                                   object("background",
                                                                                          enumeration("type", "color", "linear"),
                                                                                          color("from"),
-                                                                                         integer("angle", 0, 360))));
+                                                                                         integer("angle", 0, 360),
+                                                                                         richText("note", 100))));
 
   @Test
   void testAcceptedSettingsAreKept() {
@@ -246,6 +247,47 @@ class ContentBlockSettingsUtilsTest {
       sanitizer.when(() -> HTMLSanitizer.sanitize(anyString())).thenThrow(new IllegalStateException("policy"));
       assertEquals("", ContentBlockSettingsUtils.resolve(SCHEMA, settings, List.of("en")).get("body"));
     }
+  }
+
+  @Test
+  void testHtmlTextIsSanitizedBeforeItIsStored() {
+    Map<String, Object> settings = Map.of("body", Map.of("en", "<p>Hello</p><script>alert(1)</script>", "fr", "<script>alert(1)</script>"),
+                                          "label", Map.of("en", "<b>ok</b>"));
+    Map<String, Object> stored = ContentBlockSettingsUtils.validate(SCHEMA, settings);
+    Map<?, ?> body = (Map<?, ?>) stored.get("body");
+    assertTrue(((String) body.get("en")).contains("Hello"), body.toString());
+    assertFalse(body.toString().contains("script"), body.toString());
+    // Nothing is left of the French text: it is not stored
+    assertFalse(body.containsKey("fr"));
+    assertEquals(Map.of("en", "<b>ok</b>"), stored.get("label"));
+  }
+
+  @Test
+  void testHtmlTextTheSanitizerFailsOnIsNotStored() {
+    try (MockedStatic<HTMLSanitizer> sanitizer = mockStatic(HTMLSanitizer.class)) {
+      sanitizer.when(() -> HTMLSanitizer.sanitize(anyString())).thenThrow(new AssertionError("policy"));
+      assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, "body", Map.of("en", "<p>Hello</p>"));
+    }
+  }
+
+  @Test
+  void testSanitizeKeepsEveryLanguageAndCleansHtmlTexts() {
+    Map<String, Object> settings = Map.of("body", Map.of("en", "<p>Hello</p><script>alert(1)</script>", "fr", "<p>Bonjour</p>"),
+                                          "label", Map.of("en", "<b>kept</b>", "fr", "gardé"),
+                                          "style", "text",
+                                          "background", Map.of("type", "color", "note", Map.of("en", "<i>n</i><script>alert(2)</script>")));
+    Map<String, Object> sanitized = ContentBlockSettingsUtils.sanitize(SCHEMA, settings);
+    Map<?, ?> body = (Map<?, ?>) sanitized.get("body");
+    assertEquals(2, body.size());
+    assertTrue(((String) body.get("en")).contains("Hello"), body.toString());
+    assertTrue(((String) body.get("fr")).contains("Bonjour"), body.toString());
+    assertFalse(body.toString().contains("script"), body.toString());
+    assertEquals(Map.of("en", "<b>kept</b>", "fr", "gardé"), sanitized.get("label"));
+    assertEquals("text", sanitized.get("style"));
+    Map<?, ?> background = (Map<?, ?>) sanitized.get("background");
+    assertEquals("color", background.get("type"));
+    assertFalse(background.get("note").toString().contains("script"), background.toString());
+    assertTrue(ContentBlockSettingsUtils.sanitize(SCHEMA, null).isEmpty());
   }
 
   private void assertRefused(String messageCode, String key, Object value) {

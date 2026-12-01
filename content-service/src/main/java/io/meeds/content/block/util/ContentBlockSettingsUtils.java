@@ -78,7 +78,8 @@ public class ContentBlockSettingsUtils {
    * @param  settings                 the settings as received
    * @return                          the settings to store: the accepted
    *                                  values only, a link target without its
-   *                                  whitespace and control characters
+   *                                  whitespace and control characters, each
+   *                                  HTML text sanitized
    * @throws IllegalArgumentException with a message code, when a key is not
    *                                    in the schema or a value is not one
    *                                    the schema accepts
@@ -98,6 +99,16 @@ public class ContentBlockSettingsUtils {
    */
   public static Map<String, Object> resolve(ContentBlockSchema schema, Map<String, Object> settings, List<String> languages) {
     return resolveObject(schema.fields(), settings == null ? Map.of() : settings, languages);
+  }
+
+  /**
+   * @param  schema   the schema of the block's type
+   * @param  settings the stored settings
+   * @return          the settings with every language of each text, each
+   *                  HTML text sanitized
+   */
+  public static Map<String, Object> sanitize(ContentBlockSchema schema, Map<String, Object> settings) {
+    return sanitizeObject(schema.fields(), settings == null ? Map.of() : settings);
   }
 
   /**
@@ -186,6 +197,10 @@ public class ContentBlockSettingsUtils {
       check(entry.getValue() instanceof String, field, INVALID_VALUE, value);
       String text = (String) entry.getValue();
       check(text.length() <= field.max(), field, TEXT_TOO_LONG, value);
+      if (field.type() == ContentBlockFieldType.RICH_TEXT) {
+        // Nothing the sanitizer refuses is stored
+        text = sanitizeToStore(field, text, value);
+      }
       if (StringUtils.isNotBlank(text)) {
         result.put((String) entry.getKey(), text);
       }
@@ -228,6 +243,34 @@ public class ContentBlockSettingsUtils {
       }
     }
     return result;
+  }
+
+  private static Map<String, Object> sanitizeObject(List<ContentBlockField> fields, Map<?, ?> values) {
+    Map<String, Object> result = new LinkedHashMap<>();
+    values.forEach((key, value) -> result.put(String.valueOf(key), value));
+    for (ContentBlockField field : fields) {
+      Object value = values.get(field.name());
+      if (field.type() == ContentBlockFieldType.RICH_TEXT && value instanceof Map<?, ?> texts) {
+        Map<String, Object> sanitized = new LinkedHashMap<>();
+        texts.forEach((language, text) -> sanitized.put(String.valueOf(language),
+                                                        text instanceof String html ? sanitize(field, html) : text));
+        result.put(field.name(), sanitized);
+      } else if (field.type() == ContentBlockFieldType.OBJECT && value instanceof Map<?, ?> object) {
+        result.put(field.name(), sanitizeObject(field.fields(), object));
+      }
+    }
+    return result;
+  }
+
+  private static String sanitizeToStore(ContentBlockField field, String html, Object value) {
+    try {
+      return HTMLSanitizer.sanitize(html);
+    } catch (Exception | AssertionError e) { // NOSONAR the sanitizer's policy
+                                             // fails with an AssertionError on
+                                             // some inputs
+      LOG.debug("The HTML text '{}' of a block can't be sanitized, it is refused", field.name(), e);
+      return (String) check(false, field, INVALID_VALUE, value);
+    }
   }
 
   private static String resolveText(Map<?, ?> texts, List<String> languages) {
