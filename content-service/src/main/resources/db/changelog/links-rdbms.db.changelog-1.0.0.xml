@@ -135,4 +135,40 @@
     </sql>
   </changeSet>
 
+  <changeSet author="content" id="1.0.0-exip-7.3.0.57-01" dbms="postgresql,hsqldb">
+    <createSequence sequenceName="SEQ_CONTENT_BLOCKS_ID" startValue="1" incrementBy="1" />
+    <rollback>
+      <dropSequence sequenceName="SEQ_CONTENT_BLOCKS_ID" />
+    </rollback>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-7.3.0.57-02" dbms="mysql,postgresql,hsqldb">
+    <createTable tableName="CONTENT_BLOCKS">
+      <column name="ID" type="BIGINT" autoIncrement="${autoIncrement}" startWith="1">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="PK_CONTENT_BLOCKS" />
+      </column>
+      <column name="NAME" type="NVARCHAR(255)">
+        <constraints nullable="false" unique="true" uniqueConstraintName="UK_CONTENT_BLOCKS_NAME" />
+      </column>
+      <column name="TYPE" type="NVARCHAR(50)">
+        <constraints nullable="false" />
+      </column>
+      <column name="SCOPE" type="NVARCHAR(20)">
+        <constraints nullable="false" />
+      </column>
+      <column name="SITE_TYPE" type="NVARCHAR(20)" />
+      <column name="SITE_NAME" type="NVARCHAR(200)" />
+      <column name="SETTINGS" type="LONGTEXT" />
+      <column name="LAST_MODIFIED" type="TIMESTAMP" defaultValueDate="${now}">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <rollback>
+      <dropTable tableName="CONTENT_BLOCKS" />
+    </rollback>
+    <modifySql dbms="mysql">
+      <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
+    </modifySql>
+  </changeSet>
+
 </databaseChangeLog>

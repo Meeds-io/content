@@ -39,6 +39,8 @@ import org.exoplatform.component.test.ConfiguredBy;
 import org.exoplatform.component.test.ContainerScope;
 import org.exoplatform.services.cache.CacheService;
 
+import io.meeds.content.block.dao.ContentBlockDAO;
+import io.meeds.content.block.storage.ContentBlockStorage;
 import io.meeds.content.link.dao.LinkDAO;
 import io.meeds.content.link.dao.LinkSettingDAO;
 import io.meeds.content.link.service.LinkService;
@@ -92,6 +94,9 @@ public abstract class AbstractSpringConfigurationTest extends AbstractSpringTest
   public LinkSettingDAO        linkSettingDAO;
 
   @Autowired
+  public ContentBlockDAO       contentBlockDAO;
+
+  @Autowired
   public SecurityFilterChain   filterChain;
 
   @Autowired
@@ -111,10 +116,13 @@ public abstract class AbstractSpringConfigurationTest extends AbstractSpringTest
   @After
   public void tearDown() {
     getContainer().getComponentInstanceOfType(CacheService.class).getCacheInstance(CachedLinkStorage.CACHE_NAME).clearCache();
+    getContainer().getComponentInstanceOfType(CacheService.class).getCacheInstance(ContentBlockStorage.CACHE_NAME).clearCache();
     restartTransaction();
     linkDAO.deleteAll();
     restartTransaction();
     linkSettingDAO.deleteAll();
+    restartTransaction();
+    contentBlockDAO.deleteAll();
     end();
   }
 
