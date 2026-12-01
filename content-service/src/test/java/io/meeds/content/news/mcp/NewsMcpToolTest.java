@@ -601,8 +601,10 @@ public class NewsMcpToolTest {
   @Test
   public void getNewsListWithoutASpaceAsksTheServiceForEveryViewableArticle() throws Exception { // NOSONAR
     actingIdentity = limitedTo(null);
-    when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(List.of(mockNews("13", 44L, "elsewhere")));
-    when(spaceService.getSpaceById("44")).thenReturn(mockSpace());
+    News elsewhere = mockNews("13", 44L, "elsewhere");
+    when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(List.of(elsewhere));
+    Space listedSpace = mockSpace();
+    when(spaceService.getSpaceById("44")).thenReturn(listedSpace);
 
     List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(null, null, null, null));
 
@@ -654,7 +656,8 @@ public class NewsMcpToolTest {
     News old = publishedOn(mockNews("26", 44L, "FN rig parent"), "2026-10-11T20:21:00Z");
     News dateless = publishedOn(mockNews("27", 44L, "no date"), null);
     when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(List.of(recent, old, dateless, atBound), List.of());
-    when(spaceService.getSpaceById("44")).thenReturn(mockSpace());
+    Space listedSpace = mockSpace();
+    when(spaceService.getSpaceById("44")).thenReturn(listedSpace);
 
     List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(null, 0, 5, "2026-11-01"));
 
@@ -720,8 +723,10 @@ public class NewsMcpToolTest {
   @Test
   public void searchNewsWithABlankTermListsTheArticles() throws Exception { // NOSONAR
     actingIdentity = limitedTo(null);
-    when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(List.of(mockNews("13", 44L, "elsewhere")));
-    when(spaceService.getSpaceById("44")).thenReturn(mockSpace());
+    News elsewhere = mockNews("13", 44L, "elsewhere");
+    when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(List.of(elsewhere));
+    Space listedSpace = mockSpace();
+    when(spaceService.getSpaceById("44")).thenReturn(listedSpace);
 
     List<NewsModel> result = runWithStaticMocks(() -> tool.searchNews("  ", null, 0, 5, null));
 
@@ -737,7 +742,8 @@ public class NewsMcpToolTest {
   @Test
   public void spaceScopedSearchWithABlankTermKeepsOnlyTheArticlesOfTheSpace() throws Exception { // NOSONAR
     actingIdentity = limitedTo(SPACE_ID);
-    when(spaceService.getSpaceById(SPACE_ID)).thenReturn(mockSpace());
+    Space listedSpace = mockSpace();
+    when(spaceService.getSpaceById(SPACE_ID)).thenReturn(listedSpace);
     News ofTheSpace = postedInItsSpace(mockNews("100", SPACE_ID, "of the space"));
     News elsewhere = mockNews("13", 44L, "published elsewhere");
     when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(List.of(ofTheSpace, elsewhere), List.of());
@@ -764,7 +770,8 @@ public class NewsMcpToolTest {
     News recent = publishedOn(mockNews("69", 44L, "FN5 rig"), "2026-11-17T08:41:59Z");
     News old = publishedOn(mockNews("26", 44L, "FN rig parent"), "2026-10-11T20:21:00Z");
     when(newsService.searchNews(any(NewsFilter.class), eq(socialIdentity))).thenReturn(List.of(old, recent), List.of());
-    when(spaceService.getSpaceById("44")).thenReturn(mockSpace());
+    Space listedSpace = mockSpace();
+    when(spaceService.getSpaceById("44")).thenReturn(listedSpace);
 
     List<NewsModel> result = runWithStaticMocks(() -> tool.searchNews("rig", null, 0, 5, "2026-11-01"));
 
@@ -779,7 +786,8 @@ public class NewsMcpToolTest {
   @Test
   public void spaceScopedListWithAPublicationBoundDropsTheOlderArticles() throws Exception { // NOSONAR
     actingIdentity = limitedTo(SPACE_ID);
-    when(spaceService.getSpaceById(SPACE_ID)).thenReturn(mockSpace());
+    Space listedSpace = mockSpace();
+    when(spaceService.getSpaceById(SPACE_ID)).thenReturn(listedSpace);
     News recent = publishedOn(postedInItsSpace(mockNews("100", SPACE_ID, "recent")), "2026-11-17T08:41:59Z");
     News old = publishedOn(postedInItsSpace(mockNews("101", SPACE_ID, "old")), "2026-10-11T20:21:00Z");
     when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(List.of(recent, old), List.of());
