@@ -102,10 +102,13 @@ public class NewsToolDefinitionsTest {
     }
     assertTrue(definitions.get("get_news_list").getDescription().contains("when target_space_id is left out"));
     assertTrue(definitions.get("search_news").getDescription().contains("Leave query out"));
-    for (String name : List.of("get_news_list", "search_news")) {
-      // a run limited to a space never gets another space's article published to everyone
-      assertTrue(name, definitions.get(name).getDescription().contains("those published to everyone (not in a run limited to a space)"));
-    }
+    // a run limited to a space never gets another space's article published to everyone
+    assertTrue(definitions.get("get_news_list").getDescription().contains("those published to everyone (not in a run limited to a space)"));
+    // a term search reads the user's own streams: only the listing adds the articles published to everyone
+    String search = definitions.get("search_news").getDescription();
+    assertTrue(search, search.contains("Leave query out to list the articles as get_news_list does, those published to everyone included "
+        + "(not in a run limited to a space)"));
+    assertFalse(search, search.contains("you belong to, and those published to everyone"));
     for (String name : List.of("get_news_list", "search_news")) {
       // the scan bound applies to a dated listing too: a short page is never the end
       assertTrue(name, definitions.get(name).getDescription().contains("With published_since, or in a run limited to a space"));

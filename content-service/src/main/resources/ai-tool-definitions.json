@@ -175,7 +175,7 @@
     {
       "name": "search_news",
       "title": "Search for articles",
-      "description": "Searches articles by a term, in a space or in every space you belong to, and those published to everyone (not in a run limited to a space). Leave query out to list the articles as get_news_list does. published_since keeps only the articles posted or scheduled on or after a date. With published_since, or in a run limited to a space, results stop after the first 250 articles scanned, so a short page does not mean the end.",
+      "description": "Searches articles by a term, in a space or in every space you belong to. Leave query out to list the articles as get_news_list does, those published to everyone included (not in a run limited to a space). published_since keeps only the articles posted or scheduled on or after a date. With published_since, or in a run limited to a space, results stop after the first 250 articles scanned, so a short page does not mean the end.",
       "input_schema": {
         "type": "object",
         "properties": {
