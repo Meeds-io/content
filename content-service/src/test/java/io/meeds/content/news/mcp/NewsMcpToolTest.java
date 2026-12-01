@@ -613,6 +613,32 @@ public class NewsMcpToolTest {
   }
 
   /**
+   * A space's listing also holds the articles published to everyone from
+   * other spaces: each keeps its own space, never the one the listing was
+   * asked for (EXO-95851). Mutant: the requested space given to every
+   * article.
+   */
+  @Test
+  public void getNewsListInASpaceKeepsTheOwnSpaceOfAnArticlePublishedToEveryone() throws Exception { // NOSONAR
+    actingIdentity = limitedTo(null);
+    News own = mockNews("12", SPACE_ID, "of the space");
+    News publishedElsewhere = mockNews("13", 44L, "published elsewhere");
+    when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(List.of(own, publishedElsewhere));
+    Space requested = mockSpace();
+    when(spaceService.getSpaceById(SPACE_ID)).thenReturn(requested);
+    Space other = mock(Space.class);
+    lenient().when(other.getSpaceId()).thenReturn(44L);
+    lenient().when(other.getDisplayName()).thenReturn("Other space");
+    when(spaceService.getSpaceById("44")).thenReturn(other);
+
+    List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, 0, 5, null));
+
+    assertEquals(List.of(12L, 13L), result.stream().map(NewsModel::id).toList());
+    verify(spaceService).getSpaceById("44");
+    verify(spaceService, never()).getSpaceById(String.valueOf(SPACE_ID));
+  }
+
+  /**
    * A publication bound keeps the articles published on or after it, the one
    * published exactly at the bound included, and drops the older ones and
    * one with no publication date; the list is read a chunk at a time from

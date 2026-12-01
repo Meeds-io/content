@@ -643,7 +643,7 @@ public class NewsMcpTool implements McpToolPlugin {
                               (from, size) -> newsService.getNews(newsFilter(null, spaceFilter, from, size), currentIdentity));
     }
     Space space = targetSpaceId == null ? null : spaceService.getSpaceById(targetSpaceId);
-    return newsList.stream().map(news -> toNewsModel(news, space)).toList();
+    return newsList.stream().map(news -> toNewsModel(news, spaceOf(news, space))).toList();
   }
 
   /**
@@ -712,8 +712,7 @@ public class NewsMcpTool implements McpToolPlugin {
                               (from, size) -> newsService.searchNews(newsFilter(query, spaceIdentityId, from, size), userIdentity));
     }
     return newsList.stream()
-                   .map(news -> toNewsModel(news,
-                                            space == null ? spaceService.getSpaceById(news.getSpaceId()) : space))
+                   .map(news -> toNewsModel(news, spaceOf(news, space)))
                    .toList();
   }
 
@@ -1159,6 +1158,19 @@ public class NewsMcpTool implements McpToolPlugin {
     }
     Long articleSpaceId = spaceScopeResolver.spaceOf(news.getId());
     return articleSpaceId != null && articleSpaceId.longValue() == spaceId && newsService.canViewNews(news, username);
+  }
+
+  /**
+   * An article published to everyone from another space comes in a space's
+   * listing too: it keeps its own space, which {@code toNewsModel} reads when
+   * none is given (EXO-95851).
+   *
+   * @param news an article
+   * @param space the space the listing was asked for, null for none
+   * @return that space when the article belongs to it, else null
+   */
+  private static Space spaceOf(News news, Space space) {
+    return space != null && String.valueOf(space.getSpaceId()).equals(news.getSpaceId()) ? space : null;
   }
 
   /**
