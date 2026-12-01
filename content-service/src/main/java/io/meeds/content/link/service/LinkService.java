@@ -283,11 +283,13 @@ public class LinkService {
                                                      identity == null ? IdentityConstants.ANONIM : identity.getUserId()));
     }
 
-    LinkSetting existingLinkSetting = saveLinkSetting(linkSetting, links);
-    if (showAgain && existingLinkSetting.isAllowHide()) {
-      // Turning the option off already cleared the choices while saving
+    if (showAgain && linkSetting.isAllowHide()) {
+      // Before the settings, as when turning the option off: a failure leaves
+      // them unsaved, and saving again with the same choice completes both.
+      // Turning the option off clears the choices while saving
       hiddenApplicationService.clearHiddenChoices(LINK_APPLICATION_TYPE, linkSettingName);
     }
+    LinkSetting existingLinkSetting = saveLinkSetting(linkSetting, links);
 
     existingLinkSetting.setHeader(linkSetting.getHeader());
     broadcast(LINKS_UPDATED_EVENT, identity.getUserId(), existingLinkSetting);
