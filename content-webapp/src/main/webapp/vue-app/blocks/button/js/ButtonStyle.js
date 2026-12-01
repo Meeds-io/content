@@ -172,10 +172,10 @@ export function getButtonStyle(settings) {
   const textColor = getTextColor(settings);
   const style = {
     color: textColor,
-    // With no radius of its own, the Button has the corners of the site's theme
-    'border-radius': radius
-      ? `${radius.topLeft}px ${radius.topRight}px ${radius.bottomRight}px ${radius.bottomLeft}px`
-      : 'var(--allPagesBorderRadius, 4px)',
+    // A corner with no radius of its own has the one of the site's theme
+    'border-radius': ['topLeft', 'topRight', 'bottomRight', 'bottomLeft']
+      .map(corner => (Number.isInteger(radius?.[corner]) ? `${radius[corner]}px` : 'var(--allPagesBorderRadius, 4px)'))
+      .join(' '),
     border: settings?.style === 'outline' ? `1px solid ${textColor}` : '1px solid transparent',
   };
   const background = getBackground(settings);

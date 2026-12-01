@@ -63,7 +63,6 @@ public class BlockPortlet extends CMSPortlet {
       // creation of its block
       getContentBlockService().initBlock(name, blockType);
     }
-    request.setAttribute("blockType", blockType);
   }
 
   private static ContentBlockService getContentBlockService() {
