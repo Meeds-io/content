@@ -97,14 +97,6 @@ export function getDefaultTextColor(style) {
 }
 
 /**
- * @param {string} style the style of a Button
- * @returns {string} the color its background field shows when none is set
- */
-export function getBackgroundFieldColor(style) {
-  return getDefaultBackgroundColor(style) || getPrimaryColor();
-}
-
-/**
  * @param {object} settings the settings of a Button
  * @returns {Array} the colors behind its label: none, one, or the two of a gradient
  */
@@ -171,7 +163,7 @@ export function getButtonStyle(settings) {
 
 /**
  * @param {object} settings the settings a drawer edited
- * @param {boolean} chosenBackground whether the solid background color was chosen, by this edit or an earlier one
+ * @param {boolean} chosenBackground whether the solid background color was picked, by this edit or an earlier one
  * @param {boolean} chosenTextColor whether the text color was chosen, by this edit or an earlier one
  * @returns {object} the settings to store: the values of the chosen action, background kind and icon position only.
  *          A color nobody chose is not stored: the Button then follows its style and the site's branding. A
@@ -233,7 +225,8 @@ export function toEditedSettings(settings, defaultLanguage) {
     style,
     background: {
       type: BACKGROUND_TYPES.includes(background.type) ? background.type : 'color',
-      color: background.color || getBackgroundFieldColor(style),
+      // An outlined or a text Button has no background: its color field is empty until one is picked
+      color: background.color || getDefaultBackgroundColor(style),
       from: background.from || primaryColor,
       to: background.to || DARK_TEXT_COLOR,
       angle: Number.isInteger(background.angle) ? background.angle : DEFAULT_ANGLE,

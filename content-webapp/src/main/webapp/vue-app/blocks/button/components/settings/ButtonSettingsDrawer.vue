@@ -176,7 +176,7 @@ export default {
       return this.$blockService.getBlockForEdit(this.$root.name)
         .then(block => {
           // A stored color was chosen: one nobody chose is not stored
-          this.chosenBackground = !!block?.settings?.background;
+          this.chosenBackground = !!block?.settings?.background?.color;
           this.chosenTextColor = !!block?.settings?.textColor;
           this.settings = this.$buttonStyle.toEditedSettings(block?.settings, this.$root.defaultLanguage);
           this.originalSettings = JSON.stringify(this.settings);
@@ -190,19 +190,20 @@ export default {
     applyStyleDefaults(style) {
       // A color nobody chose follows the style
       if (!this.chosenBackground) {
-        this.settings.background.color = this.$buttonStyle.getBackgroundFieldColor(style);
+        this.settings.background.color = this.$buttonStyle.getDefaultBackgroundColor(style);
       }
       if (!this.chosenTextColor) {
         this.settings.textColor = this.$buttonStyle.getDefaultTextColor(style);
       }
     },
     setBackground(background) {
+      // A picker sends its value back when it is cancelled: only another color is a choice
+      this.chosenBackground = this.chosenBackground || background.color !== this.settings.background.color;
       this.settings.background = background;
-      this.chosenBackground = true;
     },
     setTextColor(textColor) {
+      this.chosenTextColor = this.chosenTextColor || textColor !== this.settings.textColor;
       this.settings.textColor = textColor;
-      this.chosenTextColor = true;
     },
     save() {
       if (this.disabled) {

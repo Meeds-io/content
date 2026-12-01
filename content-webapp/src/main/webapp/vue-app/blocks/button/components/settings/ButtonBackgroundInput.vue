@@ -54,7 +54,7 @@
             :value="preset.name"
             :class="`block-button-background-${preset.name}`" />
         </v-radio-group>
-        <div class="d-flex align-center mt-2">
+        <div class="d-flex align-center mt-2" @focusout="refreshAngle">
           <div class="flex-grow-1 text-color">{{ $t('contentBlock.button.background.angle') }}</div>
           <number-input
             :key="`angle-${angleKey}`"
@@ -83,9 +83,13 @@
             :class="`block-button-background-center-${center}`" />
         </v-radio-group>
       </template>
-      <div v-else class="d-flex align-center mt-2">
+      <div
+        v-else
+        class="d-flex align-center mt-2"
+        @focusout="refreshAngle">
         <div class="flex-grow-1 text-color">{{ $t('contentBlock.button.background.startAngle') }}</div>
         <number-input
+          :key="`start-angle-${angleKey}`"
           :value="value.startAngle"
           :min="0"
           :max="360"
@@ -117,6 +121,7 @@ export default {
   },
   data: () => ({
     angleKey: 0,
+    angleAdjusted: false,
   }),
   computed: {
     direction() {
@@ -142,8 +147,17 @@ export default {
       }
     },
     setAngle(field, angle) {
-      const degrees = Math.round(Number(angle));
-      this.set(field, Number.isFinite(degrees) ? Math.min(360, Math.max(0, degrees)) : 0);
+      const typed = Number(angle);
+      const degrees = Number.isFinite(typed) ? Math.min(360, Math.max(0, Math.round(typed))) : 0;
+      this.angleAdjusted = degrees !== typed;
+      this.set(field, degrees);
+    },
+    refreshAngle() {
+      // The field keeps what was typed: once left, it shows the angle that is kept
+      if (this.angleAdjusted) {
+        this.angleAdjusted = false;
+        this.angleKey++;
+      }
     },
   },
 };
