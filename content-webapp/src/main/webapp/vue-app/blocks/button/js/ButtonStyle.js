@@ -1,0 +1,263 @@
+/*
+ * This file is part of the Meeds project (https://meeds.io/).
+ *
+ * Copyright (C) 2020 - 2026 Meeds Association contact@meeds.io
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 3 of the License, or (at your option) any later version.
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+ */
+import {getContrast} from '../../common/js/BlockColors.js';
+
+export const STYLES = ['primary', 'secondary', 'outline', 'text'];
+export const BACKGROUND_TYPES = ['color', 'linear', 'radial', 'angular'];
+export const CENTERS = ['center', 'top', 'bottom'];
+export const ALIGNMENTS = ['left', 'center', 'right'];
+export const ICON_POSITIONS = ['none', 'before', 'after'];
+export const DIRECTIONS = [
+  {name: 'leftToRight', angle: 90},
+  {name: 'topToBottom', angle: 180},
+  {name: 'diagonal', angle: 135},
+];
+
+export const DEFAULT_ICON = 'fas fa-arrow-right';
+export const DEFAULT_ICON_SIZE = 16;
+export const DEFAULT_ANGLE = 90;
+export const FALLBACK_PRIMARY_COLOR = '#476A9C';
+export const FALLBACK_SECONDARY_COLOR = '#E1E8EE';
+export const LIGHT_TEXT_COLOR = '#FFFFFF';
+export const DARK_TEXT_COLOR = '#20282C';
+
+const HEX_PATTERN = /^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+
+function getThemeColor(property, fallback) {
+  const color = window.getComputedStyle(document.documentElement).getPropertyValue(property)?.trim();
+  return HEX_PATTERN.test(color || '') ? color : fallback;
+}
+
+/**
+ * @returns {string} the primary color of the site's branding, as a hex color
+ */
+export function getPrimaryColor() {
+  return getThemeColor('--allPagesPrimaryColor', FALLBACK_PRIMARY_COLOR);
+}
+
+/**
+ * @returns {string} the secondary color of the site's branding, as a hex color
+ */
+export function getSecondaryColor() {
+  return getThemeColor('--allPagesSecondaryColor', FALLBACK_SECONDARY_COLOR);
+}
+
+/**
+ * @param {string} style the style of a Button
+ * @returns {boolean} true when the style fills the Button with a background
+ */
+export function isFilled(style) {
+  return style === 'primary' || style === 'secondary';
+}
+
+/**
+ * @param {string} style the style of a Button
+ * @returns {string} the background color the style has when none is set, read from the site's branding;
+ *          null for a style with no background
+ */
+export function getDefaultBackgroundColor(style) {
+  if (style === 'secondary') {
+    return getSecondaryColor();
+  } else if (style === 'outline' || style === 'text') {
+    return null;
+  } else {
+    return getPrimaryColor();
+  }
+}
+
+/**
+ * @param {string} style the style of a Button
+ * @returns {string} the text color the style has when none is set: the site's primary color on a style with
+ *          no background, else the more readable of a light and a dark text on the style's background
+ */
+export function getDefaultTextColor(style) {
+  const background = getDefaultBackgroundColor(style);
+  if (!background) {
+    return getPrimaryColor();
+  }
+  return (getContrast(LIGHT_TEXT_COLOR, background) || 0) >= (getContrast(DARK_TEXT_COLOR, background) || 0)
+    ? LIGHT_TEXT_COLOR
+    : DARK_TEXT_COLOR;
+}
+
+/**
+ * @param {object} settings the settings of a Button
+ * @returns {Array} the colors behind its label: none, one, or the two of a gradient
+ */
+export function getBackgroundColors(settings) {
+  const background = settings?.background;
+  if (!background?.type || background.type === 'color') {
+    const color = background?.color || getDefaultBackgroundColor(settings?.style || 'primary');
+    return color ? [color] : [];
+  } else {
+    return getGradientColors(background);
+  }
+}
+
+/**
+ * @param {object} background the background of a Button
+ * @returns {Array} the two colors of its gradient, a missing one replaced by the gradient's own default
+ */
+export function getGradientColors(background) {
+  return [background?.from || getPrimaryColor(), background?.to || DARK_TEXT_COLOR];
+}
+
+/**
+ * @param {object} settings the settings of a Button
+ * @returns {string} the CSS background of the Button, null when it has none
+ */
+export function getBackground(settings) {
+  const background = settings?.background;
+  const colors = getBackgroundColors(settings);
+  if (!colors.length) {
+    return null;
+  } else if (!background?.type || background.type === 'color' || colors.length < 2) {
+    return colors[0];
+  } else if (background.type === 'radial') {
+    return `radial-gradient(circle at ${CENTERS.includes(background.center) ? background.center : 'center'}, ${colors[0]}, ${colors[1]})`;
+  } else if (background.type === 'angular') {
+    return `conic-gradient(from ${Number(background.startAngle) || 0}deg, ${colors[0]}, ${colors[1]})`;
+  } else {
+    const angle = Number.isInteger(background.angle) ? background.angle : DEFAULT_ANGLE;
+    return `linear-gradient(${angle}deg, ${colors[0]}, ${colors[1]})`;
+  }
+}
+
+/**
+ * @param {object} settings the settings of a Button
+ * @returns {string} the color of its label and of its icon: the one chosen, else the more readable of a light
+ *          and a dark text on the background the Button has of its own, else the one of its style
+ */
+export function getTextColor(settings) {
+  if (settings?.textColor) {
+    return settings.textColor;
+  }
+  const style = settings?.style || 'primary';
+  const colors = settings?.background ? getBackgroundColors(settings) : [];
+  if (!colors.length) {
+    return getDefaultTextColor(style);
+  }
+  const comparable = colors.filter(color => getContrast(LIGHT_TEXT_COLOR, color) !== null);
+  if (!comparable.length) {
+    // A background too transparent to be compared: the text keeps the color of its style
+    return getDefaultTextColor(style);
+  }
+  // Against a gradient, the color that stays the most readable on the colors that can be compared
+  const readability = textColor => Math.min(...comparable.map(color => getContrast(textColor, color)));
+  return readability(LIGHT_TEXT_COLOR) >= readability(DARK_TEXT_COLOR) ? LIGHT_TEXT_COLOR : DARK_TEXT_COLOR;
+}
+
+/**
+ * @param {object} settings the settings of a Button
+ * @returns {object} the CSS properties of the Button
+ */
+export function getButtonStyle(settings) {
+  const radius = settings?.radius;
+  const textColor = getTextColor(settings);
+  const style = {
+    color: textColor,
+    // A corner with no radius of its own has the one of the site's theme
+    'border-radius': ['topLeft', 'topRight', 'bottomRight', 'bottomLeft']
+      .map(corner => (Number.isInteger(radius?.[corner]) ? `${radius[corner]}px` : 'var(--allPagesBorderRadius, 4px)'))
+      .join(' '),
+    border: settings?.style === 'outline' ? `1px solid ${textColor}` : '1px solid transparent',
+  };
+  const background = getBackground(settings);
+  if (background) {
+    style.background = background;
+  }
+  return style;
+}
+
+/**
+ * @param {object} settings the settings a drawer edited
+ * @returns {object} the settings to store: the values of the chosen action, background kind and icon position only.
+ *          A color nobody picked is not stored: the Button then follows its style, its background and the site's
+ *          branding.
+ */
+export function toStoredSettings(settings) {
+  const stored = {
+    label: settings.label,
+    action: 'link',
+    url: settings.url || null,
+    sameTab: !!settings.sameTab,
+    style: settings.style,
+    textColor: settings.textColor || null,
+    radius: settings.radius || null,
+    alignment: settings.alignment,
+  };
+  const background = settings.background || {};
+  if (background.type === 'linear') {
+    stored.background = {type: 'linear', from: background.from, to: background.to, angle: background.angle};
+  } else if (background.type === 'radial') {
+    stored.background = {type: 'radial', from: background.from, to: background.to, center: background.center};
+  } else if (background.type === 'angular') {
+    stored.background = {type: 'angular', from: background.from, to: background.to, startAngle: background.startAngle};
+  } else if (background.color) {
+    stored.background = {type: 'color', color: background.color};
+  }
+  const icon = settings.icon || {};
+  if (icon.position === 'before' || icon.position === 'after') {
+    stored.icon = {position: icon.position, name: icon.name || DEFAULT_ICON, size: icon.size || DEFAULT_ICON_SIZE};
+  } else {
+    stored.icon = {position: 'none'};
+  }
+  return stored;
+}
+
+/**
+ * @param {object} settings the settings as stored, with every language of each text
+ * @param {string} defaultLanguage the platform's default language
+ * @returns {object} the settings a drawer edits, each value set
+ */
+export function toEditedSettings(settings, defaultLanguage) {
+  const style = STYLES.includes(settings?.style) ? settings.style : 'primary';
+  const label = {...(settings?.label || {})};
+  if (!label[defaultLanguage]) {
+    label[defaultLanguage] = Object.values(label).find(Boolean) || '';
+  }
+  const background = settings?.background || {};
+  const radius = settings?.radius;
+  const icon = settings?.icon || {};
+  return {
+    label,
+    action: 'link',
+    url: settings?.url || '',
+    sameTab: !!settings?.sameTab,
+    style,
+    background: {
+      type: BACKGROUND_TYPES.includes(background.type) ? background.type : 'color',
+      // Empty until a color is picked: the field then shows the style's own, which is not stored
+      color: background.color || null,
+      from: getGradientColors(background)[0],
+      to: getGradientColors(background)[1],
+      angle: Number.isInteger(background.angle) ? background.angle : DEFAULT_ANGLE,
+      center: CENTERS.includes(background.center) ? background.center : 'center',
+      startAngle: Number.isInteger(background.startAngle) ? background.startAngle : 0,
+    },
+    textColor: settings?.textColor || null,
+    radius: radius ? {...radius} : null,
+    icon: {
+      position: ICON_POSITIONS.includes(icon.position) ? icon.position : 'none',
+      name: icon.name || DEFAULT_ICON,
+      size: Number.isInteger(icon.size) ? icon.size : DEFAULT_ICON_SIZE,
+    },
+    alignment: ALIGNMENTS.includes(settings?.alignment) ? settings.alignment : 'left',
+  };
+}
