@@ -263,6 +263,21 @@ class ContentBlockSettingsUtilsTest {
   }
 
   @Test
+  void testHtmlTextIsBoundedAsStored() {
+    // 23 characters as typed, more once the sanitizer has written its entities
+    String typed = "Tom's \"x\" a&b 1+1=2 a@b";
+    ContentBlockSchema schema = new ContentBlockSchema("test", List.of(richText("body", 60), richText("short", 30)));
+    Map<?, ?> stored = (Map<?, ?>) ContentBlockSettingsUtils.validate(schema, Map.of("body", Map.of("en", typed))).get("body");
+    String storedText = (String) stored.get("en");
+    assertTrue(storedText.length() > 30, storedText);
+    // What an editor receives is accepted again, unchanged
+    assertEquals(stored, ContentBlockSettingsUtils.validate(schema, Map.of("body", stored)).get("body"));
+    Map<String, Object> tooLong = Map.of("short", Map.of("en", typed));
+    assertEquals(ContentBlockSettingsUtils.TEXT_TOO_LONG,
+                 assertThrows(IllegalArgumentException.class, () -> ContentBlockSettingsUtils.validate(schema, tooLong)).getMessage());
+  }
+
+  @Test
   void testHtmlTextTheSanitizerFailsOnIsNotStored() {
     try (MockedStatic<HTMLSanitizer> sanitizer = mockStatic(HTMLSanitizer.class)) {
       sanitizer.when(() -> HTMLSanitizer.sanitize(anyString())).thenThrow(new AssertionError("policy"));

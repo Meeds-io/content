@@ -198,8 +198,11 @@ public class ContentBlockSettingsUtils {
       String text = (String) entry.getValue();
       check(text.length() <= field.max(), field, TEXT_TOO_LONG, value);
       if (field.type() == ContentBlockFieldType.RICH_TEXT) {
-        // Nothing the sanitizer refuses is stored
+        // Nothing the sanitizer refuses is stored. It writes some characters
+        // as entities: the bound holds for the text as stored, which is the
+        // one its editor receives and sends back
         text = sanitizeToStore(field, text, value);
+        check(text.length() <= field.max(), field, TEXT_TOO_LONG, value);
       }
       if (StringUtils.isNotBlank(text)) {
         result.put((String) entry.getKey(), text);
