@@ -178,6 +178,10 @@ class LinkApplicationSettingsPluginTest {
     assertRefused(context, Map.of("see_more", false), "value is not accepted for see_more");
     assertRefused(context, Map.of("see_more", 5), "value is not accepted for see_more");
     assertRefused(context, Map.of("links", List.of(Map.of("name", Map.of("en", "Link")))), "value is not accepted for url");
+    assertRefused(context, Map.of("links", List.of(link(null, "en", "x".repeat(76), "/portal"))), "value is not accepted for name");
+    assertRefused(context,
+                  Map.of("links", List.of(Map.of("name", Map.of("en", "Link"), "description", Map.of("en", "x".repeat(51)), "url", "/portal"))),
+                  "value is not accepted for description");
   }
 
   @Test
@@ -188,7 +192,7 @@ class LinkApplicationSettingsPluginTest {
     settings.put("header", Map.of("en", "x".repeat(50), "fr", ""));
     settings.put("see_more", "");
     settings.put("links",
-                 List.of(link(null, "en", "Path", "/portal/dw"),
+                 List.of(link(null, "en", "x".repeat(75), "/portal/dw"),
                          link(null, "en", "Site", "https://meeds.io"),
                          link(null, "en", "Host", "https://intranet"),
                          link(null, "en", "Relative", "./news")));
