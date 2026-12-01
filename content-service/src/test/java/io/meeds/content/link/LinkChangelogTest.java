@@ -47,6 +47,8 @@ public class LinkChangelogTest {
 
   private static final String       CHANGELOG    = "db/changelog/links-rdbms.db.changelog-1.0.0.xml";
 
+  private static final String       FIRST_LOOK_CHANGESET = "1.0.0-exo-97589-01";
+
   private static final List<String> LOOK_COLUMNS = List.of("RADIUS",
                                                            "ITEM_STYLE",
                                                            "ITEM_BORDER",
@@ -62,7 +64,7 @@ public class LinkChangelogTest {
       Database database = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(new JdbcConnection(connection));
       Liquibase liquibase = new Liquibase(CHANGELOG, new ClassLoaderResourceAccessor(), database);
       liquibase.update((String) null);
-      liquibase.rollback(2, (String) null);
+      liquibase.rollback(changesetsSince(connection, FIRST_LOOK_CHANGESET), (String) null);
       for (String column : LOOK_COLUMNS) {
         assertFalse(column, columnExists(connection, "SOC_LINK_SETTINGS", column));
       }
@@ -106,6 +108,16 @@ public class LinkChangelogTest {
       assertTrue(column, columns.next());
       assertEquals(column, DatabaseMetaData.columnNullable, columns.getInt("NULLABLE"));
       assertNull(column, columns.getString("COLUMN_DEF"));
+    }
+  }
+
+  /** The changesets run since a given one, included: those of later changes come after the looks. */
+  private int changesetsSince(Connection connection, String firstId) throws SQLException {
+    try (Statement statement = connection.createStatement();
+        ResultSet rows = statement.executeQuery("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE ORDEREXECUTED >= "
+            + "(SELECT ORDEREXECUTED FROM DATABASECHANGELOG WHERE ID = '" + firstId + "')")) {
+      assertTrue(rows.next());
+      return rows.getInt(1);
     }
   }
 
