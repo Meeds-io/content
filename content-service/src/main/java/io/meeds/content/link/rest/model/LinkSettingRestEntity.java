@@ -70,6 +70,19 @@ public class LinkSettingRestEntity {
    */
   private boolean              hidden;
 
+  /**
+   * True when at least one user hid the application, told only to a user who
+   * may edit it while allowHide is on. Computed on read, never saved through
+   * this entity.
+   */
+  private boolean              hiddenByUsers;
+
+  /**
+   * Sent on save only: shows the application again to every user who hid it.
+   * Never returned on read.
+   */
+  private boolean              showAgain;
+
   @JsonProperty("vAlign")
   public LinkAlignType getVAlign() {
     return vAlign;
