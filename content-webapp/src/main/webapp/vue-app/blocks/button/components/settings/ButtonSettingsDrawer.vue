@@ -64,12 +64,15 @@
           @input="applyStyleDefaults" />
 
         <div class="text-header mt-4 mb-2">{{ $t('contentBlock.button.background') }}</div>
-        <block-button-background-input v-model="settings.background" />
+        <block-button-background-input
+          :value="settings.background"
+          @input="setBackground" />
 
         <styling-color-picker
-          v-model="settings.textColor"
+          :value="settings.textColor"
           :label="$t('contentBlock.button.textColor')"
-          class="mt-4 block-button-text-color" />
+          class="mt-4 block-button-text-color"
+          @input="setTextColor" />
         <v-alert
           v-if="lowContrast"
           type="warning"
@@ -117,7 +120,8 @@ export default {
     valid: false,
     settings: null,
     originalSettings: null,
-    previousStyle: null,
+    chosenBackground: false,
+    chosenTextColor: false,
     maxLabelLength: 100,
   }),
   computed: {
@@ -142,7 +146,7 @@ export default {
       if (!this.settings) {
         return null;
       }
-      const settings = this.$buttonStyle.toStoredSettings(this.settings);
+      const settings = this.$buttonStyle.toStoredSettings(this.settings, this.chosenBackground, this.chosenTextColor);
       settings.url = settings.url?.trim() || null;
       return settings;
     },
@@ -171,9 +175,11 @@ export default {
       this.$refs.drawer.open();
       return this.$blockService.getBlockForEdit(this.$root.name)
         .then(block => {
+          // A stored color was chosen: one nobody chose is not stored
+          this.chosenBackground = !!block?.settings?.background;
+          this.chosenTextColor = !!block?.settings?.textColor;
           this.settings = this.$buttonStyle.toEditedSettings(block?.settings, this.$root.defaultLanguage);
           this.originalSettings = JSON.stringify(this.settings);
-          this.previousStyle = this.settings.style;
         })
         .catch(() => {
           this.$root.$emit('alert-message', this.$t('contentBlock.error.loading'), 'error');
@@ -183,13 +189,20 @@ export default {
     },
     applyStyleDefaults(style) {
       // A color nobody chose follows the style
-      if (this.settings.background.color === this.$buttonStyle.getBackgroundFieldColor(this.previousStyle)) {
+      if (!this.chosenBackground) {
         this.settings.background.color = this.$buttonStyle.getBackgroundFieldColor(style);
       }
-      if (this.settings.textColor === this.$buttonStyle.getDefaultTextColor(this.previousStyle)) {
+      if (!this.chosenTextColor) {
         this.settings.textColor = this.$buttonStyle.getDefaultTextColor(style);
       }
-      this.previousStyle = style;
+    },
+    setBackground(background) {
+      this.settings.background = background;
+      this.chosenBackground = true;
+    },
+    setTextColor(textColor) {
+      this.settings.textColor = textColor;
+      this.chosenTextColor = true;
     },
     save() {
       if (this.disabled) {
@@ -215,7 +228,8 @@ export default {
     reset() {
       this.settings = null;
       this.originalSettings = null;
-      this.previousStyle = null;
+      this.chosenBackground = false;
+      this.chosenTextColor = false;
     },
   },
 };

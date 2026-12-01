@@ -169,23 +169,22 @@ export function getButtonStyle(settings) {
   return style;
 }
 
-function isSameColor(first, second) {
-  return !!first && !!second && first.toLowerCase() === second.toLowerCase();
-}
-
 /**
  * @param {object} settings the settings a drawer edited
- * @returns {object} the settings to store: the values of the chosen action, background kind and icon position only
+ * @param {boolean} chosenBackground whether the solid background color was chosen, by this edit or an earlier one
+ * @param {boolean} chosenTextColor whether the text color was chosen, by this edit or an earlier one
+ * @returns {object} the settings to store: the values of the chosen action, background kind and icon position only.
+ *          A color nobody chose is not stored: the Button then follows its style and the site's branding. A
+ *          Button with a background of its own stores its text color with it.
  */
-export function toStoredSettings(settings) {
+export function toStoredSettings(settings, chosenBackground, chosenTextColor) {
   const stored = {
     label: settings.label,
     action: 'link',
     url: settings.url || null,
     sameTab: !!settings.sameTab,
     style: settings.style,
-    // A color equal to the style's own is not stored: the Button then follows its style and the site's branding
-    textColor: isSameColor(settings.textColor, getDefaultTextColor(settings.style)) ? null : settings.textColor || null,
+    textColor: null,
     radius: settings.radius || null,
     alignment: settings.alignment,
   };
@@ -196,8 +195,11 @@ export function toStoredSettings(settings) {
     stored.background = {type: 'radial', from: background.from, to: background.to, center: background.center};
   } else if (background.type === 'angular') {
     stored.background = {type: 'angular', from: background.from, to: background.to, startAngle: background.startAngle};
-  } else if (background.color && !isSameColor(background.color, getBackgroundFieldColor(settings.style))) {
+  } else if (background.color && chosenBackground) {
     stored.background = {type: 'color', color: background.color};
+  }
+  if (chosenTextColor || stored.background) {
+    stored.textColor = settings.textColor || null;
   }
   const icon = settings.icon || {};
   if (icon.position === 'before' || icon.position === 'after') {
