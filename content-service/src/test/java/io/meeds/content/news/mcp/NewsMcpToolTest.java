@@ -883,6 +883,56 @@ public class NewsMcpToolTest {
   }
 
   /**
+   * A dated list of a space keeps the space filter on every chunk it reads
+   * (EXO-95851). Mutant: the dated scan asked with no space filter.
+   */
+  @Test
+  public void getNewsListInASpaceWithAPublicationBoundKeepsTheSpaceFilter() throws Exception { // NOSONAR
+    actingIdentity = limitedTo(null);
+    Space space = mockSpace();
+    when(spaceService.getSpaceById(SPACE_ID)).thenReturn(space);
+    News recent = publishedOn(mockNews("12", SPACE_ID, "recent"), "2026-11-17T08:41:59Z");
+    when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(List.of(recent), List.of());
+
+    List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, 0, 5, "2026-11-01"));
+
+    assertEquals(List.of(12L), result.stream().map(NewsModel::id).toList());
+    ArgumentCaptor<NewsFilter> filter = ArgumentCaptor.forClass(NewsFilter.class);
+    verify(newsService, times(2)).getNews(filter.capture(), eq(currentIdentity));
+    filter.getAllValues().forEach(read -> assertEquals(List.of(String.valueOf(SPACE_ID)), read.getSpaces()));
+  }
+
+  /**
+   * A dated search in a space keeps filtering the streams by the identity of
+   * the space on every chunk it reads (EXO-95851). Mutant: the dated scan
+   * searched with no space filter.
+   */
+  @Test
+  public void searchNewsInASpaceWithAPublicationBoundKeepsTheSpaceIdentityFilter() throws Exception { // NOSONAR
+    actingIdentity = limitedTo(null);
+    Space space = mockSpace();
+    org.exoplatform.social.core.identity.model.Identity socialIdentity =
+                                                                       mock(org.exoplatform.social.core.identity.model.Identity.class);
+    org.exoplatform.social.core.identity.model.Identity spaceIdentity =
+                                                                      mock(org.exoplatform.social.core.identity.model.Identity.class);
+    when(identityManager.getOrCreateUserIdentity(USER)).thenReturn(socialIdentity);
+    when(spaceService.getSpaceById(SPACE_ID)).thenReturn(space);
+    when(space.getPrettyName()).thenReturn("space");
+    when(spaceService.canViewSpace(space, USER)).thenReturn(true);
+    when(identityManager.getOrCreateSpaceIdentity("space")).thenReturn(spaceIdentity);
+    when(spaceIdentity.getId()).thenReturn("77");
+    News recent = publishedOn(mockNews("12", SPACE_ID, "recent"), "2026-11-17T08:41:59Z");
+    when(newsService.searchNews(any(NewsFilter.class), eq(socialIdentity))).thenReturn(List.of(recent), List.of());
+
+    List<NewsModel> result = runWithStaticMocks(() -> tool.searchNews("rig", SPACE_ID, 0, 5, "2026-11-01"));
+
+    assertEquals(List.of(12L), result.stream().map(NewsModel::id).toList());
+    ArgumentCaptor<NewsFilter> filter = ArgumentCaptor.forClass(NewsFilter.class);
+    verify(newsService, times(2)).searchNews(filter.capture(), eq(socialIdentity));
+    filter.getAllValues().forEach(read -> assertEquals(List.of("77"), read.getSpaces()));
+  }
+
+  /**
    * A search in a space the current user can't view, or that doesn't exist,
    * finds nothing and searches nothing, though the space has an identity the
    * search could filter by.

@@ -571,9 +571,9 @@ public class NewsMcpTool implements McpToolPlugin {
 
   /**
    * Lists the posted articles of a space, or of the spaces of the current
-   * user and those published to everyone when no space is given, most
-   * recently updated first, optionally only those published on or after a
-   * date (EXO-95851).
+   * user when no space is given, with those published to everyone in both
+   * cases, most recently updated first, optionally only those posted or
+   * scheduled on or after a date (EXO-95851).
    * <p>
    * In a run limited to a space (a space scope on the call), the list holds
    * only the articles the space scope accepts for the given space, those
@@ -593,7 +593,8 @@ public class NewsMcpTool implements McpToolPlugin {
    * chunk comes back empty or {@value #SPACE_SCAN_MAX} articles are read.
    *
    * @param targetSpaceId the space whose articles are listed, null or not
-   *          positive for the spaces of the current user
+   *          positive for the spaces of the current user; those published to
+   *          everyone are listed too
    * @param offset the first article returned
    * @param limit the most articles returned
    * @param publishedSince an ISO-8601 date or date-time: only the articles
