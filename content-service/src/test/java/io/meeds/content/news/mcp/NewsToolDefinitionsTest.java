@@ -19,6 +19,7 @@
 package io.meeds.content.news.mcp;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
@@ -27,6 +28,7 @@ import java.lang.reflect.Modifier;
 import java.lang.reflect.Parameter;
 import java.net.URL;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -108,6 +110,44 @@ public class NewsToolDefinitionsTest {
   }
 
   /**
+   * The new texts of the two news listings reach an upgraded instance on a
+   * plain restart: the add-on lists the digests of the texts it shipped
+   * before, which the MCP server replaces when nobody edited them, and the
+   * current text replaces nothing (EXO-95851). The server's own digest of the
+   * current text is the one the jq recipe gives, so the listed digests are
+   * the ones the server compares. Mutants: a digest dropped, the file
+   * dropped, the current text listed.
+   */
+  @Test
+  public void theNewsListingsReplaceTheTextsTheyShippedBefore() throws Exception {
+    Map<String, SimpleToolDefinition> definitions = shippedTools();
+    JsonNode upgrades = JsonMapper.builder().build().readTree(new File(classesDir(), "ai-tool-definition-upgrades.json"));
+    Map<String, Set<String>> replaced = new HashMap<>();
+    upgrades.path("tools").forEach(tool -> {
+      Set<String> digests = new HashSet<>();
+      tool.path("replaced_definitions").forEach(digest -> digests.add(digest.asString()));
+      replaced.put(tool.path("name").asString(), digests);
+    });
+    // the digests (jq -jcS '{description, input_schema}' | shasum -a 256) of the texts content shipped before:
+    // 981abe28c, then 3380e0aca
+    assertEquals(Set.of("29d01274a47cb3afcbd076b3644b9bf5b968c4c5cc8850bdac78b18a0003664a",
+                        "dcbe29d379a54bf2117fe456cd17dc4dd7485ca641aa3a870ef4eb203cfc3cdb"),
+                 replaced.get("get_news_list"));
+    assertEquals(Set.of("0f48337fe5dea56877a848dc49a1c64444b44c952cf78e6ce3c4d95631ee3649",
+                        "eda7c7fe5053f1d9a17256b74dceddca5175330fadb5889b04a7baa44b24f082"),
+                 replaced.get("search_news"));
+    for (String name : List.of("get_news_list", "search_news")) {
+      SimpleToolDefinition current = definitions.get(name);
+      String digest = McpToolUtils.definitionDigest(current.getDescription(), current.getInputSchema());
+      assertFalse(name + ": the current text replaces nothing", replaced.get(name).contains(digest));
+    }
+    // the server's digest of the current text equals the jq recipe's
+    SimpleToolDefinition list = definitions.get("get_news_list");
+    assertEquals("7d1f7b5d58bab1a7a2eb4a34b1c36276cb1cc026688095b83da14e217636e49a",
+                 McpToolUtils.definitionDigest(list.getDescription(), list.getInputSchema()));
+  }
+
+  /**
    * Turns a Java method name into the tool name mcp-server looks up.
    *
    * @param name the camelCase name
@@ -139,14 +179,24 @@ public class NewsToolDefinitionsTest {
   }
 
   /**
+   * @return the folder holding the module's classes and resources
+   */
+  private static File classesDir() {
+    try {
+      return new File(NewsMcpTool.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+    } catch (Exception e) {
+      throw new IllegalStateException("The module's classes folder couldn't be read", e);
+    }
+  }
+
+  /**
    * Reads the definitions the module ships.
    *
    * @return every shipped tool definition, by name
    */
   private static Map<String, SimpleToolDefinition> shippedTools() {
     try {
-      URL classes = NewsMcpTool.class.getProtectionDomain().getCodeSource().getLocation();
-      URL url = new File(new File(classes.toURI()), "ai-tool-definitions.json").toURI().toURL();
+      URL url = new File(classesDir(), "ai-tool-definitions.json").toURI().toURL();
       return McpToolUtils.parseToolDefinitions(url)
                          .stream()
                          .collect(Collectors.toMap(SimpleToolDefinition::getName, Function.identity()));

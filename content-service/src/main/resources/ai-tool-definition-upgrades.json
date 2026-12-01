@@ -1,0 +1,18 @@
+{
+  "tools": [
+    {
+      "name": "get_news_list",
+      "replaced_definitions": [
+        "29d01274a47cb3afcbd076b3644b9bf5b968c4c5cc8850bdac78b18a0003664a",
+        "dcbe29d379a54bf2117fe456cd17dc4dd7485ca641aa3a870ef4eb203cfc3cdb"
+      ]
+    },
+    {
+      "name": "search_news",
+      "replaced_definitions": [
+        "0f48337fe5dea56877a848dc49a1c64444b44c952cf78e6ce3c4d95631ee3649",
+        "eda7c7fe5053f1d9a17256b74dceddca5175330fadb5889b04a7baa44b24f082"
+      ]
+    }
+  ]
+}
