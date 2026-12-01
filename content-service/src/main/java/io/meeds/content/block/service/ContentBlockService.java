@@ -1,0 +1,293 @@
+/**
+ * This file is part of the Meeds project (https://meeds.io/).
+ *
+ * Copyright (C) 2020 - 2026 Meeds Association contact@meeds.io
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 3 of the License, or (at your option) any later version.
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
+ */
+package io.meeds.content.block.service;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
+import org.springframework.stereotype.Service;
+
+import org.exoplatform.commons.exception.ObjectNotFoundException;
+import org.exoplatform.services.listener.ListenerService;
+import org.exoplatform.services.log.ExoLogger;
+import org.exoplatform.services.log.Log;
+import org.exoplatform.services.resources.LocaleConfigService;
+import org.exoplatform.services.security.Identity;
+
+import io.meeds.content.block.constant.ContentBlockScope;
+import io.meeds.content.block.model.ContentBlock;
+import io.meeds.content.block.model.ContentBlockSchema;
+import io.meeds.content.block.model.ContentBlockView;
+import io.meeds.content.block.storage.ContentBlockStorage;
+import io.meeds.content.block.util.ContentBlockSettingsUtils;
+import io.meeds.social.cms.service.CMSService;
+import io.meeds.social.util.JsonUtils;
+
+/**
+ * The settings of the page builder applications kept as blocks.
+ * {@link #saveBlock(String, Map, Identity)} and
+ * {@link #initBlock(String, String)} must not be called inside a
+ * transaction. The write of a save would join it, and the cache eviction and
+ * the listeners that follow would run before the commit. The insert of a
+ * first render would be refused by the engine at the caller's flush or
+ * commit, past the point where this service reads the block another render
+ * created.
+ */
+@Service
+public class ContentBlockService {
+
+  /**
+   * The type of the CMS setting that binds a block to the page of its window
+   */
+  public static final String       CONTENT_TYPE         = "contentBlock";
+
+  public static final String       BLOCK_CREATED_EVENT  = "content.block.created";
+
+  public static final String       BLOCK_UPDATED_EVENT  = "content.block.updated";
+
+  public static final String       UNKNOWN_TYPE         = "contentBlock.error.unknownType";
+
+  private static final String      BLOCK_NOT_FOUND      = "Block %s not found";
+
+  private static final String      BLOCK_NOT_EDITABLE   = "Block %s isn't editable by user %s";
+
+  private static final Log         LOG                  = ExoLogger.getLogger(ContentBlockService.class);
+
+  @Autowired
+  private ContentBlockStorage      contentBlockStorage;
+
+  @Autowired
+  private ContentBlockWriter       contentBlockWriter;
+
+  @Autowired
+  private ContentBlockTypeRegistry contentBlockTypeRegistry;
+
+  @Autowired
+  private CMSService               cmsService;
+
+  @Autowired
+  private LocaleConfigService      localeConfigService;
+
+  @Autowired
+  private ListenerService          listenerService;
+
+  /**
+   * @return the stored block, null when no block has this name. No right is
+   *         checked.
+   */
+  public ContentBlock getBlock(String name) {
+    return StringUtils.isBlank(name) ? null : contentBlockStorage.getBlock(name);
+  }
+
+  /**
+   * Creates the block of a window bound to a page, with no settings, when it
+   * does not exist yet. The page it is bound to is the one recorded for its
+   * name by {@link CMSService#saveSettingName}.
+   *
+   * @param  name                     the block name: the window's setting
+   *                                    name
+   * @param  type                     the block type
+   * @throws IllegalArgumentException when no application declares the type
+   */
+  public void initBlock(String name, String type) {
+    if (StringUtils.isBlank(name)) {
+      throw new IllegalArgumentException("name is mandatory");
+    } else if (contentBlockTypeRegistry.getSchema(type) == null) {
+      throw new IllegalArgumentException(UNKNOWN_TYPE);
+    } else if (contentBlockStorage.getBlock(name) == null) {
+      try {
+        ContentBlock block = contentBlockStorage.createBlock(name, type, ContentBlockScope.PAGE, null);
+        broadcast(BLOCK_CREATED_EVENT, null, block);
+      } catch (DataAccessException e) {
+        // Two first renders of the same window: when the other one created
+        // the block, the engine refused this one on the name's uniqueness
+        contentBlockStorage.evictBlock(name);
+        if (contentBlockStorage.getBlock(name) == null) {
+          throw e;
+        }
+        LOG.debug("Block {} already created", name, e);
+      }
+    }
+  }
+
+  /**
+   * @param  name                    the block name
+   * @param  language                the language to read the texts in,
+   *                                   null for the platform's default one
+   * @param  identity                the reader, null when anonymous
+   * @return                         the block with one value per text, in
+   *                                 the language asked, else the platform's
+   *                                 default one, else the first one stored
+   * @throws ObjectNotFoundException when the block does not exist or the
+   *                                   reader may not view it
+   */
+  public ContentBlockView getBlockView(String name, String language, Identity identity) throws ObjectNotFoundException {
+    ContentBlock block = getViewableBlock(name, identity);
+    ContentBlockSchema schema = getSchema(block);
+    Map<String, Object> settings = ContentBlockSettingsUtils.resolve(schema, parseSettings(block), getLanguages(language));
+    return new ContentBlockView(block.name(), block.type(), settings, hasEditPermission(block, identity), toMillis(block));
+  }
+
+  /**
+   * @param  name                    the block name
+   * @param  identity                the reader
+   * @return                         the block as stored, with every language
+   *                                 of each text, each HTML text sanitized
+   * @throws ObjectNotFoundException when the block does not exist or the
+   *                                   reader may not view it
+   * @throws IllegalAccessException  when the reader may view the block and
+   *                                   may not edit it
+   */
+  public ContentBlockView getBlockForEdit(String name, Identity identity) throws ObjectNotFoundException,
+                                                                          IllegalAccessException {
+    ContentBlock block = getEditableBlock(name, identity);
+    Map<String, Object> settings = ContentBlockSettingsUtils.sanitize(getSchema(block), parseSettings(block));
+    return new ContentBlockView(block.name(), block.type(), settings, true, toMillis(block));
+  }
+
+  /**
+   * Validates the settings against the schema of the block's type and
+   * stores them. Every path that stores a block goes through this method.
+   *
+   * @param  name                     the block name
+   * @param  settings                 the settings to store, with every
+   *                                    language of each text
+   * @param  identity                 the writer
+   * @return                          the block as stored
+   * @throws ObjectNotFoundException  when the block does not exist or the
+   *                                    writer may not view it
+   * @throws IllegalAccessException   when the writer may view the block and
+   *                                    may not edit it
+   * @throws IllegalArgumentException with a message code, when the settings
+   *                                    are not the ones the type accepts
+   */
+  public ContentBlockView saveBlock(String name, Map<String, Object> settings, Identity identity) throws ObjectNotFoundException,
+                                                                                                 IllegalAccessException {
+    ContentBlock block = getEditableBlock(name, identity);
+    Map<String, Object> validSettings = ContentBlockSettingsUtils.validate(getSchema(block), settings);
+    ContentBlock savedBlock;
+    try {
+      savedBlock = contentBlockWriter.write(block.name(), JsonUtils.toJsonString(validSettings));
+    } finally {
+      contentBlockStorage.evictBlock(block.name());
+    }
+    if (savedBlock == null) {
+      throw new ObjectNotFoundException(String.format(BLOCK_NOT_FOUND, name));
+    }
+    broadcast(BLOCK_UPDATED_EVENT, identity.getUserId(), savedBlock);
+    return new ContentBlockView(savedBlock.name(), savedBlock.type(), validSettings, true, toMillis(savedBlock));
+  }
+
+  public boolean hasAccessPermission(String name, Identity identity) {
+    ContentBlock block = getBlock(name);
+    return block != null && hasAccessPermission(block, identity);
+  }
+
+  public boolean hasEditPermission(String name, Identity identity) {
+    ContentBlock block = getBlock(name);
+    return block != null && hasEditPermission(block, identity);
+  }
+
+  private ContentBlock getViewableBlock(String name, Identity identity) throws ObjectNotFoundException {
+    // The block is read before any right: the rights of a name that has no
+    // setting can't be computed for an anonymous reader
+    ContentBlock block = getBlock(name);
+    if (block == null || !hasAccessPermission(block, identity)) {
+      throw new ObjectNotFoundException(String.format(BLOCK_NOT_FOUND, name));
+    }
+    return block;
+  }
+
+  private ContentBlock getEditableBlock(String name, Identity identity) throws ObjectNotFoundException,
+                                                                        IllegalAccessException {
+    ContentBlock block = getViewableBlock(name, identity);
+    if (!hasEditPermission(block, identity)) {
+      throw new IllegalAccessException(String.format(BLOCK_NOT_EDITABLE, name, identity == null ? null : identity.getUserId()));
+    }
+    return block;
+  }
+
+  private boolean hasAccessPermission(ContentBlock block, Identity identity) {
+    return isBoundToPage(block) && cmsService.hasAccessPermission(identity, CONTENT_TYPE, block.name());
+  }
+
+  private boolean hasEditPermission(ContentBlock block, Identity identity) {
+    return identity != null && isBoundToPage(block) && cmsService.hasEditPermission(identity, CONTENT_TYPE, block.name());
+  }
+
+  private boolean isBoundToPage(ContentBlock block) {
+    return block.scope() == ContentBlockScope.PAGE && cmsService.getSetting(CONTENT_TYPE, block.name()) != null;
+  }
+
+  private ContentBlockSchema getSchema(ContentBlock block) throws ObjectNotFoundException {
+    ContentBlockSchema schema = contentBlockTypeRegistry.getSchema(block.type());
+    if (schema == null) {
+      // The application that declared the type is not installed anymore
+      throw new ObjectNotFoundException(String.format(BLOCK_NOT_FOUND, block.name()));
+    }
+    return schema;
+  }
+
+  @SuppressWarnings("unchecked")
+  private Map<String, Object> parseSettings(ContentBlock block) {
+    Map<String, Object> settings = JsonUtils.fromJsonString(block.settings(), LinkedHashMap.class);
+    return settings == null ? new LinkedHashMap<>() : settings;
+  }
+
+  private List<String> getLanguages(String language) {
+    List<String> languages = new ArrayList<>();
+    if (StringUtils.isNotBlank(language)) {
+      addLanguageForms(languages, language);
+    }
+    if (localeConfigService.getDefaultLocaleConfig() != null) {
+      addLanguageForms(languages, localeConfigService.getDefaultLocaleConfig().getLocale().toLanguageTag());
+    }
+    return languages.stream().distinct().toList();
+  }
+
+  /**
+   * A text may be stored under either form of a regional language (pt-BR,
+   * pt_BR): both are read, then the language alone
+   */
+  private void addLanguageForms(List<String> languages, String language) {
+    String normalized = language.replace('_', '-');
+    languages.add(language);
+    languages.add(normalized);
+    languages.add(normalized.replace('-', '_'));
+    languages.add(StringUtils.substringBefore(normalized, "-"));
+  }
+
+  private long toMillis(ContentBlock block) {
+    return block.lastModified() == null ? 0 : block.lastModified().toEpochMilli();
+  }
+
+  private void broadcast(String eventName, String username, ContentBlock block) {
+    try {
+      listenerService.broadcast(eventName, username, block);
+    } catch (Exception e) {
+      LOG.warn("Error while broadcasting event {} for block {}", eventName, block.name(), e);
+    }
+  }
+
+}
