@@ -39,6 +39,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
@@ -404,7 +405,7 @@ public class NewsMcpToolTest {
     Space space = mockSpace();
     when(spaceService.getSpaceById(SPACE_ID)).thenReturn(space);
 
-    NewsModel model = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, null, null)).get(0);
+    NewsModel model = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, null, null, null)).get(0);
 
     assertFalse(model.isPublished());
     assertFalse(model.isDraft());
@@ -432,13 +433,13 @@ public class NewsMcpToolTest {
     when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(Collections.singletonList(scheduled));
     Space space = mockSpace();
     when(spaceService.getSpaceById(SPACE_ID)).thenReturn(space);
-    NewsModel model = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, null, null)).get(0);
+    NewsModel model = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, null, null, null)).get(0);
     assertFalse(model.isDraft());
     assertEquals(NewsMcpTool.STATE_SCHEDULED, model.publicationState());
 
     News draft = withState(NewsService.DRAFT, null);
     when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(Collections.singletonList(draft));
-    model = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, null, null)).get(0);
+    model = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, null, null, null)).get(0);
     assertTrue(model.isDraft());
     assertEquals(NewsMcpTool.STATE_DRAFT, model.publicationState());
   }
@@ -452,7 +453,7 @@ public class NewsMcpToolTest {
                                                                          .thenReturn(Collections.singletonList(news));
     when(spaceService.getSpaceById(SPACE_ID)).thenReturn(space);
 
-    List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, null, null));
+    List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, null, null, null));
 
     assertEquals(1, result.size());
     assertEquals(NEWS_ID, result.get(0).id());
@@ -471,7 +472,7 @@ public class NewsMcpToolTest {
                                                                            .thenReturn(Collections.singletonList(news));
     when(spaceService.getSpaceById(String.valueOf(SPACE_ID))).thenReturn(space);
 
-    List<NewsModel> result = runWithStaticMocks(() -> tool.searchNews("title", null, 0, 5));
+    List<NewsModel> result = runWithStaticMocks(() -> tool.searchNews("title", null, 0, 5, null));
 
     assertEquals(1, result.size());
     assertEquals(NEWS_ID, result.get(0).id());
@@ -504,7 +505,7 @@ public class NewsMcpToolTest {
     when(newsService.canViewNews(ofSpace, USER)).thenReturn(true);
     when(newsService.canViewNews(notViewable, USER)).thenReturn(false);
 
-    List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, 0, 5));
+    List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, 0, 5, null));
 
     assertEquals(List.of(12L), result.stream().map(NewsModel::id).toList());
     ArgumentCaptor<NewsFilter> filters = ArgumentCaptor.forClass(NewsFilter.class);
@@ -545,7 +546,7 @@ public class NewsMcpToolTest {
     when(spaceScopeResolver.spaceOf("24")).thenReturn(SPACE_ID);
     when(newsService.canViewNews(candidate, USER)).thenReturn(true);
 
-    List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, 0, 5));
+    List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, 0, 5, null));
 
     assertEquals(List.of(24L), result.stream().map(NewsModel::id).toList());
     verify(spaceScopeResolver).spaceOf("24");
@@ -566,9 +567,9 @@ public class NewsMcpToolTest {
     actingIdentity = limitedTo(SPACE_ID);
     when(spaceService.getSpaceById(SPACE_ID)).thenReturn(null);
 
-    assertEquals(List.of(), runWithStaticMocks(() -> tool.getNewsList(null, 0, 5)));
-    assertEquals(List.of(), runWithStaticMocks(() -> tool.getNewsList(0L, 0, 5)));
-    assertEquals(List.of(), runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, 0, 5)));
+    assertEquals(List.of(), runWithStaticMocks(() -> tool.getNewsList(null, 0, 5, null)));
+    assertEquals(List.of(), runWithStaticMocks(() -> tool.getNewsList(0L, 0, 5, null)));
+    assertEquals(List.of(), runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, 0, 5, null)));
     verify(newsService, never()).getNews(any(NewsFilter.class), any());
   }
 
@@ -585,10 +586,147 @@ public class NewsMcpToolTest {
     Space space = mockSpace();
     when(spaceService.getSpaceById(SPACE_ID)).thenReturn(space);
 
-    List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, 0, 5));
+    List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, 0, 5, null));
 
     assertEquals(List.of(13L), result.stream().map(NewsModel::id).toList());
     verify(spaceScopeResolver, never()).spaceOf(anyString());
+  }
+
+  /**
+   * With no space, the list is asked with no space filter: the service then
+   * lists the posted articles of the user's spaces and those published to
+   * everyone (EXO-95851, the « news of the last 30 days » asked with no
+   * space). Mutant: a space filter set from a missing id.
+   */
+  @Test
+  public void getNewsListWithoutASpaceAsksTheServiceForEveryViewableArticle() throws Exception { // NOSONAR
+    actingIdentity = limitedTo(null);
+    when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(List.of(mockNews("13", 44L, "elsewhere")));
+    when(spaceService.getSpaceById("44")).thenReturn(mockSpace());
+
+    List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(null, null, null, null));
+
+    assertEquals(List.of(13L), result.stream().map(NewsModel::id).toList());
+    ArgumentCaptor<NewsFilter> filter = ArgumentCaptor.forClass(NewsFilter.class);
+    verify(newsService).getNews(filter.capture(), eq(currentIdentity));
+    assertNull(filter.getValue().getSpaces());
+  }
+
+  /**
+   * A publication bound keeps the articles published on or after it, the one
+   * published exactly at the bound included, and drops the older ones and
+   * one with no publication date; the list is read a chunk at a time from
+   * the first article until a chunk is empty. Mutants: the bound ignored, the
+   * comparison made strict or inverted, the dateless article kept, the scan
+   * stopped after one chunk.
+   */
+  @Test
+  public void getNewsListWithAPublicationBoundKeepsTheArticlesPublishedSince() throws Exception { // NOSONAR
+    actingIdentity = limitedTo(null);
+    News recent = publishedOn(mockNews("69", 44L, "FN5 rig published to all"), "2026-11-17T08:41:59Z");
+    News atBound = publishedOn(mockNews("70", 44L, "at the bound"), "2026-11-01T00:00:00Z");
+    News old = publishedOn(mockNews("26", 44L, "FN rig parent"), "2026-10-11T20:21:00Z");
+    News dateless = publishedOn(mockNews("27", 44L, "no date"), null);
+    when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(List.of(recent, old, dateless, atBound), List.of());
+    when(spaceService.getSpaceById("44")).thenReturn(mockSpace());
+
+    List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(null, 0, 5, "2026-11-01"));
+
+    assertEquals(List.of(69L, 70L), result.stream().map(NewsModel::id).toList());
+    ArgumentCaptor<NewsFilter> filter = ArgumentCaptor.forClass(NewsFilter.class);
+    verify(newsService, times(2)).getNews(filter.capture(), eq(currentIdentity));
+    assertEquals(List.of(0, NewsMcpTool.SPACE_SCAN_CHUNK), filter.getAllValues().stream().map(NewsFilter::getOffset).toList());
+    assertEquals(NewsMcpTool.SPACE_SCAN_CHUNK, filter.getAllValues().get(0).getLimit());
+    assertNull(filter.getAllValues().get(0).getSpaces());
+  }
+
+  /**
+   * A bound that is not a date is refused, naming the expected form, before
+   * any article is read. Mutant: the bound read as no bound.
+   */
+  @Test
+  public void getNewsListRefusesAnUnreadableBound() throws Exception { // NOSONAR
+    actingIdentity = limitedTo(null);
+    try {
+      runWithStaticMocks(() -> tool.getNewsList(null, 0, 5, "last 30 days"));
+      fail("an unreadable bound is refused");
+    } catch (IllegalArgumentException e) {
+      assertTrue(e.getMessage(), e.getMessage().contains("published_since"));
+    }
+    verify(newsService, never()).getNews(any(NewsFilter.class), any());
+  }
+
+  /**
+   * The bound reads a date as its first instant in UTC, a date-time without
+   * an offset in UTC, and a date-time with an offset at that offset; blank is
+   * no bound. Mutant: a date read at its end, or in the server's zone.
+   */
+  @Test
+  public void parsePublishedSinceReadsDatesAndDateTimes() {
+    assertNull(NewsMcpTool.parsePublishedSince(" "));
+    assertNull(NewsMcpTool.parsePublishedSince(null));
+    assertEquals(Long.valueOf(Instant.parse("2026-11-01T00:00:00Z").toEpochMilli()), NewsMcpTool.parsePublishedSince("2026-11-01"));
+    assertEquals(Long.valueOf(Instant.parse("2026-11-01T08:00:00Z").toEpochMilli()), NewsMcpTool.parsePublishedSince("2026-11-01T08:00"));
+    assertEquals(Long.valueOf(Instant.parse("2026-11-01T07:00:00Z").toEpochMilli()),
+                 NewsMcpTool.parsePublishedSince("2026-11-01T08:00:00+01:00"));
+  }
+
+  /**
+   * A search with a blank term lists the articles as the list does, instead
+   * of the service's « Filter term is mandatory » (EXO-95851, the French
+   * « actualités des 30 derniers jours »). Mutant: the blank term searched.
+   */
+  @Test
+  public void searchNewsWithABlankTermListsTheArticles() throws Exception { // NOSONAR
+    actingIdentity = limitedTo(null);
+    when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(List.of(mockNews("13", 44L, "elsewhere")));
+    when(spaceService.getSpaceById("44")).thenReturn(mockSpace());
+
+    List<NewsModel> result = runWithStaticMocks(() -> tool.searchNews("  ", null, 0, 5, null));
+
+    assertEquals(List.of(13L), result.stream().map(NewsModel::id).toList());
+    verify(newsService, never()).searchNews(any(NewsFilter.class), any());
+  }
+
+  /**
+   * A search with a publication bound reads the matching articles a chunk at
+   * a time and keeps those published since the bound. Mutant: the bound
+   * ignored on the search path.
+   */
+  @Test
+  public void searchNewsWithAPublicationBoundKeepsTheArticlesPublishedSince() throws Exception { // NOSONAR
+    actingIdentity = limitedTo(null);
+    org.exoplatform.social.core.identity.model.Identity socialIdentity =
+                                                                       mock(org.exoplatform.social.core.identity.model.Identity.class);
+    when(identityManager.getOrCreateUserIdentity(USER)).thenReturn(socialIdentity);
+    News recent = publishedOn(mockNews("69", 44L, "FN5 rig"), "2026-11-17T08:41:59Z");
+    News old = publishedOn(mockNews("26", 44L, "FN rig parent"), "2026-10-11T20:21:00Z");
+    when(newsService.searchNews(any(NewsFilter.class), eq(socialIdentity))).thenReturn(List.of(old, recent), List.of());
+    when(spaceService.getSpaceById("44")).thenReturn(mockSpace());
+
+    List<NewsModel> result = runWithStaticMocks(() -> tool.searchNews("rig", null, 0, 5, "2026-11-01"));
+
+    assertEquals(List.of(69L), result.stream().map(NewsModel::id).toList());
+    verify(newsService, times(2)).searchNews(any(NewsFilter.class), eq(socialIdentity));
+  }
+
+  /**
+   * In a run limited to a space, a publication bound drops the older articles
+   * of the space too. Mutant: the bound dropped from the space scan.
+   */
+  @Test
+  public void spaceScopedListWithAPublicationBoundDropsTheOlderArticles() throws Exception { // NOSONAR
+    actingIdentity = limitedTo(SPACE_ID);
+    when(spaceService.getSpaceById(SPACE_ID)).thenReturn(mockSpace());
+    News recent = publishedOn(postedInItsSpace(mockNews("100", SPACE_ID, "recent")), "2026-11-17T08:41:59Z");
+    News old = publishedOn(postedInItsSpace(mockNews("101", SPACE_ID, "old")), "2026-10-11T20:21:00Z");
+    when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(List.of(recent, old), List.of());
+    lenient().when(spaceScopeResolver.spaceOf(anyString())).thenReturn(SPACE_ID);
+    lenient().when(newsService.canViewNews(any(News.class), eq(USER))).thenReturn(true);
+
+    List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, 0, 5, "2026-11-01"));
+
+    assertEquals(List.of(100L), result.stream().map(NewsModel::id).toList());
   }
 
   /**
@@ -614,7 +752,7 @@ public class NewsMcpToolTest {
     when(spaceScopeResolver.spaceOf("200")).thenReturn(SPACE_ID);
     when(newsService.canViewNews(any(News.class), eq(USER))).thenReturn(true);
 
-    List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, 1, 1));
+    List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, 1, 1, null));
 
     assertEquals(List.of(200L), result.stream().map(NewsModel::id).toList());
     verify(newsService, times(2)).getNews(any(NewsFilter.class), eq(currentIdentity));
@@ -637,7 +775,7 @@ public class NewsMcpToolTest {
     }
     when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(rejected);
 
-    List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, 0, 5));
+    List<NewsModel> result = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, 0, 5, null));
 
     assertEquals(List.of(), result);
     verify(newsService, times(NewsMcpTool.SPACE_SCAN_MAX / NewsMcpTool.SPACE_SCAN_CHUNK)).getNews(any(NewsFilter.class),
@@ -665,7 +803,7 @@ public class NewsMcpToolTest {
     News news = mockNews();
     when(newsService.searchNews(any(NewsFilter.class), eq(socialIdentity))).thenReturn(List.of(news));
 
-    List<NewsModel> result = runWithStaticMocks(() -> tool.searchNews("title", SPACE_ID, 0, 5));
+    List<NewsModel> result = runWithStaticMocks(() -> tool.searchNews("title", SPACE_ID, 0, 5, null));
 
     assertEquals(1, result.size());
     ArgumentCaptor<NewsFilter> filter = ArgumentCaptor.forClass(NewsFilter.class);
@@ -694,8 +832,8 @@ public class NewsMcpToolTest {
     when(spaceService.getSpaceById(SPACE_ID)).thenReturn(space, (Space) null);
     when(spaceService.canViewSpace(space, USER)).thenReturn(false);
 
-    assertEquals(List.of(), runWithStaticMocks(() -> tool.searchNews("title", SPACE_ID, 0, 5)));
-    assertEquals(List.of(), runWithStaticMocks(() -> tool.searchNews("title", SPACE_ID, 0, 5)));
+    assertEquals(List.of(), runWithStaticMocks(() -> tool.searchNews("title", SPACE_ID, 0, 5, null)));
+    assertEquals(List.of(), runWithStaticMocks(() -> tool.searchNews("title", SPACE_ID, 0, 5, null)));
     verify(newsService, never()).searchNews(any(NewsFilter.class), any());
     verify(identityManager, never()).getOrCreateSpaceIdentity(anyString());
   }
@@ -727,10 +865,10 @@ public class NewsMcpToolTest {
     when(spaceScopeResolver.spaceOf("12")).thenReturn(SPACE_ID);
     when(newsService.canViewNews(ofSpace, USER)).thenReturn(true);
 
-    List<NewsModel> result = runWithStaticMocks(() -> tool.searchNews("title", SPACE_ID, 0, 5));
+    List<NewsModel> result = runWithStaticMocks(() -> tool.searchNews("title", SPACE_ID, 0, 5, null));
 
     assertEquals(List.of(12L), result.stream().map(NewsModel::id).toList());
-    assertEquals(List.of(), runWithStaticMocks(() -> tool.searchNews("title", null, 0, 5)));
+    assertEquals(List.of(), runWithStaticMocks(() -> tool.searchNews("title", null, 0, 5, null)));
     verify(newsService, times(2)).searchNews(any(NewsFilter.class), eq(socialIdentity));
   }
 
@@ -1920,6 +2058,16 @@ public class NewsMcpToolTest {
    * @return the article, posted, not published to a target and not deleted,
    *         as the space scope keeps one
    */
+  /**
+   * @param news a mocked article
+   * @param instant its publication instant, ISO-8601, null for none
+   * @return the same article
+   */
+  private News publishedOn(News news, String instant) {
+    lenient().when(news.getPublicationDate()).thenReturn(instant == null ? null : Date.from(Instant.parse(instant)));
+    return news;
+  }
+
   private News postedInItsSpace(News news) {
     lenient().when(news.isPublished()).thenReturn(false);
     lenient().when(news.isDeleted()).thenReturn(false);
