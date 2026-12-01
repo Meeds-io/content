@@ -69,6 +69,7 @@
         :category-ids="categoryIds"
         :exclude-category-ids="excludeCategoryIds"
         :category-depth="categoryDepth"
+        :scrollable="compact && !expanded"
         class="px-4 pb-2"
         object-type="content"
         hide-on-empty
