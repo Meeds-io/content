@@ -106,8 +106,16 @@ export function getBackgroundColors(settings) {
     const color = background?.color || getDefaultBackgroundColor(settings?.style || 'primary');
     return color ? [color] : [];
   } else {
-    return [background.from, background.to].filter(Boolean);
+    return getGradientColors(background);
   }
+}
+
+/**
+ * @param {object} background the background of a Button
+ * @returns {Array} the two colors of its gradient, a missing one replaced by the gradient's own default
+ */
+export function getGradientColors(background) {
+  return [background?.from || getPrimaryColor(), background?.to || DARK_TEXT_COLOR];
 }
 
 /**
@@ -147,6 +155,10 @@ export function getTextColor(settings) {
   }
   // Against a gradient, the color that stays the most readable on its two colors
   const readability = textColor => Math.min(...colors.map(color => getContrast(textColor, color) || 0));
+  if (!readability(LIGHT_TEXT_COLOR) && !readability(DARK_TEXT_COLOR)) {
+    // A background too transparent to be compared: the text keeps the color of its style
+    return getDefaultTextColor(style);
+  }
   return readability(LIGHT_TEXT_COLOR) >= readability(DARK_TEXT_COLOR) ? LIGHT_TEXT_COLOR : DARK_TEXT_COLOR;
 }
 
@@ -220,7 +232,6 @@ export function toEditedSettings(settings, defaultLanguage) {
     label[defaultLanguage] = Object.values(label).find(Boolean) || '';
   }
   const background = settings?.background || {};
-  const primaryColor = getPrimaryColor();
   const radius = settings?.radius;
   const icon = settings?.icon || {};
   return {
@@ -233,8 +244,8 @@ export function toEditedSettings(settings, defaultLanguage) {
       type: BACKGROUND_TYPES.includes(background.type) ? background.type : 'color',
       // Empty until a color is picked: the field then shows the style's own, which is not stored
       color: background.color || null,
-      from: background.from || primaryColor,
-      to: background.to || DARK_TEXT_COLOR,
+      from: getGradientColors(background)[0],
+      to: getGradientColors(background)[1],
       angle: Number.isInteger(background.angle) ? background.angle : DEFAULT_ANGLE,
       center: CENTERS.includes(background.center) ? background.center : 'center',
       startAngle: Number.isInteger(background.startAngle) ? background.startAngle : 0,

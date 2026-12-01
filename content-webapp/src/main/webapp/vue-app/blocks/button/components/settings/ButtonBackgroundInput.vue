@@ -157,8 +157,10 @@ export default {
       this.set(field, Number.isFinite(typed) ? Math.min(360, Math.max(0, Math.round(typed))) : 0);
     },
     refreshAngle(event, field) {
-      // The field keeps what was typed: once left, it shows the angle that is kept
-      if (event?.target?.tagName === 'INPUT' && String(event.target.value) !== String(this.value[field])) {
+      // The field keeps what was typed: once the focus has left it and its own buttons, it shows the angle that is kept
+      const row = event?.currentTarget;
+      const input = row?.querySelector?.('input');
+      if (input && !row.contains(event.relatedTarget) && String(input.value) !== String(this.value[field])) {
         this.angleKey++;
       }
     },
