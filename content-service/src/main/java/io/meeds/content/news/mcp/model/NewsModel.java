@@ -37,15 +37,23 @@ public record NewsModel(
                         String accessUrl,
                         @JsonProperty("edit_url")
                         String editUrl,
-                        @JsonProperty("is_published")
-                        boolean isPublished,
+                        // Whether the article was also published to the platform's news
+                        // targets (homepage, sections), under a name the model cannot read as
+                        // « published at all »: a posted article with false here is published in
+                        // its space all the same (EXO-95864)
+                        @JsonProperty("published_to_news_targets")
+                        boolean publishedToNewsTargets,
                         // True only for an article never posted in its space (EXO-95697)
                         @JsonProperty("is_draft")
                         boolean isDraft,
                         // posted, scheduled or draft: whether the article is in its
-                        // space's stream; is_published tells the news targets apart
+                        // space's stream; published_to_news_targets tells the news targets apart
                         @JsonProperty("publication_state")
                         String publicationState,
+                        // True when the article is posted in its space's stream, which is what
+                        // « published » means for a reader of the space (EXO-95864)
+                        @JsonProperty("published_in_space")
+                        boolean publishedInSpace,
                         @JsonProperty("publication_date")
                         String publicationDate,
                         @JsonProperty("number_of_comments")
