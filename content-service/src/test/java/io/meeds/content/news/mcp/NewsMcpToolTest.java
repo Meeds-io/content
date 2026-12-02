@@ -100,6 +100,9 @@ import io.meeds.notes.model.NotePageProperties;
 import io.meeds.portal.permlink.service.PermanentLinkService;
 import io.meeds.social.translation.service.TranslationService;
 
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
 @RunWith(MockitoJUnitRunner.class)
 public class NewsMcpToolTest {
 
@@ -425,8 +428,12 @@ public class NewsMcpToolTest {
   /**
    * An article posted in its space and published to no news target is no
    * draft: is_draft is false and publication_state is posted, while
-   * is_published stays false (EXO-95697).
-   * Mutant: is_draft computed again from is_published.
+   * published_to_news_targets stays false (EXO-95697); it is published in
+   * its space, published_in_space true, and the answer names its fields so
+   * that no key reads as « published at all » (EXO-95864).
+   * Mutants: is_draft computed again from the news targets flag;
+   * published_in_space from the news targets flag; the former is_published
+   * key back.
    */
   @Test
   public void anArticlePostedOnlyInItsSpaceIsNoDraft() throws Exception { // NOSONAR
@@ -438,9 +445,15 @@ public class NewsMcpToolTest {
 
     NewsModel model = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, null, null, null)).get(0);
 
-    assertFalse(model.isPublished());
+    assertFalse(model.publishedToNewsTargets());
     assertFalse(model.isDraft());
     assertEquals(NewsMcpTool.STATE_POSTED, model.publicationState());
+    assertTrue(model.publishedInSpace());
+    JsonNode json = JsonMapper.builder().build().valueToTree(model);
+    assertTrue(json.path("published_in_space").asBoolean());
+    assertTrue(json.has("published_to_news_targets"));
+    assertFalse(json.path("published_to_news_targets").asBoolean());
+    assertFalse(json.toString(), json.has("is_published"));
   }
 
   /**
@@ -468,12 +481,15 @@ public class NewsMcpToolTest {
     NewsModel model = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, null, null, null)).get(0);
     assertFalse(model.isDraft());
     assertEquals(NewsMcpTool.STATE_SCHEDULED, model.publicationState());
+    // a scheduled article is not posted yet: not published in its space (EXO-95864)
+    assertFalse(model.publishedInSpace());
 
     News draft = withState(NewsService.DRAFT, null);
     when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(Collections.singletonList(draft));
     model = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, null, null, null)).get(0);
     assertTrue(model.isDraft());
     assertEquals(NewsMcpTool.STATE_DRAFT, model.publicationState());
+    assertFalse(model.publishedInSpace());
   }
 
   @Test
