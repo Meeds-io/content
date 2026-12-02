@@ -99,7 +99,7 @@
         showArticleDate: <%=showArticleDate == null ? "null" : Utils.toScriptString(showArticleDate)%>,
         seeAllUrl: <%=seeAllUrl == null ? "null" : Utils.toScriptString(seeAllUrl)%>,
         canEdit: <%= hasEditPermission %>,
-        settingName: <%= settingName == null ? null : "'" + StringEscapeUtils.escapeEcmaScript(settingName) + "'" %>,
+        settingName: <%=settingName == null ? "null" : Utils.toScriptString(settingName)%>,
         allowHide: <%= allowHide %>,
         hidden: <%= hidden %>,
         canManageNewsPublishTargets: <%=canManageNewsPublishTargets%>,
