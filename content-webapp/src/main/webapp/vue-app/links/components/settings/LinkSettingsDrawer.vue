@@ -413,7 +413,7 @@ export default {
       return {
         header: [
           v => !!v?.length || ' ',
-          v => (v && v.length < this.maxHeaderLength) || this.$t('links.input.exceedsMaxLength', {
+          v => (v && v.length <= this.maxHeaderLength) || this.$t('links.input.exceedsMaxLength', {
             0: this.maxHeaderLength,
           }),
         ],
