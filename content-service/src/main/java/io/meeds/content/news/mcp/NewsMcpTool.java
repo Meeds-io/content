@@ -1362,6 +1362,7 @@ public class NewsMcpTool implements McpToolPlugin {
                          news.isPublished(),
                          STATE_DRAFT.equals(publicationState),
                          publicationState,
+                         STATE_POSTED.equals(publicationState),
                          getPublicationDate(news),
                          news.getCommentsCount(),
                          news.getLikesCount(),
@@ -1383,7 +1384,7 @@ public class NewsMcpTool implements McpToolPlugin {
    * state: {@link #STATE_POSTED} once posted in the space's stream,
    * {@link #STATE_SCHEDULED} while staged for a later post, {@link #STATE_DRAFT}
    * when never posted. Publication to the news targets (homepage, sections) is
-   * a separate fact, {@code is_published}. An article with no stored state is
+   * a separate fact, {@code published_to_news_targets}. An article with no stored state is
    * posted when it has an activity, and a draft otherwise (EXO-95697).
    *
    * @param news the article
