@@ -124,6 +124,8 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
 
   public static final int     MAX_TEXT_LENGTH        = 50;
 
+  public static final int     MAX_NAME_LENGTH        = 75;
+
   public static final int     MIN_ICON_SIZE          = 12;
 
   public static final int     MAX_ICON_SIZE          = 60;
@@ -189,7 +191,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
   public Map<String, Object> getSettingsSchema() {
     Map<String, Object> link = new LinkedHashMap<>();
     link.put(LINK_ID, integerSchema(1, Integer.MAX_VALUE, "Id of a link the read returned, to keep it and its icon; omitted for a new link"));
-    link.put(LINK_NAME, translationsSchema(MAX_TEXT_LENGTH, "Name per language tag, required in the default language"));
+    link.put(LINK_NAME, translationsSchema(MAX_NAME_LENGTH, "Name per language tag, required in the default language"));
     link.put(LINK_DESCRIPTION, translationsSchema(MAX_TEXT_LENGTH, "Description per language tag, shown in the COLUMN and ROW types"));
     link.put(LINK_URL, stringSchema("Target: an http(s) URL or a path of the platform; a stored target sent back unchanged is kept"));
     link.put(LINK_SAME_TAB, booleanSchema("Opens the link in the same tab"));
@@ -420,7 +422,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
         link = new Link(0, new HashMap<>(), new HashMap<>(), null, null, false, 0, 0);
       }
       if (values.containsKey(LINK_NAME)) {
-        link.setName(toTranslations(values.get(LINK_NAME), LINK_NAME, MAX_TEXT_LENGTH, languages));
+        link.setName(toTranslations(values.get(LINK_NAME), LINK_NAME, MAX_NAME_LENGTH, languages));
       }
       if (values.containsKey(LINK_DESCRIPTION)) {
         link.setDescription(toTranslations(values.get(LINK_DESCRIPTION), LINK_DESCRIPTION, MAX_TEXT_LENGTH, languages));

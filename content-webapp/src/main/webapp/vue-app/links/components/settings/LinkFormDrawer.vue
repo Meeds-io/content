@@ -137,7 +137,7 @@ export default {
     canValidate: false,
     index: -1,
     valid: true,
-    maxNameLength: 50,
+    maxNameLength: 75,
     maxDescriptionLength: 50,
   }),
   computed: {
@@ -162,12 +162,12 @@ export default {
       return {
         name: [
           v => !!v?.length || ' ',
-          v => !v?.length || v.length < this.maxNameLength || this.$t('links.input.exceedsMaxLength', {
+          v => !v?.length || v.length <= this.maxNameLength || this.$t('links.input.exceedsMaxLength', {
             0: this.maxNameLength,
           }),
         ],
         description: [
-          v => !v?.length || v.length < this.maxDescriptionLength || this.$t('links.input.exceedsMaxLength', {
+          v => !v?.length || v.length <= this.maxDescriptionLength || this.$t('links.input.exceedsMaxLength', {
             0: this.maxDescriptionLength,
           }),
         ],
