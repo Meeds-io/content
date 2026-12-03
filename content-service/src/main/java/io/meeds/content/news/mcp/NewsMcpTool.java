@@ -115,6 +115,13 @@ public class NewsMcpTool implements McpToolPlugin {
 
   private static final String     EDIT_NEWS_URL = "/portal/%s/news-editor?spaceId=%s&newsId=%s&type=latest_draft";
 
+  /**
+   * The note of a publication or a schedule whose article was saved for all
+   * users, made in a run limited to a space: the agent tells the user so.
+   */
+  static final String             AUDIENCE_NARROWED_NOTE =
+                                                         "This article was set to be shown to all users; in a run limited to its space it is shown to the space's members only. Tell the user so, and that a person can widen its audience from the article's publication settings.";
+
   private ActivityManager         activityManager;
 
   private PermanentLinkService    permanentLinkService;
@@ -264,15 +271,30 @@ public class NewsMcpTool implements McpToolPlugin {
                      .toList();
   }
 
-  // Publishes an article to the activity stream AND/OR the given publication
-  // targets. When 'targets' is empty it falls back to the plain activity-stream
-  // publish (same path as publish_news_in_activity_stream); otherwise it posts
-  // the article first when it has no activity yet (activityPosted says whether
-  // an activity is visible, not whether one exists, so the activity id
-  // decides), then publishes it with the space audience by default to the
-  // targets through NewsService#updateNews (POSTING_AND_PUBLISHING), the path
-  // the publication drawer uses: it sets PUBLISHED, replaces the targets, fires
-  // PUBLISH_NEWS, updates the permissions and notifies.
+  /**
+   * Publishes an article to the activity stream and/or the given publication
+   * targets. When {@code targets} is empty it falls back to the plain
+   * activity-stream publish (same path as
+   * {@code publish_news_in_activity_stream}); otherwise it posts the article
+   * first when it has no activity yet (activityPosted says whether an activity
+   * is visible, not whether one exists, so the activity id decides), then
+   * publishes it with the space audience by default to the targets through
+   * {@link NewsService#updateNews} (POSTING_AND_PUBLISHING), the path the
+   * publication drawer uses: it sets PUBLISHED, replaces the targets, fires
+   * PUBLISH_NEWS, updates the permissions and notifies. In a run limited to a
+   * space, only the current user's own article is published, and one saved
+   * for all users is shown to the space's members only.
+   *
+   * @param newsId identifier of the article
+   * @param targets names of the publication targets, or empty
+   * @return the published article; its {@code note} is set when its audience
+   *         was narrowed to the space's members
+   * @throws IllegalAccessException when the user can't publish the article,
+   *           or the run is limited to a space and the article isn't theirs
+   * @throws IllegalArgumentException when the article id is missing
+   * @throws ObjectNotFoundException when the article or its space doesn't
+   *           exist
+   */
   @SneakyThrows
   public NewsModel publishNews(long newsId, List<String> targets) {
     checkNewsId(newsId);
@@ -299,6 +321,8 @@ public class NewsMcpTool implements McpToolPlugin {
           Use 'list_news_targets' to see the targets the user is allowed to publish to.
           """.formatted(newsId, space.getDisplayName(), space.getSpaceId()));
     }
+    checkOwnArticleInSpaceScopedRun(news, currentUsername);
+    String note = null;
     if (CollectionUtils.isEmpty(targets)) {
       // no explicit target: fall back to plain activity-stream publish
       publishNewsInActivityStream(newsId);
@@ -316,6 +340,7 @@ public class NewsMcpTool implements McpToolPlugin {
       // and an unpublished article has none: without one it is published but
       // listed nowhere
       news.setAudience(StringUtils.defaultIfBlank(news.getAudience(), NewsUtils.SPACE_NEWS_AUDIENCE));
+      note = narrowAudienceInSpaceScopedRun(news);
       newsService.updateNews(news,
                              currentUsername,
                              null,
@@ -327,12 +352,29 @@ public class NewsMcpTool implements McpToolPlugin {
                                    currentIdentity,
                                    false,
                                    NewsObjectType.ARTICLE.name().toLowerCase());
-    return toNewsModel(news, space);
+    return toNewsModel(news, space, note);
   }
 
-  // Schedules an article to be published later at 'publishDate' (ISO-8601 with a
-  // zone/offset, e.g. 2026-07-10T09:00:00Z). Optionally stages the given
-  // publication targets. Wraps NewsService#scheduleNews.
+  /**
+   * Schedules an article to be published later at {@code publishDate}
+   * (ISO-8601 with a zone/offset, e.g. 2026-07-10T09:00:00Z), optionally
+   * staging the given publication targets; wraps
+   * {@link NewsService#scheduleNews}. In a run limited to a space, only the
+   * current user's own article is scheduled, and one saved for all users is
+   * shown to the space's members only.
+   *
+   * @param newsId identifier of the article
+   * @param publishDate the publication date, ISO-8601 with a zone or offset
+   * @param targets names of the publication targets, or null
+   * @return the scheduled article; its {@code note} is set when its audience
+   *         was narrowed to the space's members
+   * @throws IllegalAccessException when the user can't schedule the article,
+   *           or the run is limited to a space and the article isn't theirs
+   * @throws IllegalArgumentException when the article id or the date is
+   *           missing or invalid
+   * @throws ObjectNotFoundException when the article or its space doesn't
+   *           exist
+   */
   @SneakyThrows
   public NewsModel scheduleNews(long newsId, String publishDate, List<String> targets) {
     checkNewsId(newsId);
@@ -371,18 +413,32 @@ public class NewsMcpTool implements McpToolPlugin {
           The current user isn't allowed to schedule the news '%s' on the space '%s' with id '%s'.
           """.formatted(newsId, space.getDisplayName(), space.getSpaceId()));
     }
+    checkOwnArticleInSpaceScopedRun(news, currentUsername);
+    String note = narrowAudienceInSpaceScopedRun(news);
     news.setSchedulePostDate(publishDate);
     news.setPublicationState(NewsService.STAGED);
     News scheduled = newsService.scheduleNews(news, currentIdentity, NewsObjectType.ARTICLE.name());
     if (CollectionUtils.isNotEmpty(targets)) {
       newsTargetingService.saveNewsTarget(scheduled, false, targets, currentUsername);
     }
-    return toNewsModel(scheduled, space);
+    return toNewsModel(scheduled, space, note);
   }
 
-  // Unpublishes an article (removes it from its publication targets and drops
-  // its audience) without deleting it. Wraps NewsService#unpublishNews, like
-  // the UI's unpublish: the space activity stays in the stream.
+  /**
+   * Unpublishes an article (removes it from its publication targets and drops
+   * its audience) without deleting it; wraps
+   * {@link NewsService#unpublishNews}, like the UI's unpublish: the space
+   * activity stays in the stream. In a run limited to a space, only the
+   * current user's own article is unpublished.
+   *
+   * @param newsId identifier of the article
+   * @return the unpublished article
+   * @throws IllegalAccessException when the user can't unpublish the article,
+   *           or the run is limited to a space and the article isn't theirs
+   * @throws IllegalArgumentException when the article id is missing
+   * @throws ObjectNotFoundException when the article or its space doesn't
+   *           exist
+   */
   @SneakyThrows
   public NewsModel unpublishNews(long newsId) {
     checkNewsId(newsId);
@@ -408,6 +464,7 @@ public class NewsMcpTool implements McpToolPlugin {
           The current user can't unpublish the news '%s' on the space '%s' with id '%s'.
           """.formatted(newsId, space.getDisplayName(), space.getSpaceId()));
     }
+    checkOwnArticleInSpaceScopedRun(news, currentUsername);
     newsService.unpublishNews(news.getId(), currentUsername, false);
     news = newsService.getNewsById(String.valueOf(newsId),
                                    currentIdentity,
@@ -1292,14 +1349,14 @@ public class NewsMcpTool implements McpToolPlugin {
   }
 
   /**
-   * In a run limited to a space, an article is edited, or posted to its
-   * space's stream, only by the user who owns it: the space roles that let
+   * In a run limited to a space, an article is edited, posted to its space's
+   * stream, published, scheduled or unpublished only by the user who owns it: the space roles that let
    * {@link NewsService#canEditNews} or a publisher's right write another
    * member's article (manager, redactor, publisher) are never lent to a
    * write someone else approved. Outside such a run, nothing more than the
    * tool's own permission check is checked.
    *
-   * @param news the article to edit or post
+   * @param news the article to write
    * @param username the current user
    * @throws IllegalAccessException when the run is limited to a space and the
    *           article isn't the current user's
@@ -1307,9 +1364,28 @@ public class NewsMcpTool implements McpToolPlugin {
   private void checkOwnArticleInSpaceScopedRun(News news, String username) throws IllegalAccessException {
     if (isSpaceScoped() && (StringUtils.isBlank(news.getOwner()) || !news.getOwner().equals(username))) {
       throw new IllegalAccessException("""
-          In a run limited to a space, only an article of the current user can be edited or posted: the article with id '%s' isn't.
+          In a run limited to a space, only an article of the current user can be edited, posted, published, scheduled or unpublished: the article with id '%s' isn't.
           """.formatted(news.getId()));
     }
+  }
+
+  /**
+   * In a run limited to a space, gives an article saved for all users the
+   * space's audience before it is published or scheduled: such a run reaches
+   * the members of its space only, so the article and its news targets are
+   * shown to them only (PO ruling, EXO-96257). Outside such a run, and for an
+   * article of any other audience, nothing changes.
+   *
+   * @param news the article about to be published or scheduled
+   * @return the note the agent must pass on to the user when the audience was
+   *         narrowed, null when it wasn't
+   */
+  private String narrowAudienceInSpaceScopedRun(News news) {
+    if (!isSpaceScoped() || !NewsUtils.ALL_NEWS_AUDIENCE.equals(news.getAudience())) {
+      return null;
+    }
+    news.setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
+    return AUDIENCE_NARROWED_NOTE;
   }
 
   private void checkNewsId(long newsId) {
@@ -1330,6 +1406,20 @@ public class NewsMcpTool implements McpToolPlugin {
    * @return the news model
    */
   private NewsModel toNewsModel(News news, Space space) {
+    return toNewsModel(news, space, null);
+  }
+
+  /**
+   * Maps an article to the model returned to the agent, with a note the agent
+   * must pass on to the user.
+   *
+   * @param news the article
+   * @param space its space, read from the article when null
+   * @param note what the agent must tell the user about the write, null for
+   *          nothing
+   * @return the model
+   */
+  private NewsModel toNewsModel(News news, Space space, String note) {
     String currentUserName = getCurrentUserName();
     UserModel publisherUser = null;
     if (StringUtils.isNotBlank(news.getPublisher())) {
@@ -1372,7 +1462,8 @@ public class NewsMcpTool implements McpToolPlugin {
                          publisherUser,
                          targetSpace,
                          news.getIllustrationURL(),
-                         pageUrl);
+                         pageUrl,
+                         note);
   }
 
   private long getActivityId(News news) {

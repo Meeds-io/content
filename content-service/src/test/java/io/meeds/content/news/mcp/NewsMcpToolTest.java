@@ -1372,6 +1372,126 @@ public class NewsMcpToolTest {
     verify(news, never()).setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
   }
 
+  /**
+   * In a run limited to a space, an article saved for all users is published
+   * to its targets with the space's audience, and the answer carries the note
+   * the agent passes on; outside such a run, and for an article of the space
+   * audience, nothing is narrowed and no note is given (PO ruling, EXO-96257).
+   * Mutants: the narrowing dropped, or made after the save; applied outside a
+   * limited run; the note left out of the answer.
+   */
+  @Test
+  public void publishNewsInASpaceScopedRunShowsAnAllUsersArticleToTheSpaceMembersOnly() throws Exception { // NOSONAR
+    News news = articleToPublish(NewsUtils.ALL_NEWS_AUDIENCE);
+    actingIdentity = limitedTo(SPACE_ID);
+
+    NewsModel result = runWithStaticMocks(() -> tool.publishNews(NEWS_ID, List.of("slider")));
+
+    org.mockito.InOrder order = org.mockito.Mockito.inOrder(news, newsService);
+    order.verify(news).setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
+    order.verify(newsService).updateNews(eq(news), eq(USER), any(), eq(true), anyString(), anyString());
+    assertEquals(NewsMcpTool.AUDIENCE_NARROWED_NOTE, result.note());
+
+    News spaceArticle = articleToPublish(NewsUtils.SPACE_NEWS_AUDIENCE);
+    assertNull(runWithStaticMocks(() -> tool.publishNews(NEWS_ID, List.of("slider"))).note());
+    verify(spaceArticle, never()).setAudience(NewsUtils.ALL_NEWS_AUDIENCE);
+
+    News outside = articleToPublish(NewsUtils.ALL_NEWS_AUDIENCE);
+    actingIdentity = limitedTo(null);
+    assertNull(runWithStaticMocks(() -> tool.publishNews(NEWS_ID, List.of("slider"))).note());
+    verify(outside, never()).setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
+  }
+
+  /**
+   * In a run limited to a space, an article saved for all users is scheduled
+   * with the space's audience, before the schedule saves it, and the answer
+   * carries the note; outside such a run it keeps its audience.
+   * Mutants: the narrowing dropped from the schedule; made after the save.
+   */
+  @Test
+  public void scheduleNewsInASpaceScopedRunShowsAnAllUsersArticleToTheSpaceMembersOnly() throws Exception { // NOSONAR
+    News news = articleToSchedule(NewsUtils.ALL_NEWS_AUDIENCE);
+    actingIdentity = limitedTo(SPACE_ID);
+
+    NewsModel result = runWithStaticMocks(() -> tool.scheduleNews(NEWS_ID, "2026-07-10T09:00:00Z", null));
+
+    org.mockito.InOrder order = org.mockito.Mockito.inOrder(news, newsService);
+    order.verify(news).setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
+    order.verify(newsService).scheduleNews(news, currentIdentity, NewsObjectType.ARTICLE.name());
+    assertEquals(NewsMcpTool.AUDIENCE_NARROWED_NOTE, result.note());
+
+    News outside = articleToSchedule(NewsUtils.ALL_NEWS_AUDIENCE);
+    actingIdentity = limitedTo(null);
+    assertNull(runWithStaticMocks(() -> tool.scheduleNews(NEWS_ID, "2026-07-10T09:00:00Z", null)).note());
+    verify(outside, never()).setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
+  }
+
+  /**
+   * In a run limited to a space, or one whose identity can't be read, an
+   * article of another member is neither published to targets, scheduled nor
+   * unpublished: the publisher's right is never lent to a write someone else
+   * approved, as for the stream post. Nothing is saved.
+   * Mutants: the owner guard dropped from one of the three tools.
+   */
+  @Test
+  public void publicationWritesInASpaceScopedRunRefuseAnArticleOfAnotherOwner() throws Exception { // NOSONAR
+    for (boolean unreadable : new boolean[] { false, true }) {
+      actingIdentity = unreadable ? null : limitedTo(SPACE_ID);
+      actingIdentityUnreadable = unreadable;
+      News news = articleToSchedule(NewsUtils.SPACE_NEWS_AUDIENCE);
+      lenient().when(news.getOwner()).thenReturn("someone");
+      List<CheckedSupplier<?>> writes = List.of(() -> tool.publishNews(NEWS_ID, List.of("slider")),
+                                                () -> tool.scheduleNews(NEWS_ID, "2026-07-10T09:00:00Z", null),
+                                                () -> tool.unpublishNews(NEWS_ID));
+      for (CheckedSupplier<?> write : writes) {
+        Exception refusal = null;
+        try {
+          runWithStaticMocks(write);
+        } catch (Exception e) {
+          refusal = e;
+        }
+        assertTrue("Not refused by the owner guard: " + refusal,
+                   refusal instanceof IllegalAccessException
+                       && refusal.getMessage().contains("only an article of the current user"));
+      }
+    }
+    verify(newsService, never()).updateNews(any(), anyString(), any(), anyBoolean(), anyString(), anyString());
+    verify(newsService, never()).scheduleNews(any(), any(), anyString());
+    verify(newsService, never()).unpublishNews(anyString(), anyString(), anyBoolean());
+  }
+
+  /**
+   * @param audience the audience the article is saved with
+   * @return an article of the user, ready to be published to targets
+   * @throws Exception never
+   */
+  private News articleToPublish(String audience) throws Exception {
+    News news = mockNews();
+    Space space = mockSpace();
+    lenient().when(news.getAudience()).thenReturn(audience);
+    lenient().when(news.getOwner()).thenReturn(USER);
+    when(newsService.getNewsById(eq(String.valueOf(NEWS_ID)),
+                                 eq(currentIdentity),
+                                 eq(false),
+                                 eq(NewsObjectType.ARTICLE.name().toLowerCase()))).thenReturn(news);
+    when(spaceService.getSpaceById(String.valueOf(SPACE_ID))).thenReturn(space);
+    when(spaceService.canPublishOnSpace(space, USER)).thenReturn(true);
+    return news;
+  }
+
+  /**
+   * @param audience the audience the article is saved with
+   * @return an article of the user, ready to be scheduled, published or
+   *         unpublished
+   * @throws Exception never
+   */
+  private News articleToSchedule(String audience) throws Exception {
+    News news = articleToPublish(audience);
+    lenient().when(newsService.canScheduleNews(String.valueOf(SPACE_ID), currentIdentity, news)).thenReturn(true);
+    lenient().when(newsService.scheduleNews(eq(news), eq(currentIdentity), eq(NewsObjectType.ARTICLE.name()))).thenReturn(news);
+    return news;
+  }
+
   @Test
   public void publishNewsWithTargetsShouldNotPostAgainAnArticleWithAHiddenActivity() throws Exception { // NOSONAR
     News news = mockNews();
