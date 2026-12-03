@@ -1518,37 +1518,90 @@ public class NewsMcpToolTest {
   }
 
   /**
-   * In a run limited to a space, or one whose identity can't be read, an
-   * article of another member is neither published to targets nor scheduled:
-   * the publisher's right is never lent to a write someone else approved, as
-   * for the stream post. Nothing is saved. Unpublishing isn't reachable in
-   * such a run (it declares no space scope).
-   * Mutants: the owner guard dropped from one of the two tools.
+   * In a run limited to a space, or one whose identity can't be read, a
+   * publisher of the space publishes or schedules an article another member
+   * wrote, as any publisher can (PO ruling, EXO-96257): with targets, with no
+   * target (the stream post it falls back to) and scheduled. The stream post
+   * as a tool of its own still posts only the user's own article.
+   * Mutants: the owner guard re-added to publish, to schedule, or to the
+   * stream post publish falls back to; the guard dropped from the stream post
+   * tool.
    */
   @Test
-  public void publicationWritesInASpaceScopedRunRefuseAnArticleOfAnotherOwner() throws Exception { // NOSONAR
+  public void publicationWritesInASpaceScopedRunAcceptAnArticleOfAnotherMemberOfTheSpace() throws Exception { // NOSONAR
     allowTargets(spaceTarget("slider", "space:" + SPACE_ID));
     for (boolean unreadable : new boolean[] { false, true }) {
       actingIdentity = unreadable ? null : limitedTo(SPACE_ID);
       actingIdentityUnreadable = unreadable;
       News news = articleToSchedule(NewsUtils.SPACE_NEWS_AUDIENCE);
       lenient().when(news.getOwner()).thenReturn("someone");
-      List<CheckedSupplier<?>> writes = List.of(() -> tool.publishNews(NEWS_ID, List.of("slider")),
-                                                () -> tool.scheduleNews(NEWS_ID, "2026-07-10T09:00:00Z", null));
-      for (CheckedSupplier<?> write : writes) {
-        Exception refusal = null;
-        try {
-          runWithStaticMocks(write);
-        } catch (Exception e) {
-          refusal = e;
-        }
-        assertTrue("Not refused by the owner guard: " + refusal,
-                   refusal instanceof IllegalAccessException
-                       && refusal.getMessage().contains("only an article of the current user"));
+
+      runWithStaticMocks(() -> tool.publishNews(NEWS_ID, List.of("slider")));
+      runWithStaticMocks(() -> tool.publishNews(NEWS_ID, List.of()));
+      runWithStaticMocks(() -> tool.scheduleNews(NEWS_ID, "2026-07-10T09:00:00Z", null));
+
+      Exception refusal = null;
+      try {
+        runWithStaticMocks(() -> tool.publishNewsInActivityStream(NEWS_ID));
+      } catch (Exception e) {
+        refusal = e;
       }
+      assertTrue("The stream post tool posted another member's article: " + refusal,
+                 refusal instanceof IllegalAccessException
+                     && refusal.getMessage().contains("only an article of the current user"));
     }
-    verify(newsService, never()).updateNews(any(), anyString(), any(), anyBoolean(), anyString(), anyString());
-    verify(newsService, never()).scheduleNews(any(), any(), anyString());
+    // per loop: one publish to targets, one stream post (the no-target
+    // publish), one schedule; the stream post tool saved nothing
+    verify(newsService, times(2)).updateNews(any(),
+                                             eq(USER),
+                                             org.mockito.ArgumentMatchers.isNull(),
+                                             eq(true),
+                                             anyString(),
+                                             eq(NewsUpdateType.POSTING_AND_PUBLISHING.name()));
+    verify(newsService, times(2)).updateNews(any(), eq(USER), eq(true), anyBoolean(), anyString(), anyString());
+    verify(newsService, times(2)).scheduleNews(any(), any(), anyString());
+  }
+
+  /**
+   * The publication tools declare their refusals, so a refusal reaches the
+   * caller as itself through a Spring proxy (CGLIB wraps an undeclared checked
+   * exception into an {@code UndeclaredThrowableException}, whose text the
+   * model never reads): a target refused in a space-scoped run, an article
+   * that doesn't exist, and a user who can't publish.
+   * Mutants: the declaration dropped from one of the four tools.
+   */
+  @Test
+  public void publicationRefusalsReachTheCallerThroughASpringProxy() throws Exception { // NOSONAR
+    org.springframework.aop.framework.ProxyFactory factory = new org.springframework.aop.framework.ProxyFactory(tool);
+    factory.setProxyTargetClass(true);
+    factory.addAdvice((org.aopalliance.intercept.MethodInterceptor) org.aopalliance.intercept.MethodInvocation::proceed);
+    NewsMcpTool proxy = (NewsMcpTool) factory.getProxy();
+
+    actingIdentity = limitedTo(SPACE_ID);
+    allowTargets();
+    articleToSchedule(NewsUtils.SPACE_NEWS_AUDIENCE);
+    assertRefusal(IllegalAccessException.class, () -> proxy.publishNews(NEWS_ID, List.of("unknownName")));
+    assertRefusal(IllegalAccessException.class, () -> proxy.scheduleNews(NEWS_ID, "2026-07-10T09:00:00Z", List.of("unknownName")));
+
+    actingIdentity = limitedTo(null);
+    when(newsService.getNewsById(eq(String.valueOf(NEWS_ID)), eq(currentIdentity), eq(false), anyString())).thenReturn(null);
+    assertRefusal(ObjectNotFoundException.class, () -> proxy.unpublishNews(NEWS_ID));
+    assertRefusal(ObjectNotFoundException.class, () -> proxy.publishNewsInActivityStream(NEWS_ID));
+  }
+
+  /**
+   * @param type the exception the call must throw, as itself
+   * @param call the call through the proxy
+   * @throws Exception never
+   */
+  private void assertRefusal(Class<? extends Exception> type, CheckedSupplier<?> call) throws Exception {
+    Exception refusal = null;
+    try {
+      runWithStaticMocks(call);
+    } catch (Exception e) {
+      refusal = e;
+    }
+    assertTrue("Expected " + type.getSimpleName() + " as itself, got " + refusal, type.isInstance(refusal));
   }
 
   /**

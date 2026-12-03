@@ -198,13 +198,39 @@ public class NewsMcpTool implements McpToolPlugin {
    * yet, one {@code create_news} made, is posted, which creates its activity.
    * In a run limited to a space, the article gets the space's audience first,
    * so an article already published to all users is then shown to the
-   * space's members only.
+   * space's members only, and only the current user's own article is posted.
    *
    * @param newsId the article
    * @return the activity of the article
+   * @throws IllegalAccessException when the user can't publish on the
+   *           article's space, or the run is limited to a space and the
+   *           article isn't the user's
+   * @throws ObjectNotFoundException when the article or its space doesn't
+   *           exist
    */
   @SneakyThrows
-  public ActivityModel publishNewsInActivityStream(long newsId) {
+  public ActivityModel publishNewsInActivityStream(long newsId) throws IllegalAccessException, ObjectNotFoundException {
+    return postInActivityStream(newsId, true);
+  }
+
+  /**
+   * Shows an article in the activity stream of its space, as
+   * {@link #publishNewsInActivityStream(long)} describes; {@code publish_news}
+   * posts through it without the owner check, since a publisher of the space
+   * publishes any article of that space (PO ruling, EXO-96257).
+   *
+   * @param newsId the article
+   * @param ownArticleOnly whether a run limited to a space posts only the
+   *          current user's own article
+   * @return the activity of the article
+   * @throws IllegalAccessException when the user can't publish on the
+   *           article's space, or the owner check refuses the article
+   * @throws ObjectNotFoundException when the article or its space doesn't
+   *           exist
+   */
+  @SneakyThrows
+  private ActivityModel postInActivityStream(long newsId,
+                                             boolean ownArticleOnly) throws IllegalAccessException, ObjectNotFoundException {
     String currentUsername = getCurrentUserName();
     org.exoplatform.services.security.Identity currentIdentity = userAcl.getUserIdentity(currentUsername);
     News news = newsService.getNewsById(String.valueOf(newsId),
@@ -227,7 +253,9 @@ public class NewsMcpTool implements McpToolPlugin {
           The current user can't publish a news on the designated space '%s' with id '%s'.
           """.formatted(space.getDisplayName(), space.getSpaceId()));
     }
-    checkOwnArticleInSpaceScopedRun(news, currentUsername);
+    if (ownArticleOnly) {
+      checkOwnArticleInSpaceScopedRun(news, currentUsername);
+    }
     boolean hasActivity = StringUtils.isNotBlank(news.getActivityId());
     news.setPublicationState(NewsService.POSTED);
     news.setPublisher(currentUsername);
@@ -297,24 +325,24 @@ public class NewsMcpTool implements McpToolPlugin {
    * {@link NewsService#updateNews} (POSTING_AND_PUBLISHING), the path the
    * publication drawer uses: it sets PUBLISHED, replaces the targets, fires
    * PUBLISH_NEWS, updates the permissions and notifies. In a run limited to a
-   * space, only the current user's own article is published, only to the
-   * targets the user may publish to as a publisher of that space, and it is
-   * shown to the space's members only, even when it was saved for all users.
-   * <p>
-   * Thrown without being declared: an {@code IllegalAccessException} when the
-   * user can't publish the article, or the run is limited to a space and the
-   * article isn't theirs or a target isn't one of that space's; an
-   * {@code ObjectNotFoundException} when the article or its space doesn't
-   * exist.
+   * space, the article, whoever wrote it (a publisher of the space publishes
+   * any article of that space), is published only to the targets the user may
+   * publish to as a publisher of that space, and it is shown to the space's
+   * members only, even when it was saved for all users.
    *
    * @param newsId identifier of the article
    * @param targets names of the publication targets, or empty
    * @return the published article; in a run limited to a space, its
    *         {@code note} says it is shown to the space's members only
    * @throws IllegalArgumentException when the article id is missing
+   * @throws IllegalAccessException when the user can't publish the article,
+   *           or the run is limited to a space and a target isn't one of
+   *           that space's
+   * @throws ObjectNotFoundException when the article or its space doesn't
+   *           exist
    */
   @SneakyThrows
-  public NewsModel publishNews(long newsId, List<String> targets) {
+  public NewsModel publishNews(long newsId, List<String> targets) throws IllegalAccessException, ObjectNotFoundException {
     checkNewsId(newsId);
     String currentUsername = getCurrentUserName();
     org.exoplatform.services.security.Identity currentIdentity = userAcl.getUserIdentity(currentUsername);
@@ -339,15 +367,14 @@ public class NewsMcpTool implements McpToolPlugin {
           Use 'list_news_targets' to see the targets the user is allowed to publish to.
           """.formatted(newsId, space.getDisplayName(), space.getSpaceId()));
     }
-    checkOwnArticleInSpaceScopedRun(news, currentUsername);
     checkTargetsInSpaceScopedRun(targets, news, currentIdentity);
     String note = spaceAudienceNoteInSpaceScopedRun(news, space);
     if (CollectionUtils.isEmpty(targets)) {
       // no explicit target: fall back to plain activity-stream publish
-      publishNewsInActivityStream(newsId);
+      postInActivityStream(newsId, false);
     } else {
       if (StringUtils.isBlank(news.getActivityId())) {
-        publishNewsInActivityStream(newsId);
+        postInActivityStream(newsId, false);
         news = newsService.getNewsById(String.valueOf(newsId),
                                        currentIdentity,
                                        false,
@@ -378,16 +405,11 @@ public class NewsMcpTool implements McpToolPlugin {
    * Schedules an article to be published later at {@code publishDate}
    * (ISO-8601 with a zone/offset, e.g. 2026-07-10T09:00:00Z), optionally
    * staging the given publication targets; wraps
-   * {@link NewsService#scheduleNews}. In a run limited to a space, only the
-   * current user's own article is scheduled, only to the targets the user may
-   * publish to as a publisher of that space, and it is shown to the space's
-   * members only, even when it was saved for all users.
-   * <p>
-   * Thrown without being declared: an {@code IllegalAccessException} when the
-   * user can't schedule the article, or the run is limited to a space and the
-   * article isn't theirs or a target isn't one of that space's; an
-   * {@code ObjectNotFoundException} when the article or its space doesn't
-   * exist.
+   * {@link NewsService#scheduleNews}. In a run limited to a space, the
+   * article, whoever wrote it (a publisher of the space publishes any article
+   * of that space), is scheduled only to the targets the user may publish to
+   * as a publisher of that space, and it is shown to the space's members only,
+   * even when it was saved for all users.
    *
    * @param newsId identifier of the article
    * @param publishDate the publication date, ISO-8601 with a zone or offset
@@ -396,9 +418,16 @@ public class NewsMcpTool implements McpToolPlugin {
    *         {@code note} says it is shown to the space's members only
    * @throws IllegalArgumentException when the article id or the date is
    *           missing or invalid
+   * @throws IllegalAccessException when the user can't schedule the article,
+   *           or the run is limited to a space and a target isn't one of
+   *           that space's
+   * @throws ObjectNotFoundException when the article or its space doesn't
+   *           exist
    */
   @SneakyThrows
-  public NewsModel scheduleNews(long newsId, String publishDate, List<String> targets) {
+  public NewsModel scheduleNews(long newsId,
+                                String publishDate,
+                                List<String> targets) throws IllegalAccessException, ObjectNotFoundException {
     checkNewsId(newsId);
     if (StringUtils.isBlank(publishDate)) {
       throw new IllegalArgumentException("""
@@ -435,7 +464,6 @@ public class NewsMcpTool implements McpToolPlugin {
           The current user isn't allowed to schedule the news '%s' on the space '%s' with id '%s'.
           """.formatted(newsId, space.getDisplayName(), space.getSpaceId()));
     }
-    checkOwnArticleInSpaceScopedRun(news, currentUsername);
     checkTargetsInSpaceScopedRun(targets, news, currentIdentity);
     String note = spaceAudienceNoteInSpaceScopedRun(news, space);
     narrowAudienceInSpaceScopedRun(news);
@@ -453,17 +481,16 @@ public class NewsMcpTool implements McpToolPlugin {
    * its audience) without deleting it; wraps
    * {@link NewsService#unpublishNews}, like the UI's unpublish: the space
    * activity stays in the stream.
-   * <p>
-   * Thrown without being declared: an {@code IllegalAccessException} when the
-   * user can't unpublish the article; an {@code ObjectNotFoundException} when
-   * the article or its space doesn't exist.
    *
    * @param newsId identifier of the article
    * @return the unpublished article
    * @throws IllegalArgumentException when the article id is missing
+   * @throws IllegalAccessException when the user can't unpublish the article
+   * @throws ObjectNotFoundException when the article or its space doesn't
+   *           exist
    */
   @SneakyThrows
-  public NewsModel unpublishNews(long newsId) {
+  public NewsModel unpublishNews(long newsId) throws IllegalAccessException, ObjectNotFoundException {
     checkNewsId(newsId);
     String currentUsername = getCurrentUserName();
     org.exoplatform.services.security.Identity currentIdentity = userAcl.getUserIdentity(currentUsername);
@@ -1371,12 +1398,14 @@ public class NewsMcpTool implements McpToolPlugin {
   }
 
   /**
-   * In a run limited to a space, an article is edited, posted to its space's
-   * stream, published or scheduled only by the user who owns it: the space roles that let
-   * {@link NewsService#canEditNews} or a publisher's right write another
-   * member's article (manager, redactor, publisher) are never lent to a
-   * write someone else approved. Outside such a run, nothing more than the
-   * tool's own permission check is checked.
+   * In a run limited to a space, an article is edited, or posted to its
+   * space's stream by {@code publish_news_in_activity_stream}, only by the
+   * user who owns it: the space roles that let {@link NewsService#canEditNews}
+   * or a publisher's right write another member's article (manager, redactor,
+   * publisher) are never lent to such a write someone else approved.
+   * Publishing and scheduling aren't checked here: a publisher of the space
+   * publishes any article of that space (PO ruling, EXO-96257). Outside such a
+   * run, nothing more than the tool's own permission check is checked.
    *
    * @param news the article to write
    * @param username the current user
@@ -1386,7 +1415,7 @@ public class NewsMcpTool implements McpToolPlugin {
   private void checkOwnArticleInSpaceScopedRun(News news, String username) throws IllegalAccessException {
     if (isSpaceScoped() && (StringUtils.isBlank(news.getOwner()) || !news.getOwner().equals(username))) {
       throw new IllegalAccessException("""
-          In a run limited to a space, only an article of the current user can be edited, posted, published or scheduled: the article with id '%s' isn't.
+          In a run limited to a space, only an article of the current user can be edited or posted: the article with id '%s' isn't.
           """.formatted(news.getId()));
     }
   }
