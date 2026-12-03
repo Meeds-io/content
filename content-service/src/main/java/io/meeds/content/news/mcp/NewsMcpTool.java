@@ -300,17 +300,18 @@ public class NewsMcpTool implements McpToolPlugin {
    * space, only the current user's own article is published, only to the
    * targets the user may publish to as a publisher of that space, and it is
    * shown to the space's members only, even when it was saved for all users.
+   * <p>
+   * Thrown without being declared: an {@code IllegalAccessException} when the
+   * user can't publish the article, or the run is limited to a space and the
+   * article isn't theirs or a target isn't one of that space's; an
+   * {@code ObjectNotFoundException} when the article or its space doesn't
+   * exist.
    *
    * @param newsId identifier of the article
    * @param targets names of the publication targets, or empty
    * @return the published article; in a run limited to a space, its
    *         {@code note} says it is shown to the space's members only
-   * @throws IllegalAccessException when the user can't publish the article,
-   *           or the run is limited to a space and the article isn't theirs
-   *           or a target isn't one of that space's
    * @throws IllegalArgumentException when the article id is missing
-   * @throws ObjectNotFoundException when the article or its space doesn't
-   *           exist
    */
   @SneakyThrows
   public NewsModel publishNews(long newsId, List<String> targets) {
@@ -381,19 +382,20 @@ public class NewsMcpTool implements McpToolPlugin {
    * current user's own article is scheduled, only to the targets the user may
    * publish to as a publisher of that space, and it is shown to the space's
    * members only, even when it was saved for all users.
+   * <p>
+   * Thrown without being declared: an {@code IllegalAccessException} when the
+   * user can't schedule the article, or the run is limited to a space and the
+   * article isn't theirs or a target isn't one of that space's; an
+   * {@code ObjectNotFoundException} when the article or its space doesn't
+   * exist.
    *
    * @param newsId identifier of the article
    * @param publishDate the publication date, ISO-8601 with a zone or offset
    * @param targets names of the publication targets, or null
    * @return the scheduled article; in a run limited to a space, its
    *         {@code note} says it is shown to the space's members only
-   * @throws IllegalAccessException when the user can't schedule the article,
-   *           or the run is limited to a space and the article isn't theirs
-   *           or a target isn't one of that space's
    * @throws IllegalArgumentException when the article id or the date is
    *           missing or invalid
-   * @throws ObjectNotFoundException when the article or its space doesn't
-   *           exist
    */
   @SneakyThrows
   public NewsModel scheduleNews(long newsId, String publishDate, List<String> targets) {
@@ -451,13 +453,14 @@ public class NewsMcpTool implements McpToolPlugin {
    * its audience) without deleting it; wraps
    * {@link NewsService#unpublishNews}, like the UI's unpublish: the space
    * activity stays in the stream.
+   * <p>
+   * Thrown without being declared: an {@code IllegalAccessException} when the
+   * user can't unpublish the article; an {@code ObjectNotFoundException} when
+   * the article or its space doesn't exist.
    *
    * @param newsId identifier of the article
    * @return the unpublished article
-   * @throws IllegalAccessException when the user can't unpublish the article
    * @throws IllegalArgumentException when the article id is missing
-   * @throws ObjectNotFoundException when the article or its space doesn't
-   *           exist
    */
   @SneakyThrows
   public NewsModel unpublishNews(long newsId) {
@@ -1369,7 +1372,7 @@ public class NewsMcpTool implements McpToolPlugin {
 
   /**
    * In a run limited to a space, an article is edited, posted to its space's
-   * stream, published, scheduled or unpublished only by the user who owns it: the space roles that let
+   * stream, published or scheduled only by the user who owns it: the space roles that let
    * {@link NewsService#canEditNews} or a publisher's right write another
    * member's article (manager, redactor, publisher) are never lent to a
    * write someone else approved. Outside such a run, nothing more than the
