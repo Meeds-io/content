@@ -1411,6 +1411,31 @@ public class NewsMcpToolTest {
   }
 
   /**
+   * In a run limited to a space, a publication without targets, a stream
+   * post, also gives the article the space's audience before the save, so an
+   * article already published to all users is shown to the space's members
+   * only, as the answer's note says; outside such a run its audience is kept.
+   * Mutant: the narrowing dropped from the stream post.
+   */
+  @Test
+  public void publishNewsWithoutTargetsInASpaceScopedRunShowsTheArticleToTheSpaceMembersOnly() throws Exception { // NOSONAR
+    actingIdentity = limitedTo(SPACE_ID);
+    News news = articleToPublish(NewsUtils.ALL_NEWS_AUDIENCE);
+
+    NewsModel result = runWithStaticMocks(() -> tool.publishNews(NEWS_ID, List.of()));
+
+    InOrder order = inOrder(news, newsService);
+    order.verify(news).setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
+    order.verify(newsService).updateNews(eq(news), eq(USER), eq(true), anyBoolean(), anyString(), anyString());
+    assertEquals(NewsMcpTool.SPACE_AUDIENCE_NOTE.formatted("Space") + NewsMcpTool.AUDIENCE_NARROWED_NOTE, result.note());
+
+    News outside = articleToPublish(NewsUtils.ALL_NEWS_AUDIENCE);
+    actingIdentity = limitedTo(null);
+    runWithStaticMocks(() -> tool.publishNews(NEWS_ID, List.of()));
+    verify(outside, never()).setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
+  }
+
+  /**
    * In a run limited to a space, an article is scheduled with the space's
    * audience, whatever it was saved with, before the schedule saves it, and
    * the answer carries the note naming the space; outside such a run it keeps

@@ -196,6 +196,9 @@ public class NewsMcpTool implements McpToolPlugin {
    * never posted again, since a post creates a second activity and sends the
    * post notification and the post events again. An article with no activity
    * yet, one {@code create_news} made, is posted, which creates its activity.
+   * In a run limited to a space, the article gets the space's audience first,
+   * so an article already published to all users is then shown to the
+   * space's members only.
    *
    * @param newsId the article
    * @return the activity of the article
@@ -229,6 +232,7 @@ public class NewsMcpTool implements McpToolPlugin {
     news.setPublicationState(NewsService.POSTED);
     news.setPublisher(currentUsername);
     news.setActivityPosted(true);
+    narrowAudienceInSpaceScopedRun(news);
     News draft = newsService.getNewsById(String.valueOf(newsId),
                                          userAcl.getUserIdentity(getCurrentUserName()),
                                          false,
@@ -1449,8 +1453,8 @@ public class NewsMcpTool implements McpToolPlugin {
     List<String> refused = targets.stream().filter(target -> !spaceTargetNames.contains(target)).toList();
     if (!refused.isEmpty()) {
       throw new IllegalAccessException("""
-          In a run limited to a space, an article is published only to the targets the user may publish to as a publisher of that space: %s isn't one of them. Use 'list_news_targets' to see the targets.
-          """.formatted(refused));
+          In a run limited to a space, an article is published only to the targets the user may publish to as a publisher of that space: %s isn't one of them. The targets it can be published to are %s; ask the user which one to use.
+          """.formatted(refused, spaceTargetNames.stream().sorted().toList()));
     }
   }
 

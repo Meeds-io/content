@@ -175,7 +175,7 @@ public class NewsToolDefinitionsTest {
                         "065eb3be5f08c31a161079914fafdf0b3d57c2d0da7dd6281005f013cadc3524",
                         "d9137888491c50637754c80b659f3563f06f4de111f6e9d865547d48b3f5353f"),
                  replaced.get("search_news"));
-    // the texts of publish_news and schedule_news at 05829d840, before their space-limited audience (EXO-96257)
+    // the texts of publish_news and schedule_news on feature/rtd before their space-limited audience (EXO-96257)
     assertEquals(Set.of("8f0bf61ad873f488090063348d574792b1793ba451fc170016d8826a76e649bf"), replaced.get("publish_news"));
     assertEquals(Set.of("451d5f7fb65728902d44c8c8817338c008e6cde3df7c087c296e2472e1d9e7c6"), replaced.get("schedule_news"));
     for (String name : List.of("get_news_list", "search_news", "publish_news", "schedule_news")) {
