@@ -19,6 +19,18 @@
         "065eb3be5f08c31a161079914fafdf0b3d57c2d0da7dd6281005f013cadc3524",
         "d9137888491c50637754c80b659f3563f06f4de111f6e9d865547d48b3f5353f"
       ]
+    },
+    {
+      "name": "publish_news",
+      "replaced_definitions": [
+        "8f0bf61ad873f488090063348d574792b1793ba451fc170016d8826a76e649bf"
+      ]
+    },
+    {
+      "name": "schedule_news",
+      "replaced_definitions": [
+        "451d5f7fb65728902d44c8c8817338c008e6cde3df7c087c296e2472e1d9e7c6"
+      ]
     }
   ]
 }

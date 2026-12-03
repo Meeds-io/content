@@ -69,8 +69,7 @@ class NewsToolDefinitionSpaceScopeTest {
                                                                    "remove_news_illustration",
                                                                    "publish_news_in_activity_stream",
                                                                    "publish_news",
-                                                                   "schedule_news",
-                                                                   "unpublish_news");
+                                                                   "schedule_news");
 
   /** The reads declared by the space they list. */
   private static final Set<String>         SPACE_READS    = Set.of("get_news_list", "search_news");
@@ -80,11 +79,14 @@ class NewsToolDefinitionSpaceScopeTest {
 
   /**
    * The tools left undeclared, so refused under a space scope: the list of
-   * the platform's publication targets. The publication writes are declared:
-   * in a run limited to a space they show an article to the space's members
-   * only, whatever its targets ({@code NewsMcpTool#narrowAudienceInSpaceScopedRun}).
+   * the platform's publication targets, and unpublishing, whose article, once
+   * published or targeted, the article resolver tells no space for. The
+   * publish and schedule writes are declared: in a run limited to a space
+   * they show an article to the space's members only, to the space's own
+   * targets only ({@code NewsMcpTool#narrowAudienceInSpaceScopedRun},
+   * {@code NewsMcpTool#checkTargetsInSpaceScopedRun}).
    */
-  private static final Set<String>         REFUSED        = Set.of("list_news_targets");
+  private static final Set<String>         REFUSED        = Set.of("list_news_targets", "unpublish_news");
 
   private static final JsonMapper          MAPPER         = JsonMapper.builder().build();
 
@@ -94,13 +96,12 @@ class NewsToolDefinitionSpaceScopeTest {
                                                                 "publish_news_in_activity_stream", "publisher",
                                                                 "publish_news", "publisher",
                                                                 "schedule_news", "publisher",
-                                                                "unpublish_news", "publisher",
                                                                 "remove_news_illustration", "redactor",
                                                                 "set_news_illustration", "redactor",
                                                                 "update_news", "redactor");
 
   /**
-   * Exactly twelve news tools declare a space scope, each well formed for what
+   * Exactly eleven news tools declare a space scope, each well formed for what
    * it is, a read or a write, every write keeps its approval, no declaration
    * carries a false-only argument, and every accepted argument is a property
    * of the tool's schema. A tool added, or one that stops declaring, fails
@@ -164,7 +165,6 @@ class NewsToolDefinitionSpaceScopeTest {
     assertEquals(List.of(), allowed(tools.get("publish_news_in_activity_stream")));
     assertEquals(List.of("targets"), allowed(tools.get("publish_news")));
     assertEquals(List.of("publish_date", "targets"), allowed(tools.get("schedule_news")));
-    assertEquals(List.of(), allowed(tools.get("unpublish_news")));
   }
 
   /**
@@ -367,8 +367,7 @@ class NewsToolDefinitionSpaceScopeTest {
     ActingIdentity proposal = limitedTo(33L, Origin.PROPOSAL);
     Map<String, String> accepted = Map.of("publish_news", "{\"news_id\":12,\"targets\":[\"slider\"]}",
                                           "schedule_news",
-                                          "{\"news_id\":12,\"publish_date\":\"2026-07-10T09:00:00Z\",\"targets\":[\"slider\"]}",
-                                          "unpublish_news", "{\"news_id\":12}");
+                                          "{\"news_id\":12,\"publish_date\":\"2026-07-10T09:00:00Z\",\"targets\":[\"slider\"]}");
     accepted.forEach((name, arguments) -> {
       SimpleToolDefinition tool = shippedTools().get(name);
       assertTrue(tool.isRequireApproval(), name);

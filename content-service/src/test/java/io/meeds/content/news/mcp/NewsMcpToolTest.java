@@ -1373,28 +1373,36 @@ public class NewsMcpToolTest {
   }
 
   /**
-   * In a run limited to a space, an article saved for all users is published
-   * to its targets with the space's audience, and the answer carries the note
-   * the agent passes on; outside such a run, and for an article of the space
-   * audience, nothing is narrowed and no note is given (PO ruling, EXO-96257).
-   * Mutants: the narrowing dropped, or made after the save; applied outside a
-   * limited run; the note left out of the answer.
+   * In a run limited to a space, an article is published to its targets with
+   * the space's audience, whatever it was saved with (all users, the space,
+   * none yet), before the save, and every answer carries the note naming the
+   * space, with the hint to widen it when the article had been saved for all
+   * users; a homepage target included. Outside such a run nothing is narrowed
+   * and no note is given (PO ruling, EXO-96257).
+   * Mutants: the narrowing dropped, kept to an all-users article, or made after
+   * the save; applied outside a limited run; the note left out of the answer,
+   * or given only when the audience was narrowed.
    */
   @Test
-  public void publishNewsInASpaceScopedRunShowsAnAllUsersArticleToTheSpaceMembersOnly() throws Exception { // NOSONAR
-    News news = articleToPublish(NewsUtils.ALL_NEWS_AUDIENCE);
+  public void publishNewsInASpaceScopedRunShowsTheArticleToTheSpaceMembersOnly() throws Exception { // NOSONAR
     actingIdentity = limitedTo(SPACE_ID);
+    allowTargets(spaceTarget("slider", "space:" + SPACE_ID));
+    News news = articleToPublish(NewsUtils.ALL_NEWS_AUDIENCE);
 
     NewsModel result = runWithStaticMocks(() -> tool.publishNews(NEWS_ID, List.of("slider")));
 
-    org.mockito.InOrder order = org.mockito.Mockito.inOrder(news, newsService);
+    InOrder order = inOrder(news, newsService);
     order.verify(news).setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
     order.verify(newsService).updateNews(eq(news), eq(USER), any(), eq(true), anyString(), anyString());
-    assertEquals(NewsMcpTool.AUDIENCE_NARROWED_NOTE, result.note());
+    String spaceNote = NewsMcpTool.SPACE_AUDIENCE_NOTE.formatted("Space");
+    assertEquals(spaceNote + NewsMcpTool.AUDIENCE_NARROWED_NOTE, result.note());
 
-    News spaceArticle = articleToPublish(NewsUtils.SPACE_NEWS_AUDIENCE);
-    assertNull(runWithStaticMocks(() -> tool.publishNews(NEWS_ID, List.of("slider"))).note());
-    verify(spaceArticle, never()).setAudience(NewsUtils.ALL_NEWS_AUDIENCE);
+    for (String audience : new String[] { NewsUtils.SPACE_NEWS_AUDIENCE, null }) {
+      News article = articleToPublish(audience);
+      assertEquals(spaceNote, runWithStaticMocks(() -> tool.publishNews(NEWS_ID, List.of("slider"))).note());
+      verify(article, atLeastOnce()).setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
+      verify(article, never()).setAudience(NewsUtils.ALL_NEWS_AUDIENCE);
+    }
 
     News outside = articleToPublish(NewsUtils.ALL_NEWS_AUDIENCE);
     actingIdentity = limitedTo(null);
@@ -1403,22 +1411,29 @@ public class NewsMcpToolTest {
   }
 
   /**
-   * In a run limited to a space, an article saved for all users is scheduled
-   * with the space's audience, before the schedule saves it, and the answer
-   * carries the note; outside such a run it keeps its audience.
-   * Mutants: the narrowing dropped from the schedule; made after the save.
+   * In a run limited to a space, an article is scheduled with the space's
+   * audience, whatever it was saved with, before the schedule saves it, and
+   * the answer carries the note naming the space; outside such a run it keeps
+   * its audience and no note is given.
+   * Mutants: the narrowing dropped from the schedule; made after the save; the
+   * note given only when the audience was narrowed.
    */
   @Test
-  public void scheduleNewsInASpaceScopedRunShowsAnAllUsersArticleToTheSpaceMembersOnly() throws Exception { // NOSONAR
-    News news = articleToSchedule(NewsUtils.ALL_NEWS_AUDIENCE);
+  public void scheduleNewsInASpaceScopedRunShowsTheArticleToTheSpaceMembersOnly() throws Exception { // NOSONAR
     actingIdentity = limitedTo(SPACE_ID);
+    News news = articleToSchedule(NewsUtils.ALL_NEWS_AUDIENCE);
 
     NewsModel result = runWithStaticMocks(() -> tool.scheduleNews(NEWS_ID, "2026-07-10T09:00:00Z", null));
 
-    org.mockito.InOrder order = org.mockito.Mockito.inOrder(news, newsService);
+    InOrder order = inOrder(news, newsService);
     order.verify(news).setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
     order.verify(newsService).scheduleNews(news, currentIdentity, NewsObjectType.ARTICLE.name());
-    assertEquals(NewsMcpTool.AUDIENCE_NARROWED_NOTE, result.note());
+    String spaceNote = NewsMcpTool.SPACE_AUDIENCE_NOTE.formatted("Space");
+    assertEquals(spaceNote + NewsMcpTool.AUDIENCE_NARROWED_NOTE, result.note());
+
+    News fresh = articleToSchedule(null);
+    assertEquals(spaceNote, runWithStaticMocks(() -> tool.scheduleNews(NEWS_ID, "2026-07-10T09:00:00Z", null)).note());
+    verify(fresh).setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
 
     News outside = articleToSchedule(NewsUtils.ALL_NEWS_AUDIENCE);
     actingIdentity = limitedTo(null);
@@ -1427,22 +1442,66 @@ public class NewsMcpToolTest {
   }
 
   /**
+   * In a run limited to a space, a publication or a schedule takes only the
+   * targets the user may publish to as a publisher of that space: a target
+   * the user reaches through another space or a group only, one the user may
+   * not publish to, and an unknown name (which saving would create) are
+   * refused before anything is written. Outside such a run the names are not
+   * checked here.
+   * Mutants: the check dropped from one of the two tools, made after a write,
+   * applied outside a limited run, or taking every allowed target.
+   */
+  @Test
+  public void publicationWritesInASpaceScopedRunTakeOnlyTheSpaceTargets() throws Exception { // NOSONAR
+    actingIdentity = limitedTo(SPACE_ID);
+    allowTargets(spaceTarget("slider", "/platform/web-contributors", "space:" + SPACE_ID),
+                 spaceTarget("otherSpace", "space:44"),
+                 spaceTarget("groupOnly", "/platform/web-contributors"));
+    articleToSchedule(NewsUtils.SPACE_NEWS_AUDIENCE);
+    for (String target : List.of("otherSpace", "groupOnly", "notAllowed", "unknownName")) {
+      List<CheckedSupplier<?>> writes = List.of(() -> tool.publishNews(NEWS_ID, List.of("slider", target)),
+                                                () -> tool.scheduleNews(NEWS_ID, "2026-07-10T09:00:00Z", List.of(target)));
+      for (CheckedSupplier<?> write : writes) {
+        Exception refusal = null;
+        try {
+          runWithStaticMocks(write);
+        } catch (Exception e) {
+          refusal = e;
+        }
+        assertTrue(target + " not refused: " + refusal,
+                   refusal instanceof IllegalAccessException && refusal.getMessage().contains("[" + target + "]"));
+      }
+    }
+    verify(newsService, never()).updateNews(any(), anyString(), any(), anyBoolean(), anyString(), anyString());
+    verify(newsService, never()).scheduleNews(any(), any(), anyString());
+    verify(newsTargetingService, never()).saveNewsTarget(any(News.class), anyBoolean(), anyList(), anyString());
+
+    runWithStaticMocks(() -> tool.scheduleNews(NEWS_ID, "2026-07-10T09:00:00Z", List.of("slider")));
+    verify(newsTargetingService).saveNewsTarget(any(News.class), eq(false), eq(List.of("slider")), eq(USER));
+
+    actingIdentity = limitedTo(null);
+    runWithStaticMocks(() -> tool.scheduleNews(NEWS_ID, "2026-07-10T09:00:00Z", List.of("unknownName")));
+    verify(newsTargetingService).saveNewsTarget(any(News.class), eq(false), eq(List.of("unknownName")), eq(USER));
+  }
+
+  /**
    * In a run limited to a space, or one whose identity can't be read, an
-   * article of another member is neither published to targets, scheduled nor
-   * unpublished: the publisher's right is never lent to a write someone else
-   * approved, as for the stream post. Nothing is saved.
-   * Mutants: the owner guard dropped from one of the three tools.
+   * article of another member is neither published to targets nor scheduled:
+   * the publisher's right is never lent to a write someone else approved, as
+   * for the stream post. Nothing is saved. Unpublishing isn't reachable in
+   * such a run (it declares no space scope).
+   * Mutants: the owner guard dropped from one of the two tools.
    */
   @Test
   public void publicationWritesInASpaceScopedRunRefuseAnArticleOfAnotherOwner() throws Exception { // NOSONAR
+    allowTargets(spaceTarget("slider", "space:" + SPACE_ID));
     for (boolean unreadable : new boolean[] { false, true }) {
       actingIdentity = unreadable ? null : limitedTo(SPACE_ID);
       actingIdentityUnreadable = unreadable;
       News news = articleToSchedule(NewsUtils.SPACE_NEWS_AUDIENCE);
       lenient().when(news.getOwner()).thenReturn("someone");
       List<CheckedSupplier<?>> writes = List.of(() -> tool.publishNews(NEWS_ID, List.of("slider")),
-                                                () -> tool.scheduleNews(NEWS_ID, "2026-07-10T09:00:00Z", null),
-                                                () -> tool.unpublishNews(NEWS_ID));
+                                                () -> tool.scheduleNews(NEWS_ID, "2026-07-10T09:00:00Z", null));
       for (CheckedSupplier<?> write : writes) {
         Exception refusal = null;
         try {
@@ -1457,7 +1516,31 @@ public class NewsMcpToolTest {
     }
     verify(newsService, never()).updateNews(any(), anyString(), any(), anyBoolean(), anyString(), anyString());
     verify(newsService, never()).scheduleNews(any(), any(), anyString());
-    verify(newsService, never()).unpublishNews(anyString(), anyString(), anyBoolean());
+  }
+
+  /**
+   * @param targets the targets the publication drawer offers the user
+   */
+  private void allowTargets(NewsTargetingEntity... targets) {
+    lenient().when(newsTargetingService.getAllowedTargets(currentIdentity)).thenReturn(List.of(targets));
+  }
+
+  /**
+   * @param name the target's name
+   * @param permissions the ids of the permissions it is given to, a space's
+   *          as {@code space:<id>}
+   * @return the target
+   */
+  private static NewsTargetingEntity spaceTarget(String name, String... permissions) {
+    NewsTargetingEntity target = new NewsTargetingEntity();
+    target.setName(name);
+    target.setPermissions(java.util.Arrays.stream(permissions).map(id -> {
+      io.meeds.content.news.rest.model.NewsTargetingPermissionsEntity permission =
+                                                                             new io.meeds.content.news.rest.model.NewsTargetingPermissionsEntity();
+      permission.setId(id);
+      return permission;
+    }).toList());
+    return target;
   }
 
   /**
@@ -1481,8 +1564,7 @@ public class NewsMcpToolTest {
 
   /**
    * @param audience the audience the article is saved with
-   * @return an article of the user, ready to be scheduled, published or
-   *         unpublished
+   * @return an article of the user, ready to be scheduled or published
    * @throws Exception never
    */
   private News articleToSchedule(String audience) throws Exception {
