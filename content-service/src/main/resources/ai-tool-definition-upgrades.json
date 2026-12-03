@@ -21,6 +21,12 @@
       ]
     },
     {
+      "name": "publish_news_in_activity_stream",
+      "replaced_definitions": [
+        "ea8a2823794a40c851e1e2951a33657157ab5f5066632ae005a12034bf31473c"
+      ]
+    },
+    {
       "name": "publish_news",
       "replaced_definitions": [
         "8f0bf61ad873f488090063348d574792b1793ba451fc170016d8826a76e649bf"

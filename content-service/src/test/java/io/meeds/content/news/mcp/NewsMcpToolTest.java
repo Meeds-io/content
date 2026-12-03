@@ -1433,6 +1433,14 @@ public class NewsMcpToolTest {
     actingIdentity = limitedTo(null);
     runWithStaticMocks(() -> tool.publishNews(NEWS_ID, List.of()));
     verify(outside, never()).setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
+
+    // the stream post itself, a tool of its own, narrows the same way
+    actingIdentity = limitedTo(SPACE_ID);
+    News posted = articleToPublish(NewsUtils.ALL_NEWS_AUDIENCE);
+    runWithStaticMocks(() -> tool.publishNewsInActivityStream(NEWS_ID));
+    InOrder streamOrder = inOrder(posted, newsService);
+    streamOrder.verify(posted).setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
+    streamOrder.verify(newsService).updateNews(eq(posted), eq(USER), eq(true), anyBoolean(), anyString(), anyString());
   }
 
   /**
