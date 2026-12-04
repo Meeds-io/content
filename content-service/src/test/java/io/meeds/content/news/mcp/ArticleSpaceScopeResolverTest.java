@@ -20,6 +20,7 @@ package io.meeds.content.news.mcp;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -35,6 +36,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import io.meeds.common.ContainerTransactional;
 import io.meeds.content.news.model.ArticleTarget;
 import io.meeds.content.news.model.News;
 import io.meeds.content.news.service.NewsService;
@@ -205,4 +207,19 @@ class ArticleSpaceScopeResolverTest {
     return article;
   }
 
+
+  /**
+   * A digital worker's run asks for the article's space from a thread of its
+   * own, where the article storage finds its session closed and the lookup
+   * fails, refusing every publication: the lookup runs inside a container
+   * transaction the resolver opens itself.
+   * Mutant: the annotation dropped.
+   *
+   * @throws Exception when the method can't be found
+   */
+  @Test
+  void spaceLookupOpensAContainerTransaction() throws Exception {
+    assertTrue(ArticleSpaceScopeResolver.class.getMethod("spaceOf", String.class)
+                                              .isAnnotationPresent(ContainerTransactional.class));
+  }
 }
