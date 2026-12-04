@@ -316,19 +316,30 @@ public class NewsService {
   /**
    * Create and publish a News containing the data. If the given News has an id
    * and that a draft already exists with this id, the draft is updated and
-   * published.
-   * 
+   * published. A news that carries a schedule date acts on the scheduled
+   * article its id names, only when that article is in the news' space and the
+   * user can schedule it.
+   *
    * @param news The news to create
    * @param currentIdentity
    * @return created News object
+   * @throws IllegalAccessException when the news carries a schedule date and
+   *           its id does not name an article that the user can schedule in the
+   *           news' space
    * @throws Exception when error
    */
   public News createNews(News news, Identity currentIdentity) throws Exception {
     validateNewsToCreate(news);
     checkPublicationState(news.getPublicationState(), null);
     Space space = spaceService.getSpaceById(news.getSpaceId());
+    boolean canCreate = canCreateNews(space, currentIdentity);
+    if (canCreate) {
+      // Checked outside the try below, which logs what it catches and returns
+      // null: this refusal reaches the caller
+      checkArticleNamedByScheduleRequest(news, currentIdentity);
+    }
     try {
-      if (!canCreateNews(space, currentIdentity)) {
+      if (!canCreate) {
         throw new IllegalAccessException("User " + currentIdentity.getUserId() + " not authorized to create news");
       }
       restrictNewArticleAudience(news, currentIdentity.getUserId());
@@ -2207,6 +2218,32 @@ public class NewsService {
                                        newsPageProperties,
                                        Long.parseLong(creatorIdentity.getId()),
                                        false);
+  }
+
+  /**
+   * A creation request that carries a schedule date does not create an
+   * article: it acts on the article its id names, turning a scheduled article
+   * back into a draft or posting it now. It is allowed only on an article of
+   * the request's own space that the user can schedule. An id naming no
+   * article, an article of another space and an article the user cannot
+   * schedule are refused alike, so that the answer does not tell them apart.
+   *
+   * @param news creation request
+   * @param currentIdentity identity of the user creating the news
+   * @throws IllegalAccessException when the request names no article that the
+   *           user can schedule in the request's space
+   */
+  private void checkArticleNamedByScheduleRequest(News news, Identity currentIdentity) throws IllegalAccessException {
+    if (news.getSchedulePostDate() == null) {
+      return;
+    }
+    News storedArticle = getNewsArticleById(news.getId());
+    if (storedArticle == null
+        || !StringUtils.equals(storedArticle.getSpaceId(), news.getSpaceId())
+        || !canScheduleNews(storedArticle.getSpaceId(), currentIdentity, storedArticle)) {
+      throw new IllegalAccessException("User " + currentIdentity.getUserId() + " is not authorized to schedule the news "
+          + news.getId());
+    }
   }
 
   /**
