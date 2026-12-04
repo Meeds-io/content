@@ -2937,6 +2937,145 @@ public class NewsServiceTest {
   }
 
   @Test
+  public void testCreateNewsUnschedulingRefusesAnArticleOfAnotherSpace() throws Exception {
+    Identity identity = scheduleRequestIdentity(true);
+    NewsService service = spyReadingStoredArticle(storedScheduledArticle("2", "john"));
+
+    assertScheduleRequestRefused(service, identity, scheduleRequest(DRAFT));
+  }
+
+  @Test
+  public void testCreateNewsUnschedulingRefusesAnArticleTheUserCannotSchedule() throws Exception {
+    Identity identity = scheduleRequestIdentity(false);
+    NewsService service = spyReadingStoredArticle(storedScheduledArticle("1", "mary"));
+
+    assertScheduleRequestRefused(service, identity, scheduleRequest(DRAFT));
+  }
+
+  @Test
+  public void testCreateNewsUnschedulingRefusesAnIdThatNamesNoArticle() throws Exception {
+    Identity identity = scheduleRequestIdentity(true);
+    NewsService service = spyReadingStoredArticle(null);
+
+    assertScheduleRequestRefused(service, identity, scheduleRequest(DRAFT));
+  }
+
+  @Test
+  public void testCreateNewsUnschedulingActsOnAnArticleItsEditorCanSchedule() throws Exception {
+    Identity identity = scheduleRequestIdentity(false);
+    NewsService service = spyReadingStoredArticle(storedScheduledArticle("1", "john"));
+    News draft = new News();
+    doReturn(draft).when(service).unScheduleNews(any(News.class), any(Space.class), eq("john"));
+
+    assertSame(draft, service.createNews(scheduleRequest(DRAFT), identity));
+    verify(service, times(1)).unScheduleNews(any(News.class), any(Space.class), eq("john"));
+  }
+
+  @Test
+  public void testCreateNewsUnschedulingActsOnAnArticleItsSpacePublisherCanSchedule() throws Exception {
+    Identity identity = scheduleRequestIdentity(true);
+    NewsService service = spyReadingStoredArticle(storedScheduledArticle("1", "mary"));
+    News draft = new News();
+    doReturn(draft).when(service).unScheduleNews(any(News.class), any(Space.class), eq("john"));
+
+    assertSame(draft, service.createNews(scheduleRequest(DRAFT), identity));
+    verify(service, times(1)).unScheduleNews(any(News.class), any(Space.class), eq("john"));
+  }
+
+  @Test
+  public void testCreateNewsPostingNowRefusesAnArticleOfAnotherSpace() throws Exception {
+    Identity identity = scheduleRequestIdentity(true);
+    NewsService service = spyReadingStoredArticle(storedScheduledArticle("2", "john"));
+
+    assertScheduleRequestRefused(service, identity, scheduleRequest(POSTED));
+  }
+
+  @Test
+  public void testCreateNewsPostingNowRefusesAnArticleTheUserCannotSchedule() throws Exception {
+    Identity identity = scheduleRequestIdentity(false);
+    NewsService service = spyReadingStoredArticle(storedScheduledArticle("1", "mary"));
+
+    assertScheduleRequestRefused(service, identity, scheduleRequest(POSTED));
+  }
+
+  @Test
+  public void testCreateNewsPostingNowRefusesAnIdThatNamesNoArticle() throws Exception {
+    Identity identity = scheduleRequestIdentity(true);
+    NewsService service = spyReadingStoredArticle(null);
+
+    assertScheduleRequestRefused(service, identity, scheduleRequest(POSTED));
+  }
+
+  @Test
+  public void testCreateNewsPostingNowActsOnAnArticleItsEditorCanSchedule() throws Exception {
+    Identity identity = scheduleRequestIdentity(false);
+    NewsService service = spyReadingStoredArticle(storedScheduledArticle("1", "john"));
+    News posted = new News();
+    doReturn(posted).when(service).postNews(any(News.class), eq("john"));
+
+    assertSame(posted, service.createNews(scheduleRequest(POSTED), identity));
+    verify(service, times(1)).postNews(any(News.class), eq("john"));
+  }
+
+  @Test
+  public void testCreateNewsByAUserWhoCannotCreateNeverReadsTheArticleItsIdNames() throws Exception {
+    mockSpace();
+    Identity identity = mockIdentity();
+    when(spaceService.canRedactOnSpace(any(Space.class), any(Identity.class))).thenReturn(false);
+    NewsService service = spyReadingStoredArticle(storedScheduledArticle("1", "john"));
+
+    assertNull(service.createNews(scheduleRequest(DRAFT), identity));
+
+    verify(service, never()).getNewsArticleById(nullable(String.class));
+    verify(service, never()).unScheduleNews(any(News.class), any(Space.class), anyString());
+  }
+
+  private Identity scheduleRequestIdentity(boolean canPublish) {
+    mockSpace();
+    Identity identity = mockIdentity();
+    when(spaceService.canRedactOnSpace(any(Space.class), any(Identity.class))).thenReturn(true);
+    NEWS_UTILS.when(() -> NewsUtils.canPublishNews(nullable(String.class), any())).thenReturn(canPublish);
+    return identity;
+  }
+
+  private NewsService spyReadingStoredArticle(News storedArticle) {
+    NewsService service = spy(newsService);
+    doReturn(storedArticle).when(service).getNewsArticleById("9");
+    return service;
+  }
+
+  private News storedScheduledArticle(String spaceId, String owner) {
+    News stored = new News();
+    stored.setId("9");
+    stored.setSpaceId(spaceId);
+    stored.setOwner(owner);
+    stored.setPublicationState("staged");
+    return stored;
+  }
+
+  private News scheduleRequest(String publicationState) {
+    News request = new News();
+    request.setId("9");
+    request.setSpaceId("1");
+    request.setAuthor("john");
+    request.setTitle("request title");
+    request.setBody("request body");
+    request.setPublicationState(publicationState);
+    request.setSchedulePostDate("0");
+    return request;
+  }
+
+  private void assertScheduleRequestRefused(NewsService service, Identity identity, News request) throws Exception {
+    assertThrows(IllegalAccessException.class, () -> service.createNews(request, identity));
+
+    verify(service, never()).unScheduleNews(any(News.class), any(Space.class), anyString());
+    verify(service, never()).postNews(any(News.class), anyString());
+    verify(noteService, never()).deleteNote(anyString(), anyString(), anyString());
+    verify(noteService, never()).createDraftForNewPage(any(DraftPage.class), anyLong(), anyLong());
+    verify(metadataService, never()).updateMetadataItem(any(MetadataItem.class), anyLong(), anyBoolean());
+  }
+
+  @Test
   public void testAddNewsArticleTranslation() throws Exception {
     // Given
     Page existingPage = mock(Page.class);

@@ -166,7 +166,7 @@ public class NewsRest {
   @Operation(summary = "Create a news", method = "POST", description = "This creates the news if the authenticated user is a member of the space or a spaces super manager. The publicationState property is required, 'draft', 'staged' or 'posted'; a request without it is refused with a 400. A posted article needs its draft id (id) or its properties.")
   @ApiResponses(value = { @ApiResponse(responseCode = "200", description = "News created"),
     @ApiResponse(responseCode = "400", description = "Invalid query input"),
-    @ApiResponse(responseCode = "401", description = "User not authorized to create the news"),
+    @ApiResponse(responseCode = "403", description = "User not authorized to create the news, or to schedule the article its id names"),
     @ApiResponse(responseCode = "500", description = "Internal server error") })
   public ResponseEntity<News> createNews(@RequestBody
   News news) {
@@ -189,7 +189,7 @@ public class NewsRest {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
     } catch (IllegalAccessException e) {
       LOG.warn("User '{}' is not authorized to create news", currentIdentity.getUserId(), e);
-      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+      return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
     } catch (Exception e) {
       LOG.error("Error when creating the news " + news.getTitle(), e);
       return ResponseEntity.badRequest().build();
