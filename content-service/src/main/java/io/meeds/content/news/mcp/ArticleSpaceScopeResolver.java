@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 
+import io.meeds.common.ContainerTransactional;
 import io.meeds.content.news.model.News;
 import io.meeds.content.news.service.NewsService;
 import io.meeds.mcp.server.plugin.SpaceScopeResolver;
@@ -41,6 +42,13 @@ import io.meeds.mcp.server.plugin.SpaceScopeResolver;
  * article, an id that isn't one and any failure belong to no space. The
  * article is read through {@link NewsService#getNewsArticleById(String)}, and
  * the decision reads no viewer-dependent field.
+ * <p>
+ * The article is read inside a container transaction
+ * ({@link ContainerTransactional}, not atomic: a read), opened here when the
+ * calling thread has none: a digital worker's run asks from a thread of its
+ * own, where the article storage would otherwise find its session closed.
+ * A lookup that fails all the same is logged as a warning, since its "no
+ * space" answer refuses the call.
  */
 @Service("articleSpaceScopeResolver")
 @Profile("mcp-server")
@@ -71,6 +79,7 @@ public class ArticleSpaceScopeResolver implements SpaceScopeResolver {
    *         missing article, an id that isn't one, or a lookup that fails
    */
   @Override
+  @ContainerTransactional
   public Long spaceOf(String objectId) {
     if (!StringUtils.isNumeric(objectId)) {
       return null;
@@ -79,7 +88,7 @@ public class ArticleSpaceScopeResolver implements SpaceScopeResolver {
       News article = newsService.getNewsArticleById(objectId);
       return article == null ? null : spaceOfArticle(article);
     } catch (Exception e) {
-      LOG.debug("The space of article '{}' couldn't be read", objectId, e);
+      LOG.warn("The space of article '{}' couldn't be read: the call is refused", objectId, e);
       return null;
     }
   }
