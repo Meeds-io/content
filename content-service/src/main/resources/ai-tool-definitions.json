@@ -26,7 +26,7 @@
     {
       "name": "publish_news_in_activity_stream",
       "title": "Publish an article",
-      "description": "Posts a news in the activity space of its target space.",
+      "description": "Posts a news in the activity space of its target space. In a run limited to a space, the article is shown to the members of that space only, whatever audience it was saved with, its publication targets included: never tell the user it is shown to everyone.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -61,7 +61,7 @@
     {
       "name": "publish_news",
       "title": "Publish an article to targets",
-      "description": "Publish a news (Article) to the given publication targets (homepage slider / editorial sections) and/or its space activity stream. Pass the target 'name' values from 'list_news_targets' in 'targets'. When 'targets' is empty, the article is simply published to its space activity stream. With 'targets', an article that has no activity-stream post yet is posted first (an existing post is left as it is, even if hidden); it is then published to exactly those targets, which replace the ones it was published to before.",
+      "description": "Publish a news (Article) to the given publication targets (homepage slider / editorial sections) and/or its space activity stream. Pass the target 'name' values from 'list_news_targets' in 'targets'. When 'targets' is empty, the article is simply published to its space activity stream. With 'targets', an article that has no activity-stream post yet is posted first (an existing post is left as it is, even if hidden); it is then published to exactly those targets, which replace the ones it was published to before. In a run limited to a space, the article is shown to the members of that space only, whatever audience it was saved with, and only targets the user may publish to as a publisher of that space are accepted: never tell the user it is shown to everyone.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -79,12 +79,13 @@
         "idempotentHint": false,
         "openWorldHint": false
       },
+      "space_scope": { "object_arg": "news_id", "resolver": "article", "allowed_args": ["targets"], "space_role": "publisher" },
       "require_approval": true
     },
     {
       "name": "schedule_news",
       "title": "Schedule an article",
-      "description": "Schedule a news (Article) to be published later at 'publish_date' (ISO-8601 date-time with a zone or offset, e.g. '2026-07-10T09:00:00Z'). Optionally stages the given publication targets from 'list_news_targets'.",
+      "description": "Schedule a news (Article) to be published later at 'publish_date' (ISO-8601 date-time with a zone or offset, e.g. '2026-07-10T09:00:00Z'). Optionally stages the given publication targets from 'list_news_targets'. In a run limited to a space, the article is shown to the members of that space only, whatever audience it was saved with, and only targets the user may publish to as a publisher of that space are accepted: never tell the user it is shown to everyone.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -103,6 +104,7 @@
         "idempotentHint": false,
         "openWorldHint": false
       },
+      "space_scope": { "object_arg": "news_id", "resolver": "article", "allowed_args": ["publish_date", "targets"], "space_role": "publisher" },
       "require_approval": true
     },
     {

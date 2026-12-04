@@ -74,5 +74,9 @@ public record NewsModel(
                         // The article's page, absolute on this platform, the one the news
                         // application opens it with, under the name link finders read; the
                         // same value as access_url, null when the article has no page URL
-                        String url) {
+                        String url,
+                        // What the agent must tell the user about this write, null for
+                        // nothing: in a run limited to a space, an article saved for all users
+                        // is published to the space's members only (EXO-96257)
+                        String note) {
 }
