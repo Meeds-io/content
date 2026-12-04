@@ -45,6 +45,7 @@ import org.exoplatform.services.security.ConversationState;
 import org.exoplatform.services.security.Identity;
 
 import io.meeds.content.news.plugin.NewsListHiddenApplicationPlugin;
+import io.meeds.social.cms.service.CMSService;
 
 class NewsListViewPortletTest {
 
@@ -63,6 +64,10 @@ class NewsListViewPortletTest {
     plugin = mock(NewsListHiddenApplicationPlugin.class);
     containerContext = mockStatic(ExoContainerContext.class);
     containerContext.when(() -> ExoContainerContext.getService(NewsListHiddenApplicationPlugin.class)).thenReturn(plugin);
+    // the save is the instance's editors' only
+    CMSService cmsService = mock(CMSService.class);
+    when(cmsService.hasEditPermission(any(), any(), any())).thenReturn(true);
+    containerContext.when(() -> ExoContainerContext.getService(CMSService.class)).thenReturn(cmsService);
     preferences = mock(PortletPreferences.class);
     when(preferences.getValue("name", null)).thenReturn(SETTING_NAME);
     identity = new Identity("editor");
