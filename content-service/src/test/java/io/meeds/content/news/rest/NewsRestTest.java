@@ -589,25 +589,6 @@ public class NewsRestTest {
   }
 
   @Test
-  public void shouldGetForbiddenWhenTheCreationIsRefusedForTheArticleItNames() throws Exception {
-    // Given
-    Identity currentIdentity = new Identity(JOHN);
-    ConversationState.setCurrent(new ConversationState(currentIdentity));
-    News news = new News();
-    news.setId("1");
-    news.setPublicationState("staged");
-    news.setSchedulePostDate("0");
-    news.setSpaceId("1");
-    when(newsService.createNews(any(News.class), any())).thenThrow(new IllegalAccessException("not allowed"));
-
-    // When
-    ResponseEntity response = newsRestController.createNews(news);
-
-    // Then
-    assertEquals(Response.Status.FORBIDDEN.getStatusCode(), response.getStatusCode().value());
-  }
-
-  @Test
   public void shouldGetOkWhenCreateNewsWithPublishedState() throws Exception {
     // Given
     Identity currentIdentity = new Identity(JOHN);

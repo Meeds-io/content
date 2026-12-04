@@ -324,8 +324,8 @@ public class NewsService {
    * @param currentIdentity
    * @return created News object
    * @throws IllegalAccessException when the news carries a schedule date and
-   *           its id does not name an article that the user can schedule in the
-   *           news' space
+   *           its id does not name a scheduled article that the user can
+   *           schedule in the news' space
    * @throws Exception when error
    */
   public News createNews(News news, Identity currentIdentity) throws Exception {
@@ -2200,15 +2200,16 @@ public class NewsService {
   /**
    * A creation request that carries a schedule date does not create an
    * article: it acts on the article its id names, turning a scheduled article
-   * back into a draft or posting it now. It is allowed only on an article of
-   * the request's own space that the user can schedule. An id naming no
-   * article, an article of another space and an article the user cannot
-   * schedule are refused alike, so that the answer does not tell them apart.
+   * back into a draft or posting it now. It is allowed only on a scheduled
+   * (staged) article of the request's own space that the user can schedule. An
+   * id naming no article, an article that is not scheduled, an article of
+   * another space and an article the user cannot schedule are refused alike, so
+   * that the answer does not tell them apart.
    *
    * @param news creation request
    * @param currentIdentity identity of the user creating the news
-   * @throws IllegalAccessException when the request names no article that the
-   *           user can schedule in the request's space
+   * @throws IllegalAccessException when the request names no scheduled article
+   *           that the user can schedule in the request's space
    */
   private void checkArticleNamedByScheduleRequest(News news, Identity currentIdentity) throws IllegalAccessException {
     if (news.getSchedulePostDate() == null) {
@@ -2216,6 +2217,7 @@ public class NewsService {
     }
     News storedArticle = getNewsArticleById(news.getId());
     if (storedArticle == null
+        || !STAGED.equals(storedArticle.getPublicationState())
         || !StringUtils.equals(storedArticle.getSpaceId(), news.getSpaceId())
         || !canScheduleNews(storedArticle.getSpaceId(), currentIdentity, storedArticle)) {
       throw new IllegalAccessException("User " + currentIdentity.getUserId() + " is not authorized to schedule the news "
