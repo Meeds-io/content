@@ -3385,6 +3385,29 @@ public class NewsServiceTest {
   }
 
   @Test
+  public void testCreateNewsUnschedulingActsOnAnExternalPageArticleItsRedactorCanSchedule() throws Exception {
+    Identity identity = scheduleRequestIdentity(false);
+    News stored = storedScheduledArticle("1", "mary");
+    stored.setFromExternalPage(true);
+    NewsService service = spyReadingStoredArticle(stored);
+    News draft = new News();
+    doReturn(draft).when(service).unScheduleNews(any(News.class), any(Space.class), eq("john"));
+
+    assertSame(draft, service.createNews(scheduleRequest(DRAFT), identity));
+    verify(service, times(1)).unScheduleNews(any(News.class), any(Space.class), eq("john"));
+  }
+
+  @Test
+  public void testCreateNewsUnschedulingRefusesAnArticleThatIsNotScheduled() throws Exception {
+    Identity identity = scheduleRequestIdentity(true);
+    News stored = storedScheduledArticle("1", "john");
+    stored.setPublicationState(POSTED);
+    NewsService service = spyReadingStoredArticle(stored);
+
+    assertScheduleRequestRefused(service, identity, scheduleRequest(DRAFT));
+  }
+
+  @Test
   public void testCreateNewsPostingNowRefusesAnArticleOfAnotherSpace() throws Exception {
     Identity identity = scheduleRequestIdentity(true);
     NewsService service = spyReadingStoredArticle(storedScheduledArticle("2", "john"));
@@ -3417,6 +3440,16 @@ public class NewsServiceTest {
 
     assertSame(posted, service.createNews(scheduleRequest(POSTED), identity));
     verify(service, times(1)).postNews(any(News.class), eq("john"));
+  }
+
+  @Test
+  public void testCreateNewsPostingNowRefusesAnArticleThatIsNotScheduled() throws Exception {
+    Identity identity = scheduleRequestIdentity(true);
+    News stored = storedScheduledArticle("1", "john");
+    stored.setPublicationState(POSTED);
+    NewsService service = spyReadingStoredArticle(stored);
+
+    assertScheduleRequestRefused(service, identity, scheduleRequest(POSTED));
   }
 
   @Test

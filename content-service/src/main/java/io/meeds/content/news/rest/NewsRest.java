@@ -166,7 +166,7 @@ public class NewsRest {
   @Operation(summary = "Create a news", method = "POST", description = "This creates the news if the authenticated user is a member of the space or a spaces super manager. The publicationState property is required, 'draft', 'staged' or 'posted'; a request without it is refused with a 400. A posted article needs its draft id (id) or its properties.")
   @ApiResponses(value = { @ApiResponse(responseCode = "200", description = "News created"),
     @ApiResponse(responseCode = "400", description = "Invalid query input"),
-    @ApiResponse(responseCode = "403", description = "User not authorized to create the news, or to schedule the article its id names"),
+    @ApiResponse(responseCode = "403", description = "User not authorized to schedule the article its id names"),
     @ApiResponse(responseCode = "500", description = "Internal server error") })
   public ResponseEntity<News> createNews(@RequestBody
   News news) {
