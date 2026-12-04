@@ -760,6 +760,101 @@ public class NewsServiceTest {
     assertEquals("translator", events.get(1).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
   }
 
+  @Test
+  public void testCreateADraftForANewPageTellsTheListenerWhoCreatesIt() throws Exception {
+    News draftArticle = new News();
+    draftArticle.setAuthor("john");
+    draftArticle.setTitle("draft article for new page");
+    draftArticle.setBody("draft body");
+    Space space = mockSpace();
+    Wiki wiki = mock(Wiki.class);
+    when(wikiService.getWikiByTypeAndOwner(anyString(), anyString())).thenReturn(wiki);
+    org.exoplatform.wiki.model.Page rootPage = mock(org.exoplatform.wiki.model.Page.class);
+    when(rootPage.getName()).thenReturn(NEWS_ARTICLES_ROOT_NOTE_PAGE_NAME);
+    when(rootPage.getId()).thenReturn("1");
+    when(noteService.getNoteOfNoteBookByName("group",
+                                             space.getGroupId(),
+                                             NEWS_ARTICLES_ROOT_NOTE_PAGE_NAME)).thenReturn(rootPage);
+    DraftPage draftPage = new DraftPage();
+    draftPage.setId("1");
+    draftPage.setContent("draft body");
+    when(noteService.createDraftForNewPage(any(DraftPage.class), anyLong(), anyLong())).thenReturn(draftPage);
+    when(identityManager.getOrCreateUserIdentity(anyString())).thenReturn(new org.exoplatform.social.core.identity.model.Identity("1"));
+    NEWS_UTILS.clearInvocations();
+
+    newsService.createDraftArticleForNewPage(draftArticle, space.getGroupId(), "mary", 1L);
+
+    List<Map<String, Object>> events = captureContentPermissionsEvents(times(1));
+    assertEquals("WIKI_DRAFT_PAGES", events.get(0).get("entityType"));
+    assertEquals("mary", events.get(0).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
+  @Test
+  public void testCreateTheLatestDraftTellsTheListenerWhoCreatesIt() throws Exception {
+    News draftArticle = new News();
+    draftArticle.setAuthor("john");
+    draftArticle.setSpaceId("1");
+    draftArticle.setBody("draft body");
+    draftArticle.setPublicationState(DRAFT);
+    Space space = mockSpace();
+    Page target = mock(Page.class);
+    when(target.getId()).thenReturn("2");
+    DraftPage draftPage = new DraftPage();
+    draftPage.setId("3");
+    draftPage.setContent("draft body");
+    draftPage.setAuthor("john");
+    when(noteService.createDraftForExistPage(any(DraftPage.class), any(Page.class), nullable(String.class), anyLong(), anyString()))
+        .thenReturn(draftPage);
+    when(identityManager.getOrCreateUserIdentity(anyString())).thenReturn(new org.exoplatform.social.core.identity.model.Identity("1"));
+    NEWS_UTILS.clearInvocations();
+
+    newsService.createDraftForExistingPage(draftArticle, "mary", target, 1L, space);
+
+    List<Map<String, Object>> events = captureContentPermissionsEvents(times(1));
+    assertEquals("mary", events.get(0).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
+  @Test
+  public void testUpdateTheLatestDraftTellsTheListenerWhoUpdatesIt() throws Exception {
+    News news = mockUpdatableArticle();
+    NewsService service = mockLatestDraftSave(news, true, false);
+
+    service.updateNews(news, "mary", false, false, LATEST_DRAFT.name().toLowerCase(), CONTENT_AND_TITLE.name());
+
+    List<Map<String, Object>> events = captureContentPermissionsEvents(times(1));
+    assertEquals("mary", events.get(0).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
+  @Test
+  public void testAddATranslationTellsTheListenerWhoAddsIt() throws Exception {
+    News news = mockUpdatableArticle();
+    mockUpdaterProfile();
+    NEWS_UTILS.when(() -> NewsUtils.canPublishNews(any(), any())).thenReturn(false);
+    Identity versionCreator = mock(Identity.class);
+    when(versionCreator.getUserId()).thenReturn("mary");
+    NEWS_UTILS.when(() -> NewsUtils.getUserIdentity("mary")).thenReturn(versionCreator);
+    PageVersion translation = mock(PageVersion.class);
+    when(translation.getId()).thenReturn("7");
+    when(translation.getContent()).thenReturn("corps");
+    when(noteService.getPublishedVersionByPageIdAndLang(1L, "fr")).thenReturn(translation);
+    News stored = new News();
+    stored.setId("1");
+    stored.setSpaceId("1");
+    stored.setPublicationState(POSTED);
+    stored.setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
+    NewsService service = spy(newsService);
+    doReturn(stored).when(service).getNewsById(eq("1"), any(), eq(false), eq(ARTICLE.name().toLowerCase()));
+    doReturn(stored).when(service).getNewsArticleById("1");
+    news.setLang("fr");
+    news.setAudience(NewsUtils.ALL_NEWS_AUDIENCE);
+    NEWS_UTILS.clearInvocations();
+
+    service.updateNews(news, "mary", null, false, ARTICLE.name().toLowerCase(), "CONTENT_AND_TITLE");
+
+    List<Map<String, Object>> events = captureContentPermissionsEvents(times(1));
+    assertEquals("mary", events.get(0).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
   private News stagedPublishedArticle() throws Exception {
     News article = mockUpdatableArticle();
     article.setAuthor("john");
