@@ -27,6 +27,8 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+import org.apache.commons.lang3.StringUtils;
+
 /**
  * Tells the type of an image from its first bytes, whatever its name or the
  * type its sender declared
@@ -65,7 +67,8 @@ public class ContentBlockImageUtils {
    * @param  file         the file to read
    * @param  declaredType the type its sender declared, which an SVG image
    *                        must state: the platform's SVG checks run on an
-   *                        upload of that type only
+   *                        upload of that type or of an .svg name, and this
+   *                        check accepts an SVG by its declared type only
    * @return              the type read from the file's first bytes: one of
    *                      image/png, image/jpeg, image/gif, image/webp,
    *                      image/svg+xml, else null
@@ -77,6 +80,23 @@ public class ContentBlockImageUtils {
       header = inputStream.readNBytes(HEADER_LENGTH);
     }
     return getImageType(header, declaredType);
+  }
+
+  /**
+   * @param  imageType    the type read from the file's first bytes
+   * @param  declaredType the type its sender declared, which the file is
+   *                        stored and served with
+   * @return              true when the declared type, without its
+   *                      parameters, is the type read from the file: a file
+   *                      is never served under another type than the one
+   *                      its content was checked against
+   */
+  public static boolean isDeclaredType(String imageType, String declaredType) {
+    if (imageType == null || declaredType == null) {
+      return false;
+    }
+    String type = StringUtils.substringBefore(declaredType, ";").trim().toLowerCase(Locale.ROOT);
+    return imageType.equals(type) || ("image/jpeg".equals(imageType) && "image/jpg".equals(type));
   }
 
   static String getImageType(byte[] header, String declaredType) {

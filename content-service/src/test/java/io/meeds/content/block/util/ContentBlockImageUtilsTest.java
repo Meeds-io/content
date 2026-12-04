@@ -19,7 +19,9 @@
 package io.meeds.content.block.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -69,6 +71,17 @@ class ContentBlockImageUtilsTest {
     assertNull(ContentBlockImageUtils.getImageType(file("d.svg", svg), null));
     assertNull(ContentBlockImageUtils.getImageType(file("e.svg", "<html><svg></svg></html>".getBytes(StandardCharsets.UTF_8)),
                                                    "image/svg+xml"));
+  }
+
+  @Test
+  void testAnImageIsServedOnlyUnderTheTypeItsContentHas() {
+    assertTrue(ContentBlockImageUtils.isDeclaredType("image/png", "image/png"));
+    assertTrue(ContentBlockImageUtils.isDeclaredType("image/png", " Image/PNG ; charset=binary"));
+    assertTrue(ContentBlockImageUtils.isDeclaredType("image/jpeg", "image/jpg"));
+    assertFalse(ContentBlockImageUtils.isDeclaredType("image/png", "text/html"));
+    assertFalse(ContentBlockImageUtils.isDeclaredType("image/png", "image/jpeg"));
+    assertFalse(ContentBlockImageUtils.isDeclaredType("image/png", null));
+    assertFalse(ContentBlockImageUtils.isDeclaredType(null, "image/png"));
   }
 
   private File file(String name, byte[] content) throws Exception {

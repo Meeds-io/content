@@ -248,6 +248,21 @@ public class ContentBlockService {
     return block != null && hasEditPermission(block, identity);
   }
 
+  /**
+   * @return true when anyone may view the block, without signing in: a block
+   *         bound to a page of a portal or group site whose first access
+   *         permission is Everyone
+   */
+  public boolean isPublic(String name) {
+    ContentBlock block = getBlock(name);
+    if (block == null || !isBoundToPage(block)) {
+      return false;
+    }
+    String pageReference = cmsService.getSetting(CONTENT_TYPE, block.name()).getPageReference();
+    String siteType = StringUtils.substringBefore(pageReference, "::");
+    return ("portal".equals(siteType) || "group".equals(siteType)) && hasAccessPermission(block, null);
+  }
+
   private ContentBlock writeRow(String name, Map<String, Object> settings) {
     try {
       return contentBlockWriter.write(name, JsonUtils.toJsonString(settings));
@@ -281,25 +296,10 @@ public class ContentBlockService {
   }
 
   /**
-   * @return true when anyone may view the block, without signing in: a block
-   *         bound to a page of a portal or group site whose first access
-   *         permission is Everyone
-   */
-  public boolean isPublic(String name) {
-    ContentBlock block = getBlock(name);
-    if (block == null || !isBoundToPage(block)) {
-      return false;
-    }
-    String pageReference = cmsService.getSetting(CONTENT_TYPE, block.name()).getPageReference();
-    String siteType = StringUtils.substringBefore(pageReference, "::");
-    return ("portal".equals(siteType) || "group".equals(siteType)) && hasAccessPermission(block, null);
-  }
-
-  /**
    * A kept image must be an attachment of the block: a file id of another
    * object gives no access to it. A new image must be an upload of the
    * writer, received, no larger than the platform's upload limit, and an
-   * image by its first bytes.
+   * image by its first bytes of the type its sender declared.
    */
   private Map<String, UploadResource> checkImages(String name, List<Map<String, Object>> images, String username) {
     Set<String> attachedFileIds = new HashSet<>(attachmentService.getAttachmentFileIds(CONTENT_TYPE, name));
@@ -335,7 +335,8 @@ public class ContentBlockService {
       LOG.debug("Block {} refused: upload {} can't be read", name, uploadId, e);
       throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_IMAGE);
     }
-    if (imageType == null) {
+    if (!ContentBlockImageUtils.isDeclaredType(imageType, upload.getMimeType())) {
+      LOG.debug("Block {} refused: upload {} of type {} isn't an image of that type", name, uploadId, upload.getMimeType());
       throw new IllegalArgumentException(INVALID_IMAGE_TYPE);
     }
     return upload;

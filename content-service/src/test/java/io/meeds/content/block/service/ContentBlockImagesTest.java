@@ -187,6 +187,9 @@ public class ContentBlockImagesTest extends AbstractSpringConfigurationTest { //
     assertRefused(name,
                   cards(card(newImage(upload(WRITER, "<html></html>".getBytes(StandardCharsets.UTF_8), "image/png"), null))),
                   ContentBlockService.INVALID_IMAGE_TYPE);
+    // Stored and served with the type its sender declared: it must be the type its content was checked against
+    assertRefused(name, cards(card(newImage(upload(WRITER, PNG, "text/html"), null))), ContentBlockService.INVALID_IMAGE_TYPE);
+    assertRefused(name, cards(card(newImage(upload(WRITER, PNG, null), null))), ContentBlockService.INVALID_IMAGE_TYPE);
     String uploadId = upload(WRITER, PNG, "image/png");
     assertRefused(name, cards(card(newImage(uploadId, null)), card(newImage(uploadId, null))), ContentBlockSettingsUtils.INVALID_IMAGE);
 
@@ -322,8 +325,11 @@ public class ContentBlockImagesTest extends AbstractSpringConfigurationTest { //
     assertTrue(attachmentService.getSupportedObjectTypes().contains(ContentBlockService.CONTENT_TYPE));
     assertTrue(contentBlockAttachmentPlugin.hasAccessPermission(null, publicName));
     assertFalse(contentBlockAttachmentPlugin.hasAccessPermission(null, restrictedName));
-    assertFalse(contentBlockAttachmentPlugin.hasEditPermission(null, publicName));
-    assertTrue(contentBlockAttachmentPlugin.hasEditPermission(ADMINISTRATOR, restrictedName));
+    // The block's save writes its files: the generic attachment writes, which check no image, are refused to its editors too
+    assertTrue(contentBlockService.hasEditPermission(restrictedName, ADMINISTRATOR));
+    assertFalse(contentBlockAttachmentPlugin.hasEditPermission(ADMINISTRATOR, restrictedName));
+    assertFalse(attachmentService.hasEditPermission(ADMINISTRATOR, ContentBlockService.CONTENT_TYPE, publicName));
+    assertFalse(contentBlockAttachmentPlugin.canUpdateAttachmentList());
 
     assertTrue(contentBlockAttachmentPlugin.isPublic(publicName));
     assertTrue(contentBlockAttachmentPlugin.isPublic(groupName));

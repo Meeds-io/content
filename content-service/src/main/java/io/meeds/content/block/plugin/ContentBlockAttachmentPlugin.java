@@ -72,9 +72,19 @@ public class ContentBlockAttachmentPlugin extends AttachmentPlugin {
     return contentBlockService.hasAccessPermission(name, userIdentity);
   }
 
+  /**
+   * A block's files are written by its save only, which checks each image:
+   * the platform's generic attachment writes, which check none, are refused
+   * to everyone.
+   */
   @Override
-  public boolean hasEditPermission(Identity userIdentity, String name) throws ObjectNotFoundException {
-    return contentBlockService.hasEditPermission(name, userIdentity);
+  public boolean hasEditPermission(Identity userIdentity, String name) {
+    return false;
+  }
+
+  @Override
+  public boolean canUpdateAttachmentList() {
+    return false;
   }
 
   @Override
