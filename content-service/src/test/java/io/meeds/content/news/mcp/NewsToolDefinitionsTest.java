@@ -140,10 +140,12 @@ public class NewsToolDefinitionsTest {
   }
 
   /**
-   * The new texts of the two news listings reach an upgraded instance on a
-   * plain restart: the add-on lists the digests of the texts it shipped
-   * before, which the MCP server replaces when nobody edited them, and the
-   * current text replaces nothing (EXO-95851). The server's own digest of the
+   * The new texts of the two news listings, and of publish_news,
+   * schedule_news and publish_news_in_activity_stream (their space-limited
+   * audience, EXO-96257), reach an
+   * upgraded instance on a plain restart: the add-on lists the digests of the
+   * texts it shipped before, which the MCP server replaces when nobody edited
+   * them, and the current text replaces nothing (EXO-95851). The server's own digest of the
    * current text is the one the jq recipe gives, so the listed digests are
    * the ones the server compares. Mutants: a digest dropped, the file
    * dropped, the current text listed.
@@ -174,7 +176,12 @@ public class NewsToolDefinitionsTest {
                         "065eb3be5f08c31a161079914fafdf0b3d57c2d0da7dd6281005f013cadc3524",
                         "d9137888491c50637754c80b659f3563f06f4de111f6e9d865547d48b3f5353f"),
                  replaced.get("search_news"));
-    for (String name : List.of("get_news_list", "search_news")) {
+    // the texts of publish_news and schedule_news on feature/rtd before their space-limited audience (EXO-96257)
+    assertEquals(Set.of("8f0bf61ad873f488090063348d574792b1793ba451fc170016d8826a76e649bf"), replaced.get("publish_news"));
+    assertEquals(Set.of("451d5f7fb65728902d44c8c8817338c008e6cde3df7c087c296e2472e1d9e7c6"), replaced.get("schedule_news"));
+    assertEquals(Set.of("ea8a2823794a40c851e1e2951a33657157ab5f5066632ae005a12034bf31473c"),
+                 replaced.get("publish_news_in_activity_stream"));
+    for (String name : List.of("get_news_list", "search_news", "publish_news", "schedule_news", "publish_news_in_activity_stream")) {
       SimpleToolDefinition current = definitions.get(name);
       String digest = McpToolUtils.definitionDigest(current.getDescription(), current.getInputSchema());
       assertFalse(name + ": the current text replaces nothing", replaced.get(name).contains(digest));
