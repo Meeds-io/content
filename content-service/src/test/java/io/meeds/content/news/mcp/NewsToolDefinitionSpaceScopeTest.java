@@ -67,7 +67,9 @@ class NewsToolDefinitionSpaceScopeTest {
                                                                    "delete_news",
                                                                    "set_news_illustration",
                                                                    "remove_news_illustration",
-                                                                   "publish_news_in_activity_stream");
+                                                                   "publish_news_in_activity_stream",
+                                                                   "publish_news",
+                                                                   "schedule_news");
 
   /** The reads declared by the space they list. */
   private static final Set<String>         SPACE_READS    = Set.of("get_news_list", "search_news");
@@ -76,13 +78,15 @@ class NewsToolDefinitionSpaceScopeTest {
   private static final Set<String>         SPACE_WRITES   = Set.of("create_news");
 
   /**
-   * The tools left undeclared, so refused under a space scope: they reach the
-   * platform's publication targets.
+   * The tools left undeclared, so refused under a space scope: the list of
+   * the platform's publication targets, and unpublishing, whose article, once
+   * published or targeted, the article resolver tells no space for. The
+   * publish and schedule writes are declared: in a run limited to a space
+   * they show an article to the space's members only, to the space's own
+   * targets only ({@code NewsMcpTool#narrowAudienceInSpaceScopedRun},
+   * {@code NewsMcpTool#checkTargetsInSpaceScopedRun}).
    */
-  private static final Set<String>         REFUSED        = Set.of("list_news_targets",
-                                                                   "publish_news",
-                                                                   "schedule_news",
-                                                                   "unpublish_news");
+  private static final Set<String>         REFUSED        = Set.of("list_news_targets", "unpublish_news");
 
   private static final JsonMapper          MAPPER         = JsonMapper.builder().build();
 
@@ -90,12 +94,14 @@ class NewsToolDefinitionSpaceScopeTest {
   private static final Map<String, String> SPACE_ROLES = Map.of("create_news", "redactor",
                                                                 "delete_news", "manager",
                                                                 "publish_news_in_activity_stream", "publisher",
+                                                                "publish_news", "publisher",
+                                                                "schedule_news", "publisher",
                                                                 "remove_news_illustration", "redactor",
                                                                 "set_news_illustration", "redactor",
                                                                 "update_news", "redactor");
 
   /**
-   * Exactly nine news tools declare a space scope, each well formed for what
+   * Exactly eleven news tools declare a space scope, each well formed for what
    * it is, a read or a write, every write keeps its approval, no declaration
    * carries a false-only argument, and every accepted argument is a property
    * of the tool's schema. A tool added, or one that stops declaring, fails
@@ -157,6 +163,8 @@ class NewsToolDefinitionSpaceScopeTest {
     assertEquals(List.of(), allowed(tools.get("delete_news")));
     assertEquals(List.of("language"), allowed(tools.get("remove_news_illustration")));
     assertEquals(List.of(), allowed(tools.get("publish_news_in_activity_stream")));
+    assertEquals(List.of("targets"), allowed(tools.get("publish_news")));
+    assertEquals(List.of("publish_date", "targets"), allowed(tools.get("schedule_news")));
   }
 
   /**
@@ -340,6 +348,37 @@ class NewsToolDefinitionSpaceScopeTest {
     assertRefused(() -> service.enforce(name, tool, "{\"news_id\":12,\"targets\":[\"slider\"]}", proposal));
     assertRefused(() -> service.enforce(name, tool, "{\"news_id\":12,\"audience\":\"all\"}", proposal));
     assertRefused(() -> service.enforce(name, tool, "{\"news_id\":12}", limitedTo(33L, Origin.MENTION)));
+  }
+
+  /**
+   * The shipped declarations of the publication writes, run through the MCP
+   * server's own space scope check for an approved proposal of a run in space
+   * 33: each takes an article of that space with its own arguments (the
+   * targets, a schedule's date); an article of another space or of none, an
+   * argument that could name a space or an audience, and a mention (no
+   * approval) are refused. The audience itself is narrowed by the tool
+   * ({@code NewsMcpToolTest}).
+   * Mutants: a declaration dropped, its resolver changed, or an argument
+   * allowed.
+   */
+  @Test
+  void publicationWritesReachOnlyAnArticleOfTheRunsSpace() {
+    McpToolSpaceScopeService service = new McpToolSpaceScopeService(articleResolverTelling(12L, 33L));
+    ActingIdentity proposal = limitedTo(33L, Origin.PROPOSAL);
+    Map<String, String> accepted = Map.of("publish_news", "{\"news_id\":12,\"targets\":[\"slider\"]}",
+                                          "schedule_news",
+                                          "{\"news_id\":12,\"publish_date\":\"2026-07-10T09:00:00Z\",\"targets\":[\"slider\"]}");
+    accepted.forEach((name, arguments) -> {
+      SimpleToolDefinition tool = shippedTools().get(name);
+      assertTrue(tool.isRequireApproval(), name);
+      assertEquals(arguments, service.enforce(name, tool, arguments, proposal), name);
+      assertRefused(() -> service.enforce(name, tool, arguments.replace("\"news_id\":12", "\"news_id\":13"), proposal));
+      assertRefused(() -> service.enforce(name, tool, "{}", proposal));
+      assertRefused(() -> service.enforce(name, tool, "{\"news_id\":12,\"space_id\":44}", proposal));
+      assertRefused(() -> service.enforce(name, tool, "{\"news_id\":12,\"target_space_id\":44}", proposal));
+      assertRefused(() -> service.enforce(name, tool, "{\"news_id\":12,\"audience\":\"all\"}", proposal));
+      assertRefused(() -> service.enforce(name, tool, arguments, limitedTo(33L, Origin.MENTION)));
+    });
   }
 
   /**
