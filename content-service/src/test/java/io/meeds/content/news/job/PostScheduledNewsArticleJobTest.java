@@ -119,6 +119,6 @@ public class PostScheduledNewsArticleJobTest {
 
     // Then
     // Assert that the post news method called only once
-    verify(newsService, times(1)).postNews(news, news.getAuthor());
+    verify(newsService, times(1)).postNews(news, news.getAuthor(), null);
   }
 }

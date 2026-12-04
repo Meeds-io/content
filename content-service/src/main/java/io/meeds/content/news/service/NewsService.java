@@ -361,6 +361,25 @@ public class NewsService {
    * @throws Exception when error
    */
   public News postNews(News news, String poster) throws Exception {
+    return postNews(news, poster, poster);
+  }
+
+  /**
+   * Create and publish a News on behalf of a poster, like
+   * {@link #postNews(News, String)}, when the person who performs the operation
+   * is not the poster. The files of the article, and those of its translations,
+   * are opened according to the access of that person only.
+   * 
+   * @param news The news to post
+   * @param poster the Poster of the News
+   * @param actingUser the user who performs the operation, or null when nobody
+   *          does (a scheduled publication): the poster then decides for the
+   *          files of the article, and the author of each translation for the
+   *          files of that translation
+   * @return The posted News
+   * @throws Exception when error
+   */
+  public News postNews(News news, String poster, String actingUser) throws Exception {
     if (news == null || poster == null || poster.isBlank()) {
       throw new IllegalArgumentException("News and poster cannot be null or empty.");
     }
@@ -377,7 +396,7 @@ public class NewsService {
     }
 
     if (news != null) {
-      postProcessing(news, poster);
+      postProcessing(news, poster, actingUser);
     }
     return news;
   }
@@ -649,6 +668,10 @@ public class NewsService {
    * @throws Exception when error
    */
   public void publishNews(News newsToPublish, String publisher) throws Exception {
+    publishNews(newsToPublish, publisher, publisher);
+  }
+
+  private void publishNews(News newsToPublish, String publisher, String actingUser) throws Exception {
     Identity publisherIdentity = NewsUtils.getUserIdentity(publisher);
     News news = getNewsArticleById(newsToPublish.getId());
 
@@ -681,9 +704,9 @@ public class NewsService {
 
     Space space = spaceService.getSpaceById(news.getSpaceId());
     // Update content permissions
-    updateArticlePermissions(List.of(space), news, publisher);
+    updateArticlePermissions(List.of(space), news, actingUser == null ? publisher : actingUser);
     if (news.getAudience() != null) {
-      updateTranslationsPermissions(space, news, publisher);
+      updateTranslationsPermissions(space, news, actingUser);
     }
     try {
       sendNotification(publisher, news, NotificationConstants.NOTIFICATION_CONTEXT.PUBLISH_NEWS);
@@ -739,7 +762,7 @@ public class NewsService {
         news.setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
         updateArticlePermissions(List.of(space), news, publisher);
         // and so are those of its translations
-        updateTranslationsPermissions(space, news, publisher);
+        updateTranslationsPermissions(space, news, unpublishScheduled ? null : publisher);
       }
     }
   }
@@ -1248,7 +1271,7 @@ public class NewsService {
       }
       if (originalArticle != null && originalArticle.getPublicationState().equalsIgnoreCase(STAGED)
           && news.getSchedulePostDate() == null) {
-        postNews(originalArticle, originalArticle.getAuthor());
+        postNews(originalArticle, originalArticle.getAuthor(), currentIdentity.getUserId());
       }
       return news;
     }
@@ -2094,12 +2117,12 @@ public class NewsService {
     }
   }
 
-  private void postProcessing(News news, String poster) throws Exception {
+  private void postProcessing(News news, String poster, String actingUser) throws Exception {
     postNewsActivity(news);
     sendNotification(poster, news, NotificationConstants.NOTIFICATION_CONTEXT.POST_NEWS);
 
     if (news.isPublished()) {
-      publishNews(news, poster);
+      publishNews(news, poster, actingUser);
     }
     news.setUrl(NewsUtils.buildNewsArticleUrl(news, poster));
     // Broadcast events for gamification and analytics
@@ -3310,6 +3333,11 @@ public class NewsService {
     return null;
   }
 
+  /**
+   * @param username the user whose access decides for the files of every
+   *          translation, or null when nobody acts: each translation then
+   *          goes out with its own author
+   */
   private void updateTranslationsPermissions(Space space, News article, String username) {
     for (String lang : getArticleLanguages(article.getId(), false)) {
       PageVersion translation = noteService.getPublishedVersionByPageIdAndLang(Long.valueOf(article.getId()), lang);
@@ -3321,7 +3349,7 @@ public class NewsService {
         translatedArticle.setAudience(article.getAudience());
         translatedArticle.setLatestVersionId(translation.getId());
         translatedArticle.setBody(translation.getContent());
-        updateArticlePermissions(List.of(space), translatedArticle, username);
+        updateArticlePermissions(List.of(space), translatedArticle, username == null ? translation.getAuthor() : username);
       }
     }
   }
