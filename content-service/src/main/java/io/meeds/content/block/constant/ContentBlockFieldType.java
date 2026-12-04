@@ -35,5 +35,12 @@ public enum ContentBlockFieldType {
   URL,
   /** A font icon class */
   ICON,
-  OBJECT;
+  OBJECT,
+  /** An ordered list of items, each an object with a server-generated id */
+  LIST,
+  /**
+   * An image attached to the block: the file id of a kept one, or the upload
+   * id of a new one, with its alternative text
+   */
+  IMAGE;
 }
