@@ -21,7 +21,8 @@
 <template>
   <styling-border-radius-input
     v-model="corners"
-    class="mt-4 block-button-radius"
+    :class="`${classPrefix}-radius`"
+    class="mt-4"
     @refresh="update" />
 </template>
 <script>
@@ -30,6 +31,10 @@ export default {
     value: {
       type: Object,
       default: null,
+    },
+    classPrefix: {
+      type: String,
+      default: 'block',
     },
   },
   data: () => ({
@@ -47,7 +52,7 @@ export default {
   methods: {
     update() {
       const radius = [this.corners.radiusTopLeft, this.corners.radiusTopRight, this.corners.radiusBottomRight, this.corners.radiusBottomLeft];
-      // Switched off, the Button keeps the corners of the site's theme
+      // Switched off, the block keeps the corners of the site's theme
       this.$emit('input', radius.every(Number.isInteger) ? {
         topLeft: radius[0],
         topRight: radius[1],

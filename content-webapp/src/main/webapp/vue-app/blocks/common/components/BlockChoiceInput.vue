@@ -19,8 +19,8 @@
 
 -->
 <template>
-  <div :class="`block-button-${name}-input`">
-    <div class="text-header mt-4 mb-2">{{ $t(`contentBlock.button.${name}`) }}</div>
+  <div :class="`${classPrefix}-${name}-input`">
+    <div class="text-header mt-4 mb-2">{{ $t(labelKey) }}</div>
     <v-radio-group
       :value="value"
       class="my-0"
@@ -30,9 +30,9 @@
       <v-radio
         v-for="choice in choices"
         :key="choice"
-        :label="$t(`contentBlock.button.${name}.${choice}`)"
+        :label="$t(`${labelKey}.${choice}`)"
         :value="choice"
-        :class="`block-button-${name}-${choice}`" />
+        :class="`${classPrefix}-${name}-${choice}`" />
     </v-radio-group>
   </div>
 </template>
@@ -40,7 +40,7 @@
 export default {
   props: {
     value: {
-      type: String,
+      type: [String, Number],
       default: null,
     },
     choices: {
@@ -50,6 +50,15 @@ export default {
     name: {
       type: String,
       default: null,
+    },
+    // The label of the input, and with '.<choice>' the label of each choice
+    labelKey: {
+      type: String,
+      default: null,
+    },
+    classPrefix: {
+      type: String,
+      default: 'block',
     },
   },
 };

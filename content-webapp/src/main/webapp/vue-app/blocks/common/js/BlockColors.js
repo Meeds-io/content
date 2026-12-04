@@ -76,3 +76,13 @@ export function hasLowContrast(textColor, backgroundColors) {
     return contrast !== null && contrast < MIN_CONTRAST;
   });
 }
+
+/**
+ * @param {string} backgroundColor the color behind a text
+ * @returns {string} the more readable of a light and a dark text on it; the light one when it can't be compared
+ */
+export function getReadableTextColor(backgroundColor) {
+  const light = '#FFFFFF';
+  const dark = '#20282C';
+  return (getContrast(light, backgroundColor) ?? Infinity) >= (getContrast(dark, backgroundColor) || 0) ? light : dark;
+}

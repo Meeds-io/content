@@ -1,0 +1,230 @@
+<!--
+
+ This file is part of the Meeds project (https://meeds.io/).
+
+ Copyright (C) 2020 - 2026 Meeds Association contact@meeds.io
+
+ This program is free software; you can redistribute it and/or
+ modify it under the terms of the GNU Lesser General Public
+ License as published by the Free Software Foundation; either
+ version 3 of the License, or (at your option) any later version.
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ Lesser General Public License for more details.
+
+ You should have received a copy of the GNU Lesser General Public License
+ along with this program; if not, write to the Free Software Foundation,
+ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+
+-->
+<template>
+  <exo-drawer
+    ref="drawer"
+    v-model="drawer"
+    :right="!$vuetify.rtl"
+    class="block-cards-grid-card-drawer"
+    allow-expand
+    go-back-button
+    eager
+    @closed="card = null">
+    <template slot="title">
+      {{ $t(isNew ? 'contentBlock.cardsGrid.card.addTitle' : 'contentBlock.cardsGrid.card.editTitle') }}
+    </template>
+    <template v-if="card" #content>
+      <v-form
+        v-model="valid"
+        class="pa-4"
+        @submit.prevent="apply">
+        <div class="text-header mb-2">{{ $t('contentBlock.cardsGrid.card.image') }}</div>
+        <div class="d-flex align-center block-cards-grid-card-image-input">
+          <div
+            v-if="imagePreview"
+            class="block-cards-grid-card-image-preview me-2"
+            style="width: 96px; height: 54px;">
+            <img
+              :src="imagePreview"
+              :alt="card.image.altText || ''"
+              style="width: 100%; height: 100%; object-fit: cover;">
+          </div>
+          <span v-else-if="card.image" class="me-2 text-truncate">{{ $t('contentBlock.cardsGrid.card.newImage') }}</span>
+          <v-btn
+            class="btn block-cards-grid-card-image-upload"
+            text
+            @click="openImageDrawer">
+            <v-icon size="14" class="me-2">fa-upload</v-icon>
+            {{ $t('contentBlock.cardsGrid.card.uploadImage') }}
+          </v-btn>
+          <v-btn
+            v-if="card.image"
+            :title="$t('contentBlock.cardsGrid.card.deleteImage')"
+            :aria-label="$t('contentBlock.cardsGrid.card.deleteImage')"
+            class="block-cards-grid-card-image-delete"
+            icon
+            small
+            @click="deleteImage">
+            <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
+          </v-btn>
+        </div>
+
+        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.badgeIcon') }}</div>
+        <div class="d-flex align-center block-cards-grid-card-badge-input">
+          <v-icon
+            v-if="card.badgeIcon"
+            :size="24"
+            class="me-4 icon-default-color">
+            {{ card.badgeIcon }}
+          </v-icon>
+          <font-icon-input
+            :value="card.badgeIcon"
+            class="my-auto block-cards-grid-card-badge-update"
+            button-label="contentBlock.cardsGrid.card.badgeIcon.update"
+            no-label
+            no-icon
+            no-default
+            @input="card.badgeIcon = $event || null" />
+          <v-btn
+            v-if="card.badgeIcon"
+            :title="$t('contentBlock.cardsGrid.card.badgeIcon.delete')"
+            :aria-label="$t('contentBlock.cardsGrid.card.badgeIcon.delete')"
+            class="block-cards-grid-card-badge-delete"
+            icon
+            small
+            @click="card.badgeIcon = null">
+            <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
+          </v-btn>
+        </div>
+
+        <styling-color-picker
+          :value="card.accentColor"
+          :label="$t('contentBlock.cardsGrid.card.accentColor')"
+          class="mt-4 block-cards-grid-card-accent-color"
+          resettable
+          @input="card.accentColor = $event || null" />
+        <div class="caption text-sub-title">{{ $t('contentBlock.cardsGrid.card.accentColor.help') }}</div>
+
+        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.topic') }}</div>
+        <translation-text-field
+          id="blockCardsGridCardTopic"
+          v-model="card.topic"
+          :maxlength="100"
+          drawer-title="contentBlock.cardsGrid.card.topic.translation"
+          class="width-auto flex-grow-1 block-cards-grid-card-topic-field"
+          no-expand-icon
+          back-icon />
+        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.name') }}</div>
+        <translation-text-field
+          id="blockCardsGridCardName"
+          v-model="card.name"
+          :maxlength="150"
+          drawer-title="contentBlock.cardsGrid.card.name.translation"
+          class="width-auto flex-grow-1 block-cards-grid-card-name-field"
+          no-expand-icon
+          back-icon />
+        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.subtitle') }}</div>
+        <translation-text-field
+          id="blockCardsGridCardSubtitle"
+          v-model="card.subtitle"
+          :maxlength="300"
+          drawer-title="contentBlock.cardsGrid.card.subtitle.translation"
+          class="width-auto flex-grow-1 block-cards-grid-card-subtitle-field"
+          no-expand-icon
+          back-icon />
+
+        <block-link-input
+          :url="card.url"
+          :same-tab="card.sameTab"
+          label-key="contentBlock.cardsGrid.card.link"
+          placeholder-key="contentBlock.cardsGrid.card.link.placeholder"
+          same-tab-key="contentBlock.cardsGrid.card.sameTab"
+          class-prefix="block-cards-grid-card"
+          @update:url="card.url = $event"
+          @update:same-tab="card.sameTab = $event" />
+
+        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.buttonLabel') }}</div>
+        <translation-text-field
+          id="blockCardsGridCardButtonLabel"
+          v-model="card.buttonLabel"
+          :maxlength="50"
+          drawer-title="contentBlock.cardsGrid.card.buttonLabel.translation"
+          class="width-auto flex-grow-1 block-cards-grid-card-button-label-field"
+          no-expand-icon
+          back-icon />
+        <div class="caption text-sub-title">{{ $t('contentBlock.cardsGrid.card.buttonLabel.help') }}</div>
+      </v-form>
+    </template>
+    <template #footer>
+      <div class="d-flex">
+        <v-btn
+          class="btn ms-auto me-2 block-cards-grid-card-cancel"
+          @click="close">
+          {{ $t('contentBlock.label.cancel') }}
+        </v-btn>
+        <v-btn
+          :disabled="!valid"
+          class="btn primary block-cards-grid-card-apply"
+          @click="apply">
+          {{ $t('contentBlock.label.apply') }}
+        </v-btn>
+      </div>
+    </template>
+    <attachments-image-crop-drawer
+      ref="imageDrawer"
+      can-upload
+      back-icon
+      embedded
+      @update="updateImage" />
+  </exo-drawer>
+</template>
+<script>
+export default {
+  data: () => ({
+    drawer: false,
+    valid: true,
+    card: null,
+    isNew: false,
+    name: null,
+    newImagePreview: null,
+  }),
+  computed: {
+    imagePreview() {
+      if (this.card?.image?.uploadId) {
+        return this.newImagePreview;
+      }
+      return this.card?.image?.fileId && this.$cardsGridStyle.getImageUrl(this.name, this.card.image.fileId);
+    },
+  },
+  methods: {
+    open(card, name) {
+      this.isNew = !card;
+      this.name = name;
+      this.newImagePreview = null;
+      this.card = this.$cardsGridStyle.toEditedCard(card);
+      this.$refs.drawer.open();
+    },
+    openImageDrawer() {
+      this.$refs.imageDrawer.open(this.card.image ? {src: this.imagePreview, altText: this.card.image.altText} : null, true);
+    },
+    updateImage(data) {
+      if (data?.uploadId) {
+        this.card.image = {uploadId: data.uploadId, altText: data.altText || null};
+        this.newImagePreview = data.src || data.data || null;
+      } else if (this.card.image) {
+        // The same image with a new alternative text
+        this.card.image = {...this.card.image, altText: data?.altText || null};
+      }
+    },
+    deleteImage() {
+      this.card.image = null;
+      this.newImagePreview = null;
+    },
+    apply() {
+      this.$emit('apply', this.card);
+      this.close();
+    },
+    close() {
+      this.$refs.drawer.close();
+    },
+  },
+};
+</script>
