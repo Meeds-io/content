@@ -507,7 +507,7 @@ public class NewsService {
     if (unpublish) {
       unpublishNews(newsId, updater, false);
     } else if (audienceChanged) {
-      updateTranslationsPermissions(space, news);
+      updateTranslationsPermissions(space, news, updater);
     }
 
     if (POSTED.equals(news.getPublicationState())) {
@@ -681,9 +681,9 @@ public class NewsService {
 
     Space space = spaceService.getSpaceById(news.getSpaceId());
     // Update content permissions
-    updateArticlePermissions(List.of(space), news);
+    updateArticlePermissions(List.of(space), news, publisher);
     if (news.getAudience() != null) {
-      updateTranslationsPermissions(space, news);
+      updateTranslationsPermissions(space, news, publisher);
     }
     try {
       sendNotification(publisher, news, NotificationConstants.NOTIFICATION_CONTEXT.PUBLISH_NEWS);
@@ -737,9 +737,9 @@ public class NewsService {
         // An unpublished article's images and attachments are readable by its
         // spaces only, as for an article published to its space
         news.setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
-        updateArticlePermissions(List.of(space), news);
+        updateArticlePermissions(List.of(space), news, publisher);
         // and so are those of its translations
-        updateTranslationsPermissions(space, news);
+        updateTranslationsPermissions(space, news, publisher);
       }
     }
   }
@@ -1463,7 +1463,7 @@ public class NewsService {
       metadataItem.setProperties(properties);
       metadataService.updateMetadataItem(metadataItem, Long.parseLong(userIdentity.getId()), false);
       // Update content permissions
-      updateArticlePermissions(List.of(space), news);
+      updateArticlePermissions(List.of(space), news, userIdentity.getRemoteId());
       NewsUtils.broadcastEvent(NewsUtils.SHARE_NEWS, userIdentity.getRemoteId(), news);
     }
 
@@ -1555,7 +1555,7 @@ public class NewsService {
                                          Long.parseLong(draftArticleMetadataItemCreatorIdentityId),
                                          false);
       // Update content permissions
-      updateArticlePermissions(List.of(draftArticleSpace), draftArticle);
+      updateArticlePermissions(List.of(draftArticleSpace), draftArticle, draftArticleCreator);
       return draftArticle;
     }
     return null;
@@ -1767,7 +1767,7 @@ public class NewsService {
                                        false);
 
     // Update content permissions
-    updateArticlePermissions(List.of(space), draftArticle);
+    updateArticlePermissions(List.of(space), draftArticle, updater);
     return draftArticle;
   }
 
@@ -2235,7 +2235,7 @@ public class NewsService {
       draftArticle.setIllustrationURL(NewsUtils.buildIllustrationUrl(draftPage.getProperties(), draftArticle.getLang()));
 
       // Update content permissions
-      updateArticlePermissions(List.of(space), draftArticle);
+      updateArticlePermissions(List.of(space), draftArticle, draftArticleUpdater);
       return draftArticle;
     }
     return null;
@@ -2978,7 +2978,7 @@ public class NewsService {
             articleSpaces.add(space);
           }
         }
-        updateArticlePermissions(articleSpaces, news);
+        updateArticlePermissions(articleSpaces, news, updater.getUserId());
       }
       return news;
     }
@@ -3154,7 +3154,7 @@ public class NewsService {
 
       }
       // Update content permissions
-      updateArticlePermissions(List.of(space), news);
+      updateArticlePermissions(List.of(space), news, updater);
     } catch (Exception exception) {
       return null;
     }
@@ -3304,13 +3304,13 @@ public class NewsService {
         String newsTranslationId = news.getId().concat("-").concat(news.getLang());
         indexingService.index(NewsIndexingServiceConnector.TYPE, newsTranslationId);
       }
-      updateArticlePermissions(List.of(space), news);
+      updateArticlePermissions(List.of(space), news, versionCreator.getUserId());
       return news;
     }
     return null;
   }
 
-  private void updateTranslationsPermissions(Space space, News article) {
+  private void updateTranslationsPermissions(Space space, News article, String username) {
     for (String lang : getArticleLanguages(article.getId(), false)) {
       PageVersion translation = noteService.getPublishedVersionByPageIdAndLang(Long.valueOf(article.getId()), lang);
       if (translation != null) {
@@ -3321,12 +3321,12 @@ public class NewsService {
         translatedArticle.setAudience(article.getAudience());
         translatedArticle.setLatestVersionId(translation.getId());
         translatedArticle.setBody(translation.getContent());
-        updateArticlePermissions(List.of(space), translatedArticle);
+        updateArticlePermissions(List.of(space), translatedArticle, username);
       }
     }
   }
 
-  private void updateArticlePermissions(List<Space> spaces, News article) {
+  private void updateArticlePermissions(List<Space> spaces, News article, String username) {
     Map<String, Object> updateContentPermissionEventListenerData = new HashMap<>();
     if (CollectionUtils.isNotEmpty(article.getSharedInSpacesList())) {
       List<Space> spaceList = article.getSharedInSpacesList().stream().map(spaceId -> {
@@ -3347,6 +3347,9 @@ public class NewsService {
     updateContentPermissionEventListenerData.put("entityType", entityType);
     if (article.getAudience() != null) {
       updateContentPermissionEventListenerData.put(NEWS_AUDIENCE, article.getAudience());
+    }
+    if (StringUtils.isNotBlank(username)) {
+      updateContentPermissionEventListenerData.put(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER, username);
     }
     NewsUtils.broadcastEvent(NewsUtils.UPDATE_CONTENT_PERMISSIONS, this, updateContentPermissionEventListenerData);
   }

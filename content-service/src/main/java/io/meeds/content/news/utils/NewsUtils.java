@@ -104,6 +104,8 @@ public class NewsUtils {
 
   public static final String UPDATE_CONTENT_PERMISSIONS      = "content.update.permissions";
 
+  public static final String UPDATE_CONTENT_PERMISSIONS_USER = "user";
+
   public static final String PUBLISHED_DATE                  = "publishedDate";
 
   public static final String CREATE_PUBLISH_CONTENT          = "createPublishContent";
