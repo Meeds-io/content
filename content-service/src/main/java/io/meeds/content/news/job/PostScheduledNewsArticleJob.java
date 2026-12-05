@@ -100,7 +100,7 @@ public class PostScheduledNewsArticleJob {
                    .forEach(article -> {
                      try {
                        if (article != null) {
-                         article = newsService.postNews(article, article.getAuthor());
+                         article = newsService.postNews(article, article.getAuthor(), null);
                          if (article != null) {
                            LOG.info("News scheduled news posted to {}", article.getUrl());
                          }

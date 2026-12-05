@@ -83,6 +83,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.verification.VerificationMode;
 
 import org.exoplatform.commons.file.services.FileService;
 import org.exoplatform.commons.search.index.IndexingService;
@@ -502,6 +503,407 @@ public class NewsServiceTest {
                                                                       false);
 
     assertTrue(events.stream().noneMatch(event -> "7".equals(event.get("entityId"))));
+  }
+
+  @Test
+  public void testPublishAnArticleTellsTheListenerWhoPublishesIt() throws Exception {
+    Space space = mockSpace();
+    News article = new News();
+    article.setId("1");
+    article.setAuthor("john");
+    article.setSpaceId(space.getId());
+    article.setPublicationState(POSTED);
+    article.setLatestVersionId("5");
+    article.setBody("body");
+    NewsService service = spy(newsService);
+    doReturn(article).when(service).getNewsArticleById("1");
+    MetadataItem metadataItem = mock(MetadataItem.class);
+    when(metadataItem.getProperties()).thenReturn(new HashMap<>());
+    when(metadataService.getMetadataItemsByMetadataAndObject(any(MetadataKey.class),
+                                                             any(MetadataObject.class))).thenReturn(List.of(metadataItem));
+    Identity publisherIdentity = mock(Identity.class);
+    when(publisherIdentity.getUserId()).thenReturn("mary");
+    NEWS_UTILS.when(() -> NewsUtils.getUserIdentity("mary")).thenReturn(publisherIdentity);
+    org.exoplatform.social.core.identity.model.Identity publisher = mock(org.exoplatform.social.core.identity.model.Identity.class);
+    when(publisher.getId()).thenReturn("1");
+    when(identityManager.getOrCreateUserIdentity("mary")).thenReturn(publisher);
+    mockPublishedFrenchTranslation();
+    News toPublish = new News();
+    toPublish.setId("1");
+    toPublish.setAudience(NewsUtils.ALL_NEWS_AUDIENCE);
+    NEWS_UTILS.clearInvocations();
+
+    service.publishNews(toPublish, "mary");
+
+    List<Map<String, Object>> events = captureContentPermissionsEvents(times(2));
+    assertEquals("5", events.get(0).get("entityId"));
+    assertEquals("mary", events.get(0).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+    assertEquals("7", events.get(1).get("entityId"));
+    assertEquals("mary", events.get(1).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
+  @Test
+  public void testUnpublishAnArticleTellsTheListenerWhoUnpublishesIt() throws Exception {
+    Space space = mockSpace();
+    News article = new News();
+    article.setId("1");
+    article.setAuthor("john");
+    article.setSpaceId(space.getId());
+    article.setPublicationState("published");
+    article.setLatestVersionId("5");
+    article.setBody("body");
+    article.setAudience(NewsUtils.ALL_NEWS_AUDIENCE);
+    NewsService service = spy(newsService);
+    doReturn(article).when(service).getNewsArticleById("1");
+    MetadataItem metadataItem = mock(MetadataItem.class);
+    when(metadataItem.getProperties()).thenReturn(new HashMap<>(Map.of("published", "true")));
+    when(metadataService.getMetadataItemsByMetadataAndObject(any(MetadataKey.class),
+                                                             any(MetadataObject.class))).thenReturn(List.of(metadataItem));
+    org.exoplatform.social.core.identity.model.Identity publisher = mock(org.exoplatform.social.core.identity.model.Identity.class);
+    when(publisher.getId()).thenReturn("1");
+    when(identityManager.getOrCreateUserIdentity("mary")).thenReturn(publisher);
+    mockPublishedFrenchTranslation();
+    NEWS_UTILS.clearInvocations();
+
+    service.unpublishNews("1", "mary", false);
+
+    List<Map<String, Object>> events = captureContentPermissionsEvents(times(2));
+    assertEquals("5", events.get(0).get("entityId"));
+    assertEquals("mary", events.get(0).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+    assertEquals("7", events.get(1).get("entityId"));
+    assertEquals("mary", events.get(1).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
+  @Test
+  public void testShareAnArticleTellsTheListenerWhoSharesIt() throws Exception {
+    List<Map<String, Object>> events = shareAnArticleAuthoredByJohnAs("mary");
+
+    assertEquals(1, events.size());
+    assertEquals("mary", events.get(0).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
+  @Test
+  public void testShareAnArticleWithoutASharerNameLeavesTheUserOutOfTheEvent() throws Exception {
+    List<Map<String, Object>> events = shareAnArticleAuthoredByJohnAs("");
+
+    assertEquals(1, events.size());
+    assertFalse(events.get(0).containsKey(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
+  @Test
+  public void testUpdateAnArticleTellsTheListenerWhoUpdatesIt() throws Exception {
+    News news = mockUpdatableArticle();
+    MetadataItem postedArticle = mock(MetadataItem.class);
+    when(postedArticle.getProperties()).thenReturn(new HashMap<>(Map.of("activities", "1:38")));
+    when(metadataService.getMetadataItemsByMetadataAndObject(any(MetadataKey.class),
+                                                             any(MetadataObject.class))).thenReturn(List.of(postedArticle));
+    news.setPublished(true);
+    news.setCanPublish(true);
+    NEWS_UTILS.when(() -> NewsUtils.canPublishNews(any(), any())).thenReturn(true);
+    news.setAudience(NewsUtils.ALL_NEWS_AUDIENCE);
+    Identity updater = mock(Identity.class);
+    when(updater.getUserId()).thenReturn("mary");
+    NEWS_UTILS.when(() -> NewsUtils.getUserIdentity("mary")).thenReturn(updater);
+    org.exoplatform.social.core.identity.model.Identity updaterSocialIdentity = mock(org.exoplatform.social.core.identity.model.Identity.class);
+    when(updaterSocialIdentity.getId()).thenReturn("1");
+    when(updaterSocialIdentity.getProfile()).thenReturn(mock(org.exoplatform.social.core.identity.model.Profile.class));
+    when(identityManager.getOrCreateUserIdentity(anyString())).thenReturn(updaterSocialIdentity);
+    NewsService service = spy(newsService);
+    doNothing().when(service).unpublishNews("1", "mary", false);
+    NEWS_UTILS.clearInvocations();
+
+    service.updateNews(news, "mary", null, false, ARTICLE.name().toLowerCase(), POSTING_AND_PUBLISHING.name());
+
+    List<Map<String, Object>> events = captureContentPermissionsEvents(times(1));
+    assertEquals("mary", events.get(0).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
+  @Test
+  public void testChangeTheAudienceOfAnArticleTellsTheListenerWhoChangesItForItsTranslations() throws Exception {
+    News news = mockUpdatableArticle();
+    NEWS_UTILS.when(() -> NewsUtils.canPublishNews(any(), any())).thenReturn(true);
+    news.setPublished(true);
+    news.setCanPublish(true);
+    news.setAudience(NewsUtils.ALL_NEWS_AUDIENCE);
+    News original = new News();
+    original.setId("1");
+    original.setSpaceId("1");
+    original.setPublished(true);
+    original.setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
+    original.setOriginalBody("body");
+    NewsService service = spy(newsService);
+    doReturn(original).when(service).getNewsById(eq("1"), any(Identity.class), eq(false), anyString());
+    doNothing().when(service).publishNews(any(News.class), anyString());
+    org.exoplatform.social.core.identity.model.Identity updaterSocialIdentity = mock(org.exoplatform.social.core.identity.model.Identity.class);
+    when(updaterSocialIdentity.getId()).thenReturn("1");
+    when(updaterSocialIdentity.getProfile()).thenReturn(mock(org.exoplatform.social.core.identity.model.Profile.class));
+    when(identityManager.getOrCreateUserIdentity(anyString())).thenReturn(updaterSocialIdentity);
+    mockPublishedFrenchTranslation();
+    NEWS_UTILS.clearInvocations();
+
+    service.updateNews(news, "mary", null, true, ARTICLE.name().toLowerCase(), POSTING_AND_PUBLISHING.name());
+
+    List<Map<String, Object>> events = captureContentPermissionsEvents(atLeast(1));
+    Map<String, Object> translated = events.stream().filter(event -> "7".equals(event.get("entityId"))).findFirst().orElseThrow();
+    assertEquals("mary", translated.get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
+  @Test
+  public void testUpdateDraftTellsTheListenerWhoUpdatesIt() throws Exception {
+    News news = mockUpdatableArticle();
+    DraftPage draftPage = new DraftPage();
+    draftPage.setId("1");
+    draftPage.setContent("body");
+    when(noteService.getDraftNoteById(anyString(), anyString())).thenReturn(draftPage);
+    when(noteService.updateDraftForNewPage(any(DraftPage.class), anyLong(), anyLong())).thenReturn(draftPage);
+    News stored = new News();
+    stored.setId("1");
+    stored.setSpaceId("1");
+    stored.setPublicationState(DRAFT);
+    NewsService service = spy(newsService);
+    doReturn(stored).when(service).getNewsById(eq("1"), any(), eq(false), eq("draft"));
+    news.setPublicationState(DRAFT);
+    NEWS_UTILS.clearInvocations();
+
+    assertNotNull(service.updateNews(news, "mary", null, false, "draft", CONTENT_AND_TITLE.name()));
+
+    List<Map<String, Object>> events = captureContentPermissionsEvents(times(1));
+    assertEquals("WIKI_DRAFT_PAGES", events.get(0).get("entityType"));
+    assertEquals("mary", events.get(0).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
+  @Test
+  public void testPostAScheduledArticleTellsTheListenerTheAuthorForItsFilesAndTheTranslatorForTheirs() throws Exception {
+    News article = stagedPublishedArticle();
+    NewsService service = spy(newsService);
+    doReturn(article).when(service).getNewsArticleById("1");
+    mockPublishedFrenchTranslation();
+    NEWS_UTILS.clearInvocations();
+
+    service.postNews(article, "john", null);
+
+    List<Map<String, Object>> events = captureContentPermissionsEvents(times(2));
+    assertEquals("5", events.get(0).get("entityId"));
+    assertEquals("john", events.get(0).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+    assertEquals("7", events.get(1).get("entityId"));
+    assertEquals("translator", events.get(1).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
+  @Test
+  public void testPostAStagedArticleByAUserTellsTheListenerThatUserForAllItsFiles() throws Exception {
+    News article = stagedPublishedArticle();
+    NewsService service = spy(newsService);
+    doReturn(article).when(service).getNewsArticleById("1");
+    mockPublishedFrenchTranslation();
+    NEWS_UTILS.clearInvocations();
+
+    service.postNews(article, "mary");
+
+    List<Map<String, Object>> events = captureContentPermissionsEvents(times(2));
+    assertEquals("5", events.get(0).get("entityId"));
+    assertEquals("mary", events.get(0).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+    assertEquals("7", events.get(1).get("entityId"));
+    assertEquals("mary", events.get(1).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
+  @Test
+  public void testUnscheduleAnArticleTellsTheListenerWhoUnschedulesItForAllItsFiles() throws Exception {
+    News news = mockUpdatableArticle();
+    News original = stagedPublishedArticle();
+    NewsService service = spy(newsService);
+    doReturn(original).when(service).getNewsArticleById("1");
+    doReturn(true).when(service).canScheduleNews(anyString(), any(Identity.class), any(News.class));
+    mockPublishedFrenchTranslation();
+    Identity unscheduler = mock(Identity.class);
+    when(unscheduler.getUserId()).thenReturn("mary");
+    NEWS_UTILS.clearInvocations();
+
+    service.scheduleNews(news, unscheduler, ARTICLE.name().toLowerCase());
+
+    verify(service).postNews(original, "john", "mary");
+    List<Map<String, Object>> events = captureContentPermissionsEvents(times(2));
+    assertEquals("5", events.get(0).get("entityId"));
+    assertEquals("mary", events.get(0).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+    assertEquals("7", events.get(1).get("entityId"));
+    assertEquals("mary", events.get(1).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
+  @Test
+  public void testUnpublishAScheduledArticleTellsTheListenerTheAuthorForItsFilesAndTheTranslatorForTheirs() throws Exception {
+    Space space = mockSpace();
+    News article = new News();
+    article.setId("1");
+    article.setAuthor("john");
+    article.setSpaceId(space.getId());
+    article.setPublicationState("published");
+    article.setLatestVersionId("5");
+    article.setBody("body");
+    article.setAudience(NewsUtils.ALL_NEWS_AUDIENCE);
+    NewsService service = spy(newsService);
+    doReturn(article).when(service).getNewsArticleById("1");
+    MetadataItem metadataItem = mock(MetadataItem.class);
+    when(metadataItem.getProperties()).thenReturn(new HashMap<>(Map.of("published", "true")));
+    when(metadataService.getMetadataItemsByMetadataAndObject(any(MetadataKey.class),
+                                                             any(MetadataObject.class))).thenReturn(List.of(metadataItem));
+    org.exoplatform.social.core.identity.model.Identity author = mock(org.exoplatform.social.core.identity.model.Identity.class);
+    when(author.getId()).thenReturn("1");
+    when(identityManager.getOrCreateUserIdentity("john")).thenReturn(author);
+    mockPublishedFrenchTranslation();
+    NEWS_UTILS.clearInvocations();
+
+    service.unpublishNews("1", "john", true);
+
+    List<Map<String, Object>> events = captureContentPermissionsEvents(times(2));
+    assertEquals("5", events.get(0).get("entityId"));
+    assertEquals("john", events.get(0).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+    assertEquals("7", events.get(1).get("entityId"));
+    assertEquals("translator", events.get(1).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
+  @Test
+  public void testCreateADraftForANewPageTellsTheListenerWhoCreatesIt() throws Exception {
+    News draftArticle = new News();
+    draftArticle.setAuthor("john");
+    draftArticle.setTitle("draft article for new page");
+    draftArticle.setBody("draft body");
+    Space space = mockSpace();
+    Wiki wiki = mock(Wiki.class);
+    when(wikiService.getWikiByTypeAndOwner(anyString(), anyString())).thenReturn(wiki);
+    org.exoplatform.wiki.model.Page rootPage = mock(org.exoplatform.wiki.model.Page.class);
+    when(rootPage.getName()).thenReturn(NEWS_ARTICLES_ROOT_NOTE_PAGE_NAME);
+    when(rootPage.getId()).thenReturn("1");
+    when(noteService.getNoteOfNoteBookByName("group",
+                                             space.getGroupId(),
+                                             NEWS_ARTICLES_ROOT_NOTE_PAGE_NAME)).thenReturn(rootPage);
+    DraftPage draftPage = new DraftPage();
+    draftPage.setId("1");
+    draftPage.setContent("draft body");
+    when(noteService.createDraftForNewPage(any(DraftPage.class), anyLong(), anyLong())).thenReturn(draftPage);
+    when(identityManager.getOrCreateUserIdentity(anyString())).thenReturn(new org.exoplatform.social.core.identity.model.Identity("1"));
+    NEWS_UTILS.clearInvocations();
+
+    newsService.createDraftArticleForNewPage(draftArticle, space.getGroupId(), "mary", 1L);
+
+    List<Map<String, Object>> events = captureContentPermissionsEvents(times(1));
+    assertEquals("WIKI_DRAFT_PAGES", events.get(0).get("entityType"));
+    assertEquals("mary", events.get(0).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
+  @Test
+  public void testCreateTheLatestDraftTellsTheListenerWhoCreatesIt() throws Exception {
+    News draftArticle = new News();
+    draftArticle.setAuthor("john");
+    draftArticle.setSpaceId("1");
+    draftArticle.setBody("draft body");
+    draftArticle.setPublicationState(DRAFT);
+    Space space = mockSpace();
+    Page target = mock(Page.class);
+    when(target.getId()).thenReturn("2");
+    DraftPage draftPage = new DraftPage();
+    draftPage.setId("3");
+    draftPage.setContent("draft body");
+    draftPage.setAuthor("john");
+    when(noteService.createDraftForExistPage(any(DraftPage.class), any(Page.class), nullable(String.class), anyLong(), anyString()))
+        .thenReturn(draftPage);
+    when(identityManager.getOrCreateUserIdentity(anyString())).thenReturn(new org.exoplatform.social.core.identity.model.Identity("1"));
+    NEWS_UTILS.clearInvocations();
+
+    newsService.createDraftForExistingPage(draftArticle, "mary", target, 1L, space);
+
+    List<Map<String, Object>> events = captureContentPermissionsEvents(times(1));
+    assertEquals("mary", events.get(0).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
+  @Test
+  public void testUpdateTheLatestDraftTellsTheListenerWhoUpdatesIt() throws Exception {
+    News news = mockUpdatableArticle();
+    NewsService service = mockLatestDraftSave(news, true, false);
+
+    service.updateNews(news, "mary", false, false, LATEST_DRAFT.name().toLowerCase(), CONTENT_AND_TITLE.name());
+
+    List<Map<String, Object>> events = captureContentPermissionsEvents(times(1));
+    assertEquals("mary", events.get(0).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
+  @Test
+  public void testAddATranslationTellsTheListenerWhoAddsIt() throws Exception {
+    News news = mockUpdatableArticle();
+    mockUpdaterProfile();
+    NEWS_UTILS.when(() -> NewsUtils.canPublishNews(any(), any())).thenReturn(false);
+    Identity versionCreator = mock(Identity.class);
+    when(versionCreator.getUserId()).thenReturn("mary");
+    NEWS_UTILS.when(() -> NewsUtils.getUserIdentity("mary")).thenReturn(versionCreator);
+    PageVersion translation = mock(PageVersion.class);
+    when(translation.getId()).thenReturn("7");
+    when(translation.getContent()).thenReturn("corps");
+    when(noteService.getPublishedVersionByPageIdAndLang(1L, "fr")).thenReturn(translation);
+    News stored = new News();
+    stored.setId("1");
+    stored.setSpaceId("1");
+    stored.setPublicationState(POSTED);
+    stored.setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
+    NewsService service = spy(newsService);
+    doReturn(stored).when(service).getNewsById(eq("1"), any(), eq(false), eq(ARTICLE.name().toLowerCase()));
+    doReturn(stored).when(service).getNewsArticleById("1");
+    news.setLang("fr");
+    news.setAudience(NewsUtils.ALL_NEWS_AUDIENCE);
+    NEWS_UTILS.clearInvocations();
+
+    service.updateNews(news, "mary", null, false, ARTICLE.name().toLowerCase(), "CONTENT_AND_TITLE");
+
+    List<Map<String, Object>> events = captureContentPermissionsEvents(times(1));
+    assertEquals("mary", events.get(0).get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+  }
+
+  private News stagedPublishedArticle() throws Exception {
+    News article = mockUpdatableArticle();
+    article.setAuthor("john");
+    article.setPublicationState(NewsService.STAGED);
+    article.setPublished(true);
+    article.setLatestVersionId("5");
+    article.setAudience(NewsUtils.ALL_NEWS_AUDIENCE);
+    return article;
+  }
+
+  private List<Map<String, Object>> shareAnArticleAuthoredByJohnAs(String sharerName) throws Exception {
+    Space space = mockSpace();
+    when(spaceService.isSuperManager(any(Space.class), eq(sharerName))).thenReturn(true);
+    News article = new News();
+    article.setId("1");
+    article.setAuthor("john");
+    article.setSpaceId(space.getId());
+    article.setPublicationState(POSTED);
+    article.setLatestVersionId("5");
+    article.setBody("body");
+    MetadataItem metadataItem = mock(MetadataItem.class);
+    when(metadataItem.getProperties()).thenReturn(new HashMap<>());
+    when(metadataService.getMetadataItemsByMetadataAndObject(any(MetadataKey.class),
+                                                             any(MetadataObject.class))).thenReturn(List.of(metadataItem));
+    org.exoplatform.social.core.identity.model.Identity sharer = mock(org.exoplatform.social.core.identity.model.Identity.class);
+    when(sharer.getId()).thenReturn("2");
+    when(sharer.getRemoteId()).thenReturn(sharerName);
+    NEWS_UTILS.clearInvocations();
+
+    newsService.shareNews(article, space, sharer, "7");
+
+    return captureContentPermissionsEvents(times(1));
+  }
+
+  private void mockPublishedFrenchTranslation() {
+    when(noteService.getPageAvailableTranslationLanguages(1L, false)).thenReturn(List.of("fr"));
+    PageVersion translation = mock(PageVersion.class);
+    when(translation.getId()).thenReturn("7");
+    when(translation.getContent()).thenReturn("corps");
+    when(translation.getAuthor()).thenReturn("translator");
+    when(noteService.getPublishedVersionByPageIdAndLang(1L, "fr")).thenReturn(translation);
+  }
+
+  private List<Map<String, Object>> captureContentPermissionsEvents(VerificationMode count) {
+    @SuppressWarnings("unchecked")
+    ArgumentCaptor<Map<String, Object>> eventData = ArgumentCaptor.forClass(Map.class);
+    NEWS_UTILS.verify(() -> NewsUtils.broadcastEvent(eq(NewsUtils.UPDATE_CONTENT_PERMISSIONS), any(), eventData.capture()),
+                      count);
+    return eventData.getAllValues();
   }
 
   private List<Map<String, Object>> updatePublishedArticleAudience(String audience, String newAudience) throws Exception {
