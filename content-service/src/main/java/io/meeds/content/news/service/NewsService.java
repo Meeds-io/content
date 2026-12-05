@@ -333,10 +333,11 @@ public class NewsService {
     checkPublicationState(news.getPublicationState(), null);
     Space space = spaceService.getSpaceById(news.getSpaceId());
     boolean canCreate = canCreateNews(space, currentIdentity);
+    News namedArticle = null;
     if (canCreate) {
       // Checked outside the try below, which logs what it catches and returns
       // null: this refusal reaches the caller
-      checkArticleNamedByScheduleRequest(news, currentIdentity);
+      namedArticle = getArticleNamedByScheduleRequest(news, currentIdentity);
     }
     try {
       if (!canCreate) {
@@ -345,7 +346,12 @@ public class NewsService {
       restrictNewArticleAudience(news, currentIdentity.getUserId());
       News createdNews;
       if (POSTED.equals(news.getPublicationState())) {
-        createdNews = postNews(news, currentIdentity.getUserId());
+        // A request that names a scheduled article posts that stored article:
+        // its author, title and content are the stored ones, and only the
+        // publication settings come from the request. The poster is the user
+        // who posts it now.
+        createdNews = postNews(namedArticle == null ? news : withRequestPublicationSettings(namedArticle, news),
+                               currentIdentity.getUserId());
       } else if (news.getSchedulePostDate() != null) {
         createdNews = unScheduleNews(news, space, currentIdentity.getUserId());
       } else {
@@ -2231,12 +2237,14 @@ public class NewsService {
    *
    * @param news creation request
    * @param currentIdentity identity of the user creating the news
+   * @return the stored article the request names, or null when the request
+   *         carries no schedule date
    * @throws IllegalAccessException when the request names no scheduled article
    *           that the user can schedule in the request's space
    */
-  private void checkArticleNamedByScheduleRequest(News news, Identity currentIdentity) throws IllegalAccessException {
+  private News getArticleNamedByScheduleRequest(News news, Identity currentIdentity) throws IllegalAccessException {
     if (news.getSchedulePostDate() == null) {
-      return;
+      return null;
     }
     News storedArticle = getNewsArticleById(news.getId());
     if (storedArticle == null
@@ -2246,6 +2254,26 @@ public class NewsService {
       throw new IllegalAccessException("User " + currentIdentity.getUserId() + " is not authorized to schedule the news "
           + news.getId());
     }
+    return storedArticle;
+  }
+
+  /**
+   * Gives the stored article the publication settings a post-now request
+   * carries: whether the article is published and posted in the stream, its
+   * audience, its targets and its categories. Every other field of the request
+   * is ignored.
+   *
+   * @param storedArticle the stored article the request names
+   * @param request creation request
+   * @return the stored article, with the publication settings of the request
+   */
+  private News withRequestPublicationSettings(News storedArticle, News request) {
+    storedArticle.setPublished(request.isPublished());
+    storedArticle.setActivityPosted(request.isActivityPosted());
+    storedArticle.setAudience(request.getAudience());
+    storedArticle.setTargets(request.getTargets());
+    storedArticle.setCategories(request.getCategories());
+    return storedArticle;
   }
 
   /**
