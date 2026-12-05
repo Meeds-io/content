@@ -45,6 +45,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
@@ -92,6 +93,7 @@ import org.exoplatform.portal.config.UserACL;
 import org.exoplatform.portal.config.model.PortalConfig;
 import org.exoplatform.services.security.ConversationState;
 import org.exoplatform.services.security.Identity;
+import org.exoplatform.social.core.activity.model.ExoSocialActivity;
 import org.exoplatform.social.core.manager.ActivityManager;
 import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.social.core.space.model.Space;
@@ -113,6 +115,7 @@ import org.exoplatform.wiki.service.NoteService;
 import org.exoplatform.wiki.service.WikiService;
 
 import io.meeds.content.news.exception.InvalidPublicationStateException;
+import io.meeds.content.news.model.ArticleTarget;
 import io.meeds.content.news.model.News;
 import io.meeds.content.news.model.NewsDraftObject;
 import io.meeds.content.news.model.NewsPageObject;
@@ -3061,6 +3064,88 @@ public class NewsServiceTest {
 
     verify(service, never()).getNewsArticleById(nullable(String.class));
     verify(service, never()).unScheduleNews(any(News.class), any(Space.class), anyString());
+  }
+
+  @Test
+  public void testCreateNewsPostingNowPostsTheStoredArticleWithTheRequestPublicationSettings() throws Exception {
+    Identity identity = scheduleRequestIdentity(true);
+    News stored = storedScheduledArticle("1", "john");
+    stored.setAuthor("mary");
+    stored.setTitle("stored title");
+    stored.setBody("stored body");
+    NewsService service = spyReadingStoredArticle(stored);
+    News posted = new News();
+    doReturn(posted).when(service).postNews(any(News.class), eq("john"));
+    News request = scheduleRequest(POSTED);
+    request.setAuthor("mallory");
+    request.setTargetPageId("77");
+    request.setPublished(true);
+    request.setActivityPosted(true);
+    request.setAudience(NewsUtils.ALL_NEWS_AUDIENCE);
+    request.setCategories(List.of(3L, 4L));
+    List<ArticleTarget> targets = List.of(new ArticleTarget("sliderNews", 0L));
+    request.setTargets(targets);
+
+    assertSame(posted, service.createNews(request, identity));
+
+    ArgumentCaptor<News> postedArticle = ArgumentCaptor.forClass(News.class);
+    verify(service, times(1)).postNews(postedArticle.capture(), eq("john"));
+    assertSame(stored, postedArticle.getValue());
+    // What identifies and fills the article is the stored one
+    assertEquals("mary", postedArticle.getValue().getAuthor());
+    assertEquals("stored title", postedArticle.getValue().getTitle());
+    assertEquals("stored body", postedArticle.getValue().getBody());
+    assertNull(postedArticle.getValue().getTargetPageId());
+    // Only the publication settings come from the request
+    assertTrue(postedArticle.getValue().isPublished());
+    assertTrue(postedArticle.getValue().isActivityPosted());
+    assertEquals(NewsUtils.ALL_NEWS_AUDIENCE, postedArticle.getValue().getAudience());
+    assertEquals(List.of(3L, 4L), postedArticle.getValue().getCategories());
+    assertEquals(targets, postedArticle.getValue().getTargets());
+  }
+
+  @Test
+  public void testCreateNewsPostingNowAttributesTheActivityAndTheEventToTheStoredArticle() throws Exception {
+    Identity identity = scheduleRequestIdentity(false);
+    News stored = storedScheduledArticle("1", "john");
+    stored.setAuthor("mary");
+    stored.setTitle("stored title");
+    stored.setBody("stored body");
+    NewsService service = spyReadingStoredArticle(stored);
+    Map<String, String> metadataProperties = new HashMap<>();
+    metadataProperties.put(NEWS_PUBLICATION_STATE, "staged");
+    metadataProperties.put(SCHEDULE_POST_DATE, "2030-01-01T10:00:00.000Z");
+    MetadataItem metadataItem = mock(MetadataItem.class);
+    when(metadataItem.getProperties()).thenReturn(metadataProperties);
+    when(metadataService.getMetadataItemsByMetadataAndObject(any(MetadataKey.class),
+                                                             any(NewsPageObject.class))).thenReturn(List.of(metadataItem));
+    when(identityManager.getOrCreateUserIdentity("mary")).thenReturn(new org.exoplatform.social.core.identity.model.Identity("20"));
+    when(identityManager.getOrCreateUserIdentity("mallory")).thenReturn(new org.exoplatform.social.core.identity.model.Identity("30"));
+    News request = scheduleRequest(POSTED);
+    request.setAuthor("mallory");
+    request.setActivityPosted(true);
+    NEWS_UTILS.clearInvocations();
+
+    News posted = service.createNews(request, identity);
+
+    assertSame(stored, posted);
+    assertEquals(POSTED, posted.getPublicationState());
+    assertEquals("mary", posted.getAuthor());
+    assertEquals("stored title", posted.getTitle());
+    assertEquals(POSTED, metadataProperties.get(NEWS_PUBLICATION_STATE));
+    assertFalse(metadataProperties.containsKey(SCHEDULE_POST_DATE));
+    verify(metadataService, times(1)).updateMetadataItem(metadataItem, 20L, false);
+    ArgumentCaptor<ExoSocialActivity> activity = ArgumentCaptor.forClass(ExoSocialActivity.class);
+    verify(activityManager, times(1)).saveActivityNoReturn(any(), activity.capture());
+    assertEquals("stored title", activity.getValue().getTitle());
+    assertEquals("20", activity.getValue().getUserId());
+    assertEquals("9", activity.getValue().getTemplateParams().get(NewsService.NEWS_ID));
+    // The request's setting of the stream post still applies
+    assertFalse(activity.getValue().isHidden());
+    NEWS_UTILS.verify(() -> NewsUtils.broadcastEvent(eq(NewsUtils.POST_NEWS), eq("mary"), same(posted)), times(1));
+    NEWS_UTILS.verify(() -> NewsUtils.broadcastEvent(eq(NewsUtils.POST_NEWS), eq("mallory"), any()), never());
+    // The user who posts it is the one the poster-based notifications and events name
+    NEWS_UTILS.verify(() -> NewsUtils.broadcastEvent(eq(NewsUtils.CREATE_PUBLISH_CONTENT), eq("john"), any()), times(1));
   }
 
   private Identity scheduleRequestIdentity(boolean canPublish) {
