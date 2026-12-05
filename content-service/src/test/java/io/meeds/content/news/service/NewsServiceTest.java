@@ -3067,6 +3067,35 @@ public class NewsServiceTest {
   }
 
   @Test
+  public void testCreateNewsUnschedulingMakesTheDraftOfTheStoredArticleWhateverTheRequestCarries() throws Exception {
+    Identity identity = scheduleRequestIdentity(false);
+    News stored = storedScheduledArticle("1", "john");
+    stored.setAuthor("mary");
+    stored.setTitle("stored title");
+    stored.setBody("stored body");
+    NewsService service = spyReadingStoredArticle(stored);
+    News draft = new News();
+    draft.setId("50");
+    doReturn(draft).when(service).createDraftArticleForNewPage(any(News.class), anyString(), eq("john"), anyLong());
+    doNothing().when(service).deleteArticle(any(News.class), eq("john"));
+    PageVersion pageVersion = mock(PageVersion.class);
+    when(pageVersion.getId()).thenReturn("70");
+    when(noteService.getPublishedVersionByPageIdAndLang(9L, null)).thenReturn(pageVersion);
+    News request = scheduleRequest(DRAFT);
+    request.setAuthor("mallory");
+
+    service.createNews(request, identity);
+
+    ArgumentCaptor<News> madeDraft = ArgumentCaptor.forClass(News.class);
+    verify(service, times(1)).createDraftArticleForNewPage(madeDraft.capture(), anyString(), eq("john"), anyLong());
+    assertEquals("mary", madeDraft.getValue().getAuthor());
+    assertEquals("stored title", madeDraft.getValue().getTitle());
+    assertEquals("stored body", madeDraft.getValue().getBody());
+    // The stored scheduled article is the one that is replaced by the draft
+    verify(service, times(1)).deleteArticle(stored, "john");
+  }
+
+  @Test
   public void testCreateNewsPostingNowPostsTheStoredArticleWithTheRequestPublicationSettings() throws Exception {
     Identity identity = scheduleRequestIdentity(true);
     News stored = storedScheduledArticle("1", "john");

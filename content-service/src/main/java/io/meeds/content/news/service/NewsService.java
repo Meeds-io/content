@@ -1273,7 +1273,9 @@ public class NewsService {
   }
 
   /**
-   * Un-schedule publishing a News
+   * Un-schedule publishing a News. The draft it makes takes the author, the
+   * title and the body of the stored article, and its other fields from the
+   * given news.
    *
    * @param news news article
    * @param space owner space
@@ -1287,6 +1289,11 @@ public class NewsService {
       if (news.getProperties() != null) {
         news.getProperties().setDraft(true);
       }
+      // The draft takes the author, the title and the body of the stored
+      // article, whatever the request holds
+      news.setAuthor(existingNews.getAuthor());
+      news.setTitle(existingNews.getTitle());
+      news.setBody(existingNews.getBody());
       news = createDraftArticleForNewPage(news, space.getGroupId(), articleCreator, System.currentTimeMillis());
       broadcastUnScheduleArticleEvent(existingNews, news.getId());
       deleteArticle(existingNews, articleCreator);
