@@ -45,6 +45,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
@@ -92,6 +93,7 @@ import org.exoplatform.portal.config.UserACL;
 import org.exoplatform.portal.config.model.PortalConfig;
 import org.exoplatform.services.security.ConversationState;
 import org.exoplatform.services.security.Identity;
+import org.exoplatform.social.core.activity.model.ExoSocialActivity;
 import org.exoplatform.social.core.manager.ActivityManager;
 import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.social.core.space.model.Space;
@@ -113,6 +115,7 @@ import org.exoplatform.wiki.service.NoteService;
 import org.exoplatform.wiki.service.WikiService;
 
 import io.meeds.content.news.exception.InvalidPublicationStateException;
+import io.meeds.content.news.model.ArticleTarget;
 import io.meeds.content.news.model.News;
 import io.meeds.content.news.model.NewsDraftObject;
 import io.meeds.content.news.model.NewsPageObject;
@@ -2934,6 +2937,289 @@ public class NewsServiceTest {
     verify(noteService, times(0)).createDraftForNewPage(any(DraftPage.class), anyLong(), anyLong());
     verify(noteService, times(0)).deleteNote(anyString(), anyString(), anyString());
     verify(metadataService, times(2)).deleteMetadataItemsByObject(any());
+  }
+
+  @Test
+  public void testCreateNewsUnschedulingRefusesAnArticleOfAnotherSpace() throws Exception {
+    Identity identity = scheduleRequestIdentity(true);
+    NewsService service = spyReadingStoredArticle(storedScheduledArticle("2", "john"));
+
+    assertScheduleRequestRefused(service, identity, scheduleRequest(DRAFT));
+  }
+
+  @Test
+  public void testCreateNewsUnschedulingRefusesAnArticleTheUserCannotSchedule() throws Exception {
+    Identity identity = scheduleRequestIdentity(false);
+    NewsService service = spyReadingStoredArticle(storedScheduledArticle("1", "mary"));
+
+    assertScheduleRequestRefused(service, identity, scheduleRequest(DRAFT));
+  }
+
+  @Test
+  public void testCreateNewsUnschedulingRefusesAnIdThatNamesNoArticle() throws Exception {
+    Identity identity = scheduleRequestIdentity(true);
+    NewsService service = spyReadingStoredArticle(null);
+
+    assertScheduleRequestRefused(service, identity, scheduleRequest(DRAFT));
+  }
+
+  @Test
+  public void testCreateNewsUnschedulingActsOnAnArticleItsEditorCanSchedule() throws Exception {
+    Identity identity = scheduleRequestIdentity(false);
+    NewsService service = spyReadingStoredArticle(storedScheduledArticle("1", "john"));
+    News draft = new News();
+    doReturn(draft).when(service).unScheduleNews(any(News.class), any(Space.class), eq("john"));
+
+    assertSame(draft, service.createNews(scheduleRequest(DRAFT), identity));
+    verify(service, times(1)).unScheduleNews(any(News.class), any(Space.class), eq("john"));
+  }
+
+  @Test
+  public void testCreateNewsUnschedulingActsOnAnArticleItsSpacePublisherCanSchedule() throws Exception {
+    Identity identity = scheduleRequestIdentity(true);
+    NewsService service = spyReadingStoredArticle(storedScheduledArticle("1", "mary"));
+    News draft = new News();
+    doReturn(draft).when(service).unScheduleNews(any(News.class), any(Space.class), eq("john"));
+
+    assertSame(draft, service.createNews(scheduleRequest(DRAFT), identity));
+    verify(service, times(1)).unScheduleNews(any(News.class), any(Space.class), eq("john"));
+  }
+
+  @Test
+  public void testCreateNewsUnschedulingActsOnAnExternalPageArticleItsRedactorCanSchedule() throws Exception {
+    Identity identity = scheduleRequestIdentity(false);
+    News stored = storedScheduledArticle("1", "mary");
+    stored.setFromExternalPage(true);
+    NewsService service = spyReadingStoredArticle(stored);
+    News draft = new News();
+    doReturn(draft).when(service).unScheduleNews(any(News.class), any(Space.class), eq("john"));
+
+    assertSame(draft, service.createNews(scheduleRequest(DRAFT), identity));
+    verify(service, times(1)).unScheduleNews(any(News.class), any(Space.class), eq("john"));
+  }
+
+  @Test
+  public void testCreateNewsUnschedulingRefusesAnArticleThatIsNotScheduled() throws Exception {
+    Identity identity = scheduleRequestIdentity(true);
+    News stored = storedScheduledArticle("1", "john");
+    stored.setPublicationState(POSTED);
+    NewsService service = spyReadingStoredArticle(stored);
+
+    assertScheduleRequestRefused(service, identity, scheduleRequest(DRAFT));
+  }
+
+  @Test
+  public void testCreateNewsPostingNowRefusesAnArticleOfAnotherSpace() throws Exception {
+    Identity identity = scheduleRequestIdentity(true);
+    NewsService service = spyReadingStoredArticle(storedScheduledArticle("2", "john"));
+
+    assertScheduleRequestRefused(service, identity, scheduleRequest(POSTED));
+  }
+
+  @Test
+  public void testCreateNewsPostingNowRefusesAnArticleTheUserCannotSchedule() throws Exception {
+    Identity identity = scheduleRequestIdentity(false);
+    NewsService service = spyReadingStoredArticle(storedScheduledArticle("1", "mary"));
+
+    assertScheduleRequestRefused(service, identity, scheduleRequest(POSTED));
+  }
+
+  @Test
+  public void testCreateNewsPostingNowRefusesAnIdThatNamesNoArticle() throws Exception {
+    Identity identity = scheduleRequestIdentity(true);
+    NewsService service = spyReadingStoredArticle(null);
+
+    assertScheduleRequestRefused(service, identity, scheduleRequest(POSTED));
+  }
+
+  @Test
+  public void testCreateNewsPostingNowActsOnAnArticleItsEditorCanSchedule() throws Exception {
+    Identity identity = scheduleRequestIdentity(false);
+    NewsService service = spyReadingStoredArticle(storedScheduledArticle("1", "john"));
+    News posted = new News();
+    doReturn(posted).when(service).postNews(any(News.class), eq("john"));
+
+    assertSame(posted, service.createNews(scheduleRequest(POSTED), identity));
+    verify(service, times(1)).postNews(any(News.class), eq("john"));
+  }
+
+  @Test
+  public void testCreateNewsPostingNowRefusesAnArticleThatIsNotScheduled() throws Exception {
+    Identity identity = scheduleRequestIdentity(true);
+    News stored = storedScheduledArticle("1", "john");
+    stored.setPublicationState(POSTED);
+    NewsService service = spyReadingStoredArticle(stored);
+
+    assertScheduleRequestRefused(service, identity, scheduleRequest(POSTED));
+  }
+
+  @Test
+  public void testCreateNewsByAUserWhoCannotCreateNeverReadsTheArticleItsIdNames() throws Exception {
+    mockSpace();
+    Identity identity = mockIdentity();
+    when(spaceService.canRedactOnSpace(any(Space.class), any(Identity.class))).thenReturn(false);
+    NewsService service = spyReadingStoredArticle(storedScheduledArticle("1", "john"));
+
+    assertNull(service.createNews(scheduleRequest(DRAFT), identity));
+
+    verify(service, never()).getNewsArticleById(nullable(String.class));
+    verify(service, never()).unScheduleNews(any(News.class), any(Space.class), anyString());
+  }
+
+  @Test
+  public void testCreateNewsUnschedulingMakesTheDraftOfTheStoredArticleWhateverTheRequestCarries() throws Exception {
+    Identity identity = scheduleRequestIdentity(false);
+    News stored = storedScheduledArticle("1", "john");
+    stored.setAuthor("mary");
+    stored.setTitle("stored title");
+    stored.setBody("stored body");
+    NewsService service = spyReadingStoredArticle(stored);
+    News draft = new News();
+    draft.setId("50");
+    doReturn(draft).when(service).createDraftArticleForNewPage(any(News.class), anyString(), eq("john"), anyLong());
+    doNothing().when(service).deleteArticle(any(News.class), eq("john"));
+    PageVersion pageVersion = mock(PageVersion.class);
+    when(pageVersion.getId()).thenReturn("70");
+    when(noteService.getPublishedVersionByPageIdAndLang(9L, null)).thenReturn(pageVersion);
+    News request = scheduleRequest(DRAFT);
+    request.setAuthor("mallory");
+
+    service.createNews(request, identity);
+
+    ArgumentCaptor<News> madeDraft = ArgumentCaptor.forClass(News.class);
+    verify(service, times(1)).createDraftArticleForNewPage(madeDraft.capture(), anyString(), eq("john"), anyLong());
+    assertEquals("mary", madeDraft.getValue().getAuthor());
+    assertEquals("stored title", madeDraft.getValue().getTitle());
+    assertEquals("stored body", madeDraft.getValue().getBody());
+    // The stored scheduled article is the one that is replaced by the draft
+    verify(service, times(1)).deleteArticle(stored, "john");
+  }
+
+  @Test
+  public void testCreateNewsPostingNowPostsTheStoredArticleWithTheRequestPublicationSettings() throws Exception {
+    Identity identity = scheduleRequestIdentity(true);
+    News stored = storedScheduledArticle("1", "john");
+    stored.setAuthor("mary");
+    stored.setTitle("stored title");
+    stored.setBody("stored body");
+    NewsService service = spyReadingStoredArticle(stored);
+    News posted = new News();
+    doReturn(posted).when(service).postNews(any(News.class), eq("john"));
+    News request = scheduleRequest(POSTED);
+    request.setAuthor("mallory");
+    request.setTargetPageId("77");
+    request.setPublished(true);
+    request.setActivityPosted(true);
+    request.setAudience(NewsUtils.ALL_NEWS_AUDIENCE);
+    request.setCategories(List.of(3L, 4L));
+    List<ArticleTarget> targets = List.of(new ArticleTarget("sliderNews", 0L));
+    request.setTargets(targets);
+
+    assertSame(posted, service.createNews(request, identity));
+
+    ArgumentCaptor<News> postedArticle = ArgumentCaptor.forClass(News.class);
+    verify(service, times(1)).postNews(postedArticle.capture(), eq("john"));
+    assertSame(stored, postedArticle.getValue());
+    // What identifies and fills the article is the stored one
+    assertEquals("mary", postedArticle.getValue().getAuthor());
+    assertEquals("stored title", postedArticle.getValue().getTitle());
+    assertEquals("stored body", postedArticle.getValue().getBody());
+    assertNull(postedArticle.getValue().getTargetPageId());
+    // Only the publication settings come from the request
+    assertTrue(postedArticle.getValue().isPublished());
+    assertTrue(postedArticle.getValue().isActivityPosted());
+    assertEquals(NewsUtils.ALL_NEWS_AUDIENCE, postedArticle.getValue().getAudience());
+    assertEquals(List.of(3L, 4L), postedArticle.getValue().getCategories());
+    assertEquals(targets, postedArticle.getValue().getTargets());
+  }
+
+  @Test
+  public void testCreateNewsPostingNowAttributesTheActivityAndTheEventToTheStoredArticle() throws Exception {
+    Identity identity = scheduleRequestIdentity(false);
+    News stored = storedScheduledArticle("1", "john");
+    stored.setAuthor("mary");
+    stored.setTitle("stored title");
+    stored.setBody("stored body");
+    NewsService service = spyReadingStoredArticle(stored);
+    Map<String, String> metadataProperties = new HashMap<>();
+    metadataProperties.put(NEWS_PUBLICATION_STATE, "staged");
+    metadataProperties.put(SCHEDULE_POST_DATE, "2030-01-01T10:00:00.000Z");
+    MetadataItem metadataItem = mock(MetadataItem.class);
+    when(metadataItem.getProperties()).thenReturn(metadataProperties);
+    when(metadataService.getMetadataItemsByMetadataAndObject(any(MetadataKey.class),
+                                                             any(NewsPageObject.class))).thenReturn(List.of(metadataItem));
+    when(identityManager.getOrCreateUserIdentity("mary")).thenReturn(new org.exoplatform.social.core.identity.model.Identity("20"));
+    when(identityManager.getOrCreateUserIdentity("mallory")).thenReturn(new org.exoplatform.social.core.identity.model.Identity("30"));
+    News request = scheduleRequest(POSTED);
+    request.setAuthor("mallory");
+    request.setActivityPosted(true);
+    NEWS_UTILS.clearInvocations();
+
+    News posted = service.createNews(request, identity);
+
+    assertSame(stored, posted);
+    assertEquals(POSTED, posted.getPublicationState());
+    assertEquals("mary", posted.getAuthor());
+    assertEquals("stored title", posted.getTitle());
+    assertEquals(POSTED, metadataProperties.get(NEWS_PUBLICATION_STATE));
+    assertFalse(metadataProperties.containsKey(SCHEDULE_POST_DATE));
+    verify(metadataService, times(1)).updateMetadataItem(metadataItem, 20L, false);
+    ArgumentCaptor<ExoSocialActivity> activity = ArgumentCaptor.forClass(ExoSocialActivity.class);
+    verify(activityManager, times(1)).saveActivityNoReturn(any(), activity.capture());
+    assertEquals("stored title", activity.getValue().getTitle());
+    assertEquals("20", activity.getValue().getUserId());
+    assertEquals("9", activity.getValue().getTemplateParams().get(NewsService.NEWS_ID));
+    // The request's setting of the stream post still applies
+    assertFalse(activity.getValue().isHidden());
+    NEWS_UTILS.verify(() -> NewsUtils.broadcastEvent(eq(NewsUtils.POST_NEWS), eq("mary"), same(posted)), times(1));
+    NEWS_UTILS.verify(() -> NewsUtils.broadcastEvent(eq(NewsUtils.POST_NEWS), eq("mallory"), any()), never());
+    // The user who posts it is the one the poster-based notifications and events name
+    NEWS_UTILS.verify(() -> NewsUtils.broadcastEvent(eq(NewsUtils.CREATE_PUBLISH_CONTENT), eq("john"), any()), times(1));
+  }
+
+  private Identity scheduleRequestIdentity(boolean canPublish) {
+    mockSpace();
+    Identity identity = mockIdentity();
+    when(spaceService.canRedactOnSpace(any(Space.class), any(Identity.class))).thenReturn(true);
+    NEWS_UTILS.when(() -> NewsUtils.canPublishNews(nullable(String.class), any())).thenReturn(canPublish);
+    return identity;
+  }
+
+  private NewsService spyReadingStoredArticle(News storedArticle) {
+    NewsService service = spy(newsService);
+    doReturn(storedArticle).when(service).getNewsArticleById("9");
+    return service;
+  }
+
+  private News storedScheduledArticle(String spaceId, String owner) {
+    News stored = new News();
+    stored.setId("9");
+    stored.setSpaceId(spaceId);
+    stored.setOwner(owner);
+    stored.setPublicationState("staged");
+    return stored;
+  }
+
+  private News scheduleRequest(String publicationState) {
+    News request = new News();
+    request.setId("9");
+    request.setSpaceId("1");
+    request.setAuthor("john");
+    request.setTitle("request title");
+    request.setBody("request body");
+    request.setPublicationState(publicationState);
+    request.setSchedulePostDate("0");
+    return request;
+  }
+
+  private void assertScheduleRequestRefused(NewsService service, Identity identity, News request) throws Exception {
+    assertThrows(IllegalAccessException.class, () -> service.createNews(request, identity));
+
+    verify(service, never()).unScheduleNews(any(News.class), any(Space.class), anyString());
+    verify(service, never()).postNews(any(News.class), anyString());
+    verify(noteService, never()).deleteNote(anyString(), anyString(), anyString());
+    verify(noteService, never()).createDraftForNewPage(any(DraftPage.class), anyLong(), anyLong());
+    verify(metadataService, never()).updateMetadataItem(any(MetadataItem.class), anyLong(), anyBoolean());
   }
 
   @Test
