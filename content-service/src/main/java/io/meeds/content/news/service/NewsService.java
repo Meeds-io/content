@@ -613,6 +613,11 @@ public class NewsService {
     } else {
       boolean noteKept = keepNote && NewsObjectType.ARTICLE.name().equalsIgnoreCase(newsObjectType) && isLinkedToNote(news);
       if (noteKept) {
+        // The note no longer belongs to an article published to all users: the
+        // all-users read right is taken away from the files of its latest
+        // version and of each translation's published version, as when the
+        // article is unpublished
+        removeAllUsersReadRightOfFiles(news);
         deleteArticleVersionsMetadata(news);
         // Targets, favorites, tags and the categories of an article without an
         // activity are keyed on the page id, and a translation's favorites on
@@ -3405,6 +3410,26 @@ public class NewsService {
       return news;
     }
     return null;
+  }
+
+  /**
+   * Takes away the all-users read right that an article published to all users
+   * gave to the files of its page: those of the latest version and those of the
+   * published version of each translation. It sends the content permissions
+   * update of the space audience, as the unpublication of an article does.
+   *
+   * @param article the article, never a draft, whose page is kept as a note
+   */
+  private void removeAllUsersReadRightOfFiles(News article) {
+    News note = new News();
+    note.setId(article.getId());
+    note.setPublicationState(POSTED);
+    note.setLatestVersionId(article.getLatestVersionId());
+    note.setBody(article.getBody());
+    note.setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
+    Space space = spaceService.getSpaceById(article.getSpaceId());
+    updateArticlePermissions(List.of(space), note, null);
+    updateTranslationsPermissions(space, note, null);
   }
 
   /**
