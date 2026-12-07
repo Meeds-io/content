@@ -34,6 +34,43 @@ export function getThemeColor(property, fallback) {
 }
 
 /**
+ * @param {Array} cssColors the CSS colors of the layers a surface is painted with, from the bottom one to the
+ *          surface itself: custom properties and color functions such as color-mix() included, translucent
+ *          ones painted over the layers below them, the lowest over white
+ * @param {Element} element the element whose custom properties they are read with, the page's body when none
+ * @returns {string} the color the browser paints, as a 6 digits hex color; null when it can't be read
+ */
+export function resolveColor(cssColors, element) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const context = canvas.getContext('2d');
+  if (!context) {
+    return null;
+  }
+  context.fillStyle = LIGHT_TEXT_COLOR;
+  context.fillRect(0, 0, 1, 1);
+  const probe = document.createElement('div');
+  probe.style.display = 'none';
+  (element || document.body).appendChild(probe);
+  try {
+    cssColors.forEach(cssColor => {
+      probe.style.backgroundColor = '';
+      probe.style.backgroundColor = cssColor;
+      const computedColor = window.getComputedStyle(probe).backgroundColor;
+      if (computedColor) {
+        context.fillStyle = computedColor;
+        context.fillRect(0, 0, 1, 1);
+      }
+    });
+  } finally {
+    probe.remove();
+  }
+  const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+  return `#${[red, green, blue].map(value => value.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
  * @returns {string} the primary color of the site's branding, as a hex color
  */
 export function getPrimaryColor() {

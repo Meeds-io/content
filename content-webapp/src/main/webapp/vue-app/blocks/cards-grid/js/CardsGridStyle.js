@@ -17,13 +17,20 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
 
-import {getPrimaryColor} from '../../common/js/BlockColors.js';
+import {DARK_TEXT_COLOR, LIGHT_TEXT_COLOR, getPrimaryColor, resolveColor} from '../../common/js/BlockColors.js';
 
 export const DISPLAYS = ['grid', 'carousel'];
 export const CARDS_PER_ROW = [2, 3, 4];
 export const IMAGE_FITS = ['cover', 'contain'];
 export const CLICKABLE = ['card', 'button'];
 export const MAX_CARDS = 24;
+export const MAX_ALT_TEXT_LENGTH = 250;
+// The surface of a card: the platform's tinted card surface, on the application's color or the site's base background
+export const CARD_BACKGROUND = 'var(--tintedSurfaceBackgroundColor, var(--allPagesBaseBackground, #ffffff))';
+// What a card is painted over: the site's base background, then the application's own background
+export const CARD_BACKDROP = ['var(--allPagesBaseBackground, #ffffff)', 'var(--appBackgroundColor, var(--allPagesAppBackgroundColor, #ffffff))'];
+// The color of a card's texts when no label color is set: the platform's text color
+export const CARD_TEXT_COLOR = 'var(--appTextColor, var(--allPagesBaseTextColor, #20282c))';
 
 // The settings a new Cards Grid shows until its editor changes them
 export const DEFAULTS = {
@@ -124,6 +131,23 @@ export function getRadius(radius) {
  */
 export function getTarget(card) {
   return card?.sameTab || card?.url?.startsWith?.('#') ? '_self' : '_blank';
+}
+
+/**
+ * @param {Element} element an element of the application, the page's root when none
+ * @returns {string} the color of a card's surface there (CARD_BACKGROUND), as a hex color
+ */
+export function getCardBackgroundColor(element) {
+  // The tint of a colored application is a color-mix(), which only the browser resolves, and may be translucent
+  return resolveColor([...CARD_BACKDROP, CARD_BACKGROUND], element) || LIGHT_TEXT_COLOR;
+}
+
+/**
+ * @param {Element} element an element of the application, the page's root when none
+ * @returns {string} the color the texts of a card have when no label color is set, as a hex color
+ */
+export function getDefaultLabelColor(element) {
+  return resolveColor([CARD_TEXT_COLOR], element) || DARK_TEXT_COLOR;
 }
 
 /**

@@ -66,6 +66,14 @@
             <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
           </v-btn>
         </div>
+        <v-alert
+          v-if="altTextTooLong"
+          type="error"
+          class="mt-2 mb-0 block-cards-grid-card-alt-text-error"
+          dense
+          outlined>
+          {{ $t('contentBlock.cardsGrid.card.altTextTooLong', {0: $cardsGridStyle.MAX_ALT_TEXT_LENGTH}) }}
+        </v-alert>
 
         <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.badgeIcon') }}</div>
         <div class="d-flex align-center block-cards-grid-card-badge-input">
@@ -97,6 +105,7 @@
 
         <styling-color-picker
           :value="card.accentColor"
+          :placeholder="defaultAccentColor"
           :label="$t('contentBlock.cardsGrid.card.accentColor')"
           class="mt-4 block-cards-grid-card-accent-color"
           resettable
@@ -161,7 +170,7 @@
           {{ $t('contentBlock.label.cancel') }}
         </v-btn>
         <v-btn
-          :disabled="!valid"
+          :disabled="!valid || altTextTooLong"
           class="btn primary block-cards-grid-card-apply"
           @click="apply">
           {{ $t('contentBlock.label.apply') }}
@@ -187,6 +196,13 @@ export default {
     newImagePreview: null,
   }),
   computed: {
+    defaultAccentColor() {
+      return this.card && this.$blockColors.getPrimaryColor();
+    },
+    altTextTooLong() {
+      // The image drawer takes a longer text than a block keeps
+      return (this.card?.image?.altText?.trim?.()?.length || 0) > this.$cardsGridStyle.MAX_ALT_TEXT_LENGTH;
+    },
     imagePreview() {
       if (this.card?.image?.uploadId) {
         return this.newImagePreview;
@@ -206,12 +222,10 @@ export default {
       this.$refs.imageDrawer.open(this.card.image ? {src: this.imagePreview, altText: this.card.image.altText} : null, true);
     },
     updateImage(data) {
+      // The image drawer uploads the image again whenever it is applied, its alternative text changed alone included
       if (data?.uploadId) {
         this.card.image = {uploadId: data.uploadId, altText: data.altText || null};
         this.newImagePreview = data.src || data.data || null;
-      } else if (this.card.image) {
-        // The same image with a new alternative text
-        this.card.image = {...this.card.image, altText: data?.altText || null};
       }
     },
     deleteImage() {

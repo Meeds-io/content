@@ -73,6 +73,7 @@
 
         <styling-color-picker
           :value="settings.labelColor"
+          :placeholder="defaultLabelColor"
           :label="$t('contentBlock.cardsGrid.labelColor')"
           class="mt-4 block-cards-grid-label-color"
           resettable
@@ -145,9 +146,12 @@ export default {
       return !this.valid || !this.modified;
     },
     lowContrast() {
-      // The texts show on the card, whose background is the site's card one
-      const cardColor = window.getComputedStyle(document.documentElement).getPropertyValue('--allPagesCardBackgroundColor')?.trim() || '#FFFFFF';
+      // The texts show on the card's surface, read where the application sits
+      const cardColor = this.$cardsGridStyle.getCardBackgroundColor(this.$root.$el);
       return !!this.settings?.labelColor && this.$blockColors.hasLowContrast(this.settings.labelColor, [cardColor]);
+    },
+    defaultLabelColor() {
+      return this.settings && this.$cardsGridStyle.getDefaultLabelColor(this.$root.$el);
     },
     confirmCloseLabels() {
       return {

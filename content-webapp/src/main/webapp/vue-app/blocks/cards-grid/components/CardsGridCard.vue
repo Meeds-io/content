@@ -26,7 +26,7 @@
     :rel="wholeCard && target === '_blank' ? 'noopener noreferrer' : null"
     :style="cardStyle"
     :class="{'elevation-2': settings.shadow, 'block-cards-grid-card-link': wholeCard}"
-    class="block-cards-grid-card d-flex flex-column flex-grow-1 overflow-hidden card-color text-decoration-none">
+    class="block-cards-grid-card d-flex flex-column flex-grow-1 overflow-hidden text-decoration-none">
     <div
       v-if="imageUrl"
       class="block-cards-grid-card-image position-relative"
@@ -132,7 +132,12 @@ export default {
       return this.$cardsGridStyle.getAccentColor(this.card);
     },
     cardStyle() {
-      return {'border-radius': this.$cardsGridStyle.getRadius(this.settings?.radius)};
+      return {
+        'border-radius': this.$cardsGridStyle.getRadius(this.settings?.radius),
+        'background-color': this.$cardsGridStyle.CARD_BACKGROUND,
+        // Its texts take the label color, else the platform's text one, a whole-card link included
+        'color': this.settings?.labelColor || this.$cardsGridStyle.CARD_TEXT_COLOR,
+      };
     },
     labelStyle() {
       return this.settings?.labelColor ? {color: this.settings.labelColor} : null;
