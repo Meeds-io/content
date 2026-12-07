@@ -106,6 +106,14 @@ function toStoredText(texts) {
 }
 
 /**
+ * @param {object} settings the settings as read, each text in one language
+ * @returns {Array} the items a visitor sees: an item with no heading would be a button with no name
+ */
+export function getVisibleItems(settings) {
+  return (settings?.items || []).filter(item => item.heading?.trim?.());
+}
+
+/**
  * @param {Array} items the items
  * @param {Array} groups the groups, in their order
  * @returns {Array} the items in the order the application shows them: those with no group first, then the ones of

@@ -26,7 +26,7 @@
       :class="section.group && 'block-accordion-group'"
       class="block-accordion-section">
       <div
-        v-if="section.group"
+        v-if="section.group?.name?.trim?.()"
         :aria-level="2"
         role="heading"
         class="block-accordion-group-title text-header-title mt-4 mb-2">
@@ -91,8 +91,7 @@ export default {
   }),
   computed: {
     items() {
-      // An item with no heading in any language would be a button with no name
-      return (this.settings?.items || []).filter(item => item.heading?.trim?.());
+      return this.$accordionStyle.getVisibleItems(this.settings);
     },
     firstItemOpen() {
       return this.settings?.firstItemOpen ?? this.$accordionStyle.DEFAULTS.firstItemOpen;

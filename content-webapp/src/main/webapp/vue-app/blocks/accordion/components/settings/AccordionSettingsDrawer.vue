@@ -52,6 +52,7 @@
         <div class="d-flex align-center mt-4">
           <div class="text-header flex-grow-1">{{ $t('contentBlock.accordion.firstItemOpen') }}</div>
           <v-switch
+            ref="firstItemOpen"
             v-model="settings.firstItemOpen"
             :aria-label="$t('contentBlock.accordion.firstItemOpen')"
             class="my-0 ms-auto block-accordion-first-item-open"
@@ -60,6 +61,7 @@
         <div class="d-flex align-center mt-4">
           <div class="text-header flex-grow-1">{{ $t('contentBlock.accordion.oneOpenAtATime') }}</div>
           <v-switch
+            ref="oneOpenAtATime"
             v-model="settings.oneOpenAtATime"
             :aria-label="$t('contentBlock.accordion.oneOpenAtATime')"
             class="my-0 ms-auto block-accordion-one-open-at-a-time"
@@ -141,6 +143,14 @@ export default {
       };
     },
   },
+  watch: {
+    'settings.firstItemOpen'() {
+      this.syncSwitch('firstItemOpen');
+    },
+    'settings.oneOpenAtATime'() {
+      this.syncSwitch('oneOpenAtATime');
+    },
+  },
   mounted() {
     document.querySelector('#vuetify-apps').appendChild(this.$el);
   },
@@ -212,6 +222,16 @@ export default {
           this.$root.$emit('alert-message', this.$t(key), 'error');
         })
         .finally(() => this.saving = false);
+    },
+    syncSwitch(key) {
+      // A screen reader announces the input's native checked, which the browser restores after the switch's click:
+      // it is set once the click is over (ui-ux.md, a v-switch keeps a stale native checked)
+      window.setTimeout(() => {
+        const input = this.$refs[key]?.$el?.querySelector?.('input');
+        if (input && this.settings) {
+          input.checked = !!this.settings[key];
+        }
+      });
     },
     close() {
       this.$refs.drawer.close();

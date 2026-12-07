@@ -18,6 +18,7 @@
  */
 import './initComponents.js';
 import './services.js';
+import {getVisibleItems} from './js/AccordionStyle.js';
 
 const lang = eXo.env.portal.language;
 const url = `/social/i18n/locale.portlet.ContentBlocks?lang=${lang}`;
@@ -36,7 +37,7 @@ export function init(appId, name, canEdit) {
         },
         computed: {
           hasItems() {
-            return !!this.settings?.items?.length;
+            return getVisibleItems(this.settings).length > 0;
           },
         },
         created() {
