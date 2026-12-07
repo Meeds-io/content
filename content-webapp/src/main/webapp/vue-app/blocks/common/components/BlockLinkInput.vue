@@ -19,14 +19,15 @@
 
 -->
 <template>
-  <div class="block-button-link-input">
-    <div class="text-header mt-4 mb-2">{{ $t('contentBlock.button.link') }}</div>
+  <div :class="`${classPrefix}-link-input`">
+    <div class="text-header mt-4 mb-2">{{ $t(labelKey) }}</div>
     <v-text-field
       :value="url"
       :rules="rules"
-      :placeholder="$t('contentBlock.button.link.placeholder')"
-      :aria-label="$t('contentBlock.button.link')"
-      class="pt-0 block-button-link-field"
+      :placeholder="$t(placeholderKey)"
+      :aria-label="$t(labelKey)"
+      :class="`${classPrefix}-link-field`"
+      class="pt-0"
       maxlength="2000"
       type="text"
       outlined
@@ -34,13 +35,15 @@
       @input="$emit('update:url', $event)" />
     <v-checkbox
       :input-value="sameTab"
-      :label="$t('contentBlock.button.sameTab')"
-      class="mt-0 block-button-same-tab"
+      :label="$t(sameTabKey)"
+      :class="`${classPrefix}-same-tab`"
+      class="mt-0"
       hide-details
       @change="$emit('update:same-tab', !!$event)" />
   </div>
 </template>
 <script>
+// The link targets the block store accepts (ContentBlockSettingsUtils#toAllowedUrl)
 const ALLOWED_LINK = /^(https?:\/\/|mailto:|tel:|#|\/(?![/\\]))/i;
 
 export default {
@@ -52,6 +55,22 @@ export default {
     sameTab: {
       type: Boolean,
       default: false,
+    },
+    labelKey: {
+      type: String,
+      default: null,
+    },
+    placeholderKey: {
+      type: String,
+      default: null,
+    },
+    sameTabKey: {
+      type: String,
+      default: null,
+    },
+    classPrefix: {
+      type: String,
+      default: 'block',
     },
   },
   computed: {
