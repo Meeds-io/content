@@ -225,7 +225,7 @@ export default {
     },
     syncSwitch(key) {
       // A screen reader announces the input's native checked, which the browser restores after the switch's click:
-      // it is set once the click is over (ui-ux.md, a v-switch keeps a stale native checked)
+      // it is set once the click is over
       window.setTimeout(() => {
         const input = this.$refs[key]?.$el?.querySelector?.('input');
         if (input && this.settings) {

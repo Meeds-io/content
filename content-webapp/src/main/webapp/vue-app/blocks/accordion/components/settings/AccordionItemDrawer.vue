@@ -76,7 +76,8 @@
             id="blockAccordionItemAnswer"
             v-model="answer"
             :tag-enabled="false"
-            ck-editor-type="blockAccordionAnswer" />
+            ck-editor-type="blockAccordionAnswer"
+            disable-suggester />
         </translation-text-field>
         <v-alert
           v-if="answerTooLong"
