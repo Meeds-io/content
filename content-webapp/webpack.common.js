@@ -27,6 +27,8 @@ const config = {
     image: './src/main/webapp/vue-app/image/main.js',
     blockButton: './src/main/webapp/vue-app/blocks/button/main.js',
     blockButtonSettings: './src/main/webapp/vue-app/blocks/button/settings.js',
+    blockCardsGrid: './src/main/webapp/vue-app/blocks/cards-grid/main.js',
+    blockCardsGridSettings: './src/main/webapp/vue-app/blocks/cards-grid/settings.js',
   },
   output: {
     filename: 'js/[name].bundle.js',

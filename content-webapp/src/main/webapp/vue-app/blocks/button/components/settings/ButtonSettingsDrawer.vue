@@ -51,15 +51,21 @@
           back-icon
           required />
 
-        <block-button-link-input
+        <block-link-input
           :url="settings.url"
           :same-tab="settings.sameTab"
+          label-key="contentBlock.button.link"
+          placeholder-key="contentBlock.button.link.placeholder"
+          same-tab-key="contentBlock.button.sameTab"
+          class-prefix="block-button"
           @update:url="settings.url = $event"
           @update:same-tab="settings.sameTab = $event" />
 
-        <block-button-choice-input
+        <block-choice-input
           v-model="settings.style"
           :choices="$buttonStyle.STYLES"
+          label-key="contentBlock.button.style"
+          class-prefix="block-button"
           name="style" />
 
         <div class="text-header mt-4 mb-2">{{ $t('contentBlock.button.background') }}</div>
@@ -84,13 +90,15 @@
           {{ $t('contentBlock.warning.lowContrast') }}
         </v-alert>
 
-        <block-button-radius-input v-model="settings.radius" />
+        <block-radius-input v-model="settings.radius" class-prefix="block-button" />
 
         <block-button-icon-input v-model="settings.icon" />
 
-        <block-button-choice-input
+        <block-choice-input
           v-model="settings.alignment"
           :choices="$buttonStyle.ALIGNMENTS"
+          label-key="contentBlock.button.alignment"
+          class-prefix="block-button"
           name="alignment" />
       </v-form>
     </template>

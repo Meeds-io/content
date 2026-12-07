@@ -1,0 +1,146 @@
+<!--
+
+ This file is part of the Meeds project (https://meeds.io/).
+
+ Copyright (C) 2020 - 2026 Meeds Association contact@meeds.io
+
+ This program is free software; you can redistribute it and/or
+ modify it under the terms of the GNU Lesser General Public
+ License as published by the Free Software Foundation; either
+ version 3 of the License, or (at your option) any later version.
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ Lesser General Public License for more details.
+
+ You should have received a copy of the GNU Lesser General Public License
+ along with this program; if not, write to the Free Software Foundation,
+ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+
+-->
+<template>
+  <div class="block-item-list">
+    <!-- The row is a mouse drop target only: the up and down buttons are its keyboard equivalent -->
+    <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -->
+    <div
+      v-for="(item, index) in items"
+      :key="item.id || index"
+      :class="{'block-item-row-dragged': draggedIndex === index, 'block-item-row-target': targetIndex === index}"
+      class="block-item-row d-flex align-center py-1"
+      @dragover.prevent="targetIndex = index"
+      @dragleave="targetIndex = null"
+      @drop.prevent="drop(index)">
+      <v-icon
+        :title="$t('contentBlock.list.drag')"
+        class="block-item-grip icon-default-color me-2"
+        size="16"
+        draggable="true"
+        @dragstart="dragStart($event, index)"
+        @dragend="dragEnd">
+        fa-grip-vertical
+      </v-icon>
+      <div class="block-item-label flex-grow-1 text-truncate">
+        <slot :item="item" :index="index"></slot>
+      </div>
+      <v-btn
+        :disabled="index === 0"
+        :title="$t('contentBlock.list.moveUp')"
+        :aria-label="$t('contentBlock.list.moveUp')"
+        class="block-item-up"
+        icon
+        small
+        @click="move(index, index - 1)">
+        <v-icon size="14">fa-arrow-up</v-icon>
+      </v-btn>
+      <v-btn
+        :disabled="index === items.length - 1"
+        :title="$t('contentBlock.list.moveDown')"
+        :aria-label="$t('contentBlock.list.moveDown')"
+        class="block-item-down"
+        icon
+        small
+        @click="move(index, index + 1)">
+        <v-icon size="14">fa-arrow-down</v-icon>
+      </v-btn>
+      <v-btn
+        :title="$t('contentBlock.list.edit')"
+        :aria-label="$t('contentBlock.list.edit')"
+        class="block-item-edit"
+        icon
+        small
+        @click="$emit('edit', index)">
+        <v-icon class="icon-default-color" size="14">fa-edit</v-icon>
+      </v-btn>
+      <v-btn
+        :title="$t('contentBlock.list.delete')"
+        :aria-label="$t('contentBlock.list.delete')"
+        class="block-item-delete"
+        icon
+        small
+        @click="remove(index)">
+        <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
+      </v-btn>
+    </div>
+    <v-btn
+      v-if="!max || items.length < max"
+      class="btn block-item-add mt-2"
+      text
+      @click="$emit('add')">
+      <v-icon size="14" class="me-2">fa-plus</v-icon>
+      {{ $t(addLabelKey) }}
+    </v-btn>
+  </div>
+</template>
+<script>
+export default {
+  props: {
+    items: {
+      type: Array,
+      default: () => [],
+    },
+    max: {
+      type: Number,
+      default: 0,
+    },
+    addLabelKey: {
+      type: String,
+      default: null,
+    },
+  },
+  data: () => ({
+    draggedIndex: null,
+    targetIndex: null,
+  }),
+  methods: {
+    dragStart(event, index) {
+      this.draggedIndex = index;
+      event.dataTransfer.effectAllowed = 'move';
+      // Firefox starts a drag only when it carries data
+      event.dataTransfer.setData('text/plain', String(index));
+    },
+    dragEnd() {
+      this.draggedIndex = null;
+      this.targetIndex = null;
+    },
+    drop(index) {
+      if (this.draggedIndex !== null) {
+        this.move(this.draggedIndex, index);
+      }
+      this.dragEnd();
+    },
+    move(from, to) {
+      if (from === to || to < 0 || to >= this.items.length) {
+        return;
+      }
+      const items = this.items.slice();
+      items.splice(to, 0, items.splice(from, 1)[0]);
+      this.$emit('input', items);
+    },
+    remove(index) {
+      const items = this.items.slice();
+      items.splice(index, 1);
+      this.$emit('input', items);
+    },
+  },
+};
+</script>
