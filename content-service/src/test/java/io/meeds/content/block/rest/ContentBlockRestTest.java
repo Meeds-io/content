@@ -36,7 +36,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.After;
 import org.junit.Before;
@@ -45,6 +48,7 @@ import org.mockito.MockedStatic;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -63,8 +67,12 @@ import org.exoplatform.services.security.MembershipEntry;
 import org.exoplatform.social.rest.api.RestUtils;
 
 import io.meeds.content.AbstractSpringConfigurationTest;
+import io.meeds.content.block.exception.ContentBlockSaveInProgressException;
 import io.meeds.content.block.plugin.ButtonBlockTypePlugin;
+import io.meeds.content.block.plugin.CardsGridBlockTypePlugin;
 import io.meeds.content.block.rest.model.ContentBlockRestEntity;
+import io.meeds.content.block.service.ContentBlockImageWriter;
+import io.meeds.content.block.service.ContentBlockLock;
 import io.meeds.content.block.service.ContentBlockService;
 import io.meeds.content.block.util.ContentBlockSettingsUtils;
 import io.meeds.social.cms.service.CMSService;
@@ -91,6 +99,9 @@ public class ContentBlockRestTest extends AbstractSpringConfigurationTest { // N
 
   @Autowired
   private ContentBlockService            contentBlockService;
+
+  @Autowired
+  private ContentBlockImageWriter        contentBlockImageWriter;
 
   @Autowired
   private CMSService                     cmsService;
@@ -248,6 +259,51 @@ public class ContentBlockRestTest extends AbstractSpringConfigurationTest { // N
 
   @Test
   @SneakyThrows
+  public void testSaveBlockAnswersConflictWhileAnotherSaveHoldsTheBlock() {
+    String name = initBlock("restLockedBlock", true, CardsGridBlockTypePlugin.TYPE);
+    Map<String, Object> settings = Map.of("cards",
+                                          List.of(Map.of("name", Map.of("en", "Card"), "image", Map.of("uploadId", "restUpload1"))));
+    ReflectionTestUtils.setField(contentBlockImageWriter, "lockTimeout", 0L);
+    CountDownLatch locked = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    Thread otherSave = new Thread(() -> {
+      ContentBlockLock lock = null;
+      try {
+        lock = contentBlockImageWriter.lock(name);
+        locked.countDown();
+        release.await();
+      } catch (Exception e) {
+        locked.countDown();
+      } finally {
+        if (lock != null) {
+          lock.unlock();
+        }
+      }
+    });
+    otherSave.start();
+    try {
+      assertTrue(locked.await(10, TimeUnit.SECONDS));
+      // A save with images resolves its writer's social identity: root's exists in the test container
+      register(new Identity("root", Arrays.asList(MembershipEntry.parse(ADMINISTRATORS_GROUP), MembershipEntry.parse(USERS_GROUP))));
+      mockMvc.perform(put(REST_PATH + name).content(toJsonString(newBlock(settings)))
+                                           .contentType(MediaType.APPLICATION_JSON)
+                                           .with(user("root").password(TEST_PASSWORD)
+                                                             .authorities(new SimpleGrantedAuthority("administrators"),
+                                                                          new SimpleGrantedAuthority("users"))))
+             .andExpect(status().isConflict())
+             .andExpect(header().string("Cache-Control", PRIVATE_NO_CACHE))
+             .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_PLAIN))
+             .andExpect(content().string(ContentBlockSaveInProgressException.MESSAGE_CODE));
+    } finally {
+      release.countDown();
+      otherSave.join(10000);
+      ReflectionTestUtils.setField(contentBlockImageWriter, "lockTimeout", 30L);
+    }
+    assertNull(contentBlockService.getBlock(name).settings());
+  }
+
+  @Test
+  @SneakyThrows
   public void testSaveBlockRefusesSettingsOutOfItsSchema() {
     String name = initBlock("restRefusedBlock", true);
     saveAsAdministrator(name, newButtonSettings()).andExpect(status().isOk());
@@ -304,11 +360,15 @@ public class ContentBlockRestTest extends AbstractSpringConfigurationTest { // N
     return JsonUtils.fromJsonString(response.andReturn().getResponse().getContentAsString(), ContentBlockRestEntity.class);
   }
 
-  @SneakyThrows
   private String initBlock(String name, boolean anonymous) {
+    return initBlock(name, anonymous, ButtonBlockTypePlugin.TYPE);
+  }
+
+  @SneakyThrows
+  private String initBlock(String name, boolean anonymous, String type) {
     String pageId = createPage(name, anonymous ? UserACL.EVERYONE : USERS_GROUP, ADMINISTRATORS_GROUP);
     cmsService.saveSettingName(ContentBlockService.CONTENT_TYPE, name, pageId, 0L, 1L);
-    contentBlockService.initBlock(name, ButtonBlockTypePlugin.TYPE);
+    contentBlockService.initBlock(name, type);
     return name;
   }
 

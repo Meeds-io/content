@@ -54,6 +54,7 @@ import org.exoplatform.services.resources.LocaleConfig;
 import org.exoplatform.services.resources.LocaleConfigService;
 import org.exoplatform.services.security.Identity;
 import org.exoplatform.services.security.MembershipEntry;
+import org.exoplatform.social.attachment.AttachmentService;
 
 import io.meeds.content.block.constant.ContentBlockScope;
 import io.meeds.content.block.model.ContentBlock;
@@ -93,6 +94,10 @@ class ContentBlockServiceEvictionTest {
 
   @Mock
   private ListenerService          listenerService;
+
+  /** A block with no image and none stored: the save writes its row only */
+  @Mock
+  private AttachmentService        attachmentService;
 
   @InjectMocks
   private ContentBlockService      contentBlockService;
