@@ -18,10 +18,13 @@
  */
 package io.meeds.content.block.util;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
@@ -52,6 +55,24 @@ public class ContentBlockSettingsUtils {
 
   public static final String       TOO_MANY_LANGUAGES = "contentBlock.error.tooManyLanguages";
 
+  public static final String       TOO_MANY_ITEMS     = "contentBlock.error.tooManyItems";
+
+  public static final String       INVALID_IMAGE      = "contentBlock.error.invalidImage";
+
+  /** The key of an item's id in a list */
+  public static final String       ITEM_ID            = "id";
+
+  /** The key of a kept image's file id */
+  public static final String       IMAGE_FILE_ID      = "fileId";
+
+  /** The key of a new image's upload id, never stored */
+  public static final String       IMAGE_UPLOAD_ID    = "uploadId";
+
+  /** The key of an image's alternative text */
+  public static final String       IMAGE_ALT_TEXT     = "altText";
+
+  public static final int          MAX_ALT_TEXT_LENGTH = 250;
+
   public static final int          MAX_URL_LENGTH     = 2000;
 
   public static final int          MAX_LANGUAGES      = 100;
@@ -68,6 +89,12 @@ public class ContentBlockSettingsUtils {
   private static final Pattern     SCHEME_PATTERN     = Pattern.compile("([a-zA-Z][a-zA-Z0-9+.-]*):.*", Pattern.DOTALL);
 
   private static final Set<String> ALLOWED_SCHEMES    = Set.of("http", "https", "mailto", "tel");
+
+  private static final Pattern     ITEM_ID_PATTERN    = Pattern.compile("[A-Za-z0-9-]{1,64}");
+
+  private static final Pattern     FILE_ID_PATTERN    = Pattern.compile("[0-9]{1,19}");
+
+  private static final Pattern     UPLOAD_ID_PATTERN  = Pattern.compile("[A-Za-z0-9_.-]{1,100}");
 
   private ContentBlockSettingsUtils() {
     // Utils class
@@ -109,6 +136,20 @@ public class ContentBlockSettingsUtils {
    */
   public static Map<String, Object> sanitize(ContentBlockSchema schema, Map<String, Object> settings) {
     return sanitizeObject(schema.fields(), settings == null ? Map.of() : settings);
+  }
+
+  /**
+   * @param  schema   the schema of the block's type
+   * @param  settings settings validated by
+   *                    {@link #validate(ContentBlockSchema, Map)}
+   * @return          each image of the settings, items' included, as the
+   *                  map the settings hold: a change to one is a change to the
+   *                  settings
+   */
+  public static List<Map<String, Object>> getImages(ContentBlockSchema schema, Map<String, Object> settings) {
+    List<Map<String, Object>> images = new ArrayList<>();
+    collectImages(schema.fields(), settings == null ? Map.of() : settings, images);
+    return images;
   }
 
   /**
@@ -172,7 +213,76 @@ public class ContentBlockSettingsUtils {
       Map<String, Object> object = validateObject(field.fields(), (Map<?, ?>) value);
       yield object.isEmpty() ? null : object;
     }
+    case LIST -> validateList(field, value);
+    case IMAGE -> validateImage(field, value);
     };
+  }
+
+  private static Object validateList(ContentBlockField field, Object value) {
+    check(value instanceof List, field, INVALID_VALUE, value);
+    List<?> values = (List<?>) value;
+    check(values.size() <= field.max(), field, TOO_MANY_ITEMS, values.size());
+    List<Map<String, Object>> items = new ArrayList<>();
+    Set<String> ids = new HashSet<>();
+    for (Object itemValue : values) {
+      check(itemValue instanceof Map, field, INVALID_VALUE, itemValue);
+      Map<Object, Object> itemValues = new LinkedHashMap<>((Map<?, ?>) itemValue);
+      Object id = itemValues.remove(ITEM_ID);
+      if (id == null) {
+        id = UUID.randomUUID().toString();
+      }
+      check(id instanceof String text && ITEM_ID_PATTERN.matcher(text).matches() && ids.add(text), field, INVALID_VALUE, id);
+      Map<String, Object> item = new LinkedHashMap<>();
+      item.put(ITEM_ID, id);
+      item.putAll(validateObject(field.fields(), itemValues));
+      items.add(item);
+    }
+    return items.isEmpty() ? null : items;
+  }
+
+  private static Object validateImage(ContentBlockField field, Object value) {
+    check(value instanceof Map, field, INVALID_IMAGE, value);
+    Map<?, ?> values = (Map<?, ?>) value;
+    check(values.keySet().stream().allMatch(key -> IMAGE_FILE_ID.equals(key) || IMAGE_UPLOAD_ID.equals(key) || IMAGE_ALT_TEXT.equals(key)),
+          field,
+          UNKNOWN_FIELD,
+          value);
+    Object fileId = values.get(IMAGE_FILE_ID);
+    Object uploadId = values.get(IMAGE_UPLOAD_ID);
+    if (fileId == null && uploadId == null) {
+      return null;
+    }
+    Map<String, Object> image = new LinkedHashMap<>();
+    if (fileId != null) {
+      check(uploadId == null && fileId instanceof String text && FILE_ID_PATTERN.matcher(text).matches(), field, INVALID_IMAGE, value);
+      image.put(IMAGE_FILE_ID, fileId);
+    } else {
+      check(uploadId instanceof String text && UPLOAD_ID_PATTERN.matcher(text).matches(), field, INVALID_IMAGE, value);
+      image.put(IMAGE_UPLOAD_ID, uploadId);
+    }
+    Object altText = values.get(IMAGE_ALT_TEXT);
+    if (altText != null) {
+      check(altText instanceof String, field, INVALID_VALUE, value);
+      check(((String) altText).length() <= MAX_ALT_TEXT_LENGTH, field, TEXT_TOO_LONG, value);
+      if (StringUtils.isNotBlank((String) altText)) {
+        image.put(IMAGE_ALT_TEXT, altText);
+      }
+    }
+    return image;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static void collectImages(List<ContentBlockField> fields, Map<?, ?> values, List<Map<String, Object>> images) {
+    for (ContentBlockField field : fields) {
+      Object value = values.get(field.name());
+      if (field.type() == ContentBlockFieldType.IMAGE && value instanceof Map<?, ?> image) {
+        images.add((Map<String, Object>) image);
+      } else if (field.type() == ContentBlockFieldType.OBJECT && value instanceof Map<?, ?> object) {
+        collectImages(field.fields(), object, images);
+      } else if (field.type() == ContentBlockFieldType.LIST && value instanceof List<?> items) {
+        items.stream().filter(Map.class::isInstance).forEach(item -> collectImages(field.fields(), (Map<?, ?>) item, images));
+      }
+    }
   }
 
   private static Object validateUrl(ContentBlockField field, Object value) {
@@ -240,12 +350,26 @@ public class ContentBlockSettingsUtils {
         }
       } else if (field.type() == ContentBlockFieldType.OBJECT) {
         resolved = value instanceof Map<?, ?> object ? resolveObject(field.fields(), object, languages) : null;
+      } else if (field.type() == ContentBlockFieldType.LIST) {
+        resolved = value instanceof List<?> items ? resolveList(field, items, languages) : null;
       }
       if (resolved != null) {
         result.put(field.name(), resolved);
       }
     }
     return result;
+  }
+
+  private static List<Map<String, Object>> resolveList(ContentBlockField field, List<?> items, List<String> languages) {
+    return items.stream()
+                .filter(Map.class::isInstance)
+                .map(item -> {
+                  Map<String, Object> resolved = new LinkedHashMap<>();
+                  resolved.put(ITEM_ID, ((Map<?, ?>) item).get(ITEM_ID));
+                  resolved.putAll(resolveObject(field.fields(), (Map<?, ?>) item, languages));
+                  return resolved;
+                })
+                .toList();
   }
 
   private static Map<String, Object> sanitizeObject(List<ContentBlockField> fields, Map<?, ?> values) {
@@ -260,6 +384,9 @@ public class ContentBlockSettingsUtils {
         result.put(field.name(), sanitized);
       } else if (field.type() == ContentBlockFieldType.OBJECT && value instanceof Map<?, ?> object) {
         result.put(field.name(), sanitizeObject(field.fields(), object));
+      } else if (field.type() == ContentBlockFieldType.LIST && value instanceof List<?> items) {
+        result.put(field.name(),
+                   items.stream().filter(Map.class::isInstance).map(item -> sanitizeObject(field.fields(), (Map<?, ?>) item)).toList());
       }
     }
     return result;

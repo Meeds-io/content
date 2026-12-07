@@ -24,7 +24,8 @@ import io.meeds.content.block.constant.ContentBlockFieldType;
 
 /**
  * One key a block type accepts in its settings. {@code min} and
- * {@code max} bound an integer, {@code max} alone bounds a text length.
+ * {@code max} bound an integer, {@code max} alone bounds a text length or the
+ * number of items of a list.
  */
 public record ContentBlockField(String name,
                                 ContentBlockFieldType type,
@@ -67,6 +68,14 @@ public record ContentBlockField(String name,
 
   public static ContentBlockField object(String name, ContentBlockField... fields) {
     return new ContentBlockField(name, ContentBlockFieldType.OBJECT, List.of(), 0, 0, List.of(fields));
+  }
+
+  public static ContentBlockField list(String name, int maxItems, ContentBlockField... fields) {
+    return new ContentBlockField(name, ContentBlockFieldType.LIST, List.of(), 0, maxItems, List.of(fields));
+  }
+
+  public static ContentBlockField image(String name) {
+    return new ContentBlockField(name, ContentBlockFieldType.IMAGE, List.of(), 0, 0, List.of());
   }
 
 }
