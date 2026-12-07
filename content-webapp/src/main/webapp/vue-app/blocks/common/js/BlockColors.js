@@ -19,6 +19,63 @@
 const HEX_PATTERN = /^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
 export const MIN_CONTRAST = 4.5;
+export const FALLBACK_PRIMARY_COLOR = '#476A9C';
+export const LIGHT_TEXT_COLOR = '#FFFFFF';
+export const DARK_TEXT_COLOR = '#20282C';
+
+/**
+ * @param {string} property a CSS custom property of the site's branding
+ * @param {string} fallback the color to use when the property holds no hex color
+ * @returns {string} the property's color, as a hex color
+ */
+export function getThemeColor(property, fallback) {
+  const color = window.getComputedStyle(document.documentElement).getPropertyValue(property)?.trim();
+  return HEX_PATTERN.test(color || '') ? color : fallback;
+}
+
+/**
+ * @param {Array} cssColors the CSS colors of the layers a surface is painted with, from the bottom one to the
+ *          surface itself: custom properties and color functions such as color-mix() included, translucent
+ *          ones painted over the layers below them, the lowest over white
+ * @param {Element} element the element whose custom properties they are read with, the page's body when none
+ * @returns {string} the color the browser paints, as a 6 digits hex color; null when it can't be read
+ */
+export function resolveColor(cssColors, element) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const context = canvas.getContext('2d');
+  if (!context) {
+    return null;
+  }
+  context.fillStyle = LIGHT_TEXT_COLOR;
+  context.fillRect(0, 0, 1, 1);
+  const probe = document.createElement('div');
+  probe.style.display = 'none';
+  (element || document.body).appendChild(probe);
+  try {
+    cssColors.forEach(cssColor => {
+      probe.style.backgroundColor = '';
+      probe.style.backgroundColor = cssColor;
+      const computedColor = window.getComputedStyle(probe).backgroundColor;
+      if (computedColor) {
+        context.fillStyle = computedColor;
+        context.fillRect(0, 0, 1, 1);
+      }
+    });
+  } finally {
+    probe.remove();
+  }
+  const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+  return `#${[red, green, blue].map(value => value.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * @returns {string} the primary color of the site's branding, as a hex color
+ */
+export function getPrimaryColor() {
+  return getThemeColor('--allPagesPrimaryColor', FALLBACK_PRIMARY_COLOR);
+}
 
 /**
  * @param {string} color a CSS hex color of 3, 4, 6 or 8 digits
@@ -75,4 +132,14 @@ export function hasLowContrast(textColor, backgroundColors) {
     const contrast = getContrast(textColor, backgroundColor);
     return contrast !== null && contrast < MIN_CONTRAST;
   });
+}
+
+/**
+ * @param {string} backgroundColor the color behind a text
+ * @returns {string} the more readable of a light and a dark text on it; the light one when it can't be compared
+ */
+export function getReadableTextColor(backgroundColor) {
+  return (getContrast(LIGHT_TEXT_COLOR, backgroundColor) ?? Infinity) >= (getContrast(DARK_TEXT_COLOR, backgroundColor) || 0)
+    ? LIGHT_TEXT_COLOR
+    : DARK_TEXT_COLOR;
 }

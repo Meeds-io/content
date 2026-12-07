@@ -34,6 +34,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.portal.config.UserACL;
@@ -105,6 +106,19 @@ public class ContentBlockServiceTest extends AbstractSpringConfigurationTest { /
     assertEquals(block.id(), contentBlockService.getBlock(name).id());
     restartTransaction();
     assertEquals(1, contentBlockDAO.count());
+  }
+
+  @Test
+  public void testImageUploadLimitIsThePlatformOne() {
+    // exo.uploadLimit, which the test container leaves at its default
+    assertEquals(10, contentBlockService.getImageUploadLimit());
+    // A limit under 1 sets none, for the platform's uploads as for a block's check
+    ReflectionTestUtils.setField(contentBlockService, "imageUploadLimit", -1);
+    try {
+      assertEquals(0, contentBlockService.getImageUploadLimit());
+    } finally {
+      ReflectionTestUtils.setField(contentBlockService, "imageUploadLimit", 10);
+    }
   }
 
   @Test
