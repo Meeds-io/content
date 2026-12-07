@@ -31,7 +31,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.ReentrantLock;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,7 +69,7 @@ public class ContentBlockImageWriter {
    * One lock per block, held in the map while a save holds or waits for it
    * and removed when none does
    */
-  private final Map<String, BlockLock> locks = new ConcurrentHashMap<>();
+  private final Map<String, ContentBlockLock> locks = new ConcurrentHashMap<>();
 
   @Autowired
   private AttachmentService attachmentService;
@@ -89,21 +88,21 @@ public class ContentBlockImageWriter {
    *
    * @return                                     the lock taken, to release
    *                                               with
-   *                                               {@link BlockLock#unlock()}
+   *                                               {@link ContentBlockLock#unlock()}
    * @throws ContentBlockSaveInProgressException when another save of the
    *                                               block holds it longer than
    *                                               the timeout
    */
-  public BlockLock lock(String name) throws ContentBlockSaveInProgressException {
+  public ContentBlockLock lock(String name) throws ContentBlockSaveInProgressException {
     // The count of saves holding or waiting for the lock is changed in the
     // map's compute of the block, which is atomic per block
-    BlockLock blockLock = locks.compute(name, (key, current) -> {
-      BlockLock value = current == null ? new BlockLock(key) : current;
-      value.users++;
+    ContentBlockLock blockLock = locks.compute(name, (key, current) -> {
+      ContentBlockLock value = current == null ? new ContentBlockLock(key, this::release) : current;
+      value.addUser();
       return value;
     });
     try {
-      if (blockLock.lock.tryLock(lockTimeout, TimeUnit.SECONDS)) {
+      if (blockLock.tryLock(lockTimeout, TimeUnit.SECONDS)) {
         return blockLock;
       }
     } catch (InterruptedException e) {
@@ -111,10 +110,6 @@ public class ContentBlockImageWriter {
     }
     release(blockLock);
     throw new ContentBlockSaveInProgressException(name);
-  }
-
-  private void release(BlockLock blockLock) {
-    locks.computeIfPresent(blockLock.name, (key, current) -> --current.users == 0 ? null : current);
   }
 
   /**
@@ -209,26 +204,8 @@ public class ContentBlockImageWriter {
     return list == null || list.getAttachments() == null ? List.of() : list.getAttachments();
   }
 
-
-  /** The lock of one block, taken by {@link #lock(String)} */
-  public final class BlockLock {
-
-    private final String        name;
-
-    private final ReentrantLock lock = new ReentrantLock();
-
-    /** Saves holding or waiting for the lock, changed in the map's compute */
-    private int                 users;
-
-    private BlockLock(String name) {
-      this.name = name;
-    }
-
-    /** Releases the lock, which the map forgets once no save uses it */
-    public void unlock() {
-      lock.unlock();
-      release(this);
-    }
+  private void release(ContentBlockLock blockLock) {
+    locks.computeIfPresent(blockLock.getName(), (key, current) -> current.removeUser() == 0 ? null : current);
   }
 
 }

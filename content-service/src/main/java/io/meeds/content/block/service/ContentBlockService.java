@@ -277,7 +277,7 @@ public class ContentBlockService {
                                        Identity identity) throws ObjectNotFoundException,
                                                           ContentBlockSaveInProgressException {
     long userIdentityId = Long.parseLong(identityManager.getOrCreateUserIdentity(identity.getUserId()).getId());
-    ContentBlockImageWriter.BlockLock lock = contentBlockImageWriter.lock(name);
+    ContentBlockLock lock = contentBlockImageWriter.lock(name);
     try {
       Map<String, UploadResource> uploads = checkImages(name, images, identity.getUserId());
       contentBlockImageWriter.attachNewImages(name, images, uploads, userIdentityId);

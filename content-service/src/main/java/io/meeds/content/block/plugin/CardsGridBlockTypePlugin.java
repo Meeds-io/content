@@ -62,6 +62,7 @@ public class CardsGridBlockTypePlugin implements ContentBlockTypePlugin {
                                                                                 list("cards",
                                                                                      MAX_CARDS,
                                                                                      image("image"),
+                                                                                     icon("imageIcon"),
                                                                                      icon("badgeIcon"),
                                                                                      color("accentColor"),
                                                                                      text("topic", 100),

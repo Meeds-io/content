@@ -72,6 +72,7 @@ import io.meeds.content.block.plugin.ButtonBlockTypePlugin;
 import io.meeds.content.block.plugin.CardsGridBlockTypePlugin;
 import io.meeds.content.block.rest.model.ContentBlockRestEntity;
 import io.meeds.content.block.service.ContentBlockImageWriter;
+import io.meeds.content.block.service.ContentBlockLock;
 import io.meeds.content.block.service.ContentBlockService;
 import io.meeds.content.block.util.ContentBlockSettingsUtils;
 import io.meeds.social.cms.service.CMSService;
@@ -266,7 +267,7 @@ public class ContentBlockRestTest extends AbstractSpringConfigurationTest { // N
     CountDownLatch locked = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
     Thread otherSave = new Thread(() -> {
-      ContentBlockImageWriter.BlockLock lock = null;
+      ContentBlockLock lock = null;
       try {
         lock = contentBlockImageWriter.lock(name);
         locked.countDown();

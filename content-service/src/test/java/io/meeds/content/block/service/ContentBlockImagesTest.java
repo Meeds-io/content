@@ -275,7 +275,7 @@ public class ContentBlockImagesTest extends AbstractSpringConfigurationTest { //
     CountDownLatch release = new CountDownLatch(1);
     Thread otherSave = new Thread(() -> {
       try {
-        ContentBlockImageWriter.BlockLock lock = contentBlockImageWriter.lock(name);
+        ContentBlockLock lock = contentBlockImageWriter.lock(name);
         try {
           locked.countDown();
           release.await();
