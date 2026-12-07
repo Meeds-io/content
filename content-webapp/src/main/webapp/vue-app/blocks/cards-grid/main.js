@@ -22,13 +22,15 @@ import './services.js';
 const lang = eXo.env.portal.language;
 const url = `/social/i18n/locale.portlet.ContentBlocks?lang=${lang}`;
 
-export function init(appId, name, canEdit) {
+export function init(appId, name, canEdit, imageUploadLimit) {
   exoi18n.loadLanguageAsync(lang, url)
     .then(i18n => {
       Vue.createApp({
         data: {
           name,
           canEdit,
+          // The largest image a block keeps, in megabytes: 0 when the platform sets none
+          imageUploadLimit: imageUploadLimit || 0,
           settings: null,
           language: lang,
           defaultLanguage: eXo.env.portal.defaultLanguage,

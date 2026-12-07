@@ -262,6 +262,14 @@ public class ContentBlockService {
     return ("portal".equals(siteType) || "group".equals(siteType)) && hasAccessPermission(block, null);
   }
 
+  /**
+   * @return the largest image a block keeps, in megabytes: the platform's
+   *         upload limit; 0 when it sets none
+   */
+  public int getImageUploadLimit() {
+    return imageUploadLimit;
+  }
+
   private ContentBlock writeRow(String name, Map<String, Object> settings) {
     try {
       return contentBlockWriter.write(name, JsonUtils.toJsonString(settings));

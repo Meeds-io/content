@@ -108,6 +108,12 @@ public class ContentBlockServiceTest extends AbstractSpringConfigurationTest { /
   }
 
   @Test
+  public void testImageUploadLimitIsThePlatformOne() {
+    // exo.uploadLimit, which the test container leaves at its default
+    assertEquals(10, contentBlockService.getImageUploadLimit());
+  }
+
+  @Test
   public void testTheEngineRefusesASecondBlockOfTheSameName() {
     contentBlockStorage.createBlock("serviceDuplicateBlock", ButtonBlockTypePlugin.TYPE, ContentBlockScope.PAGE, null);
     restartTransaction();

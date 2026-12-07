@@ -66,6 +66,15 @@
             <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
           </v-btn>
         </div>
+        <v-alert
+          v-if="imageTooLarge"
+          type="error"
+          class="mt-2 mb-0 block-cards-grid-card-image-error"
+          dense
+          outlined
+          text>
+          {{ $t('contentBlock.cardsGrid.card.imageTooLarge', {0: $root.imageUploadLimit}) }}
+        </v-alert>
         <template v-if="card.image">
           <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.altText') }}</div>
           <v-text-field
@@ -182,7 +191,7 @@
           {{ $t('contentBlock.label.cancel') }}
         </v-btn>
         <v-btn
-          :disabled="!valid"
+          :disabled="!valid || imageTooLarge"
           class="btn primary block-cards-grid-card-apply"
           @click="apply">
           {{ $t('contentBlock.label.apply') }}
@@ -211,6 +220,16 @@ export default {
   computed: {
     defaultAccentColor() {
       return this.card && this.$blockColors.getPrimaryColor();
+    },
+    imageTooLarge() {
+      // The block refuses, at its save, a new image over the platform's upload limit: the image drawer allows more
+      const limit = this.$root.imageUploadLimit;
+      const base64 = this.card?.image?.uploadId && this.newImagePreview?.split?.(',')?.[1];
+      if (!limit || !base64) {
+        return false;
+      }
+      const size = base64.length * 3 / 4 - (base64.endsWith('==') ? 2 : (base64.endsWith('=') ? 1 : 0));
+      return size > limit * 1024 * 1024;
     },
     lowContrast() {
       // The button's label shows on the accent color, in the more readable of a light and a dark text
