@@ -262,8 +262,11 @@ export default {
       if (!accentColor) {
         return false;
       }
-      return this.$blockColors.hasLowContrast(this.$blockColors.getReadableTextColor(accentColor), [accentColor])
-        || (!!this.card.badgeIcon && !this.card.image && !this.card.imageIcon
+      const hasImage = !!this.card.image || !!this.card.imageIcon;
+      const hasButton = !!this.card.url?.trim?.() && Object.values(this.card.buttonLabel || {}).some(value => value?.trim?.());
+      return ((hasButton || (!!this.card.badgeIcon && hasImage))
+          && this.$blockColors.hasLowContrast(this.$blockColors.getReadableTextColor(accentColor), [accentColor]))
+        || (!!this.card.badgeIcon && !hasImage
           && this.$blockColors.hasLowContrast(accentColor, [this.$cardsGridStyle.getCardBackgroundColor(this.$root.$el)]));
     },
     buttonLabelMissing() {
