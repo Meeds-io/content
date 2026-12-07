@@ -55,8 +55,8 @@ export function saveBlock(name, settings) {
   }).then(resp => {
     if (resp?.ok) {
       return resp.json();
-    } else if (resp?.status === 400) {
-      // The body is the message code of the refused value
+    } else if (resp?.status === 400 || resp?.status === 409) {
+      // The body is the message code of the refused value, or of a save of the block in progress
       return resp.text().then(code => {
         throw new Error(code);
       });
