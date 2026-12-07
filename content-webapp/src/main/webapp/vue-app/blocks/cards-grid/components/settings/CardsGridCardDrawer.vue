@@ -256,8 +256,9 @@ export default {
       return size > limit * 1024 * 1024;
     },
     lowContrast() {
-      // The button's label shows on the accent color, in the more readable of a light and a dark text; on a card
-      // with no image, the badge icon shows in the accent color on the card's surface
+      // The accent color shows where the card uses it: under the button's label and the badge icon over an image,
+      // in the more readable of a light and a dark text; as the image icon, on its tint; as the badge icon of a card
+      // with no image, on the card's surface
       const accentColor = this.card && (this.card.accentColor || this.defaultAccentColor);
       if (!accentColor) {
         return false;
@@ -266,6 +267,9 @@ export default {
       const hasButton = !!this.card.url?.trim?.() && Object.values(this.card.buttonLabel || {}).some(value => value?.trim?.());
       return ((hasButton || (!!this.card.badgeIcon && hasImage))
           && this.$blockColors.hasLowContrast(this.$blockColors.getReadableTextColor(accentColor), [accentColor]))
+        || (!!this.card.imageIcon && !this.card.image
+          && this.$blockColors.hasLowContrast(accentColor,
+            [this.$cardsGridStyle.getImageIconBackgroundColor(accentColor, this.$root.$el)]))
         || (!!this.card.badgeIcon && !hasImage
           && this.$blockColors.hasLowContrast(accentColor, [this.$cardsGridStyle.getCardBackgroundColor(this.$root.$el)]));
     },

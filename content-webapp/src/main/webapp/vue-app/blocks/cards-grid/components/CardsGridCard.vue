@@ -141,7 +141,7 @@ export default {
       return !!this.imageUrl || !!this.card?.imageIcon;
     },
     imageIconStyle() {
-      return {'background-color': `color-mix(in srgb, ${this.accentColor} 12%, transparent)`};
+      return {'background-color': this.$cardsGridStyle.getImageIconTint(this.accentColor)};
     },
     accentColor() {
       return this.$cardsGridStyle.getAccentColor(this.card);
