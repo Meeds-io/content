@@ -21,7 +21,7 @@
 <template>
   <card-carousel
     v-if="carousel"
-    :parent-class="{'block-cards-grid-carousel': true}"
+    :parent-class="{'block-cards-grid-carousel flex-grow-1 flex-shrink-0': true}"
     class="block-cards-grid-carousel-container"
     dense>
     <div

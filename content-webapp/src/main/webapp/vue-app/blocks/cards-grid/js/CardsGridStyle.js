@@ -17,6 +17,8 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
 
+import {getPrimaryColor} from '../../common/js/BlockColors.js';
+
 export const DISPLAYS = ['grid', 'carousel'];
 export const CARDS_PER_ROW = [2, 3, 4];
 export const IMAGE_FITS = ['cover', 'contain'];
@@ -129,7 +131,5 @@ export function getTarget(card) {
  * @returns {string} the color of its badge and of its button: its accent color, else the site's primary one
  */
 export function getAccentColor(card) {
-  return card?.accentColor
-    || window.getComputedStyle(document.documentElement).getPropertyValue('--allPagesPrimaryColor')?.trim()
-    || '#476A9C';
+  return card?.accentColor || getPrimaryColor();
 }

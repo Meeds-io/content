@@ -26,7 +26,7 @@
     :rel="wholeCard && target === '_blank' ? 'noopener noreferrer' : null"
     :style="cardStyle"
     :class="{'elevation-2': settings.shadow, 'block-cards-grid-card-link': wholeCard}"
-    class="block-cards-grid-card d-flex flex-column overflow-hidden card-color text-decoration-none">
+    class="block-cards-grid-card d-flex flex-column flex-grow-1 overflow-hidden card-color text-decoration-none">
     <div
       v-if="imageUrl"
       class="block-cards-grid-card-image position-relative"

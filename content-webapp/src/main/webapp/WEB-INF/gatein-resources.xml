@@ -474,8 +474,6 @@
   <!-- The settings drawers of the Cards Grid application, loaded when an editor opens them: a visitor's page
        does not load the styling inputs, the translation field, the icon picker nor the image drawer they use. -->
   <module>
-    <!-- The settings drawer of the Button application, loaded when an editor opens it: a visitor's page
-         does not load the styling inputs, the translation field nor the icon picker it uses. -->
     <name>blockCardsGridSettings</name>
     <script>
       <minify>false</minify>

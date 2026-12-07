@@ -19,6 +19,26 @@
 const HEX_PATTERN = /^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
 export const MIN_CONTRAST = 4.5;
+export const FALLBACK_PRIMARY_COLOR = '#476A9C';
+export const LIGHT_TEXT_COLOR = '#FFFFFF';
+export const DARK_TEXT_COLOR = '#20282C';
+
+/**
+ * @param {string} property a CSS custom property of the site's branding
+ * @param {string} fallback the color to use when the property holds no hex color
+ * @returns {string} the property's color, as a hex color
+ */
+export function getThemeColor(property, fallback) {
+  const color = window.getComputedStyle(document.documentElement).getPropertyValue(property)?.trim();
+  return HEX_PATTERN.test(color || '') ? color : fallback;
+}
+
+/**
+ * @returns {string} the primary color of the site's branding, as a hex color
+ */
+export function getPrimaryColor() {
+  return getThemeColor('--allPagesPrimaryColor', FALLBACK_PRIMARY_COLOR);
+}
 
 /**
  * @param {string} color a CSS hex color of 3, 4, 6 or 8 digits
@@ -82,7 +102,7 @@ export function hasLowContrast(textColor, backgroundColors) {
  * @returns {string} the more readable of a light and a dark text on it; the light one when it can't be compared
  */
 export function getReadableTextColor(backgroundColor) {
-  const light = '#FFFFFF';
-  const dark = '#20282C';
-  return (getContrast(light, backgroundColor) ?? Infinity) >= (getContrast(dark, backgroundColor) || 0) ? light : dark;
+  return (getContrast(LIGHT_TEXT_COLOR, backgroundColor) ?? Infinity) >= (getContrast(DARK_TEXT_COLOR, backgroundColor) || 0)
+    ? LIGHT_TEXT_COLOR
+    : DARK_TEXT_COLOR;
 }
