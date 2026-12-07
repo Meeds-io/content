@@ -23,7 +23,7 @@ export const MAX_ITEMS = 100;
 export const MAX_GROUP_NAME_LENGTH = 150;
 export const MAX_HEADING_LENGTH = 300;
 export const MAX_ANSWER_LENGTH = 20000;
-// The grammar of an anchor, the one of a page section's anchor
+// An anchor holds the characters of a page section's anchor (letters, digits and dashes), at most 64 here
 export const ANCHOR_PATTERN = /^[A-Za-z0-9-]{1,64}$/;
 export const MAX_ANCHOR_LENGTH = 64;
 // What the accordion is painted over: the site's base background, then the application's own background

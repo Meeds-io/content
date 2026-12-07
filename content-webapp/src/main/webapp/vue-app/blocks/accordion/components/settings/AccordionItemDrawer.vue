@@ -55,6 +55,9 @@
           no-expand-icon
           back-icon
           @input="followHeading" />
+        <div v-if="!hasHeading" class="caption text-sub-title block-accordion-item-heading-required">
+          {{ $t('contentBlock.accordion.item.heading.required') }}
+        </div>
         <translation-text-field
           ref="answerTranslation"
           v-model="item.answer"
@@ -89,6 +92,7 @@
           v-model="item.anchor"
           :rules="anchorRules"
           :counter="$accordionStyle.MAX_ANCHOR_LENGTH"
+          :maxlength="$accordionStyle.MAX_ANCHOR_LENGTH"
           :aria-label="$t('contentBlock.accordion.item.anchor')"
           class="pt-0 mt-0 block-accordion-item-anchor"
           prefix="#"
@@ -115,7 +119,7 @@
           {{ $t('contentBlock.label.cancel') }}
         </v-btn>
         <v-btn
-          :disabled="!valid || answerTooLong"
+          :disabled="!valid || !hasHeading || answerTooLong"
           class="btn primary block-accordion-item-apply"
           @click="apply">
           {{ $t('contentBlock.label.apply') }}
@@ -147,6 +151,9 @@ export default {
         })),
       ];
     },
+    hasHeading() {
+      return Object.values(this.item?.heading || {}).some(value => value?.trim?.());
+    },
     answerTooLong() {
       // The block keeps an answer of at most this length in each language, its HTML markup included
       return Object.values(this.item?.answer || {}).some(value => (value?.length || 0) > this.$accordionStyle.MAX_ANSWER_LENGTH);
@@ -177,7 +184,9 @@ export default {
       this.item = this.$accordionStyle.toEditedItem(item);
       // An item with no anchor gets the one of its heading, until its editor writes one
       this.anchorEdited = !!this.item.anchor;
-      this.answer = this.$accordionStyle.getText(this.item.answer, this.$root.defaultLanguage, this.$root.language) || null;
+      // The editor shows the answer in the default language only: another language's would be stored under it
+      const defaultLanguage = this.$root.defaultLanguage?.replace?.('_', '-');
+      this.answer = this.item.answer[defaultLanguage] || this.item.answer[this.$root.defaultLanguage] || null;
       this.$refs.drawer.open();
     },
     followHeading() {
@@ -187,7 +196,7 @@ export default {
       }
     },
     apply() {
-      if (!this.valid || this.answerTooLong) {
+      if (!this.valid || !this.hasHeading || this.answerTooLong) {
         return;
       }
       this.$emit('apply', this.item, this.original);

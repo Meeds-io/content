@@ -43,7 +43,6 @@
           class="ma-0">
           <button
             :id="headingId(item)"
-            ref="headings"
             :aria-expanded="isOpen(item) ? 'true' : 'false'"
             :aria-controls="panelId(item)"
             :style="isOpen(item) && openStyle || null"
@@ -92,7 +91,14 @@ export default {
   }),
   computed: {
     items() {
-      return this.settings?.items || [];
+      // An item with no heading in any language would be a button with no name
+      return (this.settings?.items || []).filter(item => item.heading?.trim?.());
+    },
+    firstItemOpen() {
+      return this.settings?.firstItemOpen ?? this.$accordionStyle.DEFAULTS.firstItemOpen;
+    },
+    oneOpenAtATime() {
+      return this.settings?.oneOpenAtATime ?? this.$accordionStyle.DEFAULTS.oneOpenAtATime;
     },
     sections() {
       // Items with no group first, then each group with its items, in the order the editor set
@@ -139,14 +145,14 @@ export default {
   methods: {
     init() {
       const first = this.orderedItems[0];
-      this.openIds = this.settings?.firstItemOpen && first ? [first.id] : [];
+      this.openIds = this.firstItemOpen && first ? [first.id] : [];
     },
     isOpen(item) {
       return this.openIds.includes(item.id);
     },
     open(item) {
       if (!this.isOpen(item)) {
-        this.openIds = this.settings?.oneOpenAtATime ? [item.id] : [...this.openIds, item.id];
+        this.openIds = this.oneOpenAtATime ? [item.id] : [...this.openIds, item.id];
       }
     },
     toggle(item) {
@@ -164,7 +170,8 @@ export default {
     },
     moveFocus(event) {
       // The keys of the WAI-ARIA accordion pattern: Enter and Space are the button's own
-      const headings = this.$refs.headings || [];
+      // Read in the page's order, which a reorder saved by an editor changes
+      const headings = Array.from(this.$el.querySelectorAll('.block-accordion-heading'));
       const index = headings.indexOf(event.currentTarget);
       let target = null;
       if (event.key === 'ArrowDown') {
@@ -188,8 +195,8 @@ export default {
       } catch (e) {
         return;
       }
-      // An element of the page with this id is what the link targets: a section's anchor wins over an item's
-      // (the PO's rule D5), provided the section carries its anchor as its id
+      // An element of the page with this id is what the link targets: it wins over an item with that anchor,
+      // as a section that carries its anchor as its id does
       if (!anchor || document.getElementById(anchor)) {
         return;
       }

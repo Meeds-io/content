@@ -100,7 +100,7 @@ public class ContentBlockSettingsUtils {
 
   private static final Pattern     ITEM_ID_PATTERN    = Pattern.compile("[A-Za-z0-9-]{1,64}");
 
-  /** The grammar of a page section's anchor */
+  /** The characters of a page section's anchor, at most 64 */
   private static final Pattern     ANCHOR_PATTERN     = Pattern.compile("[A-Za-z0-9-]{1,64}");
 
   private static final Pattern     FILE_ID_PATTERN    = Pattern.compile("[0-9]{1,19}");
