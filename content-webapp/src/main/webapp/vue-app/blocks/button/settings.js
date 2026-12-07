@@ -18,18 +18,18 @@
  */
 import ButtonSettingsDrawer from './components/settings/ButtonSettingsDrawer.vue';
 import ButtonBackgroundInput from './components/settings/ButtonBackgroundInput.vue';
-import ButtonChoiceInput from './components/settings/ButtonChoiceInput.vue';
 import ButtonIconInput from './components/settings/ButtonIconInput.vue';
-import ButtonLinkInput from './components/settings/ButtonLinkInput.vue';
-import ButtonRadiusInput from './components/settings/ButtonRadiusInput.vue';
+import BlockChoiceInput from '../common/components/BlockChoiceInput.vue';
+import BlockLinkInput from '../common/components/BlockLinkInput.vue';
+import BlockRadiusInput from '../common/components/BlockRadiusInput.vue';
 
 const components = {
   'block-button-settings-drawer': ButtonSettingsDrawer,
   'block-button-background-input': ButtonBackgroundInput,
-  'block-button-choice-input': ButtonChoiceInput,
   'block-button-icon-input': ButtonIconInput,
-  'block-button-link-input': ButtonLinkInput,
-  'block-button-radius-input': ButtonRadiusInput,
+  'block-choice-input': BlockChoiceInput,
+  'block-link-input': BlockLinkInput,
+  'block-radius-input': BlockRadiusInput,
 };
 
 for (const key in components) {
