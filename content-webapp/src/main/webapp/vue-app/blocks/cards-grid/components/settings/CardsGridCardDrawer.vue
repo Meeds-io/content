@@ -114,6 +114,15 @@
           resettable
           @input="card.accentColor = $event || null" />
         <div class="caption text-sub-title">{{ $t('contentBlock.cardsGrid.card.accentColor.help') }}</div>
+        <v-alert
+          v-if="lowContrast"
+          type="warning"
+          class="mt-2 mb-0 block-cards-grid-card-contrast-warning"
+          dense
+          outlined
+          text>
+          {{ $t('contentBlock.warning.lowContrast') }}
+        </v-alert>
 
         <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.topic') }}</div>
         <translation-text-field
@@ -201,6 +210,12 @@ export default {
   computed: {
     defaultAccentColor() {
       return this.card && this.$blockColors.getPrimaryColor();
+    },
+    lowContrast() {
+      // The button's label shows on the accent color, in the more readable of a light and a dark text
+      const accentColor = this.card && (this.card.accentColor || this.defaultAccentColor);
+      return !!accentColor
+        && this.$blockColors.hasLowContrast(this.$blockColors.getReadableTextColor(accentColor), [accentColor]);
     },
     altTextRules() {
       // The image drawer takes a longer text than a block keeps: the block keeps the trimmed text
