@@ -30,7 +30,7 @@ export function init(appId, name, canEdit, imageUploadLimit) {
           name,
           canEdit,
           // The largest image a block keeps, in megabytes: 0 when the platform sets none
-          imageUploadLimit: imageUploadLimit || 0,
+          imageUploadLimit: imageUploadLimit > 0 ? imageUploadLimit : 0,
           settings: null,
           language: lang,
           defaultLanguage: eXo.env.portal.defaultLanguage,

@@ -225,7 +225,7 @@ export default {
       // The block refuses, at its save, a new image over the platform's upload limit: the image drawer allows more
       const limit = this.$root.imageUploadLimit;
       const base64 = this.card?.image?.uploadId && this.newImagePreview?.split?.(',')?.[1];
-      if (!limit || !base64) {
+      if (!(limit > 0) || !base64) {
         return false;
       }
       const size = base64.length * 3 / 4 - (base64.endsWith('==') ? 2 : (base64.endsWith('=') ? 1 : 0));
