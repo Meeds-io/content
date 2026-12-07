@@ -23,14 +23,14 @@
     <div
       v-for="section in sections"
       :key="section.id"
-      :class="section.group && 'block-accordion-group'"
+      :class="section.title && 'block-accordion-group'"
       class="block-accordion-section">
       <div
-        v-if="section.group?.name?.trim?.()"
+        v-if="section.title"
         :aria-level="2"
         role="heading"
         class="block-accordion-group-title text-header-title mt-4 mb-2">
-        {{ section.group.name }}
+        {{ section.title }}
       </div>
       <div
         v-for="item in section.items"
@@ -38,7 +38,7 @@
         :data-anchor="item.anchor || null"
         class="block-accordion-item">
         <div
-          :aria-level="section.group ? 3 : 2"
+          :aria-level="section.title ? 3 : 2"
           role="heading"
           class="ma-0">
           <button
@@ -106,12 +106,13 @@ export default {
       const sections = [];
       const ungrouped = this.items.filter(item => !groupIds.includes(item.group));
       if (ungrouped.length) {
-        sections.push({id: 'ungrouped', group: null, items: ungrouped});
+        sections.push({id: 'ungrouped', title: null, items: ungrouped});
       }
       groups.forEach(group => {
         const items = this.items.filter(item => item.group === group.id);
         if (items.length) {
-          sections.push({id: group.id, group, items});
+          // A group with no name shows no title, and its items are headings of the level of an ungrouped one
+          sections.push({id: group.id, title: group.name?.trim?.() || null, items});
         }
       });
       return sections;
