@@ -96,6 +96,15 @@
           dense
           @input="anchorEdited = true" />
         <div class="caption text-sub-title">{{ $t('contentBlock.accordion.item.anchor.help') }}</div>
+        <v-alert
+          v-if="anchorUsedOnPage"
+          type="warning"
+          class="mt-2 mb-0 block-accordion-item-anchor-warning"
+          dense
+          outlined
+          text>
+          {{ $t('contentBlock.accordion.item.anchor.usedOnPage') }}
+        </v-alert>
       </v-form>
     </template>
     <template #footer>
@@ -141,6 +150,11 @@ export default {
     answerTooLong() {
       // The block keeps an answer of at most this length in each language, its HTML markup included
       return Object.values(this.item?.answer || {}).some(value => (value?.length || 0) > this.$accordionStyle.MAX_ANSWER_LENGTH);
+    },
+    anchorUsedOnPage() {
+      // The page's element with this id is what a link ending with it targets (AccordionView#openAnchoredItem)
+      const anchor = this.item?.anchor;
+      return !!anchor && this.$accordionStyle.ANCHOR_PATTERN.test(anchor) && !!document.getElementById(anchor);
     },
     anchorRules() {
       return [
