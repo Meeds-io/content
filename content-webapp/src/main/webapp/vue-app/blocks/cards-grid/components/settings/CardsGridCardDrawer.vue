@@ -191,6 +191,7 @@
     </template>
     <attachments-image-crop-drawer
       ref="imageDrawer"
+      :max-image-width="$cardsGridStyle.IMAGE_MAX_WIDTH"
       can-upload
       back-icon
       embedded
