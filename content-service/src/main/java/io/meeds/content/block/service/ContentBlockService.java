@@ -18,13 +18,19 @@
  */
 package io.meeds.content.block.service;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 
@@ -34,12 +40,18 @@ import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 import org.exoplatform.services.resources.LocaleConfigService;
 import org.exoplatform.services.security.Identity;
+import org.exoplatform.social.attachment.AttachmentService;
+import org.exoplatform.social.core.manager.IdentityManager;
+import org.exoplatform.upload.UploadResource;
+import org.exoplatform.upload.UploadService;
 
 import io.meeds.content.block.constant.ContentBlockScope;
+import io.meeds.content.block.exception.ContentBlockSaveInProgressException;
 import io.meeds.content.block.model.ContentBlock;
 import io.meeds.content.block.model.ContentBlockSchema;
 import io.meeds.content.block.model.ContentBlockView;
 import io.meeds.content.block.storage.ContentBlockStorage;
+import io.meeds.content.block.util.ContentBlockImageUtils;
 import io.meeds.content.block.util.ContentBlockSettingsUtils;
 import io.meeds.social.cms.service.CMSService;
 import io.meeds.social.util.JsonUtils;
@@ -68,6 +80,10 @@ public class ContentBlockService {
 
   public static final String       UNKNOWN_TYPE         = "contentBlock.error.unknownType";
 
+  public static final String       IMAGE_TOO_LARGE      = "contentBlock.error.imageTooLarge";
+
+  public static final String       INVALID_IMAGE_TYPE   = "contentBlock.error.invalidImageType";
+
   private static final String      BLOCK_NOT_FOUND      = "Block %s not found";
 
   private static final String      BLOCK_NOT_EDITABLE   = "Block %s isn't editable by user %s";
@@ -81,6 +97,9 @@ public class ContentBlockService {
   private ContentBlockWriter       contentBlockWriter;
 
   @Autowired
+  private ContentBlockImageWriter  contentBlockImageWriter;
+
+  @Autowired
   private ContentBlockTypeRegistry contentBlockTypeRegistry;
 
   @Autowired
@@ -91,6 +110,19 @@ public class ContentBlockService {
 
   @Autowired
   private ListenerService          listenerService;
+
+  @Autowired
+  private AttachmentService        attachmentService;
+
+  @Autowired
+  private UploadService            uploadService;
+
+  @Autowired
+  private IdentityManager          identityManager;
+
+  /** The largest image a block accepts, in megabytes */
+  @Value("${exo.uploadLimit:10}")
+  private int                      imageUploadLimit;
 
   /**
    * @return the stored block, null when no block has this name. No right is
@@ -181,16 +213,22 @@ public class ContentBlockService {
    *                                    may not edit it
    * @throws IllegalArgumentException with a message code, when the settings
    *                                    are not the ones the type accepts
+   * @throws ContentBlockSaveInProgressException when another save of a block
+   *                                               with images holds it
+   *                                               longer than the timeout
    */
   public ContentBlockView saveBlock(String name, Map<String, Object> settings, Identity identity) throws ObjectNotFoundException,
-                                                                                                 IllegalAccessException {
+                                                                                                 IllegalAccessException,
+                                                                                                 ContentBlockSaveInProgressException {
     ContentBlock block = getEditableBlock(name, identity);
-    Map<String, Object> validSettings = ContentBlockSettingsUtils.validate(getSchema(block), settings);
+    ContentBlockSchema schema = getSchema(block);
+    Map<String, Object> validSettings = ContentBlockSettingsUtils.validate(schema, settings);
+    List<Map<String, Object>> images = ContentBlockSettingsUtils.getImages(schema, validSettings);
     ContentBlock savedBlock;
-    try {
-      savedBlock = contentBlockWriter.write(block.name(), JsonUtils.toJsonString(validSettings));
-    } finally {
-      contentBlockStorage.evictBlock(block.name());
+    if (images.isEmpty() && attachmentService.getAttachmentFileIds(CONTENT_TYPE, block.name()).isEmpty()) {
+      savedBlock = writeRow(block.name(), validSettings);
+    } else {
+      savedBlock = writeWithImages(block.name(), schema, validSettings, images, identity);
     }
     if (savedBlock == null) {
       throw new ObjectNotFoundException(String.format(BLOCK_NOT_FOUND, name));
@@ -207,6 +245,100 @@ public class ContentBlockService {
   public boolean hasEditPermission(String name, Identity identity) {
     ContentBlock block = getBlock(name);
     return block != null && hasEditPermission(block, identity);
+  }
+
+  /**
+   * @return true when anyone may view the block, without signing in: a block
+   *         bound to a page of a portal or group site whose first access
+   *         permission is Everyone
+   */
+  public boolean isPublic(String name) {
+    ContentBlock block = getBlock(name);
+    if (block == null || !isBoundToPage(block)) {
+      return false;
+    }
+    String pageReference = cmsService.getSetting(CONTENT_TYPE, block.name()).getPageReference();
+    String siteType = StringUtils.substringBefore(pageReference, "::");
+    return ("portal".equals(siteType) || "group".equals(siteType)) && hasAccessPermission(block, null);
+  }
+
+  private ContentBlock writeRow(String name, Map<String, Object> settings) {
+    try {
+      return contentBlockWriter.write(name, JsonUtils.toJsonString(settings));
+    } finally {
+      contentBlockStorage.evictBlock(name);
+    }
+  }
+
+  private ContentBlock writeWithImages(String name,
+                                       ContentBlockSchema schema,
+                                       Map<String, Object> settings,
+                                       List<Map<String, Object>> images,
+                                       Identity identity) throws ObjectNotFoundException,
+                                                          ContentBlockSaveInProgressException {
+    long userIdentityId = Long.parseLong(identityManager.getOrCreateUserIdentity(identity.getUserId()).getId());
+    ContentBlockLock lock = contentBlockImageWriter.lock(name);
+    try {
+      Map<String, UploadResource> uploads = checkImages(name, images, identity.getUserId());
+      contentBlockImageWriter.attachNewImages(name, images, uploads, userIdentityId);
+      ContentBlock savedBlock = writeRow(name, settings);
+      if (savedBlock != null) {
+        ContentBlock storedBlock = contentBlockStorage.getBlock(name);
+        contentBlockImageWriter.detachUnusedImages(name,
+                                                   ContentBlockSettingsUtils.getImages(schema, parseSettings(storedBlock)),
+                                                   userIdentityId);
+      }
+      return savedBlock;
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  /**
+   * A kept image must be an attachment of the block: a file id of another
+   * object gives no access to it. A new image must be an upload of the
+   * writer, received, no larger than the platform's upload limit, and an
+   * image by its first bytes of the type its sender declared.
+   */
+  private Map<String, UploadResource> checkImages(String name, List<Map<String, Object>> images, String username) {
+    Set<String> attachedFileIds = new HashSet<>(attachmentService.getAttachmentFileIds(CONTENT_TYPE, name));
+    Map<String, UploadResource> uploads = new HashMap<>();
+    for (Map<String, Object> image : images) {
+      String fileId = (String) image.get(ContentBlockSettingsUtils.IMAGE_FILE_ID);
+      String uploadId = (String) image.get(ContentBlockSettingsUtils.IMAGE_UPLOAD_ID);
+      if (fileId != null && !attachedFileIds.contains(fileId)) {
+        LOG.debug("Block {} refused: file {} isn't one of its attachments", name, fileId);
+        throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_IMAGE);
+      } else if (uploadId != null) {
+        if (uploads.containsKey(uploadId)) {
+          throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_IMAGE);
+        }
+        uploads.put(uploadId, checkUpload(name, uploadId, username));
+      }
+    }
+    return uploads;
+  }
+
+  private UploadResource checkUpload(String name, String uploadId, String username) {
+    UploadResource upload = uploadService.getUploadResource(uploadId, username);
+    if (upload == null || upload.getStatus() != UploadResource.UPLOADED_STATUS || upload.getStoreLocation() == null) {
+      LOG.debug("Block {} refused: upload {} isn't a received upload of user {}", name, uploadId, username);
+      throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_IMAGE);
+    } else if (imageUploadLimit > 0 && upload.getUploadedSize() > imageUploadLimit * 1024d * 1024d) {
+      throw new IllegalArgumentException(IMAGE_TOO_LARGE);
+    }
+    String imageType;
+    try {
+      imageType = ContentBlockImageUtils.getImageType(new File(upload.getStoreLocation()), upload.getMimeType());
+    } catch (IOException e) {
+      LOG.debug("Block {} refused: upload {} can't be read", name, uploadId, e);
+      throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_IMAGE);
+    }
+    if (!ContentBlockImageUtils.isDeclaredType(imageType, upload.getMimeType())) {
+      LOG.debug("Block {} refused: upload {} of type {} isn't an image of that type", name, uploadId, upload.getMimeType());
+      throw new IllegalArgumentException(INVALID_IMAGE_TYPE);
+    }
+    return upload;
   }
 
   private ContentBlock getViewableBlock(String name, Identity identity) throws ObjectNotFoundException {
