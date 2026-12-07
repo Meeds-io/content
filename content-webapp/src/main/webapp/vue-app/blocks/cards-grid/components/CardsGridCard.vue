@@ -41,10 +41,10 @@
         loading="lazy">
       <div
         v-else
-        :style="imageIconStyle"
         class="block-cards-grid-card-image-icon d-flex align-center justify-center"
         style="width: 100%; height: 100%;">
-        <v-icon :color="accentColor" size="48">{{ card.imageIcon }}</v-icon>
+        <!-- In the card's text color, as its texts: the accent color is the badge icon's and the button's -->
+        <v-icon :style="{color: cardStyle.color}" size="48">{{ card.imageIcon }}</v-icon>
       </div>
       <v-icon
         v-if="card.badgeIcon"
@@ -139,9 +139,6 @@ export default {
     // The card's image: an uploaded image, else an icon of the library
     hasImage() {
       return !!this.imageUrl || !!this.card?.imageIcon;
-    },
-    imageIconStyle() {
-      return {'background-color': this.$cardsGridStyle.getImageIconTint(this.accentColor)};
     },
     accentColor() {
       return this.$cardsGridStyle.getAccentColor(this.card);

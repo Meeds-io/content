@@ -150,23 +150,6 @@ export function getCardBackgroundColor(element) {
 }
 
 /**
- * @param {string} accentColor the accent color of a card
- * @returns {string} the background of the area its image icon shows in: a tint of the accent color
- */
-export function getImageIconTint(accentColor) {
-  return `color-mix(in srgb, ${accentColor} 12%, transparent)`;
-}
-
-/**
- * @param {string} accentColor the accent color of a card
- * @param {Element} element an element of the application, the page's root when none
- * @returns {string} the color painted behind a card's image icon, as a hex color
- */
-export function getImageIconBackgroundColor(accentColor, element) {
-  return resolveColor([...CARD_BACKDROP, CARD_BACKGROUND, getImageIconTint(accentColor)], element) || LIGHT_TEXT_COLOR;
-}
-
-/**
  * @param {Element} element an element of the application, the page's root when none
  * @returns {string} the color the texts of a card have when no label color is set, as a hex color
  */
