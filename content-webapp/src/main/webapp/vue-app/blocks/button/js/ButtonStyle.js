@@ -16,7 +16,15 @@
  * along with this program; if not, write to the Free Software Foundation,
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
-import {getContrast} from '../../common/js/BlockColors.js';
+import {
+  DARK_TEXT_COLOR,
+  LIGHT_TEXT_COLOR,
+  getContrast,
+  getPrimaryColor,
+  getThemeColor,
+} from '../../common/js/BlockColors.js';
+
+export {DARK_TEXT_COLOR, FALLBACK_PRIMARY_COLOR, LIGHT_TEXT_COLOR, getPrimaryColor} from '../../common/js/BlockColors.js';
 
 export const STYLES = ['primary', 'secondary', 'outline', 'text'];
 export const BACKGROUND_TYPES = ['color', 'linear', 'radial', 'angular'];
@@ -32,24 +40,7 @@ export const DIRECTIONS = [
 export const DEFAULT_ICON = 'fas fa-arrow-right';
 export const DEFAULT_ICON_SIZE = 16;
 export const DEFAULT_ANGLE = 90;
-export const FALLBACK_PRIMARY_COLOR = '#476A9C';
 export const FALLBACK_SECONDARY_COLOR = '#E1E8EE';
-export const LIGHT_TEXT_COLOR = '#FFFFFF';
-export const DARK_TEXT_COLOR = '#20282C';
-
-const HEX_PATTERN = /^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
-
-function getThemeColor(property, fallback) {
-  const color = window.getComputedStyle(document.documentElement).getPropertyValue(property)?.trim();
-  return HEX_PATTERN.test(color || '') ? color : fallback;
-}
-
-/**
- * @returns {string} the primary color of the site's branding, as a hex color
- */
-export function getPrimaryColor() {
-  return getThemeColor('--allPagesPrimaryColor', FALLBACK_PRIMARY_COLOR);
-}
 
 /**
  * @returns {string} the secondary color of the site's branding, as a hex color
