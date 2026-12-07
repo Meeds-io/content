@@ -190,11 +190,11 @@ export default {
     },
     addCard() {
       this.editedIndex = null;
-      this.$refs.cardDrawer.open(null, this.$root.name);
+      this.$refs.cardDrawer.open(null, this.$root.name, this.settings.clickable);
     },
     editCard(index) {
       this.editedIndex = index;
-      this.$refs.cardDrawer.open(this.settings.cards[index], this.$root.name);
+      this.$refs.cardDrawer.open(this.settings.cards[index], this.$root.name, this.settings.clickable);
     },
     applyCard(card) {
       const cards = this.settings.cards.slice();

@@ -65,6 +65,7 @@ export function toEditedCard(card) {
   const edited = JSON.parse(JSON.stringify(card || {}));
   TEXTS.forEach(text => edited[text] = edited[text] || {});
   edited.image = edited.image || null;
+  edited.imageIcon = edited.image ? null : (edited.imageIcon || null);
   edited.sameTab = !!edited.sameTab;
   return edited;
 }
@@ -98,6 +99,8 @@ function toStoredCard(card) {
       stored.image.altText = card.image.altText.trim();
     }
   }
+  // A card's image is an uploaded image or an icon of the library, the uploaded one first
+  stored.imageIcon = stored.image ? null : (card.imageIcon || null);
   stored.badgeIcon = card.badgeIcon || null;
   stored.accentColor = card.accentColor || null;
   TEXTS.forEach(text => {

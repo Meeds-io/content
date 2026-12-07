@@ -28,16 +28,24 @@
     :class="{'elevation-2': settings.shadow, 'block-cards-grid-card-link': wholeCard}"
     class="block-cards-grid-card d-flex flex-column flex-grow-1 overflow-hidden text-decoration-none">
     <div
-      v-if="imageUrl"
+      v-if="hasImage"
       class="block-cards-grid-card-image position-relative"
       style="aspect-ratio: 16 / 9;">
       <img
+        v-if="imageUrl"
         :src="imageUrl"
         :alt="card.image.altText || ''"
         :style="{'object-fit': settings.imageFit || 'cover'}"
         class="d-block"
         style="width: 100%; height: 100%;"
         loading="lazy">
+      <div
+        v-else
+        :style="imageIconStyle"
+        class="block-cards-grid-card-image-icon d-flex align-center justify-center"
+        style="width: 100%; height: 100%;">
+        <v-icon :color="accentColor" size="48">{{ card.imageIcon }}</v-icon>
+      </div>
       <v-icon
         v-if="card.badgeIcon"
         :style="badgeStyle"
@@ -49,7 +57,7 @@
     </div>
     <div class="block-cards-grid-card-body d-flex flex-column flex-grow-1 pa-4">
       <v-icon
-        v-if="card.badgeIcon && !imageUrl"
+        v-if="card.badgeIcon && !hasImage"
         :style="{color: accentColor}"
         class="block-cards-grid-card-badge align-self-start mb-3"
         size="24">
@@ -127,6 +135,13 @@ export default {
     },
     imageUrl() {
       return this.card?.image?.fileId && this.$cardsGridStyle.getImageUrl(this.name, this.card.image.fileId);
+    },
+    // The card's image: an uploaded image, else an icon of the library
+    hasImage() {
+      return !!this.imageUrl || !!this.card?.imageIcon;
+    },
+    imageIconStyle() {
+      return {'background-color': `color-mix(in srgb, ${this.accentColor} 12%, transparent)`};
     },
     accentColor() {
       return this.$cardsGridStyle.getAccentColor(this.card);

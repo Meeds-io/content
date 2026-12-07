@@ -47,7 +47,21 @@
               :alt="card.image.altText || ''"
               style="width: 100%; height: 100%; object-fit: cover;">
           </div>
+          <v-icon
+            v-else-if="card.imageIcon"
+            :size="32"
+            class="me-4 icon-default-color block-cards-grid-card-image-icon-preview">
+            {{ card.imageIcon }}
+          </v-icon>
           <span v-else-if="card.image" class="me-2 text-truncate">{{ $t('contentBlock.cardsGrid.card.newImage') }}</span>
+          <font-icon-input
+            :value="card.imageIcon"
+            class="my-auto me-2 block-cards-grid-card-image-choose"
+            button-label="contentBlock.cardsGrid.card.chooseImage"
+            no-label
+            no-icon
+            no-default
+            @input="chooseImageIcon" />
           <v-btn
             class="btn block-cards-grid-card-image-upload"
             text
@@ -56,7 +70,7 @@
             {{ $t('contentBlock.cardsGrid.card.uploadImage') }}
           </v-btn>
           <v-btn
-            v-if="card.image"
+            v-if="card.image || card.imageIcon"
             :title="$t('contentBlock.cardsGrid.card.deleteImage')"
             :aria-label="$t('contentBlock.cardsGrid.card.deleteImage')"
             class="block-cards-grid-card-image-delete"
@@ -181,6 +195,15 @@
           no-expand-icon
           back-icon />
         <div class="caption text-sub-title">{{ $t('contentBlock.cardsGrid.card.buttonLabel.help') }}</div>
+        <v-alert
+          v-if="buttonLabelMissing"
+          type="warning"
+          class="mt-2 mb-0 block-cards-grid-card-button-label-warning"
+          dense
+          outlined
+          text>
+          {{ $t('contentBlock.cardsGrid.card.buttonLabelMissing') }}
+        </v-alert>
       </v-form>
     </template>
     <template #footer>
@@ -215,6 +238,7 @@ export default {
     card: null,
     isNew: false,
     name: null,
+    clickable: null,
     newImagePreview: null,
   }),
   computed: {
@@ -232,10 +256,21 @@ export default {
       return size > limit * 1024 * 1024;
     },
     lowContrast() {
-      // The button's label shows on the accent color, in the more readable of a light and a dark text
+      // The button's label shows on the accent color, in the more readable of a light and a dark text; on a card
+      // with no image, the badge icon shows in the accent color on the card's surface
       const accentColor = this.card && (this.card.accentColor || this.defaultAccentColor);
-      return !!accentColor
-        && this.$blockColors.hasLowContrast(this.$blockColors.getReadableTextColor(accentColor), [accentColor]);
+      if (!accentColor) {
+        return false;
+      }
+      return this.$blockColors.hasLowContrast(this.$blockColors.getReadableTextColor(accentColor), [accentColor])
+        || (!!this.card.badgeIcon && !this.card.image && !this.card.imageIcon
+          && this.$blockColors.hasLowContrast(accentColor, [this.$cardsGridStyle.getCardBackgroundColor(this.$root.$el)]));
+    },
+    buttonLabelMissing() {
+      // With the button alone clickable, a card with a link and no button label can't be opened
+      return this.clickable === 'button'
+        && !!this.card?.url?.trim?.()
+        && !Object.values(this.card.buttonLabel || {}).some(value => value?.trim?.());
     },
     altTextRules() {
       // The image drawer takes a longer text than a block keeps: the block keeps the trimmed text
@@ -250,9 +285,10 @@ export default {
     },
   },
   methods: {
-    open(card, name) {
+    open(card, name, clickable) {
       this.isNew = !card;
       this.name = name;
+      this.clickable = clickable;
       this.newImagePreview = null;
       this.card = this.$cardsGridStyle.toEditedCard(card);
       this.$refs.drawer.open();
@@ -260,15 +296,24 @@ export default {
     openImageDrawer() {
       this.$refs.imageDrawer.open(this.card.image ? {src: this.imagePreview, altText: this.card.image.altText} : null, true);
     },
+    chooseImageIcon(icon) {
+      this.card.imageIcon = icon || null;
+      if (icon) {
+        this.card.image = null;
+        this.newImagePreview = null;
+      }
+    },
     updateImage(data) {
       // The image drawer uploads the image again whenever it is applied, its alternative text changed alone included
       if (data?.uploadId) {
+        this.card.imageIcon = null;
         this.card.image = {uploadId: data.uploadId, altText: data.altText || null};
         this.newImagePreview = data.src || data.data || null;
       }
     },
     deleteImage() {
       this.card.image = null;
+      this.card.imageIcon = null;
       this.newImagePreview = null;
     },
     apply() {
