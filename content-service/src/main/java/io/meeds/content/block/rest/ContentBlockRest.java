@@ -36,6 +36,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.social.rest.api.RestUtils;
 
+import io.meeds.content.block.exception.ContentBlockSaveInProgressException;
 import io.meeds.content.block.model.ContentBlockView;
 import io.meeds.content.block.rest.model.ContentBlockRestEntity;
 import io.meeds.content.block.service.ContentBlockService;
@@ -103,6 +104,7 @@ public class ContentBlockRest {
     @ApiResponse(responseCode = "400", description = "The settings are not the ones the block type accepts: the body is a message code"),
     @ApiResponse(responseCode = "403", description = "The user may not edit the block"),
     @ApiResponse(responseCode = "404", description = "The block does not exist or is not visible to the user"),
+    @ApiResponse(responseCode = "409", description = "Another save of the block is in progress: the body is a message code"),
   })
   public ResponseEntity<Object> saveBlock(
                                           @Parameter(description = "Block name", required = true)
@@ -119,6 +121,11 @@ public class ContentBlockRest {
       return ResponseEntity.status(HttpStatus.FORBIDDEN).cacheControl(CACHE_CONTROL).build();
     } catch (IllegalArgumentException e) {
       return ResponseEntity.badRequest().cacheControl(CACHE_CONTROL).contentType(MediaType.TEXT_PLAIN).body(e.getMessage());
+    } catch (ContentBlockSaveInProgressException e) {
+      return ResponseEntity.status(HttpStatus.CONFLICT)
+                           .cacheControl(CACHE_CONTROL)
+                           .contentType(MediaType.TEXT_PLAIN)
+                           .body(ContentBlockSaveInProgressException.MESSAGE_CODE);
     }
   }
 
