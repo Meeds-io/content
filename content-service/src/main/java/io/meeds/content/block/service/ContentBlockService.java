@@ -27,7 +27,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.locks.Lock;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -278,7 +277,7 @@ public class ContentBlockService {
                                        Identity identity) throws ObjectNotFoundException,
                                                           ContentBlockSaveInProgressException {
     long userIdentityId = Long.parseLong(identityManager.getOrCreateUserIdentity(identity.getUserId()).getId());
-    Lock lock = contentBlockImageWriter.lock(name);
+    ContentBlockImageWriter.BlockLock lock = contentBlockImageWriter.lock(name);
     try {
       Map<String, UploadResource> uploads = checkImages(name, images, identity.getUserId());
       contentBlockImageWriter.attachNewImages(name, images, uploads, userIdentityId);

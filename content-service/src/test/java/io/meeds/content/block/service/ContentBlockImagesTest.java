@@ -275,7 +275,7 @@ public class ContentBlockImagesTest extends AbstractSpringConfigurationTest { //
     CountDownLatch release = new CountDownLatch(1);
     Thread otherSave = new Thread(() -> {
       try {
-        java.util.concurrent.locks.Lock lock = contentBlockImageWriter.lock(name);
+        ContentBlockImageWriter.BlockLock lock = contentBlockImageWriter.lock(name);
         try {
           locked.countDown();
           release.await();
@@ -289,6 +289,8 @@ public class ContentBlockImagesTest extends AbstractSpringConfigurationTest { //
     otherSave.start();
     try {
       assertTrue(locked.await(10, TimeUnit.SECONDS));
+      // The lock outlives a collection of the memory while a save holds it
+      collectGarbage();
       assertThrows(ContentBlockSaveInProgressException.class,
                    () -> contentBlockService.saveBlock(name, cards(card(keptImage(fileId, "Waiting"))), ADMINISTRATOR));
       contentBlockService.saveBlock(otherName, cards(card(keptImage(otherFileId, "Free"))), ADMINISTRATOR);
@@ -300,6 +302,16 @@ public class ContentBlockImagesTest extends AbstractSpringConfigurationTest { //
     contentBlockService.saveBlock(name, cards(card(keptImage(fileId, "Saved"))), ADMINISTRATOR);
     restartTransaction();
     assertEquals("Saved", attachment(name, fileId).getAltText());
+    // No lock is kept once no save holds or waits for it
+    assertTrue(((Map<?, ?>) ReflectionTestUtils.getField(contentBlockImageWriter, "locks")).isEmpty());
+  }
+
+  private static void collectGarbage() {
+    java.lang.ref.WeakReference<Object> sentinel = new java.lang.ref.WeakReference<>(new Object());
+    for (int i = 0; i < 50 && sentinel.get() != null; i++) {
+      System.gc(); // NOSONAR the test needs a collection
+    }
+    assertNull("No garbage collection happened", sentinel.get());
   }
 
   @Test

@@ -40,7 +40,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.Lock;
 
 import org.junit.After;
 import org.junit.Before;
@@ -267,7 +266,7 @@ public class ContentBlockRestTest extends AbstractSpringConfigurationTest { // N
     CountDownLatch locked = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
     Thread otherSave = new Thread(() -> {
-      Lock lock = null;
+      ContentBlockImageWriter.BlockLock lock = null;
       try {
         lock = contentBlockImageWriter.lock(name);
         locked.countDown();

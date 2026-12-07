@@ -29,15 +29,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import org.springframework.util.ConcurrentReferenceHashMap;
 
 import org.exoplatform.commons.ObjectAlreadyExistsException;
 import org.exoplatform.commons.exception.ObjectNotFoundException;
@@ -67,10 +66,11 @@ public class ContentBlockImageWriter {
 
   private static final Log                                LOG   = ExoLogger.getLogger(ContentBlockImageWriter.class);
 
-  /** One lock per block, kept while a save holds or waits for it */
-  private final ConcurrentReferenceHashMap<String, Lock> locks =
-                                                         new ConcurrentReferenceHashMap<>(16,
-                                                                                          ConcurrentReferenceHashMap.ReferenceType.WEAK);
+  /**
+   * One lock per block, held in the map while a save holds or waits for it
+   * and removed when none does
+   */
+  private final Map<String, BlockLock> locks = new ConcurrentHashMap<>();
 
   @Autowired
   private AttachmentService attachmentService;
@@ -88,20 +88,33 @@ public class ContentBlockImageWriter {
    * of its images to the removal of the unused ones.
    *
    * @return                                     the lock taken, to release
+   *                                               with
+   *                                               {@link BlockLock#unlock()}
    * @throws ContentBlockSaveInProgressException when another save of the
    *                                               block holds it longer than
    *                                               the timeout
    */
-  public Lock lock(String name) throws ContentBlockSaveInProgressException {
-    Lock lock = locks.computeIfAbsent(name, key -> new ReentrantLock());
+  public BlockLock lock(String name) throws ContentBlockSaveInProgressException {
+    // The count of saves holding or waiting for the lock is changed in the
+    // map's compute of the block, which is atomic per block
+    BlockLock blockLock = locks.compute(name, (key, current) -> {
+      BlockLock value = current == null ? new BlockLock(key) : current;
+      value.users++;
+      return value;
+    });
     try {
-      if (lock.tryLock(lockTimeout, TimeUnit.SECONDS)) {
-        return lock;
+      if (blockLock.lock.tryLock(lockTimeout, TimeUnit.SECONDS)) {
+        return blockLock;
       }
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
     }
+    release(blockLock);
     throw new ContentBlockSaveInProgressException(name);
+  }
+
+  private void release(BlockLock blockLock) {
+    locks.computeIfPresent(blockLock.name, (key, current) -> --current.users == 0 ? null : current);
   }
 
   /**
@@ -194,6 +207,28 @@ public class ContentBlockImageWriter {
   private List<ObjectAttachmentDetail> getStoredAttachments(String name) {
     ObjectAttachmentList list = attachmentService.getAttachments(ContentBlockService.CONTENT_TYPE, name);
     return list == null || list.getAttachments() == null ? List.of() : list.getAttachments();
+  }
+
+
+  /** The lock of one block, taken by {@link #lock(String)} */
+  public final class BlockLock {
+
+    private final String        name;
+
+    private final ReentrantLock lock = new ReentrantLock();
+
+    /** Saves holding or waiting for the lock, changed in the map's compute */
+    private int                 users;
+
+    private BlockLock(String name) {
+      this.name = name;
+    }
+
+    /** Releases the lock, which the map forgets once no save uses it */
+    public void unlock() {
+      lock.unlock();
+      release(this);
+    }
   }
 
 }
