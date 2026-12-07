@@ -66,14 +66,17 @@
             <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
           </v-btn>
         </div>
-        <v-alert
-          v-if="altTextTooLong"
-          type="error"
-          class="mt-2 mb-0 block-cards-grid-card-alt-text-error"
-          dense
-          outlined>
-          {{ $t('contentBlock.cardsGrid.card.altTextTooLong', {0: $cardsGridStyle.MAX_ALT_TEXT_LENGTH}) }}
-        </v-alert>
+        <template v-if="card.image">
+          <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.altText') }}</div>
+          <v-text-field
+            v-model="card.image.altText"
+            :rules="altTextRules"
+            :counter="$cardsGridStyle.MAX_ALT_TEXT_LENGTH"
+            :aria-label="$t('contentBlock.cardsGrid.card.altText')"
+            class="pt-0 mt-0 block-cards-grid-card-alt-text"
+            outlined
+            dense />
+        </template>
 
         <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.badgeIcon') }}</div>
         <div class="d-flex align-center block-cards-grid-card-badge-input">
@@ -170,7 +173,7 @@
           {{ $t('contentBlock.label.cancel') }}
         </v-btn>
         <v-btn
-          :disabled="!valid || altTextTooLong"
+          :disabled="!valid"
           class="btn primary block-cards-grid-card-apply"
           @click="apply">
           {{ $t('contentBlock.label.apply') }}
@@ -199,9 +202,10 @@ export default {
     defaultAccentColor() {
       return this.card && this.$blockColors.getPrimaryColor();
     },
-    altTextTooLong() {
-      // The image drawer takes a longer text than a block keeps
-      return (this.card?.image?.altText?.trim?.()?.length || 0) > this.$cardsGridStyle.MAX_ALT_TEXT_LENGTH;
+    altTextRules() {
+      // The image drawer takes a longer text than a block keeps: the block keeps the trimmed text
+      return [value => (value?.trim?.()?.length || 0) <= this.$cardsGridStyle.MAX_ALT_TEXT_LENGTH
+        || this.$t('contentBlock.cardsGrid.card.altTextTooLong', {0: this.$cardsGridStyle.MAX_ALT_TEXT_LENGTH})];
     },
     imagePreview() {
       if (this.card?.image?.uploadId) {
