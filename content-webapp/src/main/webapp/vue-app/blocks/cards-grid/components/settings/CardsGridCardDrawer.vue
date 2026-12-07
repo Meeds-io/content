@@ -1,0 +1,332 @@
+<!--
+
+ This file is part of the Meeds project (https://meeds.io/).
+
+ Copyright (C) 2020 - 2026 Meeds Association contact@meeds.io
+
+ This program is free software; you can redistribute it and/or
+ modify it under the terms of the GNU Lesser General Public
+ License as published by the Free Software Foundation; either
+ version 3 of the License, or (at your option) any later version.
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ Lesser General Public License for more details.
+
+ You should have received a copy of the GNU Lesser General Public License
+ along with this program; if not, write to the Free Software Foundation,
+ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+
+-->
+<template>
+  <exo-drawer
+    ref="drawer"
+    v-model="drawer"
+    :right="!$vuetify.rtl"
+    class="block-cards-grid-card-drawer"
+    allow-expand
+    go-back-button
+    eager
+    @closed="card = null">
+    <template slot="title">
+      {{ $t(isNew ? 'contentBlock.cardsGrid.card.addTitle' : 'contentBlock.cardsGrid.card.editTitle') }}
+    </template>
+    <template v-if="card" #content>
+      <v-form
+        v-model="valid"
+        class="pa-4"
+        @submit.prevent="apply">
+        <div class="text-header mb-2">{{ $t('contentBlock.cardsGrid.card.image') }}</div>
+        <div class="d-flex align-center block-cards-grid-card-image-input">
+          <div
+            v-if="imagePreview"
+            class="block-cards-grid-card-image-preview me-2"
+            style="width: 96px; height: 54px;">
+            <img
+              :src="imagePreview"
+              :alt="card.image.altText || ''"
+              style="width: 100%; height: 100%; object-fit: cover;">
+          </div>
+          <v-icon
+            v-else-if="card.imageIcon"
+            :size="32"
+            class="me-4 icon-default-color block-cards-grid-card-image-icon-preview">
+            {{ card.imageIcon }}
+          </v-icon>
+          <span v-else-if="card.image" class="me-2 text-truncate">{{ $t('contentBlock.cardsGrid.card.newImage') }}</span>
+          <font-icon-input
+            :value="card.imageIcon"
+            class="my-auto me-2 block-cards-grid-card-image-choose"
+            button-label="contentBlock.cardsGrid.card.chooseImage"
+            no-label
+            no-icon
+            no-default
+            @input="chooseImageIcon" />
+          <v-btn
+            class="btn block-cards-grid-card-image-upload"
+            text
+            @click="openImageDrawer">
+            <v-icon size="14" class="me-2">fa-upload</v-icon>
+            {{ $t('contentBlock.cardsGrid.card.uploadImage') }}
+          </v-btn>
+          <v-btn
+            v-if="card.image || card.imageIcon"
+            :title="$t('contentBlock.cardsGrid.card.deleteImage')"
+            :aria-label="$t('contentBlock.cardsGrid.card.deleteImage')"
+            class="block-cards-grid-card-image-delete"
+            icon
+            small
+            @click="deleteImage">
+            <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
+          </v-btn>
+        </div>
+        <v-alert
+          v-if="imageTooLarge"
+          type="error"
+          class="mt-2 mb-0 block-cards-grid-card-image-error"
+          dense
+          outlined
+          text>
+          {{ $t('contentBlock.cardsGrid.card.imageTooLarge', {0: $root.imageUploadLimit}) }}
+        </v-alert>
+        <template v-if="card.image">
+          <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.altText') }}</div>
+          <v-text-field
+            v-model="card.image.altText"
+            :rules="altTextRules"
+            :counter="$cardsGridStyle.MAX_ALT_TEXT_LENGTH"
+            :aria-label="$t('contentBlock.cardsGrid.card.altText')"
+            class="pt-0 mt-0 block-cards-grid-card-alt-text"
+            outlined
+            dense />
+        </template>
+
+        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.badgeIcon') }}</div>
+        <div class="d-flex align-center block-cards-grid-card-badge-input">
+          <v-icon
+            v-if="card.badgeIcon"
+            :size="24"
+            class="me-4 icon-default-color">
+            {{ card.badgeIcon }}
+          </v-icon>
+          <font-icon-input
+            :value="card.badgeIcon"
+            class="my-auto block-cards-grid-card-badge-update"
+            button-label="contentBlock.cardsGrid.card.badgeIcon.update"
+            no-label
+            no-icon
+            no-default
+            @input="card.badgeIcon = $event || null" />
+          <v-btn
+            v-if="card.badgeIcon"
+            :title="$t('contentBlock.cardsGrid.card.badgeIcon.delete')"
+            :aria-label="$t('contentBlock.cardsGrid.card.badgeIcon.delete')"
+            class="block-cards-grid-card-badge-delete"
+            icon
+            small
+            @click="card.badgeIcon = null">
+            <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
+          </v-btn>
+        </div>
+
+        <styling-color-picker
+          :value="card.accentColor"
+          :placeholder="defaultAccentColor"
+          :label="$t('contentBlock.cardsGrid.card.accentColor')"
+          class="mt-4 block-cards-grid-card-accent-color"
+          resettable
+          @input="card.accentColor = $event || null" />
+        <div class="caption text-sub-title">{{ $t('contentBlock.cardsGrid.card.accentColor.help') }}</div>
+        <v-alert
+          v-if="lowContrast"
+          type="warning"
+          class="mt-2 mb-0 block-cards-grid-card-contrast-warning"
+          dense
+          outlined
+          text>
+          {{ $t('contentBlock.warning.lowContrast') }}
+        </v-alert>
+
+        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.topic') }}</div>
+        <translation-text-field
+          id="blockCardsGridCardTopic"
+          v-model="card.topic"
+          :maxlength="100"
+          drawer-title="contentBlock.cardsGrid.card.topic.translation"
+          class="width-auto flex-grow-1 block-cards-grid-card-topic-field"
+          no-expand-icon
+          back-icon />
+        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.name') }}</div>
+        <translation-text-field
+          id="blockCardsGridCardName"
+          v-model="card.name"
+          :maxlength="150"
+          drawer-title="contentBlock.cardsGrid.card.name.translation"
+          class="width-auto flex-grow-1 block-cards-grid-card-name-field"
+          no-expand-icon
+          back-icon />
+        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.subtitle') }}</div>
+        <translation-text-field
+          id="blockCardsGridCardSubtitle"
+          v-model="card.subtitle"
+          :maxlength="300"
+          drawer-title="contentBlock.cardsGrid.card.subtitle.translation"
+          class="width-auto flex-grow-1 block-cards-grid-card-subtitle-field"
+          no-expand-icon
+          back-icon />
+
+        <block-link-input
+          :url="card.url"
+          :same-tab="card.sameTab"
+          label-key="contentBlock.cardsGrid.card.link"
+          placeholder-key="contentBlock.cardsGrid.card.link.placeholder"
+          same-tab-key="contentBlock.cardsGrid.card.sameTab"
+          class-prefix="block-cards-grid-card"
+          @update:url="card.url = $event"
+          @update:same-tab="card.sameTab = $event" />
+
+        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.buttonLabel') }}</div>
+        <translation-text-field
+          id="blockCardsGridCardButtonLabel"
+          v-model="card.buttonLabel"
+          :maxlength="50"
+          drawer-title="contentBlock.cardsGrid.card.buttonLabel.translation"
+          class="width-auto flex-grow-1 block-cards-grid-card-button-label-field"
+          no-expand-icon
+          back-icon />
+        <div class="caption text-sub-title">{{ $t('contentBlock.cardsGrid.card.buttonLabel.help') }}</div>
+        <v-alert
+          v-if="buttonLabelMissing"
+          type="warning"
+          class="mt-2 mb-0 block-cards-grid-card-button-label-warning"
+          dense
+          outlined
+          text>
+          {{ $t('contentBlock.cardsGrid.card.buttonLabelMissing') }}
+        </v-alert>
+      </v-form>
+    </template>
+    <template #footer>
+      <div class="d-flex">
+        <v-btn
+          class="btn ms-auto me-2 block-cards-grid-card-cancel"
+          @click="close">
+          {{ $t('contentBlock.label.cancel') }}
+        </v-btn>
+        <v-btn
+          :disabled="!valid || imageTooLarge"
+          class="btn primary block-cards-grid-card-apply"
+          @click="apply">
+          {{ $t('contentBlock.label.apply') }}
+        </v-btn>
+      </div>
+    </template>
+    <attachments-image-crop-drawer
+      ref="imageDrawer"
+      :max-image-width="$cardsGridStyle.IMAGE_MAX_WIDTH"
+      can-upload
+      back-icon
+      embedded
+      @update="updateImage" />
+  </exo-drawer>
+</template>
+<script>
+export default {
+  data: () => ({
+    drawer: false,
+    valid: true,
+    card: null,
+    isNew: false,
+    name: null,
+    clickable: null,
+    newImagePreview: null,
+  }),
+  computed: {
+    defaultAccentColor() {
+      return this.card && this.$blockColors.getPrimaryColor();
+    },
+    imageTooLarge() {
+      // The block refuses, at its save, a new image over the platform's upload limit: the image drawer allows more
+      const limit = this.$root.imageUploadLimit;
+      const base64 = this.card?.image?.uploadId && this.newImagePreview?.split?.(',')?.[1];
+      if (!(limit > 0) || !base64) {
+        return false;
+      }
+      const size = base64.length * 3 / 4 - (base64.endsWith('==') ? 2 : (base64.endsWith('=') ? 1 : 0));
+      return size > limit * 1024 * 1024;
+    },
+    lowContrast() {
+      // The accent color shows where the card uses it: under the button's label and the badge icon over an image,
+      // in the more readable of a light and a dark text; as the badge icon of a card with no image, on the card's
+      // surface
+      const accentColor = this.card && (this.card.accentColor || this.defaultAccentColor);
+      if (!accentColor) {
+        return false;
+      }
+      const hasImage = !!this.card.image || !!this.card.imageIcon;
+      const hasButton = !!this.card.url?.trim?.() && Object.values(this.card.buttonLabel || {}).some(value => value?.trim?.());
+      return ((hasButton || (!!this.card.badgeIcon && hasImage))
+          && this.$blockColors.hasLowContrast(this.$blockColors.getReadableTextColor(accentColor), [accentColor]))
+        || (!!this.card.badgeIcon && !hasImage
+          && this.$blockColors.hasLowContrast(accentColor, [this.$cardsGridStyle.getCardBackgroundColor(this.$root.$el)]));
+    },
+    buttonLabelMissing() {
+      // With the button alone clickable, a card with a link and no button label can't be opened
+      return this.clickable === 'button'
+        && !!this.card?.url?.trim?.()
+        && !Object.values(this.card.buttonLabel || {}).some(value => value?.trim?.());
+    },
+    altTextRules() {
+      // The image drawer takes a longer text than a block keeps: the block keeps the trimmed text
+      return [value => (value?.trim?.()?.length || 0) <= this.$cardsGridStyle.MAX_ALT_TEXT_LENGTH
+        || this.$t('contentBlock.cardsGrid.card.altTextTooLong', {0: this.$cardsGridStyle.MAX_ALT_TEXT_LENGTH})];
+    },
+    imagePreview() {
+      if (this.card?.image?.uploadId) {
+        return this.newImagePreview;
+      }
+      return this.card?.image?.fileId && this.$cardsGridStyle.getImageUrl(this.name, this.card.image.fileId);
+    },
+  },
+  methods: {
+    open(card, name, clickable) {
+      this.isNew = !card;
+      this.name = name;
+      this.clickable = clickable;
+      this.newImagePreview = null;
+      this.card = this.$cardsGridStyle.toEditedCard(card);
+      this.$refs.drawer.open();
+    },
+    openImageDrawer() {
+      this.$refs.imageDrawer.open(this.card.image ? {src: this.imagePreview, altText: this.card.image.altText} : null, true);
+    },
+    chooseImageIcon(icon) {
+      this.card.imageIcon = icon || null;
+      if (icon) {
+        this.card.image = null;
+        this.newImagePreview = null;
+      }
+    },
+    updateImage(data) {
+      // The image drawer uploads the image again whenever it is applied, its alternative text changed alone included
+      if (data?.uploadId) {
+        this.card.imageIcon = null;
+        this.card.image = {uploadId: data.uploadId, altText: data.altText || null};
+        this.newImagePreview = data.src || data.data || null;
+      }
+    },
+    deleteImage() {
+      this.card.image = null;
+      this.card.imageIcon = null;
+      this.newImagePreview = null;
+    },
+    apply() {
+      this.$emit('apply', this.card);
+      this.close();
+    },
+    close() {
+      this.$refs.drawer.close();
+    },
+  },
+};
+</script>

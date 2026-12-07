@@ -19,6 +19,24 @@
       "system":true
     },
     {
+      "nameId":"CardsGrid",
+      "categoryNameId":"website",
+      "portletName":"CardsGrid",
+      "names":{
+        "en":"layout.portletInstance.CardsGrid.name"
+      },
+      "descriptions":{
+        "en":"layout.portletInstance.CardsGrid.description"
+      },
+      "illustrationPath":"war:/../images/portlets/cards-grid.webp",
+      "preferences":[
+      ],
+      "permissions":[
+        "*:/platform/users"
+      ],
+      "system":true
+    },
+    {
       "nameId":"NewsListView",
       "categoryNameId":"content",
       "portletName":"NewsListView",
