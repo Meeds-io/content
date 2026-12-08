@@ -19,113 +19,115 @@
 
 -->
 <template>
-  <exo-drawer
-    ref="drawer"
-    v-model="drawer"
-    :right="!$vuetify.rtl"
-    :loading="loading || saving"
-    :confirm-close="modified"
-    :confirm-close-labels="confirmCloseLabels"
-    class="block-cards-grid-settings-drawer"
-    eager
-    @closed="reset">
-    <template slot="title">
-      {{ $t('contentBlock.cardsGrid.drawer.title') }}
-    </template>
-    <template v-if="settings" #content>
-      <v-form
-        ref="form"
-        v-model="valid"
-        class="pa-4"
-        @submit.prevent="save">
-        <div class="text-header mb-2">{{ $t('contentBlock.cardsGrid.cards') }}</div>
-        <block-item-list
-          :items="settings.cards"
-          :max="$cardsGridStyle.MAX_CARDS"
-          add-label-key="contentBlock.cardsGrid.addCard"
-          class="block-cards-grid-cards"
-          @input="settings.cards = $event"
-          @edit="editCard"
-          @add="addCard">
-          <template #default="{item}">
-            {{ cardLabel(item) }}
-          </template>
-        </block-item-list>
+  <div>
+    <exo-drawer
+      ref="drawer"
+      v-model="drawer"
+      :right="!$vuetify.rtl"
+      :loading="loading || saving"
+      :confirm-close="modified"
+      :confirm-close-labels="confirmCloseLabels"
+      class="block-cards-grid-settings-drawer"
+      eager
+      @closed="reset">
+      <template slot="title">
+        {{ $t('contentBlock.cardsGrid.drawer.title') }}
+      </template>
+      <template v-if="settings" #content>
+        <v-form
+          ref="form"
+          v-model="valid"
+          class="pa-4"
+          @submit.prevent="save">
+          <div class="text-header mb-2">{{ $t('contentBlock.cardsGrid.cards') }}</div>
+          <block-item-list
+            :items="settings.cards"
+            :max="$cardsGridStyle.MAX_CARDS"
+            add-label-key="contentBlock.cardsGrid.addCard"
+            class="block-cards-grid-cards"
+            @input="settings.cards = $event"
+            @edit="editCard"
+            @add="addCard">
+            <template #default="{item}">
+              {{ cardLabel(item) }}
+            </template>
+          </block-item-list>
 
-        <block-choice-input
-          v-model="settings.display"
-          :choices="$cardsGridStyle.DISPLAYS"
-          label-key="contentBlock.cardsGrid.display"
-          class-prefix="block-cards-grid"
-          name="display" />
-        <block-choice-input
-          v-model="settings.cardsPerRow"
-          :choices="$cardsGridStyle.CARDS_PER_ROW"
-          label-key="contentBlock.cardsGrid.cardsPerRow"
-          class-prefix="block-cards-grid"
-          name="cardsPerRow" />
-        <block-choice-input
-          v-model="settings.imageFit"
-          :choices="$cardsGridStyle.IMAGE_FITS"
-          label-key="contentBlock.cardsGrid.imageFit"
-          class-prefix="block-cards-grid"
-          name="imageFit" />
+          <block-choice-input
+            v-model="settings.display"
+            :choices="$cardsGridStyle.DISPLAYS"
+            label-key="contentBlock.cardsGrid.display"
+            class-prefix="block-cards-grid"
+            name="display" />
+          <block-choice-input
+            v-model="settings.cardsPerRow"
+            :choices="$cardsGridStyle.CARDS_PER_ROW"
+            label-key="contentBlock.cardsGrid.cardsPerRow"
+            class-prefix="block-cards-grid"
+            name="cardsPerRow" />
+          <block-choice-input
+            v-model="settings.imageFit"
+            :choices="$cardsGridStyle.IMAGE_FITS"
+            label-key="contentBlock.cardsGrid.imageFit"
+            class-prefix="block-cards-grid"
+            name="imageFit" />
 
-        <styling-color-picker
-          :value="settings.labelColor"
-          :placeholder="defaultLabelColor"
-          :label="$t('contentBlock.cardsGrid.labelColor')"
-          class="mt-4 block-cards-grid-label-color"
-          resettable
-          @input="settings.labelColor = $event || null" />
-        <v-alert
-          v-if="lowContrast"
-          type="warning"
-          class="mt-2 mb-0 block-cards-grid-contrast-warning"
-          dense
-          outlined
-          text>
-          {{ $t('contentBlock.warning.lowContrast') }}
-        </v-alert>
+          <styling-color-picker
+            :value="settings.labelColor"
+            :placeholder="defaultLabelColor"
+            :label="$t('contentBlock.cardsGrid.labelColor')"
+            class="mt-4 block-cards-grid-label-color"
+            resettable
+            @input="settings.labelColor = $event || null" />
+          <v-alert
+            v-if="lowContrast"
+            type="warning"
+            class="mt-2 mb-0 block-cards-grid-contrast-warning"
+            dense
+            outlined
+            text>
+            {{ $t('contentBlock.warning.lowContrast') }}
+          </v-alert>
 
-        <block-choice-input
-          v-model="settings.clickable"
-          :choices="$cardsGridStyle.CLICKABLE"
-          label-key="contentBlock.cardsGrid.clickable"
-          class-prefix="block-cards-grid"
-          name="clickable" />
+          <block-choice-input
+            v-model="settings.clickable"
+            :choices="$cardsGridStyle.CLICKABLE"
+            label-key="contentBlock.cardsGrid.clickable"
+            class-prefix="block-cards-grid"
+            name="clickable" />
 
-        <div class="d-flex align-center mt-4">
-          <div class="text-header flex-grow-1">{{ $t('contentBlock.cardsGrid.shadow') }}</div>
-          <v-switch
-            v-model="settings.shadow"
-            :aria-label="$t('contentBlock.cardsGrid.shadow')"
-            class="my-0 ms-auto block-cards-grid-shadow"
-            hide-details />
+          <div class="d-flex align-center mt-4">
+            <div class="text-header text-start flex-grow-1">{{ $t('contentBlock.cardsGrid.shadow') }}</div>
+            <v-switch
+              v-model="settings.shadow"
+              :aria-label="$t('contentBlock.cardsGrid.shadow')"
+              class="my-0 ms-auto block-cards-grid-shadow"
+              hide-details />
+          </div>
+          <block-radius-input v-model="settings.radius" class-prefix="block-cards-grid" />
+        </v-form>
+      </template>
+      <template #footer>
+        <div class="d-flex">
+          <v-btn
+            class="btn ms-auto me-2 block-cards-grid-cancel"
+            @click="close">
+            {{ $t('contentBlock.label.cancel') }}
+          </v-btn>
+          <v-btn
+            :disabled="disabled"
+            :loading="saving"
+            class="btn primary block-cards-grid-save"
+            @click="save">
+            {{ $t('contentBlock.label.save') }}
+          </v-btn>
         </div>
-        <block-radius-input v-model="settings.radius" class-prefix="block-cards-grid" />
-      </v-form>
-    </template>
-    <template #footer>
-      <div class="d-flex">
-        <v-btn
-          class="btn ms-auto me-2 block-cards-grid-cancel"
-          @click="close">
-          {{ $t('contentBlock.label.cancel') }}
-        </v-btn>
-        <v-btn
-          :disabled="disabled"
-          :loading="saving"
-          class="btn primary block-cards-grid-save"
-          @click="save">
-          {{ $t('contentBlock.label.save') }}
-        </v-btn>
-      </div>
-    </template>
+      </template>
+    </exo-drawer>
     <block-cards-grid-card-drawer
       ref="cardDrawer"
       @apply="applyCard" />
-  </exo-drawer>
+  </div>
 </template>
 <script>
 export default {
@@ -162,8 +164,10 @@ export default {
       };
     },
   },
-  mounted() {
-    document.querySelector('#vuetify-apps').appendChild(this.$el);
+  beforeDestroy() {
+    // Each drawer moves itself under the page's applications root: it is removed with this component
+    this.$refs.drawer?.$el?.remove();
+    this.$refs.cardDrawer?.$el?.remove();
   },
   methods: {
     open() {

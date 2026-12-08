@@ -19,95 +19,97 @@
 
 -->
 <template>
-  <exo-drawer
-    ref="drawer"
-    v-model="drawer"
-    :right="!$vuetify.rtl"
-    :loading="loading || saving"
-    :confirm-close="modified"
-    :confirm-close-labels="confirmCloseLabels"
-    class="block-accordion-settings-drawer"
-    eager
-    @closed="reset">
-    <template slot="title">
-      {{ $t('contentBlock.accordion.drawer.title') }}
-    </template>
-    <template v-if="settings" #content>
-      <v-form
-        ref="form"
-        v-model="valid"
-        class="pa-4"
-        @submit.prevent="save">
-        <div class="text-header mb-2">{{ $t('contentBlock.accordion.items') }}</div>
-        <block-accordion-items-input
-          :items="settings.items"
-          :groups="settings.groups"
-          @update:items="settings.items = $event"
-          @update:groups="settings.groups = $event"
-          @add-item="addItem"
-          @edit-item="editItem"
-          @add-group="addGroup"
-          @edit-group="editGroup" />
+  <div>
+    <exo-drawer
+      ref="drawer"
+      v-model="drawer"
+      :right="!$vuetify.rtl"
+      :loading="loading || saving"
+      :confirm-close="modified"
+      :confirm-close-labels="confirmCloseLabels"
+      class="block-accordion-settings-drawer"
+      eager
+      @closed="reset">
+      <template slot="title">
+        {{ $t('contentBlock.accordion.drawer.title') }}
+      </template>
+      <template v-if="settings" #content>
+        <v-form
+          ref="form"
+          v-model="valid"
+          class="pa-4"
+          @submit.prevent="save">
+          <div class="text-header mb-2">{{ $t('contentBlock.accordion.items') }}</div>
+          <block-accordion-items-input
+            :items="settings.items"
+            :groups="settings.groups"
+            @update:items="settings.items = $event"
+            @update:groups="settings.groups = $event"
+            @add-item="addItem"
+            @edit-item="editItem"
+            @add-group="addGroup"
+            @edit-group="editGroup" />
 
-        <div class="d-flex align-center mt-4">
-          <div class="text-header flex-grow-1">{{ $t('contentBlock.accordion.firstItemOpen') }}</div>
-          <v-switch
-            ref="firstItemOpen"
-            v-model="settings.firstItemOpen"
-            :aria-label="$t('contentBlock.accordion.firstItemOpen')"
-            class="my-0 ms-auto block-accordion-first-item-open"
-            hide-details />
+          <div class="d-flex align-center mt-4">
+            <div class="text-header text-start flex-grow-1">{{ $t('contentBlock.accordion.firstItemOpen') }}</div>
+            <v-switch
+              ref="firstItemOpen"
+              v-model="settings.firstItemOpen"
+              :aria-label="$t('contentBlock.accordion.firstItemOpen')"
+              class="my-0 ms-auto block-accordion-first-item-open"
+              hide-details />
+          </div>
+          <div class="d-flex align-center mt-4">
+            <div class="text-header text-start flex-grow-1">{{ $t('contentBlock.accordion.oneOpenAtATime') }}</div>
+            <v-switch
+              ref="oneOpenAtATime"
+              v-model="settings.oneOpenAtATime"
+              :aria-label="$t('contentBlock.accordion.oneOpenAtATime')"
+              class="my-0 ms-auto block-accordion-one-open-at-a-time"
+              hide-details />
+          </div>
+          <styling-color-picker
+            :value="settings.openItemColor"
+            :placeholder="defaultOpenItemColor"
+            :label="$t('contentBlock.accordion.openItemColor')"
+            class="mt-4 block-accordion-open-item-color"
+            resettable
+            @input="settings.openItemColor = $event || null" />
+          <v-alert
+            v-if="lowContrast"
+            type="warning"
+            class="mt-2 mb-0 block-accordion-contrast-warning"
+            dense
+            outlined
+            text>
+            {{ $t('contentBlock.warning.lowContrast') }}
+          </v-alert>
+        </v-form>
+      </template>
+      <template #footer>
+        <div class="d-flex">
+          <v-btn
+            class="btn ms-auto me-2 block-accordion-cancel"
+            @click="close">
+            {{ $t('contentBlock.label.cancel') }}
+          </v-btn>
+          <v-btn
+            :disabled="disabled"
+            :loading="saving"
+            class="btn primary block-accordion-save"
+            @click="save">
+            {{ $t('contentBlock.label.save') }}
+          </v-btn>
         </div>
-        <div class="d-flex align-center mt-4">
-          <div class="text-header flex-grow-1">{{ $t('contentBlock.accordion.oneOpenAtATime') }}</div>
-          <v-switch
-            ref="oneOpenAtATime"
-            v-model="settings.oneOpenAtATime"
-            :aria-label="$t('contentBlock.accordion.oneOpenAtATime')"
-            class="my-0 ms-auto block-accordion-one-open-at-a-time"
-            hide-details />
-        </div>
-        <styling-color-picker
-          :value="settings.openItemColor"
-          :placeholder="defaultOpenItemColor"
-          :label="$t('contentBlock.accordion.openItemColor')"
-          class="mt-4 block-accordion-open-item-color"
-          resettable
-          @input="settings.openItemColor = $event || null" />
-        <v-alert
-          v-if="lowContrast"
-          type="warning"
-          class="mt-2 mb-0 block-accordion-contrast-warning"
-          dense
-          outlined
-          text>
-          {{ $t('contentBlock.warning.lowContrast') }}
-        </v-alert>
-      </v-form>
-    </template>
-    <template #footer>
-      <div class="d-flex">
-        <v-btn
-          class="btn ms-auto me-2 block-accordion-cancel"
-          @click="close">
-          {{ $t('contentBlock.label.cancel') }}
-        </v-btn>
-        <v-btn
-          :disabled="disabled"
-          :loading="saving"
-          class="btn primary block-accordion-save"
-          @click="save">
-          {{ $t('contentBlock.label.save') }}
-        </v-btn>
-      </div>
-    </template>
+      </template>
+    </exo-drawer>
     <block-accordion-item-drawer
       ref="itemDrawer"
       @apply="applyItem" />
     <block-accordion-group-drawer
       ref="groupDrawer"
       @apply="applyGroup" />
-  </exo-drawer>
+  </div>
 </template>
 <script>
 export default {
@@ -151,8 +153,11 @@ export default {
       this.syncSwitch('oneOpenAtATime');
     },
   },
-  mounted() {
-    document.querySelector('#vuetify-apps').appendChild(this.$el);
+  beforeDestroy() {
+    // Each drawer moves itself under the page's applications root: it is removed with this component
+    this.$refs.drawer?.$el?.remove();
+    this.$refs.itemDrawer?.$el?.remove();
+    this.$refs.groupDrawer?.$el?.remove();
   },
   methods: {
     open() {

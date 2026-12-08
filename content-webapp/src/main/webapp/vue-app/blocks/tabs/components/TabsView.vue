@@ -33,7 +33,7 @@
       @focusout="leaveFocus">
       <div
         :aria-orientation="vertical ? 'vertical' : 'horizontal'"
-        :class="vertical ? 'flex-column' : 'flex-nowrap overflow-x-auto flex-grow-1'"
+        :class="vertical ? 'flex-column' : 'flex-nowrap overflow-x-auto scrollbar-width-none flex-grow-1'"
         :style="listStyle"
         class="block-tabs-list d-flex"
         role="tablist">
@@ -45,9 +45,9 @@
           :aria-controls="panelId(tab)"
           :tabindex="isSelected(tab) ? 0 : -1"
           :style="tabStyle(tab)"
-          :class="[isSelected(tab) && 'block-tabs-tab-selected font-weight-bold', vertical && 'border-radius']"
+          :class="[isSelected(tab) ? 'block-tabs-tab-selected font-weight-bold' : 'text-subtitle-color', vertical && 'border-radius']"
           :data-anchor="tab.anchor || null"
-          class="block-tabs-tab position-relative d-flex align-center flex-shrink-0 text-start text-title py-3 px-4"
+          class="block-tabs-tab position-relative d-flex align-center flex-shrink-0 text-start text-font-size py-3 px-4"
           role="tab"
           type="button"
           @click="select(tab, true)"
@@ -193,6 +193,22 @@ export default {
       if (byVisitor) {
         // The rotation restarts from the tab a visitor chose, once the pointer and the keyboard focus have left the tabs
         this.paused = false;
+      }
+      this.$nextTick(this.revealSelected);
+    },
+    revealSelected() {
+      // The row hides its scrollbar: the selected tab is brought into view, along the row only
+      const list = this.$el?.querySelector?.('.block-tabs-list');
+      const button = this.$el?.querySelector?.('.block-tabs-tab-selected');
+      if (this.vertical || !list || !button) {
+        return;
+      }
+      const row = list.getBoundingClientRect();
+      const tab = button.getBoundingClientRect();
+      if (tab.left < row.left) {
+        list.scrollLeft -= row.left - tab.left;
+      } else if (tab.right > row.right) {
+        list.scrollLeft += tab.right - row.right;
       }
     },
     activeColor(tab) {
