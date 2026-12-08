@@ -75,7 +75,9 @@
             v-if="drawer"
             id="blockAccordionItemAnswer"
             v-model="answer"
+            :max-length="$accordionStyle.MAX_ANSWER_LENGTH"
             :tag-enabled="false"
+            hide-chars-max-count
             ck-editor-type="blockAccordionAnswer"
             disable-suggester />
         </translation-text-field>

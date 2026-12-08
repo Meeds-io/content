@@ -23,8 +23,8 @@
     <div class="text-header mt-4 mb-2">{{ $t('contentBlock.tabs.tab.image') }}</div>
     <div class="d-flex align-center">
       <div
-        class="block-tabs-image-preview border-radius overflow-hidden flex-shrink-0 me-3"
-        style="width: 80px; height: 48px; background-color: var(--allPagesGreyColorLighten1, #e1e8ee);">
+        class="block-tabs-image-preview grey-background border-radius overflow-hidden flex-shrink-0 me-3"
+        style="width: 80px; height: 48px;">
         <img
           v-if="preview"
           :src="preview"

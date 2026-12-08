@@ -39,7 +39,7 @@
         @dragend="dragEnd">
         fa-grip-vertical
       </v-icon>
-      <div class="block-item-label flex-grow-1 text-truncate">
+      <div class="block-item-label flex-grow-1 text-start text-truncate">
         <slot :item="item" :index="index"></slot>
       </div>
       <v-btn
