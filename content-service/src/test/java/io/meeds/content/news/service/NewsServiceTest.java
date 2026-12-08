@@ -201,6 +201,8 @@ public class NewsServiceTest {
 
   private static final String                          LEGACY_ACTIVITY_ID = "54";
 
+  private static final String                          KEPT_NOTE_DELETER  = "root";
+
   @Before
   public void setUp() {
     when(johnIdentity.getUserId()).thenReturn("john");
@@ -3024,11 +3026,13 @@ public class NewsServiceTest {
   public void testDeleteArticlePublishedToAllKeepingTheNoteTakesAwayTheAllUsersReadRightOfItsFiles() throws Exception {
     Identity identity = mockDeletableArticle(Map.of(EXTERNAL_PAGE, "true", NewsService.NEWS_AUDIENCE, NewsUtils.ALL_NEWS_AUDIENCE));
     mockFrenchTranslation();
+    // the user who deletes is neither the page's owner nor its version's author
+    when(identity.getUserId()).thenReturn(KEPT_NOTE_DELETER);
     NEWS_UTILS.clearInvocations();
 
     newsService.deleteNews("1", identity, ARTICLE.name(), true);
 
-    assertSpaceAudienceSentForTheKeptNoteFiles();
+    assertSpaceAudienceSentForTheKeptNoteFiles(KEPT_NOTE_DELETER);
   }
 
   @Test
@@ -3036,11 +3040,13 @@ public class NewsServiceTest {
     Identity identity = mockDeletableArticle(Map.of(NewsService.PAGE_REFERRED, "true",
                                                     NewsService.NEWS_AUDIENCE, NewsUtils.ALL_NEWS_AUDIENCE));
     mockFrenchTranslation();
+    // the user who deletes is neither the page's owner nor its version's author
+    when(identity.getUserId()).thenReturn(KEPT_NOTE_DELETER);
     NEWS_UTILS.clearInvocations();
 
     newsService.deleteNews("1", identity, ARTICLE.name(), true);
 
-    assertSpaceAudienceSentForTheKeptNoteFiles();
+    assertSpaceAudienceSentForTheKeptNoteFiles(KEPT_NOTE_DELETER);
   }
 
   @Test
@@ -3048,11 +3054,13 @@ public class NewsServiceTest {
     Identity identity = mockDeletableArticle(Map.of(EXTERNAL_PAGE, "true",
                                                     NewsService.NEWS_AUDIENCE, NewsUtils.SPACE_NEWS_AUDIENCE));
     mockFrenchTranslation();
+    // the user who deletes is neither the page's owner nor its version's author
+    when(identity.getUserId()).thenReturn(KEPT_NOTE_DELETER);
     NEWS_UTILS.clearInvocations();
 
     newsService.deleteNews("1", identity, ARTICLE.name(), true);
 
-    assertSpaceAudienceSentForTheKeptNoteFiles();
+    assertSpaceAudienceSentForTheKeptNoteFiles(KEPT_NOTE_DELETER);
   }
 
   private void mockFrenchTranslation() {
@@ -3065,7 +3073,7 @@ public class NewsServiceTest {
     when(noteService.getPublishedVersionByPageIdAndLang(1L, "fr")).thenReturn(frenchVersion);
   }
 
-  private void assertSpaceAudienceSentForTheKeptNoteFiles() {
+  private void assertSpaceAudienceSentForTheKeptNoteFiles(String deleter) {
     @SuppressWarnings("unchecked")
     ArgumentCaptor<Map<String, Object>> eventData = ArgumentCaptor.forClass(Map.class);
     NEWS_UTILS.verify(() -> NewsUtils.broadcastEvent(eq(NewsUtils.UPDATE_CONTENT_PERMISSIONS), any(), eventData.capture()),
@@ -3078,15 +3086,17 @@ public class NewsServiceTest {
     assertEquals("content", note.get("content"));
     assertEquals(NewsUtils.SPACE_NEWS_AUDIENCE, note.get("audience"));
     assertEquals(List.of(space), note.get("spaces"));
-    assertEquals("the deleting user's access decides for the note's files", "john", note.get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+    assertEquals("the update for the note's files carries the deleting user",
+                 deleter,
+                 note.get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
     Map<String, Object> translation = eventData.getAllValues().get(1);
     assertEquals("WIKI_PAGE_VERSIONS", translation.get("entityType"));
     assertEquals("11", translation.get("entityId"));
     assertEquals("corps", translation.get("content"));
     assertEquals(NewsUtils.SPACE_NEWS_AUDIENCE, translation.get("audience"));
     assertEquals(List.of(space), translation.get("spaces"));
-    assertEquals("the deleting user's access decides for the translation's files",
-                 "john",
+    assertEquals("the update for the translation's files carries the deleting user",
+                 deleter,
                  translation.get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
     // the note is kept, not deleted
     verify(noteService, never()).deleteNote(anyString(), anyString(), anyString());
