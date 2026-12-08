@@ -25,7 +25,7 @@
     :target="wholeCard ? target : null"
     :rel="wholeCard && target === '_blank' ? 'noopener noreferrer' : null"
     :style="cardStyle"
-    :class="{'elevation-2': settings.shadow, 'block-cards-grid-card-link': wholeCard}"
+    :class="{'elevation-2': shadow, 'block-cards-grid-card-link': wholeCard}"
     class="block-cards-grid-card d-flex flex-column flex-grow-1 overflow-hidden text-decoration-none">
     <div
       v-if="hasImage"
@@ -120,6 +120,10 @@ export default {
     },
   },
   computed: {
+    shadow() {
+      // A block saved by another writer than the drawer may hold no shadow: it shows the drawer's default
+      return this.settings?.shadow ?? this.$cardsGridStyle.DEFAULTS.shadow;
+    },
     // A card with no link shows no button and is not clickable
     hasLink() {
       return !!this.card?.url;
