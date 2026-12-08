@@ -382,6 +382,31 @@
   </portlet>
 
   <portlet>
+    <name>Accordion</name>
+    <module>
+      <script>
+        <minify>false</minify>
+        <path>/js/blockAccordion.bundle.js</path>
+      </script>
+      <depends>
+        <module>commonVueComponents</module>
+      </depends>
+      <depends>
+        <module>vue</module>
+      </depends>
+      <depends>
+        <module>vuetify</module>
+      </depends>
+      <depends>
+        <module>eXoVueI18n</module>
+      </depends>
+      <depends>
+        <module>extensionRegistry</module>
+      </depends>
+    </module>
+  </portlet>
+
+  <portlet>
     <name>Links</name>
     <module>
       <script>
@@ -493,6 +518,34 @@
     </depends>
     <depends>
       <module>attachImage</module>
+    </depends>
+    <depends>
+      <module>vue</module>
+    </depends>
+    <depends>
+      <module>vuetify</module>
+    </depends>
+    <depends>
+      <module>eXoVueI18n</module>
+    </depends>
+  </module>
+
+  <!-- The settings drawers of the Accordion application, loaded when an editor opens them: a visitor's page
+       does not load the styling inputs nor the translation field they use. -->
+  <module>
+    <name>blockAccordionSettings</name>
+    <script>
+      <minify>false</minify>
+      <path>/js/blockAccordionSettings.bundle.js</path>
+    </script>
+    <depends>
+      <module>commonVueComponents</module>
+    </depends>
+    <depends>
+      <module>translationField</module>
+    </depends>
+    <depends>
+      <module>stylingInputs</module>
     </depends>
     <depends>
       <module>vue</module>
