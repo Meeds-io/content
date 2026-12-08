@@ -134,23 +134,31 @@ export function sortItems(items, groups) {
  *          heading has none
  */
 export function toAnchor(text, usedAnchors) {
-  const base = (text || '')
+  const base = trimDashes(trimDashes((text || '')
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .substring(0, MAX_ANCHOR_LENGTH)
-    .replace(/-+$/, '');
+    .replace(/[^a-z0-9]+/g, '-'))
+    .substring(0, MAX_ANCHOR_LENGTH));
   if (!base) {
     return '';
   }
+  const used = new Set(usedAnchors || []);
   let anchor = base;
-  for (let index = 2; (usedAnchors || []).includes(anchor); index++) {
+  let index = 2;
+  while (used.has(anchor)) {
     const suffix = `-${index}`;
-    anchor = `${base.substring(0, MAX_ANCHOR_LENGTH - suffix.length).replace(/-+$/, '')}${suffix}`;
+    anchor = `${trimDashes(base.substring(0, MAX_ANCHOR_LENGTH - suffix.length))}${suffix}`;
+    index++;
   }
   return anchor;
+}
+
+// A slug holds no two dashes in a row: one at each end at most
+function trimDashes(value) {
+  const start = value.startsWith('-') ? 1 : 0;
+  const end = value.endsWith('-') && value.length > start ? value.length - 1 : value.length;
+  return value.substring(start, end);
 }
 
 /**
