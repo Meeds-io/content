@@ -34,6 +34,7 @@
       <div
         :aria-orientation="vertical ? 'vertical' : 'horizontal'"
         :class="vertical ? 'flex-column' : 'flex-nowrap overflow-x-auto flex-grow-1'"
+        :style="listStyle"
         class="block-tabs-list d-flex"
         role="tablist">
         <button
@@ -44,7 +45,7 @@
           :aria-controls="panelId(tab)"
           :tabindex="isSelected(tab) ? 0 : -1"
           :style="tabStyle(tab)"
-          :class="{'block-tabs-tab-selected': isSelected(tab)}"
+          :class="[isSelected(tab) && 'block-tabs-tab-selected font-weight-bold', vertical && 'border-radius']"
           :data-anchor="tab.anchor || null"
           class="block-tabs-tab position-relative d-flex align-center flex-shrink-0 text-start text-title py-3 px-4"
           role="tab"
@@ -54,12 +55,12 @@
           <span
             v-if="rotating"
             :style="{backgroundColor: activeColor(tab)}"
-            class="block-tabs-marker flex-shrink-0 rounded-circle me-2"
-            style="width: 8px; height: 8px;"
+            class="block-tabs-marker flex-shrink-0 me-2"
+            style="width: 8px; height: 8px; border-radius: 2px;"
             aria-hidden="true"></span>
           <span class="block-tabs-tab-name">{{ tab.name }}</span>
           <span
-            v-if="progressShown"
+            v-if="progressShown || vertical"
             :style="trackStyle"
             class="block-tabs-progress position-absolute"
             aria-hidden="true">
@@ -145,6 +146,10 @@ export default {
     trackStyle() {
       return this.$tabsStyle.getTrackStyle(this.vertical);
     },
+    listStyle() {
+      // Top tabs with no progress line sit on one line under the whole row
+      return this.vertical || this.progressShown ? null : {boxShadow: `inset 0 -1px 0 ${this.$tabsStyle.TRACK_COLOR}`};
+    },
   },
   watch: {
     settings() {
@@ -187,10 +192,17 @@ export default {
       return this.$tabsStyle.getActiveColor(tab);
     },
     tabStyle(tab) {
-      return this.isSelected(tab) ? this.$tabsStyle.getSelectedTabStyle(tab, this.vertical, this.progressShown, this.$vuetify.rtl) : null;
+      return this.isSelected(tab) ? this.$tabsStyle.getSelectedTabStyle(tab, this.vertical, this.progressShown) : null;
     },
     progressStyle(tab) {
-      return this.$tabsStyle.getProgressStyle(tab, this.vertical, this.isSelected(tab) ? this.progress : 0);
+      return this.$tabsStyle.getProgressStyle(tab, this.vertical, this.selectedProgress(tab));
+    },
+    selectedProgress(tab) {
+      // In a column every tab has its line: the selected tab's is full when no progress plays along it
+      if (!this.isSelected(tab)) {
+        return 0;
+      }
+      return this.progressShown ? this.progress : 1;
     },
     tabId(tab) {
       return `${this.prefix}Tab-${tab.id}`;

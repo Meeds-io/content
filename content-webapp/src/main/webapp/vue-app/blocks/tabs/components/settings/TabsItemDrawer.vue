@@ -29,7 +29,7 @@
     eager
     @closed="tab = null">
     <template slot="title">
-      {{ $t(original ? 'contentBlock.tabs.tab.editTitle' : 'contentBlock.tabs.tab.addTitle') }}
+      {{ $t('contentBlock.tabs.tab.editTitle') }}
     </template>
     <template v-if="tab" #content>
       <v-form
@@ -49,6 +49,22 @@
         <div v-if="!hasName" class="caption text-sub-title block-tabs-tab-name-required">
           {{ $t('contentBlock.tabs.tab.name.required') }}
         </div>
+        <styling-color-picker
+          :value="tab.activeColor"
+          :placeholder="defaultActiveColor"
+          :label="$t('contentBlock.tabs.tab.activeColor')"
+          class="mt-4 block-tabs-tab-active-color"
+          resettable
+          @input="tab.activeColor = $event || null" />
+        <v-alert
+          v-if="lowContrast"
+          type="warning"
+          class="mt-2 mb-0 block-tabs-tab-contrast-warning"
+          dense
+          outlined
+          text>
+          {{ $t('contentBlock.warning.lowContrast') }}
+        </v-alert>
         <translation-text-field
           ref="contentTranslation"
           v-model="tab.content"
@@ -79,25 +95,6 @@
           text>
           {{ $t('contentBlock.tabs.tab.contentTooLong') }}
         </v-alert>
-
-        <styling-color-picker
-          :value="tab.activeColor"
-          :placeholder="defaultActiveColor"
-          :label="$t('contentBlock.tabs.tab.activeColor')"
-          class="mt-4 block-tabs-tab-active-color"
-          resettable
-          @input="tab.activeColor = $event || null" />
-        <div class="caption text-sub-title">{{ $t('contentBlock.tabs.tab.activeColor.help') }}</div>
-        <v-alert
-          v-if="lowContrast"
-          type="warning"
-          class="mt-2 mb-0 block-tabs-tab-contrast-warning"
-          dense
-          outlined
-          text>
-          {{ $t('contentBlock.warning.lowContrast') }}
-        </v-alert>
-
         <block-choice-input
           v-model="tab.media"
           :choices="$tabsStyle.MEDIA"
@@ -132,15 +129,12 @@
         <v-text-field
           v-model="tab.anchor"
           :rules="anchorRules"
-          :counter="$tabsStyle.MAX_ANCHOR_LENGTH"
           :maxlength="$tabsStyle.MAX_ANCHOR_LENGTH"
           :aria-label="$t('contentBlock.tabs.tab.anchor')"
           class="pt-0 mt-0 block-tabs-tab-anchor"
-          prefix="#"
           outlined
           dense
           @input="anchorEdited = true" />
-        <div class="caption text-sub-title">{{ $t('contentBlock.tabs.tab.anchor.help') }}</div>
         <v-alert
           v-if="anchorUsedOnPage"
           type="warning"

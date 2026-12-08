@@ -23,29 +23,24 @@
     <div class="text-header mt-4 mb-2">{{ $t('contentBlock.tabs.tab.image') }}</div>
     <div class="d-flex align-center">
       <div
-        v-if="preview"
-        class="block-tabs-image-preview me-2"
-        style="width: 96px; height: 54px;">
+        class="block-tabs-image-preview border-radius overflow-hidden flex-shrink-0 me-3"
+        style="width: 80px; height: 48px; background-color: var(--allPagesGreyColorLighten1, #e1e8ee);">
         <img
+          v-if="preview"
           :src="preview"
           :alt="value.altText || ''"
           style="width: 100%; height: 100%; object-fit: cover;">
       </div>
       <v-btn
-        class="btn block-tabs-image-upload"
-        text
-        @click="openImageDrawer">
-        <v-icon size="14" class="me-2">{{ value ? 'fa-edit' : 'fa-upload' }}</v-icon>
-        {{ $t(value ? 'contentBlock.tabs.tab.editImage' : 'contentBlock.tabs.tab.uploadImage') }}
+        class="btn me-3 block-tabs-image-upload"
+        @click="openImageDrawer(false)">
+        {{ $t('contentBlock.tabs.tab.uploadImage') }}
       </v-btn>
       <v-btn
-        v-if="value"
-        :title="$t('contentBlock.tabs.tab.deleteImage')"
-        :aria-label="$t('contentBlock.tabs.tab.deleteImage')"
-        class="block-tabs-image-delete"
-        icon
-        @click="deleteImage">
-        <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
+        :disabled="!value"
+        class="btn block-tabs-image-edit"
+        @click="openImageDrawer(true)">
+        {{ $t('contentBlock.tabs.tab.editImage') }}
       </v-btn>
     </div>
     <v-alert
@@ -122,9 +117,9 @@ export default {
     },
   },
   methods: {
-    openImageDrawer() {
-      // Upload, then Edit opens 'Edit your picture' on the image
-      this.$refs.imageDrawer.open(this.value ? {src: this.preview, altText: this.value.altText} : null, true);
+    openImageDrawer(edit) {
+      // Upload takes a new image; Edit opens 'Edit your picture' on the tab's image
+      this.$refs.imageDrawer.open(edit && this.value ? {src: this.preview, altText: this.value.altText} : null, true);
     },
     updateImage(data) {
       // The image drawer uploads the image again whenever it is applied, its alternative text changed alone included
@@ -132,10 +127,6 @@ export default {
         this.newPreview = data.src || data.data || null;
         this.$emit('input', {uploadId: data.uploadId, altText: data.altText || null});
       }
-    },
-    deleteImage() {
-      this.newPreview = null;
-      this.$emit('input', null);
     },
   },
 };

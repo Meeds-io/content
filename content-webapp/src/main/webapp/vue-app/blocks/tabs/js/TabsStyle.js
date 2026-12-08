@@ -161,17 +161,15 @@ export function getBackgroundColor(element) {
  * @param {object} tab the selected tab
  * @param {boolean} vertical whether the tabs are a column
  * @param {boolean} progressShown whether a progress line shows under the tabs
- * @param {boolean} rtl whether the page is written right to left
- * @returns {object} the style of the selected tab: its color, and with no progress line a line in that color
+ * @returns {object} the style of the selected tab: its color, in a column a tint of it behind the name, and in a
+ *          row with no progress line a line in that color
  */
-export function getSelectedTabStyle(tab, vertical, progressShown, rtl) {
+export function getSelectedTabStyle(tab, vertical, progressShown) {
   const color = getActiveColor(tab);
-  if (progressShown) {
-    return {color};
+  if (vertical) {
+    return {color, backgroundColor: `color-mix(in srgb, ${color} 8%, transparent)`};
   }
-  return vertical
-    ? {color, boxShadow: `inset ${rtl ? '-' : ''}3px 0 0 ${color}`}
-    : {color, boxShadow: `inset 0 -3px 0 ${color}`};
+  return progressShown ? {color} : {color, boxShadow: `inset 0 -2px 0 ${color}`};
 }
 
 /**
@@ -181,7 +179,7 @@ export function getSelectedTabStyle(tab, vertical, progressShown, rtl) {
 export function getTrackStyle(vertical) {
   return vertical
     ? {top: 0, bottom: 0, insetInlineStart: 0, width: '3px', backgroundColor: TRACK_COLOR}
-    : {left: 0, right: 0, bottom: 0, height: '3px', backgroundColor: TRACK_COLOR};
+    : {left: 0, right: 0, bottom: 0, height: '2px', backgroundColor: TRACK_COLOR};
 }
 
 /**

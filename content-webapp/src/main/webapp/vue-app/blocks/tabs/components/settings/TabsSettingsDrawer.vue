@@ -27,6 +27,7 @@
     :confirm-close="modified"
     :confirm-close-labels="confirmCloseLabels"
     class="block-tabs-settings-drawer"
+    allow-expand
     eager
     @closed="reset">
     <template slot="title">
@@ -68,23 +69,28 @@
             class="my-0 ms-auto block-tabs-autoplay"
             hide-details />
         </div>
-        <template v-if="settings.autoplay">
-          <block-choice-input
-            v-model="settings.timePerTab"
-            :choices="$tabsStyle.TIMES_PER_TAB"
-            label-key="contentBlock.tabs.timePerTab"
-            class-prefix="block-tabs"
-            name="timePerTab" />
-          <div class="d-flex align-center mt-4">
-            <div class="text-header flex-grow-1">{{ $t('contentBlock.tabs.showProgress') }}</div>
-            <v-switch
-              ref="showProgress"
-              v-model="settings.showProgress"
-              :aria-label="$t('contentBlock.tabs.showProgress')"
-              class="my-0 ms-auto block-tabs-show-progress"
-              hide-details />
-          </div>
-        </template>
+        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.tabs.timePerTab') }}</div>
+        <v-select
+          v-model="settings.timePerTab"
+          :items="timesPerTab"
+          :aria-label="$t('contentBlock.tabs.timePerTab')"
+          class="pt-0 mt-0 block-tabs-time-per-tab"
+          item-text="label"
+          item-value="value"
+          hide-details
+          outlined
+          dense />
+        <div class="d-flex align-center mt-4">
+          <div class="text-header flex-grow-1">{{ $t('contentBlock.tabs.showProgress') }}</div>
+          <v-switch
+            ref="showProgress"
+            v-model="settings.showProgress"
+            :aria-label="$t('contentBlock.tabs.showProgress')"
+            class="my-0 ms-auto block-tabs-show-progress"
+            hide-details />
+        </div>
+        <div class="caption text-sub-title mt-4 block-tabs-autoplay-help">{{ $t('contentBlock.tabs.autoplay.help') }}</div>
+        <div class="caption text-sub-title mt-4 block-tabs-anchors-help">{{ $t('contentBlock.tabs.anchors.help') }}</div>
       </v-form>
     </template>
     <template #footer>
@@ -99,7 +105,7 @@
           :loading="saving"
           class="btn primary block-tabs-save"
           @click="save">
-          {{ $t('contentBlock.label.save') }}
+          {{ $t('contentBlock.label.apply') }}
         </v-btn>
       </div>
     </template>
@@ -124,6 +130,9 @@ export default {
     },
     disabled() {
       return !this.valid || !this.modified;
+    },
+    timesPerTab() {
+      return this.$tabsStyle.TIMES_PER_TAB.map(value => ({value, label: this.$t(`contentBlock.tabs.timePerTab.${value}`)}));
     },
     confirmCloseLabels() {
       return {

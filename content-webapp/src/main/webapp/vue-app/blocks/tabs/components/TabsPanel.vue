@@ -41,15 +41,16 @@
         loading="lazy">
       <figcaption
         v-if="hasCaption"
-        :style="{borderInlineStartColor: color}"
-        class="block-tabs-caption d-flex flex-wrap align-center py-2 px-3"
-        style="border-inline-start: 4px solid;">
+        class="block-tabs-caption d-flex flex-wrap align-center py-3 px-4">
         <span
-          :style="{color}"
-          class="block-tabs-caption-name font-weight-bold me-2">
+          :style="{backgroundColor: color}"
+          class="block-tabs-caption-marker flex-shrink-0 rounded-circle me-2"
+          style="width: 8px; height: 8px;"
+          aria-hidden="true"></span>
+        <span class="block-tabs-caption-name text-color font-weight-bold me-2">
           {{ tab.name }}
         </span>
-        <span v-if="tab.caption" class="block-tabs-caption-text me-2">{{ tab.caption }}</span>
+        <span v-if="tab.caption" class="block-tabs-caption-text text-sub-title me-2">{{ tab.caption }}</span>
         <a
           v-if="hasLink"
           :href="tab.captionLinkUrl"
