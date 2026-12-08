@@ -20,7 +20,8 @@
 import {DARK_TEXT_COLOR, LIGHT_TEXT_COLOR, getPrimaryColor, resolveColor} from '../../common/js/BlockColors.js';
 import {newId, toStoredText} from '../../common/js/BlockTexts.js';
 
-export {ALLOWED_LINK, ANCHOR_PATTERN, MAX_ANCHOR_LENGTH, getImageUrl, getText, toAnchor} from '../../common/js/BlockTexts.js';
+export {ANCHOR_PATTERN, MAX_ANCHOR_LENGTH, getText, toAnchor} from '../../common/js/BlockTexts.js';
+export {IMAGE_MAX_WIDTH, MAX_ALT_TEXT_LENGTH, getImageUrl, isOverUploadLimit} from '../../common/js/BlockImages.js';
 
 // The bounds of TabsBlockTypePlugin
 export const MAX_TABS = 12;
@@ -28,15 +29,11 @@ export const MAX_NAME_LENGTH = 100;
 export const MAX_CONTENT_LENGTH = 20000;
 export const MAX_CAPTION_LENGTH = 300;
 export const MAX_LINK_LABEL_LENGTH = 50;
-export const MAX_ALT_TEXT_LENGTH = 250;
 export const TAB_POSITIONS = ['top', 'left'];
 // Seconds, as the block stores them
 export const TIMES_PER_TAB = ['3', '5', '8'];
 export const MEDIA = ['none', 'image'];
 export const MEDIA_POSITIONS = ['left', 'right'];
-// The widest a tab's image is stored: half a full-width section of a wide page, on a high-density screen, as the
-// Cards Grid sizes its own (EXO-88453: what is stored is what the visitor sees)
-export const IMAGE_MAX_WIDTH = 2560;
 // The line under a tab in a row, along its start edge in a column, which its progress fills
 export const TRACK_COLOR = 'var(--allPagesGreyColorLighten1, #e1e8ee)';
 // What the tabs are painted over: the site's base background, then the application's own background
@@ -80,6 +77,7 @@ export function toEditedTab(tab) {
   edited.activeColor = edited.activeColor || null;
   edited.image = edited.image || null;
   edited.captionLinkUrl = edited.captionLinkUrl || '';
+  edited.captionLinkSameTab = !!edited.captionLinkSameTab;
   edited.anchor = edited.anchor || '';
   return edited;
 }
@@ -114,6 +112,7 @@ function toStoredTab(tab) {
     stored.image = null;
   }
   stored.captionLinkUrl = tab.captionLinkUrl?.trim() || null;
+  stored.captionLinkSameTab = !!tab.captionLinkSameTab;
   stored.anchor = tab.anchor?.trim() || null;
   return stored;
 }
@@ -143,11 +142,11 @@ export function hasImage(tab) {
 }
 
 /**
- * @param {string} url a caption link
- * @returns {string} the target of the link: an address of the site opens in the same tab
+ * @param {object} tab a tab as read
+ * @returns {string} the target of its caption link: the same tab when its editor chose it, or for an anchor
  */
-export function getLinkTarget(url) {
-  return url?.startsWith?.('#') || url?.startsWith?.('/') ? '_self' : '_blank';
+export function getLinkTarget(tab) {
+  return tab?.captionLinkSameTab || tab?.captionLinkUrl?.startsWith?.('#') ? '_self' : '_blank';
 }
 
 /**

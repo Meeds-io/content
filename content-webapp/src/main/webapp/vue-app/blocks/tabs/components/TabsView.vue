@@ -76,7 +76,6 @@
         :class="vertical ? 'align-self-start mt-2' : 'ms-2'"
         class="block-tabs-pause flex-shrink-0"
         icon
-        small
         @click="togglePause">
         <v-icon size="14">{{ paused ? 'fa-play' : 'fa-pause' }}</v-icon>
       </v-btn>

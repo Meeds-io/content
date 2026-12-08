@@ -45,7 +45,6 @@
             :title="$t('contentBlock.tabs.editSettings')"
             :aria-label="$t('contentBlock.tabs.editSettings')"
             class="block-tabs-edit position-absolute t-0 r-0 z-index-one white"
-            small
             icon
             @click="editSettings">
             <v-icon size="18">fa-cog</v-icon>

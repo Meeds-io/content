@@ -40,17 +40,15 @@
       no-expand-icon
       back-icon
       @input="$emit('update:link-label', $event)" />
-    <div class="text-header mt-4 mb-2">{{ $t('contentBlock.tabs.tab.captionLinkUrl') }}</div>
-    <v-text-field
-      :value="linkUrl"
-      :rules="linkRules"
-      :placeholder="$t('contentBlock.tabs.tab.captionLinkUrl.placeholder')"
-      :aria-label="$t('contentBlock.tabs.tab.captionLinkUrl')"
-      class="pt-0 mt-0 block-tabs-tab-caption-link-url"
-      maxlength="2000"
-      outlined
-      dense
-      @input="$emit('update:link-url', $event)" />
+    <block-link-input
+      :url="linkUrl"
+      :same-tab="linkSameTab"
+      label-key="contentBlock.tabs.tab.captionLinkUrl"
+      placeholder-key="contentBlock.tabs.tab.captionLinkUrl.placeholder"
+      same-tab-key="contentBlock.tabs.tab.captionLinkSameTab"
+      class-prefix="block-tabs-tab-caption"
+      @update:url="$emit('update:link-url', $event)"
+      @update:same-tab="$emit('update:link-same-tab', $event)" />
   </div>
 </template>
 <script>
@@ -70,10 +68,9 @@ export default {
       type: String,
       default: null,
     },
-  },
-  computed: {
-    linkRules() {
-      return [value => !value?.trim()?.length || this.$tabsStyle.ALLOWED_LINK.test(value.trim()) || this.$t('contentBlock.error.invalidUrl')];
+    linkSameTab: {
+      type: Boolean,
+      default: false,
     },
   },
 };

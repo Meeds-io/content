@@ -101,7 +101,7 @@ export default {
       return this.$tabsStyle.getActiveColor(this.tab);
     },
     target() {
-      return this.$tabsStyle.getLinkTarget(this.tab.captionLinkUrl);
+      return this.$tabsStyle.getLinkTarget(this.tab);
     },
   },
 };

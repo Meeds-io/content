@@ -36,7 +36,7 @@ import io.meeds.content.block.util.ContentBlockSettingsUtils;
 
 class TabsBlockTypePluginTest {
 
-  // The bounds decided for the Tabs, written out: a test reading the plugin's constants would move with them
+  // The bounds of the Tabs, written out: a test reading the plugin's constants would move with them
   private static final int MAX_TABS = 12;
 
   private static final int MAX_NAME_LENGTH = 100;
@@ -86,6 +86,7 @@ class TabsBlockTypePluginTest {
     assertRefused(ContentBlockSettingsUtils.INVALID_COLOR, Map.of("tabs", List.of(Map.of("activeColor", "red"))));
     assertRefused(ContentBlockSettingsUtils.INVALID_URL,
                   Map.of("tabs", List.of(Map.of("captionLinkUrl", "javascript:alert(1)"))));
+    assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, Map.of("tabs", List.of(Map.of("captionLinkSameTab", "yes"))));
     assertRefused(ContentBlockSettingsUtils.INVALID_ANCHOR, Map.of("tabs", List.of(Map.of("anchor", "our plans"))));
     assertRefused(ContentBlockSettingsUtils.DUPLICATE_ANCHOR,
                   Map.of("tabs", List.of(Map.of("anchor", "plans"), Map.of("anchor", "plans"))));
@@ -131,6 +132,7 @@ class TabsBlockTypePluginTest {
     tab.put("caption", Map.of("en", "The dashboard"));
     tab.put("captionLinkLabel", Map.of("en", "Learn more"));
     tab.put("captionLinkUrl", "https://meeds.io/dashboard");
+    tab.put("captionLinkSameTab", true);
     tab.put("anchor", anchor);
     return tab;
   }

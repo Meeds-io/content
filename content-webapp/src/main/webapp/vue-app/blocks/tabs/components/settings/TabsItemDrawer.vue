@@ -123,7 +123,8 @@
         <block-tabs-caption-input
           :caption.sync="tab.caption"
           :link-label.sync="tab.captionLinkLabel"
-          :link-url.sync="tab.captionLinkUrl" />
+          :link-url.sync="tab.captionLinkUrl"
+          :link-same-tab.sync="tab.captionLinkSameTab" />
 
         <div class="text-header mt-4 mb-2">{{ $t('contentBlock.tabs.tab.anchor') }}</div>
         <v-text-field

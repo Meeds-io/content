@@ -22,6 +22,7 @@ import TabsImageInput from './components/settings/TabsImageInput.vue';
 import TabsCaptionInput from './components/settings/TabsCaptionInput.vue';
 import BlockItemList from '../common/components/BlockItemList.vue';
 import BlockChoiceInput from '../common/components/BlockChoiceInput.vue';
+import BlockLinkInput from '../common/components/BlockLinkInput.vue';
 
 const components = {
   'block-tabs-settings-drawer': TabsSettingsDrawer,
@@ -30,6 +31,7 @@ const components = {
   'block-tabs-caption-input': TabsCaptionInput,
   'block-item-list': BlockItemList,
   'block-choice-input': BlockChoiceInput,
+  'block-link-input': BlockLinkInput,
 };
 
 for (const key in components) {

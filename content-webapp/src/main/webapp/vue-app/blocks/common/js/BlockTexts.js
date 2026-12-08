@@ -78,15 +78,6 @@ export function toStoredText(texts) {
 }
 
 /**
- * @param {string} name the block name
- * @param {string} fileId the file id of an image of the block
- * @returns {string} the address the image is read from
- */
-export function getImageUrl(name, fileId) {
-  return `${eXo.env.portal.context}/${eXo.env.portal.rest}/v1/social/attachments/contentBlock/${encodeURIComponent(name)}/${fileId}`;
-}
-
-/**
  * @returns {string} a new item id, which a block keeps
  */
 export function newId() {

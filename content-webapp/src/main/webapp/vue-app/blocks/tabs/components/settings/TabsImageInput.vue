@@ -44,7 +44,6 @@
         :aria-label="$t('contentBlock.tabs.tab.deleteImage')"
         class="block-tabs-image-delete"
         icon
-        small
         @click="deleteImage">
         <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
       </v-btn>
@@ -104,14 +103,7 @@ export default {
       return this.value?.fileId && this.$tabsStyle.getImageUrl(this.name, this.value.fileId);
     },
     tooLarge() {
-      // The block refuses, at its save, a new image over the platform's upload limit: the image drawer allows more
-      const limit = this.$root.imageUploadLimit;
-      const base64 = this.value?.uploadId && this.newPreview?.split?.(',')?.[1];
-      if (!(limit > 0) || !base64) {
-        return false;
-      }
-      const size = base64.length * 3 / 4 - (base64.endsWith('==') ? 2 : (base64.endsWith('=') ? 1 : 0));
-      return size > limit * 1024 * 1024;
+      return !!this.value?.uploadId && this.$tabsStyle.isOverUploadLimit(this.newPreview, this.$root.imageUploadLimit);
     },
     altTextRules() {
       // The image drawer takes a longer text than a block keeps: the block keeps the trimmed text

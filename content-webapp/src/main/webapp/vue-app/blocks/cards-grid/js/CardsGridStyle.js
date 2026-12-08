@@ -19,18 +19,13 @@
 
 import {DARK_TEXT_COLOR, LIGHT_TEXT_COLOR, getPrimaryColor, resolveColor} from '../../common/js/BlockColors.js';
 
-export {getImageUrl} from '../../common/js/BlockTexts.js';
+export {IMAGE_MAX_WIDTH, MAX_ALT_TEXT_LENGTH, getImageUrl, isOverUploadLimit} from '../../common/js/BlockImages.js';
 
 export const DISPLAYS = ['grid', 'carousel'];
 export const CARDS_PER_ROW = [2, 3, 4];
 export const IMAGE_FITS = ['cover', 'contain'];
 export const CLICKABLE = ['card', 'button'];
 export const MAX_CARDS = 24;
-export const MAX_ALT_TEXT_LENGTH = 250;
-// The widest a card image is stored: a card two per row in a full-width section of a wide page, on a
-// high-density screen, as the Image application sizes its own (twice its widest format). An image stored
-// narrower stays so until it is uploaded again.
-export const IMAGE_MAX_WIDTH = 2560;
 // The surface of a card: the platform's tinted card surface, on the application's color or the site's base background
 export const CARD_BACKGROUND = 'var(--tintedSurfaceBackgroundColor, var(--allPagesBaseBackground, #ffffff))';
 // What a card is painted over: the site's base background, then the application's own background

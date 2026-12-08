@@ -71,6 +71,7 @@ public class TabsBlockTypePlugin implements ContentBlockTypePlugin {
                                                                                      text("caption", MAX_CAPTION_LENGTH),
                                                                                      text("captionLinkLabel", MAX_LINK_LABEL_LENGTH),
                                                                                      url("captionLinkUrl"),
+                                                                                     bool("captionLinkSameTab"),
                                                                                      anchor("anchor"))));
 
   @Override
