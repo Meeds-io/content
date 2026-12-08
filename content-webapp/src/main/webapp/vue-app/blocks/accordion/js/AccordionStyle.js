@@ -17,15 +17,15 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
 import {DARK_TEXT_COLOR, LIGHT_TEXT_COLOR, getPrimaryColor, resolveColor} from '../../common/js/BlockColors.js';
+import {newId, toStoredText} from '../../common/js/BlockTexts.js';
+
+export {ANCHOR_PATTERN, MAX_ANCHOR_LENGTH, getText, toAnchor} from '../../common/js/BlockTexts.js';
 
 export const MAX_GROUPS = 20;
 export const MAX_ITEMS = 100;
 export const MAX_GROUP_NAME_LENGTH = 150;
 export const MAX_HEADING_LENGTH = 300;
 export const MAX_ANSWER_LENGTH = 20000;
-// An anchor holds the characters of a page section's anchor (letters, digits and dashes), at most 64 here
-export const ANCHOR_PATTERN = /^[A-Za-z0-9-]{1,64}$/;
-export const MAX_ANCHOR_LENGTH = 64;
 // What the accordion is painted over: the site's base background, then the application's own background
 export const BACKDROP = ['var(--allPagesBaseBackground, #ffffff)', 'var(--appBackgroundColor, var(--allPagesAppBackgroundColor, #ffffff))'];
 
@@ -100,11 +100,6 @@ export function toStoredSettings(settings) {
   };
 }
 
-function toStoredText(texts) {
-  const values = Object.fromEntries(Object.entries(texts || {}).filter(([, value]) => value?.trim()));
-  return Object.keys(values).length ? values : null;
-}
-
 /**
  * @param {object} settings the settings as read, each text in one language
  * @returns {Array} the items a visitor sees: an item with no heading would be a button with no name
@@ -128,50 +123,6 @@ export function sortItems(items, groups) {
 }
 
 /**
- * @param {string} text a heading
- * @param {Array} usedAnchors the anchors other items of the accordion have
- * @returns {string} an anchor made of the heading's letters and digits, unique among the used ones; empty when the
- *          heading has none
- */
-export function toAnchor(text, usedAnchors) {
-  const base = trimDashes(trimDashes((text || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-'))
-    .substring(0, MAX_ANCHOR_LENGTH));
-  if (!base) {
-    return '';
-  }
-  const used = new Set(usedAnchors || []);
-  let anchor = base;
-  let index = 2;
-  while (used.has(anchor)) {
-    const suffix = `-${index}`;
-    anchor = `${trimDashes(base.substring(0, MAX_ANCHOR_LENGTH - suffix.length))}${suffix}`;
-    index++;
-  }
-  return anchor;
-}
-
-// A slug holds no two dashes in a row: one at each end at most
-function trimDashes(value) {
-  const start = value.startsWith('-') ? 1 : 0;
-  const end = value.endsWith('-') && value.length > start ? value.length - 1 : value.length;
-  return value.substring(start, end);
-}
-
-/**
- * @param {object} texts a text per language
- * @param {string} language the language to read first
- * @param {string} defaultLanguage the language to read next
- * @returns {string} the text, else the first one stored
- */
-export function getText(texts, language, defaultLanguage) {
-  return texts?.[language] || texts?.[defaultLanguage] || Object.values(texts || {}).find(value => value) || '';
-}
-
-/**
  * @param {Element} element an element of the application, the page's root when none
  * @returns {string} the color behind the accordion's texts, as a hex color
  */
@@ -185,10 +136,4 @@ export function getBackgroundColor(element) {
  */
 export function getOpenItemColor(settings) {
   return settings?.openItemColor || getPrimaryColor() || DARK_TEXT_COLOR;
-}
-
-function newId() {
-  // randomUUID needs a secure context: elsewhere, the same random source, as hexadecimal digits
-  return window.crypto.randomUUID?.()
-    || Array.from(window.crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
 }

@@ -31,6 +31,8 @@ const config = {
     blockCardsGridSettings: './src/main/webapp/vue-app/blocks/cards-grid/settings.js',
     blockAccordion: './src/main/webapp/vue-app/blocks/accordion/main.js',
     blockAccordionSettings: './src/main/webapp/vue-app/blocks/accordion/settings.js',
+    blockTabs: './src/main/webapp/vue-app/blocks/tabs/main.js',
+    blockTabsSettings: './src/main/webapp/vue-app/blocks/tabs/settings.js',
   },
   output: {
     filename: 'js/[name].bundle.js',
