@@ -23,7 +23,7 @@ const TICK = 100;
 /**
  * The automatic rotation of the tabs: the component gives `rotating` (whether its tabs rotate), `duration` (the time
  * per tab, in milliseconds) and `next()` (selects the next tab, and resets `elapsed`). The rotation stops while the
- * pointer is over the tabs or the focus is in them, and when the visitor pauses it.
+ * pointer is over the tabs or the keyboard focus is in them, and when the visitor pauses it.
  */
 export default {
   data: () => ({
@@ -63,6 +63,17 @@ export default {
   methods: {
     togglePause() {
       this.paused = !this.paused;
+    },
+    enterFocus(event) {
+      // Only a focus the browser shows stops the rotation: a click focuses a tab in Chrome, and the focus stays there
+      // once the pointer leaves, where the rotation restarts from the clicked tab
+      let visible = true;
+      try {
+        visible = event.target.matches(':focus-visible');
+      } catch (e) {
+        // A browser that does not know the selector shows every focus
+      }
+      this.focused = visible;
     },
     leaveFocus(event) {
       // The focus moving between the tabs and the pause button stays in them

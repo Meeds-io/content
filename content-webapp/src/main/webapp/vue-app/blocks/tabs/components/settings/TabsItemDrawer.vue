@@ -104,7 +104,8 @@
           label-key="contentBlock.tabs.tab.media"
           class-prefix="block-tabs-tab"
           name="media" />
-        <template v-if="tab.media === 'image'">
+        <!-- Kept while the media is changed: the input holds the preview of an image uploaded in this session -->
+        <div v-show="tab.media === 'image'" class="block-tabs-tab-image-media">
           <block-choice-input
             v-model="tab.mediaPosition"
             :choices="$tabsStyle.MEDIA_POSITIONS"
@@ -118,7 +119,7 @@
             v-model="tab.image"
             :name="name"
             :too-large.sync="imageTooLarge" />
-        </template>
+        </div>
 
         <block-tabs-caption-input
           :caption.sync="tab.caption"

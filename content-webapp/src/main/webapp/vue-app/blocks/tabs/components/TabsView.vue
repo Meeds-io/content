@@ -29,7 +29,7 @@
       class="block-tabs-bar d-flex flex-shrink-0"
       @mouseenter="hovered = true"
       @mouseleave="hovered = false"
-      @focusin="focused = true"
+      @focusin="enterFocus"
       @focusout="leaveFocus">
       <div
         :aria-orientation="vertical ? 'vertical' : 'horizontal'"
