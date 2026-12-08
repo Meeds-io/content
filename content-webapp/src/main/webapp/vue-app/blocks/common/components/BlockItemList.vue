@@ -82,7 +82,7 @@
       </v-btn>
     </div>
     <v-btn
-      v-if="!max || items.length < max"
+      v-if="!noAdd && (!max || items.length < max)"
       class="btn block-item-add mt-2"
       text
       @click="$emit('add')">
@@ -105,6 +105,11 @@ export default {
     addLabelKey: {
       type: String,
       default: null,
+    },
+    // The list of a part of the items, added from a button of its own
+    noAdd: {
+      type: Boolean,
+      default: false,
     },
   },
   data: () => ({
