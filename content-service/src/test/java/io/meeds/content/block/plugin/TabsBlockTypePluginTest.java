@@ -36,6 +36,17 @@ import io.meeds.content.block.util.ContentBlockSettingsUtils;
 
 class TabsBlockTypePluginTest {
 
+  // The bounds decided for the Tabs, written out: a test reading the plugin's constants would move with them
+  private static final int MAX_TABS = 12;
+
+  private static final int MAX_NAME_LENGTH = 100;
+
+  private static final int MAX_CONTENT_LENGTH = 20000;
+
+  private static final int MAX_CAPTION_LENGTH = 300;
+
+  private static final int MAX_LINK_LABEL_LENGTH = 50;
+
   private final TabsBlockTypePlugin plugin = new TabsBlockTypePlugin();
 
   @Test
@@ -80,32 +91,33 @@ class TabsBlockTypePluginTest {
                   Map.of("tabs", List.of(Map.of("anchor", "plans"), Map.of("anchor", "plans"))));
     assertRefused(ContentBlockSettingsUtils.INVALID_IMAGE, Map.of("tabs", List.of(Map.of("image", "photo.png"))));
     assertRefused(ContentBlockSettingsUtils.TOO_MANY_ITEMS,
-                  Map.of("tabs", new ArrayList<>(Collections.nCopies(TabsBlockTypePlugin.MAX_TABS + 1, Map.of()))));
+                  Map.of("tabs", new ArrayList<>(Collections.nCopies(MAX_TABS + 1, Map.of()))));
   }
 
   @Test
   void testTextsAreBoundedToTheirLength() {
-    assertAccepted("name", TabsBlockTypePlugin.MAX_NAME_LENGTH);
-    assertAccepted("caption", TabsBlockTypePlugin.MAX_CAPTION_LENGTH);
-    assertAccepted("captionLinkLabel", TabsBlockTypePlugin.MAX_LINK_LABEL_LENGTH);
-    assertRefused(ContentBlockSettingsUtils.TEXT_TOO_LONG, tabWithText("name", TabsBlockTypePlugin.MAX_NAME_LENGTH + 1));
-    assertRefused(ContentBlockSettingsUtils.TEXT_TOO_LONG, tabWithText("caption", TabsBlockTypePlugin.MAX_CAPTION_LENGTH + 1));
+    assertAccepted("name", MAX_NAME_LENGTH);
+    assertAccepted("caption", MAX_CAPTION_LENGTH);
+    assertAccepted("captionLinkLabel", MAX_LINK_LABEL_LENGTH);
+    assertAccepted("content", MAX_CONTENT_LENGTH);
+    assertRefused(ContentBlockSettingsUtils.TEXT_TOO_LONG, tabWithText("name", MAX_NAME_LENGTH + 1));
+    assertRefused(ContentBlockSettingsUtils.TEXT_TOO_LONG, tabWithText("caption", MAX_CAPTION_LENGTH + 1));
     assertRefused(ContentBlockSettingsUtils.TEXT_TOO_LONG,
-                  tabWithText("captionLinkLabel", TabsBlockTypePlugin.MAX_LINK_LABEL_LENGTH + 1));
+                  tabWithText("captionLinkLabel", MAX_LINK_LABEL_LENGTH + 1));
     assertRefused(ContentBlockSettingsUtils.TEXT_TOO_LONG,
                   Map.of("tabs",
                          List.of(Map.of("content",
-                                        Map.of("en", "a".repeat(TabsBlockTypePlugin.MAX_CONTENT_LENGTH + 1))))));
+                                        Map.of("en", "a".repeat(MAX_CONTENT_LENGTH + 1))))));
   }
 
   @Test
   void testTwelveTabsAreAccepted() {
     List<Map<String, Object>> tabs = new ArrayList<>();
-    for (int i = 0; i < TabsBlockTypePlugin.MAX_TABS; i++) {
+    for (int i = 0; i < MAX_TABS; i++) {
       tabs.add(tab("tab-" + i, "tab-" + i));
     }
     Map<String, Object> settings = ContentBlockSettingsUtils.validate(plugin.getSchema(), Map.of("tabs", tabs));
-    assertEquals(TabsBlockTypePlugin.MAX_TABS, ((List<?>) settings.get("tabs")).size());
+    assertEquals(MAX_TABS, ((List<?>) settings.get("tabs")).size());
   }
 
   private Map<String, Object> tab(String id, String anchor) {
