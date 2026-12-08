@@ -19,208 +19,210 @@
 
 -->
 <template>
-  <exo-drawer
-    ref="drawer"
-    v-model="drawer"
-    :right="!$vuetify.rtl"
-    class="block-cards-grid-card-drawer"
-    allow-expand
-    go-back-button
-    eager
-    @closed="card = null">
-    <template slot="title">
-      {{ $t(isNew ? 'contentBlock.cardsGrid.card.addTitle' : 'contentBlock.cardsGrid.card.editTitle') }}
-    </template>
-    <template v-if="card" #content>
-      <v-form
-        v-model="valid"
-        class="pa-4"
-        @submit.prevent="apply">
-        <div class="text-header mb-2">{{ $t('contentBlock.cardsGrid.card.image') }}</div>
-        <div class="d-flex align-center block-cards-grid-card-image-input">
-          <div
-            v-if="imagePreview"
-            class="block-cards-grid-card-image-preview me-2"
-            style="width: 96px; height: 54px;">
-            <img
-              :src="imagePreview"
-              :alt="card.image.altText || ''"
-              style="width: 100%; height: 100%; object-fit: cover;">
+  <div>
+    <exo-drawer
+      ref="drawer"
+      v-model="drawer"
+      :right="!$vuetify.rtl"
+      class="block-cards-grid-card-drawer"
+      allow-expand
+      go-back-button
+      eager
+      @closed="card = null">
+      <template slot="title">
+        {{ $t(isNew ? 'contentBlock.cardsGrid.card.addTitle' : 'contentBlock.cardsGrid.card.editTitle') }}
+      </template>
+      <template v-if="card" #content>
+        <v-form
+          v-model="valid"
+          class="pa-4"
+          @submit.prevent="apply">
+          <div class="text-header mb-2">{{ $t('contentBlock.cardsGrid.card.image') }}</div>
+          <div class="d-flex align-center block-cards-grid-card-image-input">
+            <div
+              v-if="imagePreview"
+              class="block-cards-grid-card-image-preview me-2"
+              style="width: 96px; height: 54px;">
+              <img
+                :src="imagePreview"
+                :alt="card.image.altText || ''"
+                style="width: 100%; height: 100%; object-fit: cover;">
+            </div>
+            <v-icon
+              v-else-if="card.imageIcon"
+              :size="32"
+              class="me-4 icon-default-color block-cards-grid-card-image-icon-preview">
+              {{ card.imageIcon }}
+            </v-icon>
+            <span v-else-if="card.image" class="me-2 text-truncate">{{ $t('contentBlock.cardsGrid.card.newImage') }}</span>
+            <font-icon-input
+              :value="card.imageIcon"
+              class="my-auto me-2 block-cards-grid-card-image-choose"
+              button-label="contentBlock.cardsGrid.card.chooseImage"
+              no-label
+              no-icon
+              no-default
+              @input="chooseImageIcon" />
+            <v-btn
+              class="btn block-cards-grid-card-image-upload"
+              text
+              @click="openImageDrawer">
+              <v-icon size="14" class="me-2">fa-upload</v-icon>
+              {{ $t('contentBlock.cardsGrid.card.uploadImage') }}
+            </v-btn>
+            <v-btn
+              v-if="card.image || card.imageIcon"
+              :title="$t('contentBlock.cardsGrid.card.deleteImage')"
+              :aria-label="$t('contentBlock.cardsGrid.card.deleteImage')"
+              class="block-cards-grid-card-image-delete"
+              icon
+              small
+              @click="deleteImage">
+              <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
+            </v-btn>
           </div>
-          <v-icon
-            v-else-if="card.imageIcon"
-            :size="32"
-            class="me-4 icon-default-color block-cards-grid-card-image-icon-preview">
-            {{ card.imageIcon }}
-          </v-icon>
-          <span v-else-if="card.image" class="me-2 text-truncate">{{ $t('contentBlock.cardsGrid.card.newImage') }}</span>
-          <font-icon-input
-            :value="card.imageIcon"
-            class="my-auto me-2 block-cards-grid-card-image-choose"
-            button-label="contentBlock.cardsGrid.card.chooseImage"
-            no-label
-            no-icon
-            no-default
-            @input="chooseImageIcon" />
-          <v-btn
-            class="btn block-cards-grid-card-image-upload"
-            text
-            @click="openImageDrawer">
-            <v-icon size="14" class="me-2">fa-upload</v-icon>
-            {{ $t('contentBlock.cardsGrid.card.uploadImage') }}
-          </v-btn>
-          <v-btn
-            v-if="card.image || card.imageIcon"
-            :title="$t('contentBlock.cardsGrid.card.deleteImage')"
-            :aria-label="$t('contentBlock.cardsGrid.card.deleteImage')"
-            class="block-cards-grid-card-image-delete"
-            icon
-            small
-            @click="deleteImage">
-            <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
-          </v-btn>
-        </div>
-        <v-alert
-          v-if="imageTooLarge"
-          type="error"
-          class="mt-2 mb-0 block-cards-grid-card-image-error"
-          dense
-          outlined
-          text>
-          {{ $t('contentBlock.cardsGrid.card.imageTooLarge', {0: $root.imageUploadLimit}) }}
-        </v-alert>
-        <template v-if="card.image">
-          <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.altText') }}</div>
-          <v-text-field
-            v-model="card.image.altText"
-            :rules="altTextRules"
-            :counter="$cardsGridStyle.MAX_ALT_TEXT_LENGTH"
-            :aria-label="$t('contentBlock.cardsGrid.card.altText')"
-            class="pt-0 mt-0 block-cards-grid-card-alt-text"
+          <v-alert
+            v-if="imageTooLarge"
+            type="error"
+            class="mt-2 mb-0 block-cards-grid-card-image-error"
+            dense
             outlined
-            dense />
-        </template>
+            text>
+            {{ $t('contentBlock.cardsGrid.card.imageTooLarge', {0: $root.imageUploadLimit}) }}
+          </v-alert>
+          <template v-if="card.image">
+            <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.altText') }}</div>
+            <v-text-field
+              v-model="card.image.altText"
+              :rules="altTextRules"
+              :counter="$cardsGridStyle.MAX_ALT_TEXT_LENGTH"
+              :aria-label="$t('contentBlock.cardsGrid.card.altText')"
+              class="pt-0 mt-0 block-cards-grid-card-alt-text"
+              outlined
+              dense />
+          </template>
 
-        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.badgeIcon') }}</div>
-        <div class="d-flex align-center block-cards-grid-card-badge-input">
-          <v-icon
-            v-if="card.badgeIcon"
-            :size="24"
-            class="me-4 icon-default-color">
-            {{ card.badgeIcon }}
-          </v-icon>
-          <font-icon-input
-            :value="card.badgeIcon"
-            class="my-auto block-cards-grid-card-badge-update"
-            button-label="contentBlock.cardsGrid.card.badgeIcon.update"
-            no-label
-            no-icon
-            no-default
-            @input="card.badgeIcon = $event || null" />
+          <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.badgeIcon') }}</div>
+          <div class="d-flex align-center block-cards-grid-card-badge-input">
+            <v-icon
+              v-if="card.badgeIcon"
+              :size="24"
+              class="me-4 icon-default-color">
+              {{ card.badgeIcon }}
+            </v-icon>
+            <font-icon-input
+              :value="card.badgeIcon"
+              class="my-auto block-cards-grid-card-badge-update"
+              button-label="contentBlock.cardsGrid.card.badgeIcon.update"
+              no-label
+              no-icon
+              no-default
+              @input="card.badgeIcon = $event || null" />
+            <v-btn
+              v-if="card.badgeIcon"
+              :title="$t('contentBlock.cardsGrid.card.badgeIcon.delete')"
+              :aria-label="$t('contentBlock.cardsGrid.card.badgeIcon.delete')"
+              class="block-cards-grid-card-badge-delete"
+              icon
+              small
+              @click="card.badgeIcon = null">
+              <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
+            </v-btn>
+          </div>
+
+          <styling-color-picker
+            :value="card.accentColor"
+            :placeholder="defaultAccentColor"
+            :label="$t('contentBlock.cardsGrid.card.accentColor')"
+            class="mt-4 block-cards-grid-card-accent-color"
+            resettable
+            @input="card.accentColor = $event || null" />
+          <div class="caption text-sub-title">{{ $t('contentBlock.cardsGrid.card.accentColor.help') }}</div>
+          <v-alert
+            v-if="lowContrast"
+            type="warning"
+            class="mt-2 mb-0 block-cards-grid-card-contrast-warning"
+            dense
+            outlined
+            text>
+            {{ $t('contentBlock.warning.lowContrast') }}
+          </v-alert>
+
+          <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.topic') }}</div>
+          <translation-text-field
+            id="blockCardsGridCardTopic"
+            v-model="card.topic"
+            :maxlength="100"
+            drawer-title="contentBlock.cardsGrid.card.topic.translation"
+            class="width-auto flex-grow-1 block-cards-grid-card-topic-field"
+            no-expand-icon
+            back-icon />
+          <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.name') }}</div>
+          <translation-text-field
+            id="blockCardsGridCardName"
+            v-model="card.name"
+            :maxlength="150"
+            drawer-title="contentBlock.cardsGrid.card.name.translation"
+            class="width-auto flex-grow-1 block-cards-grid-card-name-field"
+            no-expand-icon
+            back-icon />
+          <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.subtitle') }}</div>
+          <translation-text-field
+            id="blockCardsGridCardSubtitle"
+            v-model="card.subtitle"
+            :maxlength="300"
+            drawer-title="contentBlock.cardsGrid.card.subtitle.translation"
+            class="width-auto flex-grow-1 block-cards-grid-card-subtitle-field"
+            no-expand-icon
+            back-icon />
+
+          <block-link-input
+            :url="card.url"
+            :same-tab="card.sameTab"
+            label-key="contentBlock.cardsGrid.card.link"
+            placeholder-key="contentBlock.cardsGrid.card.link.placeholder"
+            same-tab-key="contentBlock.cardsGrid.card.sameTab"
+            class-prefix="block-cards-grid-card"
+            @update:url="card.url = $event"
+            @update:same-tab="card.sameTab = $event" />
+
+          <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.buttonLabel') }}</div>
+          <translation-text-field
+            id="blockCardsGridCardButtonLabel"
+            v-model="card.buttonLabel"
+            :maxlength="50"
+            drawer-title="contentBlock.cardsGrid.card.buttonLabel.translation"
+            class="width-auto flex-grow-1 block-cards-grid-card-button-label-field"
+            no-expand-icon
+            back-icon />
+          <div class="caption text-sub-title">{{ $t('contentBlock.cardsGrid.card.buttonLabel.help') }}</div>
+          <v-alert
+            v-if="buttonLabelMissing"
+            type="warning"
+            class="mt-2 mb-0 block-cards-grid-card-button-label-warning"
+            dense
+            outlined
+            text>
+            {{ $t('contentBlock.cardsGrid.card.buttonLabelMissing') }}
+          </v-alert>
+        </v-form>
+      </template>
+      <template #footer>
+        <div class="d-flex">
           <v-btn
-            v-if="card.badgeIcon"
-            :title="$t('contentBlock.cardsGrid.card.badgeIcon.delete')"
-            :aria-label="$t('contentBlock.cardsGrid.card.badgeIcon.delete')"
-            class="block-cards-grid-card-badge-delete"
-            icon
-            small
-            @click="card.badgeIcon = null">
-            <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
+            class="btn ms-auto me-2 block-cards-grid-card-cancel"
+            @click="close">
+            {{ $t('contentBlock.label.cancel') }}
+          </v-btn>
+          <v-btn
+            :disabled="!valid || imageTooLarge"
+            class="btn primary block-cards-grid-card-apply"
+            @click="apply">
+            {{ $t('contentBlock.label.apply') }}
           </v-btn>
         </div>
-
-        <styling-color-picker
-          :value="card.accentColor"
-          :placeholder="defaultAccentColor"
-          :label="$t('contentBlock.cardsGrid.card.accentColor')"
-          class="mt-4 block-cards-grid-card-accent-color"
-          resettable
-          @input="card.accentColor = $event || null" />
-        <div class="caption text-sub-title">{{ $t('contentBlock.cardsGrid.card.accentColor.help') }}</div>
-        <v-alert
-          v-if="lowContrast"
-          type="warning"
-          class="mt-2 mb-0 block-cards-grid-card-contrast-warning"
-          dense
-          outlined
-          text>
-          {{ $t('contentBlock.warning.lowContrast') }}
-        </v-alert>
-
-        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.topic') }}</div>
-        <translation-text-field
-          id="blockCardsGridCardTopic"
-          v-model="card.topic"
-          :maxlength="100"
-          drawer-title="contentBlock.cardsGrid.card.topic.translation"
-          class="width-auto flex-grow-1 block-cards-grid-card-topic-field"
-          no-expand-icon
-          back-icon />
-        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.name') }}</div>
-        <translation-text-field
-          id="blockCardsGridCardName"
-          v-model="card.name"
-          :maxlength="150"
-          drawer-title="contentBlock.cardsGrid.card.name.translation"
-          class="width-auto flex-grow-1 block-cards-grid-card-name-field"
-          no-expand-icon
-          back-icon />
-        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.subtitle') }}</div>
-        <translation-text-field
-          id="blockCardsGridCardSubtitle"
-          v-model="card.subtitle"
-          :maxlength="300"
-          drawer-title="contentBlock.cardsGrid.card.subtitle.translation"
-          class="width-auto flex-grow-1 block-cards-grid-card-subtitle-field"
-          no-expand-icon
-          back-icon />
-
-        <block-link-input
-          :url="card.url"
-          :same-tab="card.sameTab"
-          label-key="contentBlock.cardsGrid.card.link"
-          placeholder-key="contentBlock.cardsGrid.card.link.placeholder"
-          same-tab-key="contentBlock.cardsGrid.card.sameTab"
-          class-prefix="block-cards-grid-card"
-          @update:url="card.url = $event"
-          @update:same-tab="card.sameTab = $event" />
-
-        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.buttonLabel') }}</div>
-        <translation-text-field
-          id="blockCardsGridCardButtonLabel"
-          v-model="card.buttonLabel"
-          :maxlength="50"
-          drawer-title="contentBlock.cardsGrid.card.buttonLabel.translation"
-          class="width-auto flex-grow-1 block-cards-grid-card-button-label-field"
-          no-expand-icon
-          back-icon />
-        <div class="caption text-sub-title">{{ $t('contentBlock.cardsGrid.card.buttonLabel.help') }}</div>
-        <v-alert
-          v-if="buttonLabelMissing"
-          type="warning"
-          class="mt-2 mb-0 block-cards-grid-card-button-label-warning"
-          dense
-          outlined
-          text>
-          {{ $t('contentBlock.cardsGrid.card.buttonLabelMissing') }}
-        </v-alert>
-      </v-form>
-    </template>
-    <template #footer>
-      <div class="d-flex">
-        <v-btn
-          class="btn ms-auto me-2 block-cards-grid-card-cancel"
-          @click="close">
-          {{ $t('contentBlock.label.cancel') }}
-        </v-btn>
-        <v-btn
-          :disabled="!valid || imageTooLarge"
-          class="btn primary block-cards-grid-card-apply"
-          @click="apply">
-          {{ $t('contentBlock.label.apply') }}
-        </v-btn>
-      </div>
-    </template>
+      </template>
+    </exo-drawer>
     <attachments-image-crop-drawer
       ref="imageDrawer"
       :max-image-width="$cardsGridStyle.IMAGE_MAX_WIDTH"
@@ -228,7 +230,7 @@
       back-icon
       embedded
       @update="updateImage" />
-  </exo-drawer>
+  </div>
 </template>
 <script>
 export default {
@@ -280,6 +282,11 @@ export default {
       }
       return this.card?.image?.fileId && this.$cardsGridStyle.getImageUrl(this.name, this.card.image.fileId);
     },
+  },
+  beforeDestroy() {
+    // Each drawer moves itself under the page's applications root: it is removed with this component
+    this.$refs.drawer?.$el?.remove();
+    this.$refs.imageDrawer?.$el?.remove();
   },
   methods: {
     open(card, name, clickable) {
