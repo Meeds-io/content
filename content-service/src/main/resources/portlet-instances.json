@@ -55,6 +55,24 @@
       "system":true
     },
     {
+      "nameId":"Tabs",
+      "categoryNameId":"website",
+      "portletName":"Tabs",
+      "names":{
+        "en":"layout.portletInstance.Tabs.name"
+      },
+      "descriptions":{
+        "en":"layout.portletInstance.Tabs.description"
+      },
+      "illustrationPath":"war:/../images/portlets/tabs.webp",
+      "preferences":[
+      ],
+      "permissions":[
+        "*:/platform/users"
+      ],
+      "system":true
+    },
+    {
       "nameId":"NewsListView",
       "categoryNameId":"content",
       "portletName":"NewsListView",

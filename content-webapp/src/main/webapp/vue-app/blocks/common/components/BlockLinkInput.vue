@@ -43,8 +43,7 @@
   </div>
 </template>
 <script>
-// The link targets the block store accepts (ContentBlockSettingsUtils#toAllowedUrl)
-const ALLOWED_LINK = /^(https?:\/\/|mailto:|tel:|#|\/(?![/\\]))/i;
+import {ALLOWED_LINK} from '../js/BlockTexts.js';
 
 export default {
   props: {
