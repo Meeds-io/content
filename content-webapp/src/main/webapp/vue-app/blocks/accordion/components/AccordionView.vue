@@ -86,8 +86,6 @@ export default {
   },
   data: () => ({
     openIds: [],
-    // Unique per application on the page: ids of two accordions never collide
-    prefix: `BlockAccordion${Math.random().toString(36).substring(2, 10)}`,
   }),
   computed: {
     items() {
@@ -122,6 +120,10 @@ export default {
     },
     openColor() {
       return this.$accordionStyle.getOpenItemColor(this.settings);
+    },
+    prefix() {
+      // Unique per component on the page: ids of two accordions never collide
+      return `BlockAccordion${this._uid}`;
     },
     openStyle() {
       return {color: this.openColor};

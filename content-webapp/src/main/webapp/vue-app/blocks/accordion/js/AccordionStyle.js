@@ -180,5 +180,7 @@ export function getOpenItemColor(settings) {
 }
 
 function newId() {
-  return window.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 10)}`;
+  // randomUUID needs a secure context: elsewhere, the same random source, as hexadecimal digits
+  return window.crypto.randomUUID?.()
+    || Array.from(window.crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
 }
