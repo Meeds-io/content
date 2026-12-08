@@ -32,19 +32,24 @@
       </span>
     </div>
     <div v-if="showSeeAll && !hideSeeAllButton" class="d-flex flex-column my-auto me-2">
-      <v-btn
+      <!-- hover-swap-alt sits on a wrapper: on a v-btn, Vuetify's .v-btn position
+           overrides the helper's absolute one and keeps the hidden button in the flow -->
+      <div
         v-if="$root.canManageNewsList"
-        :aria-label="$t('news.published.seeAll')"
-        class="hover-swap-alt primary--text my-auto"
-        icon
-        small
-        @click="seeAllNews">
-        <v-icon
-          size="18"
-          icon>
-          fas fa-external-link-alt
-        </v-icon>
-      </v-btn>
+        class="hover-swap-alt">
+        <v-btn
+          :aria-label="$t('news.published.seeAll')"
+          class="primary--text my-auto"
+          icon
+          small
+          @click="seeAllNews">
+          <v-icon
+            size="18"
+            icon>
+            fas fa-external-link-alt
+          </v-icon>
+        </v-btn>
+      </div>
       <v-btn
         :tabindex="$root.canManageNewsList ? '-1' : null"
         :aria-hidden="$root.canManageNewsList ? 'true' : null"
