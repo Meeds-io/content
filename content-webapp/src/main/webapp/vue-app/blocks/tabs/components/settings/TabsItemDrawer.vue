@@ -134,7 +134,7 @@
           class="pt-0 mt-0 block-tabs-tab-anchor"
           outlined
           dense
-          @input="anchorEdited = true" />
+          @input="editAnchor" />
         <v-alert
           v-if="anchorUsedOnPage"
           type="warning"
@@ -215,6 +215,13 @@ export default {
     },
   },
   methods: {
+    editAnchor(value) {
+      this.anchorEdited = true;
+      // The help shows an anchor as it is in a link, '#it-teams': the field keeps the anchor alone
+      if (value?.startsWith?.('#')) {
+        this.$nextTick(() => this.tab.anchor = value.replace(/^#+/, ''));
+      }
+    },
     open(tab, name, tabPosition, usedAnchors) {
       this.original = tab || null;
       this.name = name;
