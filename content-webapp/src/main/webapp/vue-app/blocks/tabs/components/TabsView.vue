@@ -179,7 +179,7 @@ export default {
       this.selectedId = tab.id;
       this.elapsed = 0;
       if (byVisitor) {
-        // The rotation restarts from the tab a visitor chose, once the pointer and the focus have left the tabs
+        // The rotation restarts from the tab a visitor chose, once the pointer and the keyboard focus have left the tabs
         this.paused = false;
       }
     },
