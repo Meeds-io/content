@@ -153,8 +153,10 @@ export default {
       this.syncSwitch('showProgress');
     },
   },
-  mounted() {
-    document.querySelector('#vuetify-apps').appendChild(this.$el);
+  beforeDestroy() {
+    // Each drawer moves itself under the page's applications root: it is removed with this component
+    this.$refs.drawer?.$el?.remove();
+    this.$refs.itemDrawer?.$el?.remove();
   },
   methods: {
     open() {

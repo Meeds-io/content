@@ -83,6 +83,7 @@
             id="blockTabsTabContent"
             v-model="content"
             :max-length="$tabsStyle.MAX_CONTENT_LENGTH"
+            hide-chars-max-count
             :tag-enabled="false"
             ck-editor-type="blockTabsContent"
             disable-suggester />
