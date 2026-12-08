@@ -37,6 +37,24 @@
       "system":true
     },
     {
+      "nameId":"Accordion",
+      "categoryNameId":"website",
+      "portletName":"Accordion",
+      "names":{
+        "en":"layout.portletInstance.Accordion.name"
+      },
+      "descriptions":{
+        "en":"layout.portletInstance.Accordion.description"
+      },
+      "illustrationPath":"war:/../images/portlets/accordion.webp",
+      "preferences":[
+      ],
+      "permissions":[
+        "*:/platform/users"
+      ],
+      "system":true
+    },
+    {
       "nameId":"NewsListView",
       "categoryNameId":"content",
       "portletName":"NewsListView",

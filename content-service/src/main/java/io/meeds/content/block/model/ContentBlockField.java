@@ -78,4 +78,18 @@ public record ContentBlockField(String name,
     return new ContentBlockField(name, ContentBlockFieldType.IMAGE, List.of(), 0, 0, List.of());
   }
 
+  public static ContentBlockField anchor(String name) {
+    return new ContentBlockField(name, ContentBlockFieldType.ANCHOR, List.of(), 0, 0, List.of());
+  }
+
+  /**
+   * @param  name     the key, in the items of a list
+   * @param  listName the list, beside the one holding the key, whose item ids
+   *                    the value names
+   * @return          the field
+   */
+  public static ContentBlockField reference(String name, String listName) {
+    return new ContentBlockField(name, ContentBlockFieldType.REFERENCE, List.of(listName), 0, 0, List.of());
+  }
+
 }

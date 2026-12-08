@@ -42,5 +42,15 @@ public enum ContentBlockFieldType {
    * An image attached to the block: the file id of a kept one, or the upload
    * id of a new one, with its alternative text
    */
-  IMAGE;
+  IMAGE,
+  /**
+   * An untranslated name a link targets with {@code #name}, unique among the
+   * items of its list
+   */
+  ANCHOR,
+  /**
+   * The id of an item of another list of the same object, the list named by
+   * the field's only value
+   */
+  REFERENCE;
 }
