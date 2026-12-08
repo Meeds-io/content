@@ -1,0 +1,253 @@
+<!--
+
+ This file is part of the Meeds project (https://meeds.io/).
+
+ Copyright (C) 2020 - 2026 Meeds Association contact@meeds.io
+
+ This program is free software; you can redistribute it and/or
+ modify it under the terms of the GNU Lesser General Public
+ License as published by the Free Software Foundation; either
+ version 3 of the License, or (at your option) any later version.
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ Lesser General Public License for more details.
+
+ You should have received a copy of the GNU Lesser General Public License
+ along with this program; if not, write to the Free Software Foundation,
+ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+
+-->
+<template>
+  <exo-drawer
+    ref="drawer"
+    v-model="drawer"
+    :right="!$vuetify.rtl"
+    class="block-tabs-item-drawer"
+    allow-expand
+    go-back-button
+    eager
+    @closed="tab = null">
+    <template slot="title">
+      {{ $t(original ? 'contentBlock.tabs.tab.editTitle' : 'contentBlock.tabs.tab.addTitle') }}
+    </template>
+    <template v-if="tab" #content>
+      <v-form
+        v-model="valid"
+        class="pa-4"
+        @submit.prevent="apply">
+        <div class="text-header mb-2">{{ $t('contentBlock.tabs.tab.name') }}</div>
+        <translation-text-field
+          id="blockTabsTabName"
+          v-model="tab.name"
+          :maxlength="$tabsStyle.MAX_NAME_LENGTH"
+          drawer-title="contentBlock.tabs.tab.name.translation"
+          class="width-auto flex-grow-1 block-tabs-tab-name-input"
+          no-expand-icon
+          back-icon
+          @input="followName" />
+        <div v-if="!hasName" class="caption text-sub-title block-tabs-tab-name-required">
+          {{ $t('contentBlock.tabs.tab.name.required') }}
+        </div>
+        <translation-text-field
+          ref="contentTranslation"
+          v-model="tab.content"
+          :field-value.sync="content"
+          :maxlength="$tabsStyle.MAX_CONTENT_LENGTH"
+          drawer-title="contentBlock.tabs.tab.content.translation"
+          class="mt-4 block-tabs-tab-content"
+          no-expand-icon
+          back-icon
+          rich-editor>
+          <template #title>
+            <span class="text-header">{{ $t('contentBlock.tabs.tab.content') }}</span>
+          </template>
+          <rich-editor
+            v-if="drawer"
+            id="blockTabsTabContent"
+            v-model="content"
+            :tag-enabled="false"
+            ck-editor-type="blockTabsContent"
+            disable-suggester />
+        </translation-text-field>
+        <v-alert
+          v-if="contentTooLong"
+          type="error"
+          class="mt-2 mb-0 block-tabs-tab-content-error"
+          dense
+          outlined
+          text>
+          {{ $t('contentBlock.tabs.tab.contentTooLong') }}
+        </v-alert>
+
+        <styling-color-picker
+          :value="tab.activeColor"
+          :placeholder="defaultActiveColor"
+          :label="$t('contentBlock.tabs.tab.activeColor')"
+          class="mt-4 block-tabs-tab-active-color"
+          resettable
+          @input="tab.activeColor = $event || null" />
+        <div class="caption text-sub-title">{{ $t('contentBlock.tabs.tab.activeColor.help') }}</div>
+        <v-alert
+          v-if="lowContrast"
+          type="warning"
+          class="mt-2 mb-0 block-tabs-tab-contrast-warning"
+          dense
+          outlined
+          text>
+          {{ $t('contentBlock.warning.lowContrast') }}
+        </v-alert>
+
+        <block-choice-input
+          v-model="tab.media"
+          :choices="$tabsStyle.MEDIA"
+          label-key="contentBlock.tabs.tab.media"
+          class-prefix="block-tabs-tab"
+          name="media" />
+        <template v-if="tab.media === 'image'">
+          <block-choice-input
+            v-model="tab.mediaPosition"
+            :choices="$tabsStyle.MEDIA_POSITIONS"
+            label-key="contentBlock.tabs.tab.mediaPosition"
+            class-prefix="block-tabs-tab"
+            name="mediaPosition" />
+          <div v-if="tabPosition === 'left'" class="caption text-sub-title block-tabs-tab-media-position-help">
+            {{ $t('contentBlock.tabs.tab.mediaPosition.withLeftTabs') }}
+          </div>
+          <block-tabs-image-input
+            v-model="tab.image"
+            :name="name"
+            :too-large.sync="imageTooLarge" />
+        </template>
+
+        <block-tabs-caption-input
+          :caption.sync="tab.caption"
+          :link-label.sync="tab.captionLinkLabel"
+          :link-url.sync="tab.captionLinkUrl" />
+
+        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.tabs.tab.anchor') }}</div>
+        <v-text-field
+          v-model="tab.anchor"
+          :rules="anchorRules"
+          :counter="$tabsStyle.MAX_ANCHOR_LENGTH"
+          :maxlength="$tabsStyle.MAX_ANCHOR_LENGTH"
+          :aria-label="$t('contentBlock.tabs.tab.anchor')"
+          class="pt-0 mt-0 block-tabs-tab-anchor"
+          prefix="#"
+          outlined
+          dense
+          @input="anchorEdited = true" />
+        <div class="caption text-sub-title">{{ $t('contentBlock.tabs.tab.anchor.help') }}</div>
+        <v-alert
+          v-if="anchorUsedOnPage"
+          type="warning"
+          class="mt-2 mb-0 block-tabs-tab-anchor-warning"
+          dense
+          outlined
+          text>
+          {{ $t('contentBlock.tabs.tab.anchor.usedOnPage') }}
+        </v-alert>
+      </v-form>
+    </template>
+    <template #footer>
+      <div class="d-flex">
+        <v-btn
+          class="btn ms-auto me-2 block-tabs-tab-cancel"
+          @click="close">
+          {{ $t('contentBlock.label.cancel') }}
+        </v-btn>
+        <v-btn
+          :disabled="disabled"
+          class="btn primary block-tabs-tab-apply"
+          @click="apply">
+          {{ $t('contentBlock.label.apply') }}
+        </v-btn>
+      </div>
+    </template>
+  </exo-drawer>
+</template>
+<script>
+export default {
+  data: () => ({
+    drawer: false,
+    valid: true,
+    tab: null,
+    original: null,
+    name: null,
+    tabPosition: null,
+    usedAnchors: [],
+    content: null,
+    anchorEdited: false,
+    imageTooLarge: false,
+  }),
+  computed: {
+    hasName() {
+      return Object.values(this.tab?.name || {}).some(value => value?.trim?.());
+    },
+    contentTooLong() {
+      // The block keeps a text of at most this length in each language, its HTML markup included
+      return Object.values(this.tab?.content || {}).some(value => (value?.length || 0) > this.$tabsStyle.MAX_CONTENT_LENGTH);
+    },
+    disabled() {
+      return !this.valid || !this.hasName || this.contentTooLong || (this.tab?.media === 'image' && this.imageTooLarge);
+    },
+    defaultActiveColor() {
+      return this.tab && this.$blockColors.getPrimaryColor();
+    },
+    lowContrast() {
+      // The selected tab's name shows in its color on the application's background
+      const color = this.tab?.activeColor || this.defaultActiveColor;
+      return !!color && this.$blockColors.hasLowContrast(color, [this.$tabsStyle.getBackgroundColor(this.$root.$el)]);
+    },
+    anchorUsedOnPage() {
+      // The page's element with this id is what a link ending with it targets (TabsView#selectAnchoredTab)
+      const anchor = this.tab?.anchor;
+      return !!anchor && this.$tabsStyle.ANCHOR_PATTERN.test(anchor) && !!document.getElementById(anchor);
+    },
+    anchorRules() {
+      return [
+        value => !value || this.$tabsStyle.ANCHOR_PATTERN.test(value) || this.$t('contentBlock.tabs.tab.anchor.invalid'),
+        value => !value || !this.usedAnchors.includes(value) || this.$t('contentBlock.error.duplicateAnchor'),
+      ];
+    },
+  },
+  watch: {
+    content() {
+      // The editor edits the text in the default language, which the translation field keeps among the others
+      this.$refs.contentTranslation?.setValue(this.content);
+    },
+  },
+  methods: {
+    open(tab, name, tabPosition, usedAnchors) {
+      this.original = tab || null;
+      this.name = name;
+      this.tabPosition = tabPosition;
+      this.usedAnchors = usedAnchors || [];
+      this.imageTooLarge = false;
+      this.tab = this.$tabsStyle.toEditedTab(tab);
+      // A tab with no anchor gets the one of its name, until its editor writes one
+      this.anchorEdited = !!this.tab.anchor;
+      // The editor shows the text in the default language only: another language's would be stored under it
+      const defaultLanguage = this.$root.defaultLanguage?.replace?.('_', '-');
+      this.content = this.tab.content[defaultLanguage] || this.tab.content[this.$root.defaultLanguage] || null;
+      this.$refs.drawer.open();
+    },
+    followName() {
+      if (!this.anchorEdited && this.tab) {
+        const name = this.$tabsStyle.getText(this.tab.name, this.$root.defaultLanguage, this.$root.language);
+        this.tab.anchor = this.$tabsStyle.toAnchor(name, this.usedAnchors);
+      }
+    },
+    apply() {
+      if (this.disabled) {
+        return;
+      }
+      this.$emit('apply', this.tab, this.original);
+      this.close();
+    },
+    close() {
+      this.$refs.drawer.close();
+    },
+  },
+};
+</script>

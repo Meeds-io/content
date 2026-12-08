@@ -19,6 +19,8 @@
 
 import {DARK_TEXT_COLOR, LIGHT_TEXT_COLOR, getPrimaryColor, resolveColor} from '../../common/js/BlockColors.js';
 
+export {getImageUrl} from '../../common/js/BlockTexts.js';
+
 export const DISPLAYS = ['grid', 'carousel'];
 export const CARDS_PER_ROW = [2, 3, 4];
 export const IMAGE_FITS = ['cover', 'contain'];
@@ -110,15 +112,6 @@ function toStoredCard(card) {
   stored.url = card.url?.trim() || null;
   stored.sameTab = !!card.sameTab;
   return stored;
-}
-
-/**
- * @param {string} name the block name
- * @param {string} fileId the file id of an image of the block
- * @returns {string} the address the image is read from
- */
-export function getImageUrl(name, fileId) {
-  return `${eXo.env.portal.context}/${eXo.env.portal.rest}/v1/social/attachments/contentBlock/${encodeURIComponent(name)}/${fileId}`;
 }
 
 /**
