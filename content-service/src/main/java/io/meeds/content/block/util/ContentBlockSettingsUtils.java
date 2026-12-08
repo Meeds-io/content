@@ -23,9 +23,11 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -59,6 +61,12 @@ public class ContentBlockSettingsUtils {
 
   public static final String       INVALID_IMAGE      = "contentBlock.error.invalidImage";
 
+  public static final String       INVALID_ANCHOR     = "contentBlock.error.invalidAnchor";
+
+  public static final String       DUPLICATE_ANCHOR   = "contentBlock.error.duplicateAnchor";
+
+  public static final String       UNKNOWN_REFERENCE  = "contentBlock.error.unknownReference";
+
   /** The key of an item's id in a list */
   public static final String       ITEM_ID            = "id";
 
@@ -91,6 +99,9 @@ public class ContentBlockSettingsUtils {
   private static final Set<String> ALLOWED_SCHEMES    = Set.of("http", "https", "mailto", "tel");
 
   private static final Pattern     ITEM_ID_PATTERN    = Pattern.compile("[A-Za-z0-9-]{1,64}");
+
+  /** The characters of a page section's anchor, at most 64 */
+  private static final Pattern     ANCHOR_PATTERN     = Pattern.compile("[A-Za-z0-9-]{1,64}");
 
   private static final Pattern     FILE_ID_PATTERN    = Pattern.compile("[0-9]{1,19}");
 
@@ -193,7 +204,34 @@ public class ContentBlockSettingsUtils {
         result.put(field.name(), value);
       }
     }
+    checkReferences(fields, result);
     return result;
+  }
+
+  /**
+   * Checks that each reference held by the items of a list names an item of
+   * the list it targets, in the same object
+   */
+  private static void checkReferences(List<ContentBlockField> fields, Map<String, Object> object) {
+    for (ContentBlockField field : fields) {
+      if (field.type() != ContentBlockFieldType.LIST || !(object.get(field.name()) instanceof List<?> items)) {
+        continue;
+      }
+      for (ContentBlockField itemField : field.fields()) {
+        if (itemField.type() != ContentBlockFieldType.REFERENCE) {
+          continue;
+        }
+        Object targets = object.get(itemField.values().get(0));
+        Set<Object> targetIds = targets instanceof List<?> targetItems ? targetItems.stream()
+                                                                                    .map(target -> ((Map<?, ?>) target).get(ITEM_ID))
+                                                                                    .collect(Collectors.toSet()) :
+                                                                       Set.of();
+        for (Object item : items) {
+          Object reference = ((Map<?, ?>) item).get(itemField.name());
+          check(reference == null || targetIds.contains(reference), itemField, UNKNOWN_REFERENCE, reference);
+        }
+      }
+    }
   }
 
   private static Object validateValue(ContentBlockField field, Object value) {
@@ -215,6 +253,8 @@ public class ContentBlockSettingsUtils {
     }
     case LIST -> validateList(field, value);
     case IMAGE -> validateImage(field, value);
+    case ANCHOR -> validateIdentifier(field, value, ANCHOR_PATTERN, INVALID_ANCHOR);
+    case REFERENCE -> validateIdentifier(field, value, ITEM_ID_PATTERN, INVALID_VALUE);
     };
   }
 
@@ -237,7 +277,28 @@ public class ContentBlockSettingsUtils {
       item.putAll(validateObject(field.fields(), itemValues));
       items.add(item);
     }
+    checkUniqueAnchors(field, items);
     return items.isEmpty() ? null : items;
+  }
+
+  private static void checkUniqueAnchors(ContentBlockField field, List<Map<String, Object>> items) {
+    for (ContentBlockField itemField : field.fields()) {
+      if (itemField.type() == ContentBlockFieldType.ANCHOR) {
+        Set<Object> anchors = new HashSet<>();
+        items.stream()
+             .map(item -> item.get(itemField.name()))
+             .filter(Objects::nonNull)
+             .forEach(anchor -> check(anchors.add(anchor), itemField, DUPLICATE_ANCHOR, anchor));
+      }
+    }
+  }
+
+  private static Object validateIdentifier(ContentBlockField field, Object value, Pattern pattern, String messageCode) {
+    check(value instanceof String, field, messageCode, value);
+    if (StringUtils.isEmpty((String) value)) {
+      return null;
+    }
+    return check(pattern.matcher((String) value).matches(), field, messageCode, value);
   }
 
   private static Object validateImage(ContentBlockField field, Object value) {
