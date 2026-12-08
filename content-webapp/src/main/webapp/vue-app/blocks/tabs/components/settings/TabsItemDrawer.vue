@@ -117,6 +117,7 @@
           </div>
           <block-tabs-image-input
             v-model="tab.image"
+            :active="tab.media === 'image'"
             :name="name"
             :too-large.sync="imageTooLarge" />
         </div>
