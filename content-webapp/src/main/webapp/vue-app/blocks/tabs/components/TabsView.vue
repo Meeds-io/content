@@ -58,7 +58,14 @@
             class="block-tabs-marker flex-shrink-0 me-2"
             style="width: 8px; height: 8px; border-radius: 2px;"
             aria-hidden="true"></span>
-          <span class="block-tabs-tab-name">{{ tab.name }}</span>
+          <span class="block-tabs-tab-name d-inline-flex flex-column">
+            <span>{{ tab.name }}</span>
+            <!-- Keeps the width the name has in bold, so that selecting a tab moves nothing -->
+            <span
+              class="font-weight-bold overflow-hidden"
+              style="height: 0; visibility: hidden;"
+              aria-hidden="true">{{ tab.name }}</span>
+          </span>
           <span
             v-if="progressShown || vertical"
             :style="trackStyle"
