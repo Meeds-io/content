@@ -3060,6 +3060,8 @@ public class NewsServiceTest {
     PageVersion frenchVersion = mock(PageVersion.class);
     when(frenchVersion.getId()).thenReturn("11");
     when(frenchVersion.getContent()).thenReturn("corps");
+    // the translation's own author, who must not decide for its files when a user deletes the article
+    when(frenchVersion.getAuthor()).thenReturn("mary");
     when(noteService.getPublishedVersionByPageIdAndLang(1L, "fr")).thenReturn(frenchVersion);
   }
 
@@ -3076,12 +3078,16 @@ public class NewsServiceTest {
     assertEquals("content", note.get("content"));
     assertEquals(NewsUtils.SPACE_NEWS_AUDIENCE, note.get("audience"));
     assertEquals(List.of(space), note.get("spaces"));
+    assertEquals("the deleting user's access decides for the note's files", "john", note.get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
     Map<String, Object> translation = eventData.getAllValues().get(1);
     assertEquals("WIKI_PAGE_VERSIONS", translation.get("entityType"));
     assertEquals("11", translation.get("entityId"));
     assertEquals("corps", translation.get("content"));
     assertEquals(NewsUtils.SPACE_NEWS_AUDIENCE, translation.get("audience"));
     assertEquals(List.of(space), translation.get("spaces"));
+    assertEquals("the deleting user's access decides for the translation's files",
+                 "john",
+                 translation.get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
     // the note is kept, not deleted
     verify(noteService, never()).deleteNote(anyString(), anyString(), anyString());
   }
