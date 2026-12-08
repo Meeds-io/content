@@ -19,100 +19,102 @@
 
 -->
 <template>
-  <exo-drawer
-    ref="drawer"
-    v-model="drawer"
-    :right="!$vuetify.rtl"
-    :loading="loading || saving"
-    :confirm-close="modified"
-    :confirm-close-labels="confirmCloseLabels"
-    class="block-tabs-settings-drawer"
-    allow-expand
-    eager
-    @closed="reset">
-    <template slot="title">
-      {{ $t('contentBlock.tabs.drawer.title') }}
-    </template>
-    <template v-if="settings" #content>
-      <v-form
-        ref="form"
-        v-model="valid"
-        class="pa-4"
-        @submit.prevent="save">
-        <div class="text-header mb-2">{{ $t('contentBlock.tabs.tabs') }}</div>
-        <block-item-list
-          :items="settings.tabs"
-          :max="$tabsStyle.MAX_TABS"
-          add-label-key="contentBlock.tabs.addTab"
-          class="block-tabs-list-input"
-          @input="settings.tabs = $event"
-          @edit="editTab"
-          @add="addTab">
-          <template #default="{item}">
-            {{ tabLabel(item) }}
-          </template>
-        </block-item-list>
+  <div>
+    <exo-drawer
+      ref="drawer"
+      v-model="drawer"
+      :right="!$vuetify.rtl"
+      :loading="loading || saving"
+      :confirm-close="modified"
+      :confirm-close-labels="confirmCloseLabels"
+      class="block-tabs-settings-drawer"
+      allow-expand
+      eager
+      @closed="reset">
+      <template slot="title">
+        {{ $t('contentBlock.tabs.drawer.title') }}
+      </template>
+      <template v-if="settings" #content>
+        <v-form
+          ref="form"
+          v-model="valid"
+          class="pa-4"
+          @submit.prevent="save">
+          <div class="text-header mb-2">{{ $t('contentBlock.tabs.tabs') }}</div>
+          <block-item-list
+            :items="settings.tabs"
+            :max="$tabsStyle.MAX_TABS"
+            add-label-key="contentBlock.tabs.addTab"
+            class="block-tabs-list-input"
+            @input="settings.tabs = $event"
+            @edit="editTab"
+            @add="addTab">
+            <template #default="{item}">
+              {{ tabLabel(item) }}
+            </template>
+          </block-item-list>
 
-        <block-choice-input
-          v-model="settings.tabPosition"
-          :choices="$tabsStyle.TAB_POSITIONS"
-          label-key="contentBlock.tabs.tabPosition"
-          class-prefix="block-tabs"
-          name="tabPosition" />
+          <block-choice-input
+            v-model="settings.tabPosition"
+            :choices="$tabsStyle.TAB_POSITIONS"
+            label-key="contentBlock.tabs.tabPosition"
+            class-prefix="block-tabs"
+            name="tabPosition" />
 
-        <div class="d-flex align-center mt-4">
-          <div class="text-header flex-grow-1">{{ $t('contentBlock.tabs.autoplay') }}</div>
-          <v-switch
-            ref="autoplay"
-            v-model="settings.autoplay"
-            :aria-label="$t('contentBlock.tabs.autoplay')"
-            class="my-0 ms-auto block-tabs-autoplay"
-            hide-details />
+          <div class="d-flex align-center mt-4">
+            <div class="text-header text-start flex-grow-1">{{ $t('contentBlock.tabs.autoplay') }}</div>
+            <v-switch
+              ref="autoplay"
+              v-model="settings.autoplay"
+              :aria-label="$t('contentBlock.tabs.autoplay')"
+              class="my-0 ms-auto block-tabs-autoplay"
+              hide-details />
+          </div>
+          <div class="text-header mt-4 mb-2">{{ $t('contentBlock.tabs.timePerTab') }}</div>
+          <v-select
+            v-model="settings.timePerTab"
+            :items="timesPerTab"
+            :aria-label="$t('contentBlock.tabs.timePerTab')"
+            class="pt-0 mt-0 block-tabs-time-per-tab"
+            item-text="label"
+            item-value="value"
+            hide-details
+            outlined
+            dense />
+          <div class="d-flex align-center mt-4">
+            <div class="text-header text-start flex-grow-1">{{ $t('contentBlock.tabs.showProgress') }}</div>
+            <v-switch
+              ref="showProgress"
+              v-model="settings.showProgress"
+              :aria-label="$t('contentBlock.tabs.showProgress')"
+              class="my-0 ms-auto block-tabs-show-progress"
+              hide-details />
+          </div>
+          <div class="caption text-sub-title mt-4 block-tabs-autoplay-help">{{ $t('contentBlock.tabs.autoplay.help') }}</div>
+          <div class="caption text-sub-title mt-4 block-tabs-anchors-help">{{ $t('contentBlock.tabs.anchors.help') }}</div>
+        </v-form>
+      </template>
+      <template #footer>
+        <div class="d-flex">
+          <v-btn
+            class="btn ms-auto me-2 block-tabs-cancel"
+            @click="close">
+            {{ $t('contentBlock.label.cancel') }}
+          </v-btn>
+          <v-btn
+            :disabled="disabled"
+            :loading="saving"
+            class="btn primary block-tabs-save"
+            @click="save">
+            {{ $t('contentBlock.label.apply') }}
+          </v-btn>
         </div>
-        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.tabs.timePerTab') }}</div>
-        <v-select
-          v-model="settings.timePerTab"
-          :items="timesPerTab"
-          :aria-label="$t('contentBlock.tabs.timePerTab')"
-          class="pt-0 mt-0 block-tabs-time-per-tab"
-          item-text="label"
-          item-value="value"
-          hide-details
-          outlined
-          dense />
-        <div class="d-flex align-center mt-4">
-          <div class="text-header flex-grow-1">{{ $t('contentBlock.tabs.showProgress') }}</div>
-          <v-switch
-            ref="showProgress"
-            v-model="settings.showProgress"
-            :aria-label="$t('contentBlock.tabs.showProgress')"
-            class="my-0 ms-auto block-tabs-show-progress"
-            hide-details />
-        </div>
-        <div class="caption text-sub-title mt-4 block-tabs-autoplay-help">{{ $t('contentBlock.tabs.autoplay.help') }}</div>
-        <div class="caption text-sub-title mt-4 block-tabs-anchors-help">{{ $t('contentBlock.tabs.anchors.help') }}</div>
-      </v-form>
-    </template>
-    <template #footer>
-      <div class="d-flex">
-        <v-btn
-          class="btn ms-auto me-2 block-tabs-cancel"
-          @click="close">
-          {{ $t('contentBlock.label.cancel') }}
-        </v-btn>
-        <v-btn
-          :disabled="disabled"
-          :loading="saving"
-          class="btn primary block-tabs-save"
-          @click="save">
-          {{ $t('contentBlock.label.apply') }}
-        </v-btn>
-      </div>
-    </template>
+      </template>
+    </exo-drawer>
     <block-tabs-item-drawer
       ref="itemDrawer"
       @apply="applyTab" />
-  </exo-drawer>
+  </div>
 </template>
 <script>
 export default {

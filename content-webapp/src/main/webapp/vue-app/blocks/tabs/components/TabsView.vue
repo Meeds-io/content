@@ -33,7 +33,7 @@
       @focusout="leaveFocus">
       <div
         :aria-orientation="vertical ? 'vertical' : 'horizontal'"
-        :class="vertical ? 'flex-column' : 'flex-nowrap overflow-x-auto flex-grow-1'"
+        :class="vertical ? 'flex-column' : 'flex-nowrap overflow-x-auto scrollbar-width-none flex-grow-1'"
         :style="listStyle"
         class="block-tabs-list d-flex"
         role="tablist">
@@ -45,9 +45,9 @@
           :aria-controls="panelId(tab)"
           :tabindex="isSelected(tab) ? 0 : -1"
           :style="tabStyle(tab)"
-          :class="[isSelected(tab) && 'block-tabs-tab-selected font-weight-bold', vertical && 'border-radius']"
+          :class="[isSelected(tab) ? 'block-tabs-tab-selected font-weight-bold' : 'text-sub-title', vertical && 'border-radius']"
           :data-anchor="tab.anchor || null"
-          class="block-tabs-tab position-relative d-flex align-center flex-shrink-0 text-start text-title py-3 px-4"
+          class="block-tabs-tab position-relative d-flex align-center flex-shrink-0 text-start text-font-size py-3 px-4"
           role="tab"
           type="button"
           @click="select(tab, true)"

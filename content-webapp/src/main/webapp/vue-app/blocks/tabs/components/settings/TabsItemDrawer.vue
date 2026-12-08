@@ -82,6 +82,7 @@
             v-if="drawer"
             id="blockTabsTabContent"
             v-model="content"
+            :max-length="$tabsStyle.MAX_CONTENT_LENGTH"
             :tag-enabled="false"
             ck-editor-type="blockTabsContent"
             disable-suggester />
