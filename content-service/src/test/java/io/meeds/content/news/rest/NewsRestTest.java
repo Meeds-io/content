@@ -585,7 +585,7 @@ public class NewsRestTest {
     response = newsRestController.createNews(news);
 
     // Then
-    assertEquals(Response.Status.UNAUTHORIZED.getStatusCode(), response.getStatusCode().value());
+    assertEquals(Response.Status.FORBIDDEN.getStatusCode(), response.getStatusCode().value());
   }
 
   @Test

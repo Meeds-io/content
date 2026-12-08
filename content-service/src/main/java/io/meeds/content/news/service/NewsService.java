@@ -316,25 +316,42 @@ public class NewsService {
   /**
    * Create and publish a News containing the data. If the given News has an id
    * and that a draft already exists with this id, the draft is updated and
-   * published.
-   * 
+   * published. A news that carries a schedule date acts on the scheduled
+   * article its id names, only when that article is in the news' space and the
+   * user can schedule it.
+   *
    * @param news The news to create
    * @param currentIdentity
    * @return created News object
+   * @throws IllegalAccessException when the news carries a schedule date and
+   *           its id does not name a scheduled article that the user can
+   *           schedule in the news' space
    * @throws Exception when error
    */
   public News createNews(News news, Identity currentIdentity) throws Exception {
     validateNewsToCreate(news);
     checkPublicationState(news.getPublicationState(), null);
     Space space = spaceService.getSpaceById(news.getSpaceId());
+    boolean canCreate = canCreateNews(space, currentIdentity);
+    News namedArticle = null;
+    if (canCreate) {
+      // Checked outside the try below, which logs what it catches and returns
+      // null: this refusal reaches the caller
+      namedArticle = getArticleNamedByScheduleRequest(news, currentIdentity);
+    }
     try {
-      if (!canCreateNews(space, currentIdentity)) {
+      if (!canCreate) {
         throw new IllegalAccessException("User " + currentIdentity.getUserId() + " not authorized to create news");
       }
       restrictNewArticleAudience(news, currentIdentity.getUserId());
       News createdNews;
       if (POSTED.equals(news.getPublicationState())) {
-        createdNews = postNews(news, currentIdentity.getUserId());
+        // A request that names a scheduled article posts that stored article:
+        // its author, title and content are the stored ones, and only the
+        // publication settings come from the request. The poster is the user
+        // who posts it now.
+        createdNews = postNews(namedArticle == null ? news : withRequestPublicationSettings(namedArticle, news),
+                               currentIdentity.getUserId());
       } else if (news.getSchedulePostDate() != null) {
         createdNews = unScheduleNews(news, space, currentIdentity.getUserId());
       } else {
@@ -1279,7 +1296,9 @@ public class NewsService {
   }
 
   /**
-   * Un-schedule publishing a News
+   * Un-schedule publishing a News. The draft it makes takes the author, the
+   * title and the body of the stored article, and its other fields from the
+   * given news.
    *
    * @param news news article
    * @param space owner space
@@ -1293,6 +1312,11 @@ public class NewsService {
       if (news.getProperties() != null) {
         news.getProperties().setDraft(true);
       }
+      // The draft takes the author, the title and the body of the stored
+      // article, whatever the request holds
+      news.setAuthor(existingNews.getAuthor());
+      news.setTitle(existingNews.getTitle());
+      news.setBody(existingNews.getBody());
       news = createDraftArticleForNewPage(news, space.getGroupId(), articleCreator, System.currentTimeMillis());
       broadcastUnScheduleArticleEvent(existingNews, news.getId());
       deleteArticle(existingNews, articleCreator);
@@ -2207,6 +2231,56 @@ public class NewsService {
                                        newsPageProperties,
                                        Long.parseLong(creatorIdentity.getId()),
                                        false);
+  }
+
+  /**
+   * A creation request that carries a schedule date does not create an
+   * article: it acts on the article its id names, turning a scheduled article
+   * back into a draft or posting it now. It is allowed only on a scheduled
+   * (staged) article of the request's own space that the user can schedule. An
+   * id naming no article, an article that is not scheduled, an article of
+   * another space and an article the user cannot schedule are refused alike, so
+   * that the answer does not tell them apart.
+   *
+   * @param news creation request
+   * @param currentIdentity identity of the user creating the news
+   * @return the stored article the request names, or null when the request
+   *         carries no schedule date
+   * @throws IllegalAccessException when the request names no scheduled article
+   *           that the user can schedule in the request's space
+   */
+  private News getArticleNamedByScheduleRequest(News news, Identity currentIdentity) throws IllegalAccessException {
+    if (news.getSchedulePostDate() == null) {
+      return null;
+    }
+    News storedArticle = getNewsArticleById(news.getId());
+    if (storedArticle == null
+        || !STAGED.equals(storedArticle.getPublicationState())
+        || !StringUtils.equals(storedArticle.getSpaceId(), news.getSpaceId())
+        || !canScheduleNews(storedArticle.getSpaceId(), currentIdentity, storedArticle)) {
+      throw new IllegalAccessException("User " + currentIdentity.getUserId() + " is not authorized to schedule the news "
+          + news.getId());
+    }
+    return storedArticle;
+  }
+
+  /**
+   * Gives the stored article the publication settings a post-now request
+   * carries: whether the article is published and posted in the stream, its
+   * audience, its targets and its categories. Every other field of the request
+   * is ignored.
+   *
+   * @param storedArticle the stored article the request names
+   * @param request creation request
+   * @return the stored article, with the publication settings of the request
+   */
+  private News withRequestPublicationSettings(News storedArticle, News request) {
+    storedArticle.setPublished(request.isPublished());
+    storedArticle.setActivityPosted(request.isActivityPosted());
+    storedArticle.setAudience(request.getAudience());
+    storedArticle.setTargets(request.getTargets());
+    storedArticle.setCategories(request.getCategories());
+    return storedArticle;
   }
 
   /**
