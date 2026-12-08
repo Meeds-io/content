@@ -35,7 +35,7 @@ export const TIMES_PER_TAB = ['3', '5', '8'];
 export const MEDIA = ['none', 'image'];
 export const MEDIA_POSITIONS = ['left', 'right'];
 // The line under a tab in a row, along its start edge in a column, which its progress fills
-export const TRACK_COLOR = 'var(--allPagesGreyColorLighten1, #e1e8ee)';
+export const TRACK_COLOR = 'var(--allPagesGreyColor, #e1e8ee)';
 // What the tabs are painted over: the site's base background, then the application's own background
 export const BACKDROP = ['var(--allPagesBaseBackground, #ffffff)', 'var(--appBackgroundColor, var(--allPagesAppBackgroundColor, #ffffff))'];
 
@@ -179,7 +179,7 @@ export function getSelectedTabStyle(tab, vertical, progressShown) {
 export function getTrackStyle(vertical) {
   return vertical
     ? {top: 0, bottom: 0, insetInlineStart: 0, width: '3px', backgroundColor: TRACK_COLOR}
-    : {left: 0, right: 0, bottom: 0, height: '2px', backgroundColor: TRACK_COLOR};
+    : {left: '4px', right: '4px', bottom: 0, height: '2px', backgroundColor: TRACK_COLOR};
 }
 
 /**
