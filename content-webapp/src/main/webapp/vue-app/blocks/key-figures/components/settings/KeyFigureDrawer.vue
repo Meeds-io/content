@@ -41,7 +41,6 @@
           <v-text-field
             v-model="figure.number"
             :rules="numberRules"
-            :maxlength="$keyFiguresStyle.MAX_NUMBER_DIGITS"
             :aria-label="$t('contentBlock.keyFigures.figure.number')"
             class="pt-0 mt-0 block-key-figure-number-input"
             inputmode="numeric"

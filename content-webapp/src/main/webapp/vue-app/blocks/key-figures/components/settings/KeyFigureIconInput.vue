@@ -19,7 +19,7 @@
 
 -->
 <template>
-  <div class="block-key-figure-icon-input">
+  <div class="block-key-figure-icon-settings">
     <block-choice-input
       :value="icon"
       :choices="$keyFiguresStyle.ICONS"

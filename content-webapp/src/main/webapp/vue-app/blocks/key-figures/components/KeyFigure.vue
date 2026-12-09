@@ -51,7 +51,7 @@
     </div>
     <div
       v-if="label"
-      :class="size === 'narrow' ? 'text-subtitle' : 'text-body text-sub-title'"
+      :class="size === 'narrow' ? 'text-subtitle' : 'text-subtitle text-body-font-size'"
       class="block-key-figure-label text-break">
       {{ label }}
     </div>

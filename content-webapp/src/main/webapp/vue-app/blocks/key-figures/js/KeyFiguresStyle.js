@@ -24,7 +24,6 @@ export {getImageUrl, isOverUploadLimit} from '../../common/js/BlockImages.js';
 
 // The bounds of KeyFiguresBlockTypePlugin
 export const MAX_FIGURES = 12;
-export const MAX_NUMBER_DIGITS = 9;
 export const MAX_UNIT_LENGTH = 20;
 export const MAX_LABEL_LENGTH = 100;
 export const FIGURES_PER_ROW = [2, 3, 4];
@@ -92,7 +91,8 @@ export function toStoredSettings(settings) {
 }
 
 function toStoredFigure(figure) {
-  const stored = {id: figure.id, number: Number(figure.number)};
+  // A figure that has no number yet keeps none: it stays hidden
+  const stored = {id: figure.id, number: figure.number === '' ? null : Number(figure.number)};
   TEXTS.forEach(text => stored[text] = toStoredText(figure[text]));
   stored.icon = figure.icon;
   // A figure keeps its icon only while it shows one: an uploaded icon the editor turned off is deleted with the save
