@@ -29,6 +29,7 @@ import ExoNewsDetailsActionMenuApp from './components/ExoNewsDetailsActionMenuAp
 import NewsAppItem from './components/NewsAppItem.vue';
 import NewsActionMenuItems from './components/NewsActionMenuItems.vue';
 import NewsMobileActionMenu from './components/NewsMobileActionMenu.vue';
+import NewsDeleteNoteDialog from '../news-details/components/NewsDeleteNoteDialog.vue';
 
 const components = {
   'news-app': NewsApp,
@@ -41,7 +42,8 @@ const components = {
   'exo-news-details-action-menu-app': ExoNewsDetailsActionMenuApp,
   'news-app-item': NewsAppItem,
   'news-action-menu-items': NewsActionMenuItems,
-  'news-mobile-action-menu': NewsMobileActionMenu
+  'news-mobile-action-menu': NewsMobileActionMenu,
+  'news-delete-note-dialog': NewsDeleteNoteDialog
 };
 
 for (const key in components) {

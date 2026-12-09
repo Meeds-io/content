@@ -116,6 +116,8 @@
         :ok-label="$t('news.button.ok')"
         :cancel-label="$t('news.button.cancel')"
         @ok="deleteByConfirm" />
+      <news-delete-note-dialog
+        ref="deleteNoteDialog" />
       <news-activity-sharing-spaces-drawer />
       <activity-share-drawer />
       <news-mobile-action-menu
@@ -132,6 +134,7 @@ export default {
   data() {
     return {
       newsList: [],
+      keepNote: false,
       newsPerPage: 10,
       showLoadMoreButton: false,
       errors: [],
@@ -280,10 +283,23 @@ export default {
     deleteByConfirm() {
       this.deleteNews(this.newsToDelete);
     },
-    deleteConfirmDialog(news) {
+    async deleteConfirmDialog(news) {
       this.newsToDelete = news;
-      this.$refs.deleteConfirmDialog.open();
+      this.keepNote = false;
       this.$refs.mobileActionMenu.close();
+      // The article's page is the note it was published from, or the note it
+      // is referred as: ask first what becomes of it, closing abandons. Same
+      // rule as NewsService#isLinkedToNote
+      if (!news.draft && (news.fromExternalPage || news.referred)) {
+        const choice = await this.$refs.deleteNoteDialog.open();
+        if (!choice) {
+          return;
+        }
+        this.keepNote = choice === 'keep';
+        this.deleteNews(news);
+      } else {
+        this.$refs.deleteConfirmDialog.open();
+      }
     },
     getEditUrl(news) {
       let editUrl = `${eXo.env.portal.context}/${eXo.env.portal.metaPortalName}/news-editor?newsId=${news.targetPageId || news.newsId}`;
@@ -363,6 +379,8 @@ export default {
           spaceId: item.spaceId,
           lang: item.lang,
           targetPageId: item.targetPageId,
+          fromExternalPage: item.fromExternalPage,
+          referred: item.referred,
           target: this.newsFilter === 'drafts' ? '_blank' : '_self',
           type: this.newsFilter === 'drafts' ? 'draft' : 'article'
         });
@@ -415,7 +433,7 @@ export default {
       } else  {
         newsObjectType = 'article';
       }
-      this.$newsServices.deleteNews(news.newsId, newsObjectType, deleteDelay)
+      this.$newsServices.deleteNews(news.newsId, newsObjectType, deleteDelay, newsObjectType === 'article' && this.keepNote)
         .then(() => {
           const clickMessage = this.$t('news.details.undoDelete');
           const message = this.isDraftsFilter ? this.$t('news.details.deleteDraftSuccess') : this.$t('news.details.deleteSuccess');
