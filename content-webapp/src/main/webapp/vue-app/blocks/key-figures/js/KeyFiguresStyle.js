@@ -30,6 +30,8 @@ export const FIGURES_PER_ROW = [2, 3, 4];
 export const ICONS = ['none', 'icon'];
 // A number holds digits only, so that it can count up
 export const NUMBER_PATTERN = /^\d{1,9}$/;
+// Digits only, more than a figure keeps
+export const TOO_LONG_NUMBER_PATTERN = /^\d{10,}$/;
 // The widest an uploaded icon is stored: four times the width it shows at most, for a high-density screen
 export const ICON_IMAGE_MAX_WIDTH = 256;
 // What the figures are painted over: the site's base background, then the application's own background

@@ -152,7 +152,10 @@ export default {
       return !this.valid || !this.hasNumber || this.iconImageTooLarge;
     },
     numberRules() {
-      return [value => this.$keyFiguresStyle.NUMBER_PATTERN.test(value || '') || this.$t('contentBlock.keyFigures.figure.number.invalid')];
+      return [
+        value => !this.$keyFiguresStyle.TOO_LONG_NUMBER_PATTERN.test(value || '') || this.$t('contentBlock.keyFigures.figure.number.tooLong'),
+        value => this.$keyFiguresStyle.NUMBER_PATTERN.test(value || '') || this.$t('contentBlock.keyFigures.figure.number.invalid'),
+      ];
     },
   },
   beforeDestroy() {
