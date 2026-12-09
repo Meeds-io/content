@@ -94,6 +94,7 @@ import org.exoplatform.social.metadata.model.MetadataKey;
 import org.exoplatform.social.metadata.model.MetadataObject;
 import org.exoplatform.upload.UploadService;
 import org.exoplatform.wiki.WikiException;
+import org.exoplatform.wiki.jpa.search.WikiPageIndexingServiceConnector;
 import org.exoplatform.wiki.model.DraftPage;
 import org.exoplatform.wiki.model.Page;
 import org.exoplatform.wiki.model.PageVersion;
@@ -1046,17 +1047,11 @@ public class NewsServiceTest {
   }
 
   @Test
-  public void testDeleteArticleKeepingTheNoteRemovesItsItemsAndCategories() throws Exception {
+  public void testDeleteArticleKeepingTheNoteRemovesItsItems() throws Exception {
     Identity identity = mockDeletableArticle(Map.of(EXTERNAL_PAGE, "true"));
-    when(categoryLinkService.getLinkedIds(org.mockito.ArgumentMatchers.argThat((CategoryObject object) -> object != null
-        && NewsCategoryPlugin.OBJECT_TYPE.equals(object.getType()) && "1".equals(object.getId())))).thenReturn(List.of(3L));
 
     newsService.deleteNews("1", identity, ARTICLE.name(), true);
 
-    verify(categoryLinkService).unlink(eq(3L),
-                                       org.mockito.ArgumentMatchers.argThat((CategoryObject object) -> object != null
-                                           && NewsCategoryPlugin.OBJECT_TYPE.equals(object.getType())
-                                           && "1".equals(object.getId())));
     verify(metadataService).deleteMetadataItemsByObject(org.mockito.ArgumentMatchers.argThat(object -> object != null
         && NewsUtils.NEWS_METADATA_OBJECT_TYPE.equals(object.getType()) && "1".equals(object.getId())));
   }

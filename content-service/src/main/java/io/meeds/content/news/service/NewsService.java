@@ -445,11 +445,10 @@ public class NewsService {
       boolean noteKept = keepNote && NewsObjectType.ARTICLE.name().equalsIgnoreCase(newsObjectType) && isLinkedToNote(news);
       if (noteKept) {
         deleteArticleVersionsMetadata(news);
-        // Targets, favorites, tags and the categories of an article without an
-        // activity are keyed on the page id, and a translation's favorites on
-        // <page id>-<lang>: a new publication of the kept note reuses both, so
-        // the kept note must carry none of them
-        unlinkArticleCategories(news);
+        // Targets, favorites, tags and categories (linked through the
+        // activity's metadata object, the page id) are keyed on the page id,
+        // and a translation's favorites on <page id>-<lang>: a new publication of the
+        // kept note reuses both, so the kept note must carry none of them
         metadataService.deleteMetadataItemsByObject(new MetadataObject(NewsUtils.NEWS_METADATA_OBJECT_TYPE, news.getId()));
         getArticleLanguages(news.getId(), false).forEach(lang -> metadataService.deleteMetadataItemsByObject(new MetadataObject(NewsUtils.NEWS_METADATA_OBJECT_TYPE,
                                                                                                                               news.getId()
@@ -1703,15 +1702,6 @@ public class NewsService {
                                                            null,
                                                            Long.parseLong(news.getSpaceId())))
              .forEach(metadataService::deleteMetadataItemsByObject);
-  }
-
-  private void unlinkArticleCategories(News news) {
-    CategoryObject articleCategoryObject = new CategoryObject(NewsCategoryPlugin.OBJECT_TYPE,
-                                                              news.getId(),
-                                                              Long.parseLong(news.getSpaceId()));
-    CategoryLinkService categoryLinkService = CommonsUtils.getService(CategoryLinkService.class);
-    categoryLinkService.getLinkedIds(articleCategoryObject)
-                       .forEach(categoryId -> categoryLinkService.unlink(categoryId, articleCategoryObject));
   }
 
   private void updateDeletedArticleMetadata(News news, String articleCreator) {
