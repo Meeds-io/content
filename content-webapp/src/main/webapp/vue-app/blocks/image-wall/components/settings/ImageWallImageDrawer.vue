@@ -242,11 +242,8 @@ export default {
       return this.$imageWallStyle.getTitleColors(this.image);
     },
     lowContrast() {
-      // A title shows in its color on its background: a background that lets the image show through gives no
-      // contrast to measure
-      return !!this.titlePreview
-        && !this.$imageWallStyle.isTranslucent(this.colors.background)
-        && this.$blockColors.hasLowContrast(this.colors.color, [this.colors.background]);
+      // A title shows in its color on its background
+      return !!this.titlePreview && this.$imageWallStyle.hasLowTitleContrast(this.colors.color, this.colors.background);
     },
     previewStyle() {
       return {
