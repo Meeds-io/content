@@ -296,10 +296,8 @@ export default {
           return;
         }
         this.keepNote = choice === 'keep';
-        this.deleteNews(news);
-      } else {
-        this.$refs.deleteConfirmDialog.open();
       }
+      this.$refs.deleteConfirmDialog.open();
     },
     getEditUrl(news) {
       let editUrl = `${eXo.env.portal.context}/${eXo.env.portal.metaPortalName}/news-editor?newsId=${news.targetPageId || news.newsId}`;
