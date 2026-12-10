@@ -41,9 +41,8 @@
     @mouseenter="hover = true"
     @mouseleave="hover = false"
     @focusin="focus = true"
-    @focusout="leave">
+    @focusout="focus = false">
     <div
-      ref="track"
       :style="trackStyle"
       class="block-image-wall-band-track d-flex flex-nowrap">
       <block-image-wall-image
@@ -165,25 +164,15 @@ export default {
         this.observer.observe(band);
       }
     },
-    leave() {
-      this.focus = false;
-      // What the browser scrolled to show a focused link
-      if (this.$refs.band) {
-        this.$refs.band.scrollLeft = 0;
-      }
-    },
     move() {
       this.stop?.();
       this.stop = null;
-      if (this.scrolling && this.$refs.track) {
-        this.stop = scroll(this.$refs.track, {
+      if (this.scrolling && this.$refs.band) {
+        this.stop = scroll(this.$refs.band, {
           speed: this.$imageWallStyle.BAND_SPEED,
           getLength: () => this.rowLength,
-          // The band is held while the pointer is over it
-          isPaused: () => this.hover,
-          // While one of its links has the focus, the band is back at its start and the browser brings the link into
-          // view: a link moved out of the band could not be seen
-          isAtStart: () => this.focus,
+          // The band is held while the pointer is over it or one of its links has the focus
+          isPaused: () => this.hover || this.focus,
           rtl: this.$vuetify.rtl,
         });
       }
