@@ -24,7 +24,7 @@
     :href="image.url || null"
     :target="image.url ? target : null"
     :rel="image.url && target === '_blank' ? 'noopener noreferrer' : null"
-    :aria-label="image.url && !altText ? image.url : null"
+    :aria-label="image.url && !altText && !title ? image.url : null"
     :aria-hidden="copy ? 'true' : null"
     :tabindex="copy && image.url ? -1 : null"
     :style="boxStyle"
@@ -38,7 +38,7 @@
       :alt="copy ? '' : altText"
       :style="imageStyle"
       class="block-image-wall-image-file d-block"
-      loading="lazy">
+      :loading="width ? 'eager' : 'lazy'">
     <span
       v-if="title"
       :style="titlePosition"
@@ -99,8 +99,9 @@ export default {
     title() {
       return this.image?.title || null;
     },
+    // A title shown over the image already names it: the image then needs its own alternative text only
     altText() {
-      return this.$imageWallStyle.getAltText(this.image, this.title);
+      return this.image?.image?.altText || '';
     },
     target() {
       return this.image?.sameTab ? '_self' : '_blank';
