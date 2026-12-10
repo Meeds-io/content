@@ -282,11 +282,22 @@ export function hasDivider(rows, index) {
 
 /**
  * @param {Array} rows the group titles and the features a visitor sees
- * @param {number} index the index of one of them
- * @returns {boolean} whether it ends its group: the last row, or a feature followed by a group title
+ * @returns {Array} the groups, each with its title and its features: first the features above the first title,
+ *          when there are some, with no title
  */
-export function endsGroup(rows, index) {
-  return index === rows.length - 1 || (rows[index]?.kind === ROW && rows[index + 1]?.kind === GROUP);
+export function getSections(rows) {
+  const sections = [];
+  (rows || []).forEach(row => {
+    if (row.kind === GROUP) {
+      sections.push({id: row.id, group: row, rows: []});
+    } else {
+      if (!sections.length) {
+        sections.push({id: 'ungrouped', group: null, rows: []});
+      }
+      sections[sections.length - 1].rows.push(row);
+    }
+  });
+  return sections;
 }
 
 // The share of the table's width its features take, in percent: the columns share the rest

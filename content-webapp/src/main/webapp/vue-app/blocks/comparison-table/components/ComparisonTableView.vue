@@ -19,8 +19,15 @@
 
 -->
 <template>
-  <component
-    :is="mobile ? 'block-comparison-table-column-view' : 'block-comparison-table-grid'"
+  <block-comparison-table-column-view
+    v-if="mobile"
+    :columns="columns"
+    :rows="rows"
+    :check-color="checkColor"
+    :cross-color="crossColor"
+    class="block-comparison-table" />
+  <block-comparison-table-grid
+    v-else
     :columns="columns"
     :rows="rows"
     :check-color="checkColor"

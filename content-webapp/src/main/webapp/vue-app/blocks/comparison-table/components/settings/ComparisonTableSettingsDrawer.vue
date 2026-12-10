@@ -165,7 +165,8 @@ export default {
         {key: 'crossColor', name: 'cross', fallback: this.$comparisonTableStyle.DEFAULT_CROSS_COLOR},
       ].map(color => ({
         ...color,
-        lowContrast: this.$blockColors.hasLowContrast(this.settings[color.key] || color.fallback, [background]),
+        // The warning is about a color the editor chose: the default one is the platform's
+        lowContrast: !!this.settings[color.key] && this.$blockColors.hasLowContrast(this.settings[color.key], [background]),
       }));
     },
     confirmCloseLabels() {
