@@ -16,7 +16,7 @@
  * along with this program; if not, write to the Free Software Foundation,
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
-import {parseColor} from '../../common/js/BlockColors.js';
+import {hasLowContrast, parseColor} from '../../common/js/BlockColors.js';
 import {getText, newId, toStoredText} from '../../common/js/BlockTexts.js';
 
 export {getText} from '../../common/js/BlockTexts.js';
@@ -195,12 +195,22 @@ export function getTitleColors(image) {
 }
 
 /**
- * @param {string} color a hex color
- * @returns {boolean} whether it lets what is under it show through
+ * @param {string} color the color of a title, a hex color
+ * @param {string} background the background of the title, a hex color
+ * @returns {boolean} whether the title is under the readable contrast on its background. A background that lets the
+ *          image show through gives no contrast to measure: false. A title color that lets its background show
+ *          through is measured as it shows, mixed with that background
  */
-export function isTranslucent(color) {
-  const parsed = parseColor(color);
-  return !!parsed && parsed.alpha < 1;
+export function hasLowTitleContrast(color, background) {
+  const text = parseColor(color);
+  const behind = parseColor(background);
+  if (!text || !behind || behind.a < 1) {
+    return false;
+  }
+  const mixed = ['r', 'g', 'b']
+    .map(channel => Math.round(text[channel] * text.a + behind[channel] * (1 - text.a)).toString(16).padStart(2, '0'))
+    .join('');
+  return hasLowContrast(`#${mixed}`, [background]);
 }
 
 /**
