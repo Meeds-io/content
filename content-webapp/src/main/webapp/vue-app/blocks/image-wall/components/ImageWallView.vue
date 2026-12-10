@@ -41,7 +41,7 @@
     @mouseenter="hover = true"
     @mouseleave="hover = false"
     @focusin="focus = true"
-    @focusout="focus = false">
+    @focusout="leave">
     <div
       ref="track"
       :style="trackStyle"
@@ -165,6 +165,13 @@ export default {
         this.observer.observe(band);
       }
     },
+    leave() {
+      this.focus = false;
+      // What the browser scrolled to show a focused link
+      if (this.$refs.band) {
+        this.$refs.band.scrollLeft = 0;
+      }
+    },
     move() {
       this.stop?.();
       this.stop = null;
@@ -172,8 +179,11 @@ export default {
         this.stop = scroll(this.$refs.track, {
           speed: this.$imageWallStyle.BAND_SPEED,
           getLength: () => this.rowLength,
-          // The band is held while the pointer is over it or one of its links has the focus
-          isPaused: () => this.hover || this.focus,
+          // The band is held while the pointer is over it
+          isPaused: () => this.hover,
+          // While one of its links has the focus, the band is back at its start and the browser brings the link into
+          // view: a link moved out of the band could not be seen
+          isAtStart: () => this.focus,
           rtl: this.$vuetify.rtl,
         });
       }

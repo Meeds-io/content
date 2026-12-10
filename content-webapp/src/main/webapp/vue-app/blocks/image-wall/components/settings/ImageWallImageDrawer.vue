@@ -49,6 +49,7 @@
 
           <div class="text-header mt-4 mb-2">{{ $t('contentBlock.imageWall.image.titlePosition') }}</div>
           <v-radio-group
+            ref="titleVertical"
             v-model="image.titleVertical"
             :aria-label="$t('contentBlock.imageWall.image.titlePosition.vertical')"
             class="my-0 block-image-wall-image-title-vertical-input"
@@ -62,6 +63,7 @@
               :class="`block-image-wall-image-title-vertical-${choice}`" />
           </v-radio-group>
           <v-radio-group
+            ref="titleHorizontal"
             v-model="image.titleHorizontal"
             :aria-label="$t('contentBlock.imageWall.image.titlePosition.horizontal')"
             class="my-0 block-image-wall-image-title-horizontal-input"
@@ -274,6 +276,14 @@ export default {
       };
     },
   },
+  watch: {
+    'image.titleVertical'() {
+      this.syncRadios('titleVertical', this.$imageWallStyle.TITLE_VERTICALS);
+    },
+    'image.titleHorizontal'() {
+      this.syncRadios('titleHorizontal', this.$imageWallStyle.TITLE_HORIZONTALS);
+    },
+  },
   beforeDestroy() {
     // Each drawer moves itself under the page's applications root: it is removed with this component
     this.$refs.drawer?.$el?.remove();
@@ -286,6 +296,14 @@ export default {
       this.newImagePreview = null;
       this.image = this.$imageWallStyle.toEditedImage(image);
       this.$refs.drawer.open();
+    },
+    syncRadios(key, choices) {
+      // A screen reader announces each input's native checked, which the browser restores after the radio's click:
+      // it is set once the click is over
+      window.setTimeout(() => {
+        this.$refs[key]?.$el?.querySelectorAll?.('input[type="radio"]')
+          ?.forEach?.((input, index) => input.checked = !!this.image && choices[index] === this.image[key]);
+      });
     },
     uploadImage() {
       this.$refs.imageDrawer.open(null, true);

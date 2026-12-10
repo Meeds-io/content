@@ -16,7 +16,7 @@
  * along with this program; if not, write to the Free Software Foundation,
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
-// The scrolling band: a row of images that moves by itself, with no request to the server
+// The scrolling band: a row of images that moves by itself, with no request to the server but for its images
 
 /**
  * @returns {boolean} whether the visitor asked their system for reduced motion
@@ -37,16 +37,22 @@ export function canScroll() {
  *
  * @param {Element} track the track to move
  * @param {object} options speed in pixels a second, getLength the width of one copy in pixels, isPaused whether the
- *          band is held, rtl whether the page reads right to left
+ *          band is held where it is, isAtStart whether it is put back at its start and held there, rtl whether the
+ *          page reads right to left
  * @returns {Function} stops the move
  */
-export function scroll(track, {speed, getLength, isPaused, rtl}) {
+export function scroll(track, {speed, getLength, isPaused, isAtStart, rtl}) {
   let frame = null;
   let last = null;
   let offset = 0;
   const step = now => {
     const length = getLength();
-    if (last !== null && length > 0 && !isPaused()) {
+    if (isAtStart()) {
+      if (offset) {
+        offset = 0;
+        track.style.transform = '';
+      }
+    } else if (last !== null && length > 0 && !isPaused()) {
       // A tab left in the background comes back with one long frame: it moves the band by a short one
       offset = (offset + speed * Math.min(now - last, 100) / 1000) % length;
       track.style.transform = `translateX(${rtl ? offset : -offset}px)`;

@@ -194,32 +194,39 @@ export function getTitleColors(image) {
   };
 }
 
+// A background under this opacity shows the image more than itself: its contrast can't be measured
+const MIN_MEASURED_OPACITY = 0.5;
+
+function mix(over, under) {
+  return {
+    r: Math.round(over.r * over.a + under.r * (1 - over.a)),
+    g: Math.round(over.g * over.a + under.g * (1 - over.a)),
+    b: Math.round(over.b * over.a + under.b * (1 - over.a)),
+    a: 1,
+  };
+}
+
+function toHex(color) {
+  return `#${[color.r, color.g, color.b].map(channel => channel.toString(16).padStart(2, '0')).join('')}`;
+}
+
 /**
  * @param {string} color the color of a title, a hex color
  * @param {string} background the background of the title, a hex color
- * @returns {boolean} whether the title is under the readable contrast on its background. A background that lets the
- *          image show through gives no contrast to measure: false. A title color that lets its background show
- *          through is measured as it shows, mixed with that background
+ * @returns {boolean} whether the title is under the readable contrast on its background, each measured as it shows: a
+ *          color that lets what is under it show through is mixed with it, and a background that does is measured
+ *          over a light image and over a dark one. A background that mostly shows the image is not measured: false
  */
 export function hasLowTitleContrast(color, background) {
   const text = parseColor(color);
   const behind = parseColor(background);
-  if (!text || !behind || behind.a < 1) {
+  if (!text || !behind || behind.a < MIN_MEASURED_OPACITY) {
     return false;
   }
-  const mixed = ['r', 'g', 'b']
-    .map(channel => Math.round(text[channel] * text.a + behind[channel] * (1 - text.a)).toString(16).padStart(2, '0'))
-    .join('');
-  return hasLowContrast(`#${mixed}`, [background]);
-}
-
-/**
- * @param {object} image an image of a block, as its visitor reads it
- * @param {string} title its title in the page's language
- * @returns {string} what a screen reader says of it: its alternative text, else its title
- */
-export function getAltText(image, title) {
-  return image?.image?.altText || title || '';
+  return [{r: 255, g: 255, b: 255, a: 1}, {r: 0, g: 0, b: 0, a: 1}].some(under => {
+    const shown = mix(behind, under);
+    return hasLowContrast(toHex(mix(text, shown)), [toHex(shown)]);
+  });
 }
 
 /**
