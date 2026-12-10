@@ -24,8 +24,7 @@
       <div class="block-comparison-table-application position-relative">
         <block-comparison-table-view
           v-if="$root.hasTable"
-          :settings="$root.settings"
-          :name="$root.name" />
+          :settings="$root.settings" />
         <div
           v-else-if="canEdit"
           class="block-comparison-table-empty d-flex align-center justify-center pa-4">

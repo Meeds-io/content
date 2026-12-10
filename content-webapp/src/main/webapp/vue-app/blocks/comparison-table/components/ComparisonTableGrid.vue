@@ -40,37 +40,39 @@
         </th>
       </tr>
     </thead>
-    <tbody>
-      <tr
-        v-for="(row, index) in rows"
-        :key="row.id"
-        :class="row.kind === 'group' ? 'block-comparison-table-group' : 'block-comparison-table-row'">
+    <tbody
+      v-for="(section, sectionIndex) in sections"
+      :key="section.id"
+      class="block-comparison-table-section">
+      <tr v-if="section.group" class="block-comparison-table-group">
         <th
-          v-if="row.kind === 'group'"
           :colspan="columns.length + 1"
-          :style="groupStyle(index)"
+          :style="groupStyle(sectionIndex)"
           class="block-comparison-table-group-title text-title text-start text-break"
-          scope="colgroup">
+          scope="rowgroup">
+          {{ section.group.label }}
+        </th>
+      </tr>
+      <tr
+        v-for="(row, index) in section.rows"
+        :key="row.id"
+        class="block-comparison-table-row">
+        <th
+          :style="cellStyle(section, index)"
+          class="block-comparison-table-feature text-body font-weight-normal text-start text-break"
+          scope="row">
           {{ row.label }}
         </th>
-        <template v-else>
-          <th
-            :style="cellStyle(index)"
-            class="block-comparison-table-feature text-body font-weight-normal text-start text-break"
-            scope="row">
-            {{ row.label }}
-          </th>
-          <td
-            v-for="column in columns"
-            :key="column.id"
-            :style="cellStyle(index)"
-            class="block-comparison-table-value text-center">
-            <block-comparison-table-value
-              :value="row.values[column.id]"
-              :check-color="checkColor"
-              :cross-color="crossColor" />
-          </td>
-        </template>
+        <td
+          v-for="column in columns"
+          :key="column.id"
+          :style="cellStyle(section, index)"
+          class="block-comparison-table-value text-center">
+          <block-comparison-table-value
+            :value="row.values[column.id]"
+            :check-color="checkColor"
+            :cross-color="crossColor" />
+        </td>
       </tr>
     </tbody>
   </table>
@@ -108,6 +110,10 @@ export default {
       // Separate borders: a collapsed one does not follow a sticky cell
       return {'width': '100%', 'table-layout': 'fixed', 'border-collapse': 'separate', 'border-spacing': 0};
     },
+    sections() {
+      // A body of rows per group, which its title heads: the features above the first group have none
+      return this.$comparisonTableStyle.getSections(this.rows);
+    },
     featureWidth() {
       return `${this.$comparisonTableStyle.FEATURE_WIDTH}%`;
     },
@@ -139,17 +145,18 @@ export default {
     this.stickyTop = this.$comparisonTableStyle.getStickyTop(this.$el);
   },
   methods: {
-    groupStyle(index) {
+    groupStyle(sectionIndex) {
       const style = {'padding': '24px 0 6px'};
-      if (this.$comparisonTableStyle.hasDivider(this.rows, index)) {
+      if (sectionIndex > 0) {
+        // A line separates a group from the rows above it
         style['border-top'] = this.$comparisonTableStyle.DIVIDER;
       }
       return style;
     },
-    cellStyle(index) {
+    cellStyle(section, index) {
       return {
         'height': '34px',
-        'padding': this.$comparisonTableStyle.endsGroup(this.rows, index) ? '0 0 16px' : 0,
+        'padding': index === section.rows.length - 1 ? '0 0 16px' : 0,
         'vertical-align': 'middle',
       };
     },
