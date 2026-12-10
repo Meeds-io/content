@@ -33,36 +33,36 @@ export function canScroll() {
 }
 
 /**
- * Moves a track of images, made of two copies of the same row, by one copy and starts again
+ * Scrolls a band whose track holds two copies of the same row of images, by one copy, and starts again. The band is
+ * scrolled as a visitor would scroll it, so that what the browser scrolls to show a focused link is kept
  *
- * @param {Element} track the track to move
+ * @param {Element} band the band to scroll: it hides what goes over its width
  * @param {object} options speed in pixels a second, getLength the width of one copy in pixels, isPaused whether the
- *          band is held where it is, isAtStart whether it is put back at its start and held there, rtl whether the
- *          page reads right to left
- * @returns {Function} stops the move
+ *          band is held where it is, rtl whether the page reads right to left
+ * @returns {Function} stops the scroll
  */
-export function scroll(track, {speed, getLength, isPaused, isAtStart, rtl}) {
+export function scroll(band, {speed, getLength, isPaused, rtl}) {
   let frame = null;
   let last = null;
   let offset = 0;
   const step = now => {
     const length = getLength();
-    if (isAtStart()) {
-      if (offset) {
-        offset = 0;
-        track.style.transform = '';
+    if (last !== null && length > 0) {
+      // Where the band is, when something else scrolled it: the browser showing a focused link. A page that reads
+      // right to left counts its scroll down from zero
+      const scrolled = Math.abs(band.scrollLeft);
+      if (Math.abs(scrolled - offset) > 1) {
+        offset = scrolled % length;
       }
-    } else if (last !== null && length > 0 && !isPaused()) {
-      // A tab left in the background comes back with one long frame: it moves the band by a short one
-      offset = (offset + speed * Math.min(now - last, 100) / 1000) % length;
-      track.style.transform = `translateX(${rtl ? offset : -offset}px)`;
+      if (!isPaused()) {
+        // A tab left in the background comes back with one long frame: it moves the band by a short one
+        offset = (offset + speed * Math.min(now - last, 100) / 1000) % length;
+        band.scrollLeft = rtl ? -offset : offset;
+      }
     }
     last = now;
     frame = window.requestAnimationFrame(step);
   };
   frame = window.requestAnimationFrame(step);
-  return () => {
-    window.cancelAnimationFrame(frame);
-    track.style.transform = '';
-  };
+  return () => window.cancelAnimationFrame(frame);
 }
