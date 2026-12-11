@@ -25,7 +25,7 @@
     <div
       v-for="(item, index) in items"
       :key="item.id || index"
-      :class="{'block-item-row-dragged': draggedIndex === index, 'block-item-row-target': targetIndex === index}"
+      :class="[itemClass && itemClass(item), {'block-item-row-dragged': draggedIndex === index, 'block-item-row-target': targetIndex === index}]"
       class="block-item-row d-flex align-center py-1"
       @dragover.prevent="targetIndex = index"
       @dragleave="targetIndex = null"
@@ -110,6 +110,11 @@ export default {
     noAdd: {
       type: Boolean,
       default: false,
+    },
+    // The classes of an item's row, for a list whose items are not all of one kind
+    itemClass: {
+      type: Function,
+      default: null,
     },
   },
   data: () => ({
