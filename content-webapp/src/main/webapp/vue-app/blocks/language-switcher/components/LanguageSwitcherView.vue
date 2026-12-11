@@ -25,13 +25,13 @@
     <v-menu
       v-if="dropdown"
       v-model="menu"
-      content-class="block-language-switcher-menu"
+      content-class="block-language-switcher-menu rounded-lg"
       offset-y>
       <template #activator="{on, attrs}">
         <v-btn
           :aria-label="$t('contentBlock.languageSwitcher.choose', {0: getName(current)})"
           :style="buttonStyle"
-          class="block-language-switcher-button text-none px-2"
+          class="block-language-switcher-button text-none"
           height="36"
           elevation="0"
           text
@@ -130,15 +130,17 @@ export default {
       return this.settings?.selectedColor || this.$blockColors.getPrimaryColor();
     },
     selectedTextStyle() {
+      // The theme's text classes set their color and weight as important
       return {
         color: `${this.selectedColor} !important`,
-        fontWeight: 'bold',
+        fontWeight: 'bold !important',
       };
     },
     buttonStyle() {
       return {
         border: `1px solid ${this.backgroundColor}`,
         borderRadius: '4px',
+        padding: '0 10px',
       };
     },
     menuStyle() {
@@ -173,11 +175,12 @@ export default {
       const background = selected ? this.selectedColor : this.backgroundColor;
       return {
         backgroundColor: background,
-        color: this.$blockColors.getReadableTextColor(background),
-        fontWeight: selected && 'bold' || 'normal',
+        color: `${this.$blockColors.getReadableTextColor(background)} !important`,
+        fontWeight: selected && 'bold !important' || 'normal',
+        boxSizing: 'border-box',
         minWidth: '36px',
         height: '36px',
-        padding: this.showNames && '0 12px' || '0',
+        padding: this.showNames && '0 12px' || '0 6px',
         borderRadius: '18px',
       };
     },
