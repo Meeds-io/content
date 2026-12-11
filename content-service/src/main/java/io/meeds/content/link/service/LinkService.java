@@ -255,6 +255,24 @@ public class LinkService {
    */
   public LinkSetting saveLinkSetting(LinkSetting linkSetting, List<Link> links, Identity identity) throws IllegalAccessException,
                                                                                                    ObjectNotFoundException {
+    return saveLinkSetting(linkSetting, links, false, identity);
+  }
+
+  /**
+   * @param linkSetting {@link LinkSetting} to create/update
+   * @param links {@link List} of {@link Link} to create/update
+   * @param showAgain whether to show the application again to every user who
+   *          hid it, when it still allows hiding once saved
+   * @param identity User Acl {@link Identity} making the operation
+   * @return saved {@link LinkSetting}
+   * @throws IllegalAccessException when user isn't allowed to write link
+   *           settings
+   * @throws ObjectNotFoundException when {@link LinkSetting} not found
+   */
+  public LinkSetting saveLinkSetting(LinkSetting linkSetting,
+                                     List<Link> links,
+                                     boolean showAgain,
+                                     Identity identity) throws IllegalAccessException, ObjectNotFoundException {
     String linkSettingName = linkSetting.getName();
     if (linkStorage.getLinkSetting(linkSettingName) == null) {
       throw new ObjectNotFoundException("Link setting not found");
@@ -265,6 +283,12 @@ public class LinkService {
                                                      identity == null ? IdentityConstants.ANONIM : identity.getUserId()));
     }
 
+    if (showAgain && linkSetting.isAllowHide()) {
+      // Before the settings, as when turning the option off: a failure leaves
+      // them unsaved, and saving again with the same choice completes both.
+      // Turning the option off clears the choices while saving
+      hiddenApplicationService.clearHiddenChoices(LINK_APPLICATION_TYPE, linkSettingName);
+    }
     LinkSetting existingLinkSetting = saveLinkSetting(linkSetting, links);
 
     existingLinkSetting.setHeader(linkSetting.getHeader());
@@ -654,6 +678,20 @@ public class LinkService {
     return linkSetting != null
            && linkSetting.isAllowHide()
            && hiddenApplicationService.isHidden(LINK_APPLICATION_TYPE, linkSetting.getName(), username);
+  }
+
+  /**
+   * @param linkSetting {@link LinkSetting}
+   * @param identity User Acl {@link Identity} reading the application
+   * @return true when the application allows hiding, the user may edit it and
+   *         at least one user hid it
+   */
+  public boolean isHiddenByUsers(LinkSetting linkSetting, Identity identity) {
+    return linkSetting != null
+           && identity != null
+           && linkSetting.isAllowHide()
+           && hasEditPermission(linkSetting.getName(), identity)
+           && hiddenApplicationService.isHiddenByUsers(LINK_APPLICATION_TYPE, linkSetting.getName());
   }
 
   private void processNewLinks(String linkSettingName, List<Link> existingLinks, List<Link> links) {

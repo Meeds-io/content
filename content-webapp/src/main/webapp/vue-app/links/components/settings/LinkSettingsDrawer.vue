@@ -319,6 +319,7 @@
       <links-form-drawer
         @link-add="addLink"
         @link-edit="editLink" />
+      <show-hidden-application-dialog ref="showHiddenApplicationDialog" />
     </template>
     <template #footer>
       <div class="d-flex align-center">
@@ -571,10 +572,15 @@ export default {
         }
       });
     },
-    save() {
+    async save() {
+      const showAgain = await this.askShowAgain();
+      if (showAgain === null) {
+        return;
+      }
       this.saving = true;
       const settings = {
-        ...this.settings
+        ...this.settings,
+        showAgain,
       };
       this.links.forEach((link, index) => link.order = index);
       settings.links = this.links && JSON.parse(JSON.stringify(this.links)) || [];
@@ -587,6 +593,19 @@ export default {
         })
         .catch(() => this.$root.$emit('alert-message', this.$t('links.label.errorSaving'), 'error'))
         .finally(() => this.saving = false);
+    },
+    /**
+     * @returns {Promise<boolean>} whether to show the application again to the
+     *          users who hid it, null when the editor cancels the save. Asked
+     *          only when the application still allows hiding and some users
+     *          hid it: turning the option off already shows it again to them.
+     */
+    async askShowAgain() {
+      if (!this.originalSettings?.allowHide || !this.settings?.allowHide || !this.settings?.hiddenByUsers) {
+        return false;
+      }
+      const answer = await this.$refs.showHiddenApplicationDialog.open();
+      return answer === 'cancel' ? null : answer === 'yes';
     },
     moveTop(index) {
       const links = this.links.slice();
