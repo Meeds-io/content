@@ -201,6 +201,8 @@ public class NewsServiceTest {
 
   private static final String                          LEGACY_ACTIVITY_ID = "54";
 
+  private static final String                          KEPT_NOTE_DELETER  = "root";
+
   @Before
   public void setUp() {
     when(johnIdentity.getUserId()).thenReturn("john");
@@ -3000,6 +3002,7 @@ public class NewsServiceTest {
     when(noteService.getPageAvailableTranslationLanguages(1L, false)).thenReturn(List.of("fr"));
     PageVersion frenchVersion = mock(PageVersion.class);
     when(frenchVersion.getId()).thenReturn("11");
+    when(frenchVersion.getContent()).thenReturn("corps");
     when(noteService.getPublishedVersionByPageIdAndLang(1L, "fr")).thenReturn(frenchVersion);
 
     newsService.deleteNews("1", identity, ARTICLE.name(), true);
@@ -3010,6 +3013,92 @@ public class NewsServiceTest {
     // A translation's favorites are items on ("news", <page id>-<lang>)
     verify(metadataService).deleteMetadataItemsByObject(org.mockito.ArgumentMatchers.argThat(object -> object != null
         && NewsUtils.NEWS_METADATA_OBJECT_TYPE.equals(object.getType()) && "1-fr".equals(object.getId())));
+    verify(noteService, never()).deleteNote(anyString(), anyString(), anyString());
+  }
+
+  /**
+   * An article published to all users, deleted while its note is kept: the
+   * all-users read right is taken away from the files of the note's latest
+   * version and of the published version of each translation, by the update of
+   * the space audience that the unpublication of an article sends.
+   */
+  @Test
+  public void testDeleteArticlePublishedToAllKeepingTheNoteTakesAwayTheAllUsersReadRightOfItsFiles() throws Exception {
+    Identity identity = mockDeletableArticle(Map.of(EXTERNAL_PAGE, "true", NewsService.NEWS_AUDIENCE, NewsUtils.ALL_NEWS_AUDIENCE));
+    mockFrenchTranslation();
+    // the user who deletes is neither the page's owner nor its version's author
+    when(identity.getUserId()).thenReturn(KEPT_NOTE_DELETER);
+    NEWS_UTILS.clearInvocations();
+
+    newsService.deleteNews("1", identity, ARTICLE.name(), true);
+
+    assertSpaceAudienceSentForTheKeptNoteFiles(KEPT_NOTE_DELETER);
+  }
+
+  @Test
+  public void testDeleteReferredArticlePublishedToAllKeepingTheNoteTakesAwayTheAllUsersReadRightOfItsFiles() throws Exception {
+    Identity identity = mockDeletableArticle(Map.of(NewsService.PAGE_REFERRED, "true",
+                                                    NewsService.NEWS_AUDIENCE, NewsUtils.ALL_NEWS_AUDIENCE));
+    mockFrenchTranslation();
+    // the user who deletes is neither the page's owner nor its version's author
+    when(identity.getUserId()).thenReturn(KEPT_NOTE_DELETER);
+    NEWS_UTILS.clearInvocations();
+
+    newsService.deleteNews("1", identity, ARTICLE.name(), true);
+
+    assertSpaceAudienceSentForTheKeptNoteFiles(KEPT_NOTE_DELETER);
+  }
+
+  @Test
+  public void testDeleteArticlePublishedToItsSpaceKeepingTheNoteSendsTheSpaceAudienceForItsFiles() throws Exception {
+    Identity identity = mockDeletableArticle(Map.of(EXTERNAL_PAGE, "true",
+                                                    NewsService.NEWS_AUDIENCE, NewsUtils.SPACE_NEWS_AUDIENCE));
+    mockFrenchTranslation();
+    // the user who deletes is neither the page's owner nor its version's author
+    when(identity.getUserId()).thenReturn(KEPT_NOTE_DELETER);
+    NEWS_UTILS.clearInvocations();
+
+    newsService.deleteNews("1", identity, ARTICLE.name(), true);
+
+    assertSpaceAudienceSentForTheKeptNoteFiles(KEPT_NOTE_DELETER);
+  }
+
+  private void mockFrenchTranslation() {
+    when(noteService.getPageAvailableTranslationLanguages(1L, false)).thenReturn(List.of("fr"));
+    PageVersion frenchVersion = mock(PageVersion.class);
+    when(frenchVersion.getId()).thenReturn("11");
+    when(frenchVersion.getContent()).thenReturn("corps");
+    // the translation's own author, who must not decide for its files when a user deletes the article
+    when(frenchVersion.getAuthor()).thenReturn("mary");
+    when(noteService.getPublishedVersionByPageIdAndLang(1L, "fr")).thenReturn(frenchVersion);
+  }
+
+  private void assertSpaceAudienceSentForTheKeptNoteFiles(String deleter) {
+    @SuppressWarnings("unchecked")
+    ArgumentCaptor<Map<String, Object>> eventData = ArgumentCaptor.forClass(Map.class);
+    NEWS_UTILS.verify(() -> NewsUtils.broadcastEvent(eq(NewsUtils.UPDATE_CONTENT_PERMISSIONS), any(), eventData.capture()),
+                      atLeast(0));
+    assertEquals("one update for the note and one for its translation", 2, eventData.getAllValues().size());
+    Space space = spaceService.getSpaceById("1");
+    Map<String, Object> note = eventData.getAllValues().get(0);
+    assertEquals("WIKI_PAGE_VERSIONS", note.get("entityType"));
+    assertEquals("10", note.get("entityId"));
+    assertEquals("content", note.get("content"));
+    assertEquals(NewsUtils.SPACE_NEWS_AUDIENCE, note.get("audience"));
+    assertEquals(List.of(space), note.get("spaces"));
+    assertEquals("the update for the note's files carries the deleting user",
+                 deleter,
+                 note.get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+    Map<String, Object> translation = eventData.getAllValues().get(1);
+    assertEquals("WIKI_PAGE_VERSIONS", translation.get("entityType"));
+    assertEquals("11", translation.get("entityId"));
+    assertEquals("corps", translation.get("content"));
+    assertEquals(NewsUtils.SPACE_NEWS_AUDIENCE, translation.get("audience"));
+    assertEquals(List.of(space), translation.get("spaces"));
+    assertEquals("the update for the translation's files carries the deleting user",
+                 deleter,
+                 translation.get(NewsUtils.UPDATE_CONTENT_PERMISSIONS_USER));
+    // the note is kept, not deleted
     verify(noteService, never()).deleteNote(anyString(), anyString(), anyString());
   }
 
@@ -3081,6 +3170,10 @@ public class NewsServiceTest {
     when(pageVersion.getAuthor()).thenReturn("john");
     when(pageVersion.getUpdatedDate()).thenReturn(new Date());
     when(pageVersion.getAuthorFullName()).thenReturn("full name");
+    when(pageVersion.getContent()).thenReturn("content");
+    COMMONS_UTILS.when(CommonsUtils::getCurrentPortalOwner).thenReturn("dw");
+    MENTION_UTILS.when(() -> MentionUtils.substituteUsernames(anyString(), anyString())).thenReturn("content");
+    MENTION_UTILS.when(() -> MentionUtils.substituteRoleWithLocale(anyString(), any())).thenReturn("content");
     when(noteService.getPublishedVersionByPageIdAndLang(1L, null)).thenReturn(pageVersion);
     when(noteService.deleteNote("group", "/space/groupId", "news")).thenReturn(true);
     return identity;
