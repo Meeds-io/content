@@ -35,19 +35,20 @@
         :class="`block-button-icon-${position}`" />
     </v-radio-group>
     <template v-if="value.position !== 'none'">
-      <div class="d-flex align-center mt-2">
+      <div class="text-header mt-4 mb-2">{{ $t('contentBlock.button.icon.update') }}</div>
+      <div class="d-flex align-center">
         <v-icon :size="24" class="me-4 icon-default-color">{{ value.name }}</v-icon>
         <font-icon-input
           :value="value.name"
-          class="my-auto block-button-icon-update"
-          button-label="contentBlock.button.icon.update"
+          class="my-auto block-button-icon-choose"
+          button-label="contentBlock.button.icon.choose"
           no-label
           no-icon
           no-default
           @input="set('name', $event)" />
       </div>
       <div class="d-flex align-center mt-2">
-        <div class="flex-grow-1 text-color">{{ $t('contentBlock.button.icon.size') }}</div>
+        <div class="flex-grow-1 text-start text-color">{{ $t('contentBlock.button.icon.size') }}</div>
         <number-input
           :value="value.size"
           :min="8"
