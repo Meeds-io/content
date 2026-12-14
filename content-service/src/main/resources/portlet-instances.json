@@ -73,6 +73,24 @@
       "system":true
     },
     {
+      "nameId":"Video",
+      "categoryNameId":"website",
+      "portletName":"Video",
+      "names":{
+        "en":"layout.portletInstance.Video.name"
+      },
+      "descriptions":{
+        "en":"layout.portletInstance.Video.description"
+      },
+      "illustrationPath":"war:/../images/portlets/video.webp",
+      "preferences":[
+      ],
+      "permissions":[
+        "*:/platform/users"
+      ],
+      "system":true
+    },
+    {
       "nameId":"KeyFigures",
       "categoryNameId":"website",
       "portletName":"KeyFigures",
