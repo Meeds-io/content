@@ -33,6 +33,8 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -155,18 +157,20 @@ class NewsletterChangelogTest {
   }
 
   /**
-   * MySQL stores an NVARCHAR column in its 3-byte national charset whatever
-   * the table's charset, so a name or a subject holding an emoji is refused
-   * there; this suite runs HSQLDB only and cannot see it, hence a check on
-   * the changelog's text.
+   * On MySQL, Liquibase emits the national types in a 3-byte charset whatever
+   * the table's charset (NVARCHAR and NCHAR as is, NCLOB as LONGTEXT
+   * CHARACTER SET utf8), so a text holding an emoji is refused there; this
+   * suite runs HSQLDB only and cannot see it, hence a check on the
+   * changelog's declared types.
    */
   @Test
   void testChangelogDeclaresNoNationalCharacterColumn() throws Exception {
     try (InputStream changelog = getClass().getClassLoader().getResourceAsStream(NEWSLETTER_CHANGELOG)) {
       String text = new String(changelog.readAllBytes(), StandardCharsets.UTF_8);
       assertTrue(text.contains("type=\"VARCHAR("));
-      assertFalse(text.toUpperCase().contains("NVARCHAR"));
-      assertFalse(text.toUpperCase().contains("NCHAR"));
+      Matcher nationalType = Pattern.compile("type=\"\\s*(NVARCHAR|NCHAR|NCLOB|NTEXT|NATIONAL)", Pattern.CASE_INSENSITIVE)
+                                    .matcher(text);
+      assertFalse(nationalType.find(), () -> "national type declared: " + nationalType.group());
     }
   }
 
