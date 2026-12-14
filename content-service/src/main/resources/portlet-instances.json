@@ -127,6 +127,24 @@
       "system":true
     },
     {
+      "nameId":"ResourceList",
+      "categoryNameId":"website",
+      "portletName":"ResourceList",
+      "names":{
+        "en":"layout.portletInstance.ResourceList.name"
+      },
+      "descriptions":{
+        "en":"layout.portletInstance.ResourceList.description"
+      },
+      "illustrationPath":"war:/../images/portlets/resource-list.webp",
+      "preferences":[
+      ],
+      "permissions":[
+        "*:/platform/users"
+      ],
+      "system":true
+    },
+    {
       "nameId":"NewsListView",
       "categoryNameId":"content",
       "portletName":"NewsListView",

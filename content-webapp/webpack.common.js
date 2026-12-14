@@ -39,6 +39,8 @@ const config = {
     blockImageWallSettings: './src/main/webapp/vue-app/blocks/image-wall/settings.js',
     blockComparisonTable: './src/main/webapp/vue-app/blocks/comparison-table/main.js',
     blockComparisonTableSettings: './src/main/webapp/vue-app/blocks/comparison-table/settings.js',
+    blockResourceList: './src/main/webapp/vue-app/blocks/resource-list/main.js',
+    blockResourceListSettings: './src/main/webapp/vue-app/blocks/resource-list/settings.js',
   },
   output: {
     filename: 'js/[name].bundle.js',
