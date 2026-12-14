@@ -109,6 +109,24 @@
       "system":true
     },
     {
+      "nameId":"ComparisonTable",
+      "categoryNameId":"website",
+      "portletName":"ComparisonTable",
+      "names":{
+        "en":"layout.portletInstance.ComparisonTable.name"
+      },
+      "descriptions":{
+        "en":"layout.portletInstance.ComparisonTable.description"
+      },
+      "illustrationPath":"war:/../images/portlets/comparison-table.webp",
+      "preferences":[
+      ],
+      "permissions":[
+        "*:/platform/users"
+      ],
+      "system":true
+    },
+    {
       "nameId":"NewsListView",
       "categoryNameId":"content",
       "portletName":"NewsListView",
