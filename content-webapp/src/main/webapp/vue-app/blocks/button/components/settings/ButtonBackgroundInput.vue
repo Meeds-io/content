@@ -57,7 +57,7 @@
             :class="`block-button-background-${preset.name}`" />
         </v-radio-group>
         <div class="d-flex align-center mt-2" @focusout="refreshAngle($event, 'angle')">
-          <div class="flex-grow-1 text-color">{{ $t('contentBlock.button.background.angle') }}</div>
+          <div class="flex-grow-1 text-start text-color">{{ $t('contentBlock.button.background.angle') }}</div>
           <number-input
             :key="`angle-${angleKey}`"
             :value="value.angle"
@@ -89,7 +89,7 @@
         v-else
         class="d-flex align-center mt-2"
         @focusout="refreshAngle($event, 'startAngle')">
-        <div class="flex-grow-1 text-color">{{ $t('contentBlock.button.background.startAngle') }}</div>
+        <div class="flex-grow-1 text-start text-color">{{ $t('contentBlock.button.background.startAngle') }}</div>
         <number-input
           :key="`start-angle-${angleKey}`"
           :value="value.startAngle"

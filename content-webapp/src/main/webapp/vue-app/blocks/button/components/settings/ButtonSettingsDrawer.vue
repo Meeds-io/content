@@ -58,6 +58,7 @@
           placeholder-key="contentBlock.button.link.placeholder"
           same-tab-key="contentBlock.button.sameTab"
           class-prefix="block-button"
+          same-tab-switch
           @update:url="settings.url = $event"
           @update:same-tab="settings.sameTab = $event" />
 
@@ -80,15 +81,14 @@
           class="mt-4 block-button-text-color"
           resettable
           @input="settings.textColor = $event || null" />
-        <v-alert
-          v-if="lowContrast"
-          type="warning"
-          class="mt-2 mb-0 block-button-contrast-warning"
-          dense
-          outlined
-          text>
-          {{ $t('contentBlock.warning.lowContrast') }}
-        </v-alert>
+        <!-- The region is always there: a screen reader announces what appears inside an existing one -->
+        <div role="status">
+          <div
+            v-if="lowContrast"
+            class="error-color text-font-small-size text-start mt-2 block-button-contrast-warning">
+            {{ $t('contentBlock.warning.lowContrast') }}
+          </div>
+        </div>
 
         <block-radius-input v-model="settings.radius" class-prefix="block-button" />
 
