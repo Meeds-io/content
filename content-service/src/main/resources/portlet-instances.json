@@ -73,6 +73,24 @@
       "system":true
     },
     {
+      "nameId":"KeyFigures",
+      "categoryNameId":"website",
+      "portletName":"KeyFigures",
+      "names":{
+        "en":"layout.portletInstance.KeyFigures.name"
+      },
+      "descriptions":{
+        "en":"layout.portletInstance.KeyFigures.description"
+      },
+      "illustrationPath":"war:/../images/portlets/key-figures.webp",
+      "preferences":[
+      ],
+      "permissions":[
+        "*:/platform/users"
+      ],
+      "system":true
+    },
+    {
       "nameId":"NewsListView",
       "categoryNameId":"content",
       "portletName":"NewsListView",
