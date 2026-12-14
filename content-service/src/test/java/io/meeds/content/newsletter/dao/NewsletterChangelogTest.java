@@ -25,20 +25,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.InputStream;
 import java.lang.reflect.Field;
-import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import javax.xml.parsers.DocumentBuilderFactory;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NamedNodeMap;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
 
 import io.meeds.content.newsletter.entity.NewsletterAudienceEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignAudienceEntity;
@@ -75,29 +81,14 @@ class NewsletterChangelogTest {
 
   private static final String       FIRST_CHANGESET      = "1.0.0-exip-8.0.0.64-01";
 
-  /**
-   * Every attribute whose name ends in Type, in either quote: type,
-   * newDataType, columnDataType, finalColumnType, newColumnDataType and any
-   * other a Liquibase change reads a column type from
-   */
-  private static final Pattern      DECLARED_TYPE        = Pattern.compile("\\b(\\w*type)\\s*=\\s*(\"([^\"]*)\"|'([^']*)')",
-                                                                           Pattern.CASE_INSENSITIVE);
-
-  /** Raw SQL, whose column types no attribute check reads */
-  private static final Pattern      RAW_SQL              = Pattern.compile("<\\s*(sql|sqlFile|createProcedure)\\b", Pattern.CASE_INSENSITIVE);
-
-  /** Every rewrite of the generated SQL, whose text no attribute check reads */
-  private static final Pattern      MODIFY_SQL           = Pattern.compile("<\\s*modifySql\\b.*?</\\s*modifySql\\s*>",
-                                                                           Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
-
-  /** The one rewrite the changelog makes: a MySQL table's engine and utf8mb4 charset */
-  private static final String       TABLE_CHARSET_APPEND = """
-      <modifySql dbms="mysql">
-            <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
-          </modifySql>""";
-
   /** The column types the newsletter changelog uses, spelled as it spells them */
   private static final Pattern      ALLOWED_TYPE         = Pattern.compile("BIGINT|INT|BOOLEAN|DATE|TIMESTAMP|VARCHAR\\(\\d+\\)");
+
+  /** Raw SQL, whose column types no attribute check reads */
+  private static final List<String> RAW_SQL_ELEMENTS     = List.of("sql", "sqlfile", "createprocedure");
+
+  /** The one rewrite of the generated SQL the changelog makes, on each table it creates */
+  private static final String       TABLE_CHARSET_APPEND = " ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci";
 
   private static final List<String> TABLES               = List.of("NEWSLETTER_NEWSLETTERS",
                                                                    "NEWSLETTER_AUDIENCE",
@@ -184,36 +175,52 @@ class NewsletterChangelogTest {
    * On MySQL, Liquibase emits the national types (NVARCHAR, NCHAR, NCLOB and
    * their aliases) in a 3-byte charset whatever the table's charset, so a
    * text holding an emoji is refused there; this suite runs HSQLDB only and
-   * cannot see it. Rather than chase every spelling Liquibase accepts for
-   * them, every type the changelog declares, in any attribute whose name ends
-   * in Type, must be one of the types the module uses; the changelog holds
-   * no raw SQL, and its only rewrite of the generated SQL is a MySQL table's
-   * engine and utf8mb4 charset: a changeset needing another type, raw SQL
-   * or another rewrite changes this test knowingly.
+   * cannot see it. The changelog is read as Liquibase reads it, element by
+   * local name: every attribute whose name ends in Type holds a type the
+   * module uses; no changeset holds raw SQL; and a changeset rewrites its
+   * generated SQL only when it creates a table, by one MySQL append of the
+   * table's engine and utf8mb4 charset. A changeset needing another type,
+   * raw SQL or another rewrite changes this test knowingly.
    */
   @Test
   void testChangelogDeclaresOnlyTheTypesTheModuleUses() throws Exception {
+    Document document;
     try (InputStream changelog = getClass().getClassLoader().getResourceAsStream(NEWSLETTER_CHANGELOG)) {
-      String text = new String(changelog.readAllBytes(), StandardCharsets.UTF_8);
-      Matcher declaredType = DECLARED_TYPE.matcher(text);
-      int declared = 0;
-      while (declaredType.find()) {
-        declared++;
-        String value = declaredType.group(3) != null ? declaredType.group(3) : declaredType.group(4);
-        assertTrue(ALLOWED_TYPE.matcher(value).matches(), "type outside the module's own: " + declaredType.group());
-      }
-      assertTrue(declared > 0);
-      assertFalse(RAW_SQL.matcher(text).find(), "raw SQL in the newsletter changelog");
-      Matcher modifySql = MODIFY_SQL.matcher(text);
-      int rewrites = 0;
-      while (modifySql.find()) {
-        rewrites++;
-        assertEquals(TABLE_CHARSET_APPEND.strip().replaceAll("\\s+", " "),
-                     modifySql.group().strip().replaceAll("\\s+", " "),
-                     "a rewrite of the generated SQL other than the tables' charset");
-      }
-      assertEquals(TABLES.size(), rewrites);
+      DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+      factory.setNamespaceAware(true);
+      document = factory.newDocumentBuilder().parse(changelog);
     }
+    List<Element> changeSets = elements(document.getDocumentElement(), "changeSet");
+    assertEquals(12, changeSets.size());
+    int declaredTypes = 0;
+    for (Element changeSet : changeSets) {
+      String id = changeSet.getAttribute("id");
+      for (Element element : elements(changeSet, null)) {
+        NamedNodeMap attributes = element.getAttributes();
+        for (int i = 0; i < attributes.getLength(); i++) {
+          Node attribute = attributes.item(i);
+          if (localName(attribute).toLowerCase().endsWith("type")) {
+            declaredTypes++;
+            assertTrue(ALLOWED_TYPE.matcher(attribute.getNodeValue()).matches(),
+                       id + ": type outside the module's own: " + localName(attribute) + "=" + attribute.getNodeValue());
+          }
+        }
+        assertFalse(RAW_SQL_ELEMENTS.contains(localName(element).toLowerCase()), id + ": raw SQL <" + localName(element) + ">");
+      }
+      List<Element> rewrites = elements(changeSet, "modifySql");
+      if (elements(changeSet, "createTable").isEmpty()) {
+        assertTrue(rewrites.isEmpty(), id + ": a rewrite of the generated SQL in a changeset creating no table");
+      } else {
+        assertEquals(1, rewrites.size(), id + ": one rewrite on the table it creates");
+        Element rewrite = rewrites.get(0);
+        assertEquals("mysql", rewrite.getAttribute("dbms"), id);
+        List<Element> visitors = elements(rewrite, null);
+        assertEquals(1, visitors.size(), id + ": the rewrite holds the charset append alone");
+        assertEquals("append", localName(visitors.get(0)), id);
+        assertEquals(TABLE_CHARSET_APPEND, visitors.get(0).getAttribute("value"), id);
+      }
+    }
+    assertTrue(declaredTypes > 0);
   }
 
   @Test
@@ -336,6 +343,23 @@ class NewsletterChangelogTest {
 
   private boolean sequenceExists(String sequence) throws SQLException {
     return count("SELECT COUNT(*) FROM INFORMATION_SCHEMA.SEQUENCES WHERE SEQUENCE_NAME = '" + sequence + "'") > 0;
+  }
+
+  /**
+   * @return the descendant elements of the parent, all of them or those of
+   *         the given local name, whatever their namespace prefix
+   */
+  private List<Element> elements(Element parent, String localName) {
+    NodeList nodes = parent.getElementsByTagNameNS("*", localName == null ? "*" : localName);
+    List<Element> elements = new ArrayList<>();
+    for (int i = 0; i < nodes.getLength(); i++) {
+      elements.add((Element) nodes.item(i));
+    }
+    return elements;
+  }
+
+  private String localName(Node node) {
+    return node.getLocalName() == null ? node.getNodeName() : node.getLocalName();
   }
 
   @FunctionalInterface
