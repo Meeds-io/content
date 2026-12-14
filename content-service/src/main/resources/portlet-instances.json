@@ -91,6 +91,24 @@
       "system":true
     },
     {
+      "nameId":"ImageWall",
+      "categoryNameId":"website",
+      "portletName":"ImageWall",
+      "names":{
+        "en":"layout.portletInstance.ImageWall.name"
+      },
+      "descriptions":{
+        "en":"layout.portletInstance.ImageWall.description"
+      },
+      "illustrationPath":"war:/../images/portlets/image-wall.webp",
+      "preferences":[
+      ],
+      "permissions":[
+        "*:/platform/users"
+      ],
+      "system":true
+    },
+    {
       "nameId":"NewsListView",
       "categoryNameId":"content",
       "portletName":"NewsListView",
