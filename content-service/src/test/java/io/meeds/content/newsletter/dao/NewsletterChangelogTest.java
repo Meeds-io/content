@@ -86,6 +86,16 @@ class NewsletterChangelogTest {
   /** Raw SQL, whose column types no attribute check reads */
   private static final Pattern      RAW_SQL              = Pattern.compile("<\\s*(sql|sqlFile|createProcedure)\\b", Pattern.CASE_INSENSITIVE);
 
+  /** Every rewrite of the generated SQL, whose text no attribute check reads */
+  private static final Pattern      MODIFY_SQL           = Pattern.compile("<\\s*modifySql\\b.*?</\\s*modifySql\\s*>",
+                                                                           Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+
+  /** The one rewrite the changelog makes: a MySQL table's engine and utf8mb4 charset */
+  private static final String       TABLE_CHARSET_APPEND = """
+      <modifySql dbms="mysql">
+            <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
+          </modifySql>""";
+
   /** The column types the newsletter changelog uses, spelled as it spells them */
   private static final Pattern      ALLOWED_TYPE         = Pattern.compile("BIGINT|INT|BOOLEAN|DATE|TIMESTAMP|VARCHAR\\(\\d+\\)");
 
@@ -176,9 +186,10 @@ class NewsletterChangelogTest {
    * text holding an emoji is refused there; this suite runs HSQLDB only and
    * cannot see it. Rather than chase every spelling Liquibase accepts for
    * them, every type the changelog declares, in any attribute whose name ends
-   * in Type, must be one of the types the module uses, and the changelog
-   * holds no raw SQL: a changeset needing another type, or raw SQL, changes
-   * this test knowingly.
+   * in Type, must be one of the types the module uses; the changelog holds
+   * no raw SQL, and its only rewrite of the generated SQL is a MySQL table's
+   * engine and utf8mb4 charset: a changeset needing another type, raw SQL
+   * or another rewrite changes this test knowingly.
    */
   @Test
   void testChangelogDeclaresOnlyTheTypesTheModuleUses() throws Exception {
@@ -193,6 +204,15 @@ class NewsletterChangelogTest {
       }
       assertTrue(declared > 0);
       assertFalse(RAW_SQL.matcher(text).find(), "raw SQL in the newsletter changelog");
+      Matcher modifySql = MODIFY_SQL.matcher(text);
+      int rewrites = 0;
+      while (modifySql.find()) {
+        rewrites++;
+        assertEquals(TABLE_CHARSET_APPEND.strip().replaceAll("\\s+", " "),
+                     modifySql.group().strip().replaceAll("\\s+", " "),
+                     "a rewrite of the generated SQL other than the tables' charset");
+      }
+      assertEquals(TABLES.size(), rewrites);
     }
   }
 
