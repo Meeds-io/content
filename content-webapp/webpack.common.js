@@ -35,6 +35,8 @@ const config = {
     blockTabsSettings: './src/main/webapp/vue-app/blocks/tabs/settings.js',
     blockKeyFigures: './src/main/webapp/vue-app/blocks/key-figures/main.js',
     blockKeyFiguresSettings: './src/main/webapp/vue-app/blocks/key-figures/settings.js',
+    blockImageWall: './src/main/webapp/vue-app/blocks/image-wall/main.js',
+    blockImageWallSettings: './src/main/webapp/vue-app/blocks/image-wall/settings.js',
   },
   output: {
     filename: 'js/[name].bundle.js',

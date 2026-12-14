@@ -61,5 +61,15 @@ export default {
       default: 'block',
     },
   },
+  watch: {
+    value() {
+      // A screen reader announces each input's native checked, which the browser restores after the radio's click:
+      // it is set once the click is over
+      window.setTimeout(() => {
+        this.$el?.querySelectorAll?.('input[type="radio"]')
+          ?.forEach?.((input, index) => input.checked = this.choices[index] === this.value);
+      });
+    },
+  },
 };
 </script>
