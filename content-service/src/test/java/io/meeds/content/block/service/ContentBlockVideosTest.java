@@ -201,6 +201,35 @@ public class ContentBlockVideosTest extends AbstractSpringConfigurationTest { //
   }
 
   @Test
+  public void testTheVideoOfTheBlockIsRefusedAsItsCover() throws Exception {
+    String name = initBlock("videosAsCoverBlock");
+    ContentBlockView view = contentBlockService.saveBlock(name, video(newFile(upload(WRITER, MP4, "video/mp4"))), ADMINISTRATOR);
+    restartTransaction();
+    String videoFileId = (String) ((Map<?, ?>) view.settings().get("video")).get(IMAGE_FILE_ID);
+
+    Map<String, Object> videoAsCover = new HashMap<>();
+    videoAsCover.put("source", "url");
+    videoAsCover.put("url", "https://example.org/a.mp4");
+    videoAsCover.put("cover", keptFile(videoFileId));
+    assertRefused(name, videoAsCover, ContentBlockSettingsUtils.INVALID_IMAGE);
+    assertEquals(List.of(videoFileId), attachmentService.getAttachmentFileIds(ContentBlockService.CONTENT_TYPE, name));
+  }
+
+  @Test
+  public void testAVideoDeclaredInAnotherCaseIsKeptByLaterSaves() throws Exception {
+    String name = initBlock("videosCaseBlock");
+    ContentBlockView view = contentBlockService.saveBlock(name, video(newFile(upload(WRITER, MP4, "Video/MP4"))), ADMINISTRATOR);
+    restartTransaction();
+    String videoFileId = (String) ((Map<?, ?>) view.settings().get("video")).get(IMAGE_FILE_ID);
+
+    Map<String, Object> settings = video(keptFile(videoFileId));
+    settings.put("format", "4:3");
+    contentBlockService.saveBlock(name, settings, ADMINISTRATOR);
+    restartTransaction();
+    assertEquals(List.of(videoFileId), attachmentService.getAttachmentFileIds(ContentBlockService.CONTENT_TYPE, name));
+  }
+
+  @Test
   public void testUploadsThatAreNoVideoOfTheWriterAreRefused() throws Exception {
     String name = initBlock("videosUploadBlock");
 

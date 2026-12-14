@@ -41,7 +41,7 @@ import org.exoplatform.services.log.Log;
 import org.exoplatform.services.resources.LocaleConfigService;
 import org.exoplatform.services.security.Identity;
 import org.exoplatform.social.attachment.AttachmentService;
-import org.exoplatform.social.attachment.model.ObjectAttachmentDetail;
+import org.exoplatform.social.attachment.model.ObjectAttachmentList;
 import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.upload.UploadResource;
 import org.exoplatform.upload.UploadService;
@@ -344,13 +344,14 @@ public class ContentBlockService {
                                                  List<Map<String, Object>> videos,
                                                  String username) {
     Set<String> attachedFileIds = new HashSet<>(attachmentService.getAttachmentFileIds(CONTENT_TYPE, name));
+    Map<String, String> attachedFileTypes = getAttachedFileTypes(name);
     Map<String, UploadResource> uploads = new HashMap<>();
     Set<String> imageFileIds = new HashSet<>();
     for (Map<String, Object> image : images) {
       String fileId = (String) image.get(ContentBlockSettingsUtils.IMAGE_FILE_ID);
       String uploadId = (String) image.get(ContentBlockSettingsUtils.IMAGE_UPLOAD_ID);
-      if (fileId != null && !attachedFileIds.contains(fileId)) {
-        LOG.debug("Block {} refused: file {} isn't one of its attachments", name, fileId);
+      if (fileId != null && (!attachedFileIds.contains(fileId) || !isOfType(attachedFileTypes.get(fileId), "image/"))) {
+        LOG.debug("Block {} refused: file {} isn't one of its images", name, fileId);
         throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_IMAGE);
       } else if (uploadId != null) {
         if (uploads.containsKey(uploadId)) {
@@ -364,7 +365,7 @@ public class ContentBlockService {
     for (Map<String, Object> video : videos) {
       String fileId = (String) video.get(ContentBlockSettingsUtils.IMAGE_FILE_ID);
       String uploadId = (String) video.get(ContentBlockSettingsUtils.IMAGE_UPLOAD_ID);
-      if (fileId != null && (!attachedFileIds.contains(fileId) || imageFileIds.contains(fileId) || !isVideo(name, fileId))) {
+      if (fileId != null && (!attachedFileIds.contains(fileId) || imageFileIds.contains(fileId) || !isOfType(attachedFileTypes.get(fileId), "video/"))) {
         LOG.debug("Block {} refused: file {} isn't one of its videos", name, fileId);
         throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_VIDEO);
       } else if (uploadId != null) {
@@ -425,13 +426,26 @@ public class ContentBlockService {
   }
 
   /**
-   * @return true when the file attached to the block was stored as a video:
-   *         a video field never names an image of the block, which a player
-   *         would be given as its source
+   * @return the type each file attached to the block is stored under, by
+   *         file id, read once for a save
    */
-  private boolean isVideo(String name, String fileId) {
-    ObjectAttachmentDetail attachment = attachmentService.getAttachment(CONTENT_TYPE, name, fileId);
-    return attachment != null && StringUtils.startsWith(attachment.getMimetype(), "video/");
+  private Map<String, String> getAttachedFileTypes(String name) {
+    Map<String, String> types = new HashMap<>();
+    ObjectAttachmentList attachments = attachmentService.getAttachments(CONTENT_TYPE, name);
+    if (attachments != null && attachments.getAttachments() != null) {
+      attachments.getAttachments().forEach(attachment -> types.put(attachment.getId(), attachment.getMimetype()));
+    }
+    return types;
+  }
+
+  /**
+   * @return true when a file of the block is stored under a type of this
+   *         kind ("image/", "video/"): a video field never names an image of
+   *         the block, nor an image field its video, which would then be
+   *         handled as an image wherever the block's images are
+   */
+  private boolean isOfType(String storedType, String typePrefix) {
+    return StringUtils.startsWithIgnoreCase(StringUtils.trim(storedType), typePrefix);
   }
 
   private ContentBlock getViewableBlock(String name, Identity identity) throws ObjectNotFoundException {

@@ -23,7 +23,7 @@ import {getImageUrl} from '../../common/js/BlockImages.js';
 export {IMAGE_MAX_WIDTH, MAX_ALT_TEXT_LENGTH, getImageUrl, isOverUploadLimit} from '../../common/js/BlockImages.js';
 
 export const SOURCES = ['url', 'upload'];
-// Each format with the name its label is read under: a label key holds no colon
+// Each format with the name its class is built from: a class holds no colon
 export const FORMATS = [
   {value: '16:9', name: 'landscape', ratio: 16 / 9},
   {value: '4:3', name: 'standard', ratio: 4 / 3},

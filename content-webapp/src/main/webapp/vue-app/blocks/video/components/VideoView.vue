@@ -26,6 +26,7 @@
     style="background: linear-gradient(90deg, #1f2a3a, var(--allPagesPrimaryColor, #476a9c));">
     <iframe
       v-if="playing && playerUrl"
+      ref="embed"
       :src="playerUrl"
       :title="$t('contentBlock.video.player')"
       class="block-video-embed d-block"
@@ -34,19 +35,19 @@
       referrerpolicy="strict-origin-when-cross-origin"
       allowfullscreen></iframe>
     <video
-      v-else-if="playing"
+      v-if="!playerUrl"
+      v-show="playing"
       ref="video"
-      :src="videoUrl"
-      :poster="coverUrl"
+      :poster="playing ? coverUrl : null"
       :aria-label="$t('contentBlock.video.player')"
-      class="block-video-player d-block"
-      style="width: 100%; height: 100%; object-fit: contain; background: #000;"
+      class="block-video-player"
+      style="display: block; width: 100%; height: 100%; object-fit: contain; background: #000;"
+      preload="none"
       controls
-      autoplay
       playsinline
       @error="stop"></video>
     <div
-      v-else
+      v-if="!playing"
       class="block-video-cover d-flex align-center justify-center position-relative"
       style="width: 100%; height: 100%;">
       <img
@@ -117,15 +118,29 @@ export default {
   },
   watch: {
     source() {
-      this.playing = false;
+      this.stop();
     },
   },
   methods: {
     play() {
+      const video = this.$refs.video;
+      if (video) {
+        // The player is given its video and started by the press itself: a browser refuses a video with sound
+        // that starts once the press is over
+        video.src = this.videoUrl;
+        video.play()?.catch?.(() => null);
+      }
       this.playing = true;
+      // The play button leaves with the cover: the keyboard goes on from the player
+      this.$nextTick(() => (this.$refs.video || this.$refs.embed)?.focus?.());
     },
     stop() {
       // A video that can't be read shows its cover again: its next play asks for it again
+      const video = this.$refs.video;
+      if (video?.hasAttribute('src')) {
+        video.removeAttribute('src');
+        video.load();
+      }
       this.playing = false;
     },
   },
