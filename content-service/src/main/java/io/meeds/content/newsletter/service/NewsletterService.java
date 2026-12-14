@@ -78,11 +78,13 @@ public class NewsletterService {
    * an empty set), or, while its audience is Public, when they are its Public
    * manager and still administer at least one space.
    *
-   * @param  newsletter the newsletter
+   * @param  newsletter the newsletter as {@link NewsletterStorage} read it,
+   *                      never one built from a request: its audience type
+   *                      and Public manager decide
    * @param  username   the user
    * @return            whether the user manages the newsletter
    */
-  public boolean canManage(Newsletter newsletter, String username) {
+  boolean canManage(Newsletter newsletter, String username) {
     if (newsletter == null || userAcl.isAnonymousUser(username)) {
       return false;
     } else if (userAcl.isAdministrator(userAcl.getUserIdentity(username))) {

@@ -193,6 +193,7 @@ class NewsletterServiceTest {
   void testAnotherUserThanThePublicManagerDoesNotManage() {
     when(newsletterStorage.getManagingSpaceIds(NEWSLETTER_ID)).thenReturn(List.of());
     mockUserIdentity(true, false);
+    lenient().when(spaceService.getManagerSpacesCount(USERNAME)).thenReturn(1);
 
     assertFalse(newsletterService.canManage(newsletter(NewsletterAudienceType.PUBLIC, USER_ID + 1), USERNAME));
     verify(spaceService, never()).getManagerSpacesCount(anyString());
@@ -201,6 +202,9 @@ class NewsletterServiceTest {
   @Test
   void testPublicManagerCountsOnlyWhileTheAudienceIsPublic() {
     when(newsletterStorage.getManagingSpaceIds(NEWSLETTER_ID)).thenReturn(List.of());
+    lenient().when(identityManager.getOrCreateUserIdentity(USERNAME))
+             .thenReturn(new org.exoplatform.social.core.identity.model.Identity(String.valueOf(USER_ID)));
+    lenient().when(spaceService.getManagerSpacesCount(USERNAME)).thenReturn(1);
 
     assertFalse(newsletterService.canManage(newsletter(NewsletterAudienceType.ALL_USERS, USER_ID), USERNAME));
     verify(identityManager, never()).getOrCreateUserIdentity(anyString());

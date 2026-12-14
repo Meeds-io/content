@@ -46,14 +46,14 @@
       <column name="ID" type="BIGINT" autoIncrement="${autoIncrement}" startWith="1">
         <constraints nullable="false" primaryKey="true" primaryKeyName="PK_NEWSLETTER_NEWSLETTERS" />
       </column>
-      <column name="NAME" type="NVARCHAR(200)">
+      <column name="NAME" type="VARCHAR(200)">
         <constraints nullable="false" />
       </column>
-      <column name="EMAIL_SUBJECT" type="NVARCHAR(250)" />
-      <column name="ADDRESS" type="NVARCHAR(200)">
+      <column name="EMAIL_SUBJECT" type="VARCHAR(250)" />
+      <column name="ADDRESS" type="VARCHAR(200)">
         <constraints nullable="false" unique="true" uniqueConstraintName="UK_NEWSLETTER_NEWSLETTERS_ADDRESS" />
       </column>
-      <column name="AUDIENCE_TYPE" type="NVARCHAR(20)">
+      <column name="AUDIENCE_TYPE" type="VARCHAR(20)">
         <constraints nullable="false" />
       </column>
       <column name="CREATOR_ID" type="BIGINT">
@@ -61,7 +61,7 @@
       </column>
       <column name="PUBLIC_MANAGER_ID" type="BIGINT" />
       <column name="LAST_EDITOR_ID" type="BIGINT" />
-      <column name="STATUS" type="NVARCHAR(20)">
+      <column name="STATUS" type="VARCHAR(20)">
         <constraints nullable="false" />
       </column>
       <column name="DELETED" type="BOOLEAN" defaultValueBoolean="false">
@@ -90,10 +90,10 @@
       <column name="NEWSLETTER_ID" type="BIGINT">
         <constraints nullable="false" />
       </column>
-      <column name="KIND" type="NVARCHAR(20)">
+      <column name="KIND" type="VARCHAR(20)">
         <constraints nullable="false" />
       </column>
-      <column name="REFERENCE" type="NVARCHAR(200)" />
+      <column name="REFERENCE" type="VARCHAR(200)" />
     </createTable>
     <rollback>
       <dropTable tableName="NEWSLETTER_AUDIENCE" />
@@ -131,10 +131,10 @@
       <column name="NEWSLETTER_ID" type="BIGINT">
         <constraints nullable="false" />
       </column>
-      <column name="ADDRESS" type="NVARCHAR(254)">
+      <column name="ADDRESS" type="VARCHAR(254)">
         <constraints nullable="false" />
       </column>
-      <column name="ADDRESS_LOWER" type="NVARCHAR(254)">
+      <column name="ADDRESS_LOWER" type="VARCHAR(254)">
         <constraints nullable="false" />
       </column>
       <column name="UNSUBSCRIBED" type="BOOLEAN" defaultValueBoolean="false">
@@ -157,15 +157,15 @@
       <column name="NEWSLETTER_ID" type="BIGINT">
         <constraints nullable="false" />
       </column>
-      <column name="KIND" type="NVARCHAR(20)">
+      <column name="KIND" type="VARCHAR(20)">
         <constraints nullable="false" />
       </column>
       <column name="CAMPAIGN_DATE" type="DATE" />
       <column name="DATE_SUFFIX" type="INT" defaultValueNumeric="1">
         <constraints nullable="false" />
       </column>
-      <column name="REQUEST_ID" type="NVARCHAR(64)" />
-      <column name="STATUS" type="NVARCHAR(20)">
+      <column name="REQUEST_ID" type="VARCHAR(64)" />
+      <column name="STATUS" type="VARCHAR(20)">
         <constraints nullable="false" />
       </column>
       <column name="SENT_DATE" type="TIMESTAMP" />
@@ -189,10 +189,10 @@
       <column name="CAMPAIGN_ID" type="BIGINT">
         <constraints nullable="false" />
       </column>
-      <column name="KIND" type="NVARCHAR(20)">
+      <column name="KIND" type="VARCHAR(20)">
         <constraints nullable="false" />
       </column>
-      <column name="REFERENCE" type="NVARCHAR(200)" />
+      <column name="REFERENCE" type="VARCHAR(200)" />
     </createTable>
     <rollback>
       <dropTable tableName="NEWSLETTER_CAMPAIGN_AUDIENCE" />

@@ -23,7 +23,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.InputStream;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
@@ -149,6 +151,22 @@ class NewsletterChangelogTest {
         }
       }
       assertEquals(entity.getValue(), mapped, table);
+    }
+  }
+
+  /**
+   * MySQL stores an NVARCHAR column in its 3-byte national charset whatever
+   * the table's charset, so a name or a subject holding an emoji is refused
+   * there; this suite runs HSQLDB only and cannot see it, hence a check on
+   * the changelog's text.
+   */
+  @Test
+  void testChangelogDeclaresNoNationalCharacterColumn() throws Exception {
+    try (InputStream changelog = getClass().getClassLoader().getResourceAsStream(NEWSLETTER_CHANGELOG)) {
+      String text = new String(changelog.readAllBytes(), StandardCharsets.UTF_8);
+      assertTrue(text.contains("type=\"VARCHAR("));
+      assertFalse(text.toUpperCase().contains("NVARCHAR"));
+      assertFalse(text.toUpperCase().contains("NCHAR"));
     }
   }
 
