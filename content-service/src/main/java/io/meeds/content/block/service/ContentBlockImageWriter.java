@@ -194,7 +194,7 @@ public class ContentBlockImageWriter {
           attachmentService.deleteAttachment(ContentBlockService.CONTENT_TYPE, name, stored.getId());
         }
       } catch (Exception e) {
-        LOG.warn("The image {} of block {} isn't updated, a later save will", stored.getId(), name, e);
+        LOG.warn("The file {} of block {} isn't updated, a later save will", stored.getId(), name, e);
       }
     }
   }
