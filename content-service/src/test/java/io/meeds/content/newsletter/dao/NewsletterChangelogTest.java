@@ -75,8 +75,16 @@ class NewsletterChangelogTest {
 
   private static final String       FIRST_CHANGESET      = "1.0.0-exip-8.0.0.64-01";
 
-  /** Every attribute a Liquibase change reads a column type from, either quote */
-  private static final Pattern      DECLARED_TYPE        = Pattern.compile("\\b(type|newDataType|columnDataType)\\s*=\\s*(\"([^\"]*)\"|'([^']*)')");
+  /**
+   * Every attribute whose name ends in Type, in either quote: type,
+   * newDataType, columnDataType, finalColumnType, newColumnDataType and any
+   * other a Liquibase change reads a column type from
+   */
+  private static final Pattern      DECLARED_TYPE        = Pattern.compile("\\b(\\w*type)\\s*=\\s*(\"([^\"]*)\"|'([^']*)')",
+                                                                           Pattern.CASE_INSENSITIVE);
+
+  /** Raw SQL, whose column types no attribute check reads */
+  private static final Pattern      RAW_SQL              = Pattern.compile("<\\s*(sql|sqlFile|createProcedure)\\b", Pattern.CASE_INSENSITIVE);
 
   /** The column types the newsletter changelog uses, spelled as it spells them */
   private static final Pattern      ALLOWED_TYPE         = Pattern.compile("BIGINT|INT|BOOLEAN|DATE|TIMESTAMP|VARCHAR\\(\\d+\\)");
@@ -167,9 +175,10 @@ class NewsletterChangelogTest {
    * their aliases) in a 3-byte charset whatever the table's charset, so a
    * text holding an emoji is refused there; this suite runs HSQLDB only and
    * cannot see it. Rather than chase every spelling Liquibase accepts for
-   * them, every type the changelog declares, in any attribute that takes one,
-   * must be one of the types the module uses: a changeset needing another
-   * type adds it here, knowingly.
+   * them, every type the changelog declares, in any attribute whose name ends
+   * in Type, must be one of the types the module uses, and the changelog
+   * holds no raw SQL: a changeset needing another type, or raw SQL, changes
+   * this test knowingly.
    */
   @Test
   void testChangelogDeclaresOnlyTheTypesTheModuleUses() throws Exception {
@@ -183,6 +192,7 @@ class NewsletterChangelogTest {
         assertTrue(ALLOWED_TYPE.matcher(value).matches(), "type outside the module's own: " + declaredType.group());
       }
       assertTrue(declared > 0);
+      assertFalse(RAW_SQL.matcher(text).find(), "raw SQL in the newsletter changelog");
     }
   }
 
