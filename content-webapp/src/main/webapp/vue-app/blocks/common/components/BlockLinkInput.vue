@@ -33,7 +33,22 @@
       outlined
       dense
       @input="$emit('update:url', $event)" />
+    <div
+      v-if="sameTabSwitch"
+      class="d-flex align-center mt-2">
+      <div class="text-header text-start flex-grow-1">{{ $t(sameTabKey) }}</div>
+      <v-switch
+        ref="sameTabInput"
+        :input-value="sameTab"
+        :aria-label="$t(sameTabKey)"
+        :class="`${classPrefix}-same-tab`"
+        class="my-0 ms-auto"
+        hide-details
+        @change="$emit('update:same-tab', !!$event)" />
+    </div>
     <v-checkbox
+      v-else
+      ref="sameTabInput"
       :input-value="sameTab"
       :label="$t(sameTabKey)"
       :class="`${classPrefix}-same-tab`"
@@ -70,6 +85,23 @@ export default {
     classPrefix: {
       type: String,
       default: 'block',
+    },
+    // The same-tab choice as a switch at the end of its row, a checkbox otherwise
+    sameTabSwitch: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  watch: {
+    sameTab() {
+      // A screen reader announces the input's native checked, which the browser restores after the click on the
+      // switch or the checkbox: it is set once the click is over
+      window.setTimeout(() => {
+        const input = this.$refs.sameTabInput?.$el?.querySelector?.('input');
+        if (input) {
+          input.checked = !!this.sameTab;
+        }
+      });
     },
   },
   computed: {
