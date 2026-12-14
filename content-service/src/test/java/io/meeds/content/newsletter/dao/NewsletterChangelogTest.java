@@ -174,6 +174,18 @@ class NewsletterChangelogTest {
   }
 
   @Test
+  void testEngineRefusesASpaceTwiceAmongOneNewsletterManagingSpaces() throws Exception {
+    liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
+    insertNewsletter(1, "weekly-news");
+    insertNewsletter(2, "monthly-news");
+    execute("INSERT INTO NEWSLETTER_MANAGING_SPACES (ID, NEWSLETTER_ID, SPACE_ID) VALUES (1, 1, 5)");
+    execute("INSERT INTO NEWSLETTER_MANAGING_SPACES (ID, NEWSLETTER_ID, SPACE_ID) VALUES (2, 2, 5)");
+
+    assertRefused("UK_NEWSLETTER_MANAGING_SPACES",
+                  () -> execute("INSERT INTO NEWSLETTER_MANAGING_SPACES (ID, NEWSLETTER_ID, SPACE_ID) VALUES (3, 1, 5)"));
+  }
+
+  @Test
   void testEngineRefusesTwoCampaignsOfOneDateAndSuffixButNotTwoTests() throws Exception {
     liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
     insertNewsletter(1, "weekly-news");
