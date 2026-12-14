@@ -18,9 +18,14 @@
  */
 package io.meeds.content.newsletter.dao;
 
+import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import io.meeds.content.newsletter.entity.NewsletterManagingSpaceEntity;
 
 public interface NewsletterManagingSpaceDAO extends JpaRepository<NewsletterManagingSpaceEntity, Long> {
+
+  List<NewsletterManagingSpaceEntity> findByNewsletterIdOrderBySpaceIdAsc(Long newsletterId);
+
 }
