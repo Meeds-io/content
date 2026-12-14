@@ -33,7 +33,7 @@ export const FORMATS = [
 export const DEFAULT_FORMAT = '16:9';
 // The types an uploaded video is accepted in (ContentBlockVideoUtils)
 export const VIDEO_TYPES = ['video/mp4', 'video/webm'];
-export const VIDEO_URL = /^https?:\/\/[^\s/]+\S*$/i;
+export const VIDEO_URL = /^https?:\/\/[^\s/]\S*$/i;
 export const MAX_URL_LENGTH = 2000;
 
 /**

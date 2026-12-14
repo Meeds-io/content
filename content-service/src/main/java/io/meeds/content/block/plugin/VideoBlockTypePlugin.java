@@ -44,7 +44,8 @@ public class VideoBlockTypePlugin implements ContentBlockTypePlugin {
                                                                                 // A video of another site: a path of
                                                                                 // this one is no video
                                                                                 url("url", "http", "https"),
-                                                                                video("video"),
+                                                                                // The uploaded video is kept under the name of the type
+                                                                                video(TYPE),
                                                                                 image("cover"),
                                                                                 enumeration("format",
                                                                                             "16:9",
