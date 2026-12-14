@@ -432,6 +432,34 @@
   </portlet>
 
   <portlet>
+    <name>Video</name>
+    <module>
+      <script>
+        <minify>false</minify>
+        <path>/js/blockVideo.bundle.js</path>
+      </script>
+      <depends>
+        <module>commonVueComponents</module>
+      </depends>
+      <depends>
+        <module>vue</module>
+      </depends>
+      <depends>
+        <module>vuetify</module>
+      </depends>
+      <depends>
+        <module>eXoVueI18n</module>
+      </depends>
+      <depends>
+        <module>extensionRegistry</module>
+      </depends>
+      <depends>
+        <module>videoEmbed</module>
+      </depends>
+    </module>
+  </portlet>
+
+  <portlet>
     <name>KeyFigures</name>
     <module>
       <script>
@@ -699,6 +727,29 @@
     </depends>
     <depends>
       <module>stylingInputs</module>
+    </depends>
+    <depends>
+      <module>attachImage</module>
+    </depends>
+    <depends>
+      <module>vue</module>
+    </depends>
+    <depends>
+      <module>vuetify</module>
+    </depends>
+    <depends>
+      <module>eXoVueI18n</module>
+    </depends>
+  </module>
+
+  <module>
+    <name>blockVideoSettings</name>
+    <script>
+      <minify>false</minify>
+      <path>/js/blockVideoSettings.bundle.js</path>
+    </script>
+    <depends>
+      <module>commonVueComponents</module>
     </depends>
     <depends>
       <module>attachImage</module>

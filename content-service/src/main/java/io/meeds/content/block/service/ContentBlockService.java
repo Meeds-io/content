@@ -41,6 +41,7 @@ import org.exoplatform.services.log.Log;
 import org.exoplatform.services.resources.LocaleConfigService;
 import org.exoplatform.services.security.Identity;
 import org.exoplatform.social.attachment.AttachmentService;
+import org.exoplatform.social.attachment.model.ObjectAttachmentList;
 import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.upload.UploadResource;
 import org.exoplatform.upload.UploadService;
@@ -52,6 +53,7 @@ import io.meeds.content.block.model.ContentBlockSchema;
 import io.meeds.content.block.model.ContentBlockView;
 import io.meeds.content.block.storage.ContentBlockStorage;
 import io.meeds.content.block.util.ContentBlockImageUtils;
+import io.meeds.content.block.util.ContentBlockVideoUtils;
 import io.meeds.content.block.util.ContentBlockSettingsUtils;
 import io.meeds.social.cms.service.CMSService;
 import io.meeds.social.util.JsonUtils;
@@ -83,6 +85,10 @@ public class ContentBlockService {
   public static final String       IMAGE_TOO_LARGE      = "contentBlock.error.imageTooLarge";
 
   public static final String       INVALID_IMAGE_TYPE   = "contentBlock.error.invalidImageType";
+
+  public static final String       VIDEO_TOO_LARGE      = "contentBlock.error.videoTooLarge";
+
+  public static final String       INVALID_VIDEO_TYPE   = "contentBlock.error.invalidVideoType";
 
   private static final String      BLOCK_NOT_FOUND      = "Block %s not found";
 
@@ -123,6 +129,13 @@ public class ContentBlockService {
   /** The largest image a block accepts, in megabytes */
   @Value("${exo.uploadLimit:10}")
   private int                      imageUploadLimit;
+
+  /**
+   * The largest video a block accepts, in megabytes. The platform's upload
+   * limit applies first, while the file is received.
+   */
+  @Value("${content.block.video.uploadLimit:200}")
+  private int                      videoUploadLimit;
 
   /**
    * @return the stored block, null when no block has this name. No right is
@@ -224,11 +237,12 @@ public class ContentBlockService {
     ContentBlockSchema schema = getSchema(block);
     Map<String, Object> validSettings = ContentBlockSettingsUtils.validate(schema, settings);
     List<Map<String, Object>> images = ContentBlockSettingsUtils.getImages(schema, validSettings);
+    List<Map<String, Object>> videos = ContentBlockSettingsUtils.getVideos(schema, validSettings);
     ContentBlock savedBlock;
-    if (images.isEmpty() && attachmentService.getAttachmentFileIds(CONTENT_TYPE, block.name()).isEmpty()) {
+    if (images.isEmpty() && videos.isEmpty() && attachmentService.getAttachmentFileIds(CONTENT_TYPE, block.name()).isEmpty()) {
       savedBlock = writeRow(block.name(), validSettings);
     } else {
-      savedBlock = writeWithImages(block.name(), schema, validSettings, images, identity);
+      savedBlock = writeWithFiles(block.name(), schema, validSettings, images, videos, identity);
     }
     if (savedBlock == null) {
       throw new ObjectNotFoundException(String.format(BLOCK_NOT_FOUND, name));
@@ -270,6 +284,19 @@ public class ContentBlockService {
     return Math.max(imageUploadLimit, 0);
   }
 
+  /**
+   * @return the largest video a block keeps, in megabytes: the smaller of the
+   *         blocks' video limit and of the platform's upload limit, which
+   *         refuses a larger file while it is received; 0 when neither sets
+   *         one, which a value under 1 means
+   */
+  public int getVideoUploadLimit() {
+    if (videoUploadLimit <= 0) {
+      return getImageUploadLimit();
+    }
+    return imageUploadLimit > 0 ? Math.min(videoUploadLimit, imageUploadLimit) : videoUploadLimit;
+  }
+
   private ContentBlock writeRow(String name, Map<String, Object> settings) {
     try {
       return contentBlockWriter.write(name, JsonUtils.toJsonString(settings));
@@ -278,23 +305,26 @@ public class ContentBlockService {
     }
   }
 
-  private ContentBlock writeWithImages(String name,
-                                       ContentBlockSchema schema,
-                                       Map<String, Object> settings,
-                                       List<Map<String, Object>> images,
-                                       Identity identity) throws ObjectNotFoundException,
-                                                          ContentBlockSaveInProgressException {
+  private ContentBlock writeWithFiles(String name,
+                                      ContentBlockSchema schema,
+                                      Map<String, Object> settings,
+                                      List<Map<String, Object>> images,
+                                      List<Map<String, Object>> videos,
+                                      Identity identity) throws ObjectNotFoundException,
+                                                         ContentBlockSaveInProgressException {
     long userIdentityId = Long.parseLong(identityManager.getOrCreateUserIdentity(identity.getUserId()).getId());
     ContentBlockLock lock = contentBlockImageWriter.lock(name);
     try {
-      Map<String, UploadResource> uploads = checkImages(name, images, identity.getUserId());
-      contentBlockImageWriter.attachNewImages(name, images, uploads, userIdentityId);
+      List<Map<String, Object>> files = new ArrayList<>(images);
+      files.addAll(videos);
+      Map<String, UploadResource> uploads = checkFiles(name, images, videos, identity.getUserId());
+      contentBlockImageWriter.attachNewImages(name, files, uploads, userIdentityId);
       ContentBlock savedBlock = writeRow(name, settings);
       if (savedBlock != null) {
-        ContentBlock storedBlock = contentBlockStorage.getBlock(name);
-        contentBlockImageWriter.detachUnusedImages(name,
-                                                   ContentBlockSettingsUtils.getImages(schema, parseSettings(storedBlock)),
-                                                   userIdentityId);
+        Map<String, Object> storedSettings = parseSettings(contentBlockStorage.getBlock(name));
+        List<Map<String, Object>> storedFiles = new ArrayList<>(ContentBlockSettingsUtils.getImages(schema, storedSettings));
+        storedFiles.addAll(ContentBlockSettingsUtils.getVideos(schema, storedSettings));
+        contentBlockImageWriter.detachUnusedImages(name, storedFiles, userIdentityId);
       }
       return savedBlock;
     } finally {
@@ -303,36 +333,54 @@ public class ContentBlockService {
   }
 
   /**
-   * A kept image must be an attachment of the block: a file id of another
-   * object gives no access to it. A new image must be an upload of the
-   * writer, received, no larger than the platform's upload limit, and an
-   * image by its first bytes of the type its sender declared.
+   * A kept image or video must be an attachment of the block: a file id of
+   * another object gives no access to it. A new one must be an upload of the
+   * writer, received, no larger than the limit of its kind, and an image or
+   * a video by its first bytes, of the type its sender declared. A file is
+   * named once: an image and a video never share one.
    */
-  private Map<String, UploadResource> checkImages(String name, List<Map<String, Object>> images, String username) {
+  private Map<String, UploadResource> checkFiles(String name,
+                                                 List<Map<String, Object>> images,
+                                                 List<Map<String, Object>> videos,
+                                                 String username) {
     Set<String> attachedFileIds = new HashSet<>(attachmentService.getAttachmentFileIds(CONTENT_TYPE, name));
+    Map<String, String> attachedFileTypes = getAttachedFileTypes(name);
     Map<String, UploadResource> uploads = new HashMap<>();
+    Set<String> imageFileIds = new HashSet<>();
     for (Map<String, Object> image : images) {
       String fileId = (String) image.get(ContentBlockSettingsUtils.IMAGE_FILE_ID);
       String uploadId = (String) image.get(ContentBlockSettingsUtils.IMAGE_UPLOAD_ID);
-      if (fileId != null && !attachedFileIds.contains(fileId)) {
-        LOG.debug("Block {} refused: file {} isn't one of its attachments", name, fileId);
+      if (fileId != null && (!attachedFileIds.contains(fileId) || !isOfType(attachedFileTypes.get(fileId), "image/"))) {
+        LOG.debug("Block {} refused: file {} isn't one of its images", name, fileId);
         throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_IMAGE);
       } else if (uploadId != null) {
         if (uploads.containsKey(uploadId)) {
           throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_IMAGE);
         }
-        uploads.put(uploadId, checkUpload(name, uploadId, username));
+        uploads.put(uploadId, checkImageUpload(name, uploadId, username));
+      } else if (fileId != null) {
+        imageFileIds.add(fileId);
+      }
+    }
+    for (Map<String, Object> video : videos) {
+      String fileId = (String) video.get(ContentBlockSettingsUtils.IMAGE_FILE_ID);
+      String uploadId = (String) video.get(ContentBlockSettingsUtils.IMAGE_UPLOAD_ID);
+      if (fileId != null && (!attachedFileIds.contains(fileId) || imageFileIds.contains(fileId) || !isOfType(attachedFileTypes.get(fileId), "video/"))) {
+        LOG.debug("Block {} refused: file {} isn't one of its videos", name, fileId);
+        throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_VIDEO);
+      } else if (uploadId != null) {
+        if (uploads.containsKey(uploadId)) {
+          throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_VIDEO);
+        }
+        uploads.put(uploadId, checkVideoUpload(name, uploadId, username));
       }
     }
     return uploads;
   }
 
-  private UploadResource checkUpload(String name, String uploadId, String username) {
-    UploadResource upload = uploadService.getUploadResource(uploadId, username);
-    if (upload == null || upload.getStatus() != UploadResource.UPLOADED_STATUS || upload.getStoreLocation() == null) {
-      LOG.debug("Block {} refused: upload {} isn't a received upload of user {}", name, uploadId, username);
-      throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_IMAGE);
-    } else if (imageUploadLimit > 0 && upload.getUploadedSize() > imageUploadLimit * 1024d * 1024d) {
+  private UploadResource checkImageUpload(String name, String uploadId, String username) {
+    UploadResource upload = getReceivedUpload(name, uploadId, username, ContentBlockSettingsUtils.INVALID_IMAGE);
+    if (imageUploadLimit > 0 && upload.getUploadedSize() > imageUploadLimit * 1024d * 1024d) {
       throw new IllegalArgumentException(IMAGE_TOO_LARGE);
     }
     String imageType;
@@ -347,6 +395,57 @@ public class ContentBlockService {
       throw new IllegalArgumentException(INVALID_IMAGE_TYPE);
     }
     return upload;
+  }
+
+  private UploadResource checkVideoUpload(String name, String uploadId, String username) {
+    UploadResource upload = getReceivedUpload(name, uploadId, username, ContentBlockSettingsUtils.INVALID_VIDEO);
+    if (videoUploadLimit > 0 && upload.getUploadedSize() > videoUploadLimit * 1024d * 1024d) {
+      throw new IllegalArgumentException(VIDEO_TOO_LARGE);
+    }
+    String videoType;
+    try {
+      videoType = ContentBlockVideoUtils.getVideoType(new File(upload.getStoreLocation()));
+    } catch (IOException e) {
+      LOG.debug("Block {} refused: upload {} can't be read", name, uploadId, e);
+      throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_VIDEO);
+    }
+    if (!ContentBlockVideoUtils.isDeclaredType(videoType, upload.getMimeType())) {
+      LOG.debug("Block {} refused: upload {} of type {} isn't a video of that type", name, uploadId, upload.getMimeType());
+      throw new IllegalArgumentException(INVALID_VIDEO_TYPE);
+    }
+    return upload;
+  }
+
+  private UploadResource getReceivedUpload(String name, String uploadId, String username, String messageCode) {
+    UploadResource upload = uploadService.getUploadResource(uploadId, username);
+    if (upload == null || upload.getStatus() != UploadResource.UPLOADED_STATUS || upload.getStoreLocation() == null) {
+      LOG.debug("Block {} refused: upload {} isn't a received upload of user {}", name, uploadId, username);
+      throw new IllegalArgumentException(messageCode);
+    }
+    return upload;
+  }
+
+  /**
+   * @return the type each file attached to the block is stored under, by
+   *         file id, read once for a save
+   */
+  private Map<String, String> getAttachedFileTypes(String name) {
+    Map<String, String> types = new HashMap<>();
+    ObjectAttachmentList attachments = attachmentService.getAttachments(CONTENT_TYPE, name);
+    if (attachments != null && attachments.getAttachments() != null) {
+      attachments.getAttachments().forEach(attachment -> types.put(attachment.getId(), attachment.getMimetype()));
+    }
+    return types;
+  }
+
+  /**
+   * @return true when a file of the block is stored under a type of this
+   *         kind ("image/", "video/"): a video field never names an image of
+   *         the block, nor an image field its video, which would then be
+   *         handled as an image wherever the block's images are
+   */
+  private boolean isOfType(String storedType, String typePrefix) {
+    return StringUtils.startsWithIgnoreCase(StringUtils.trim(storedType), typePrefix);
   }
 
   private ContentBlock getViewableBlock(String name, Identity identity) throws ObjectNotFoundException {
