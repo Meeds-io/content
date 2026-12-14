@@ -44,6 +44,11 @@ public enum ContentBlockFieldType {
    */
   IMAGE,
   /**
+   * A video attached to the block: the file id of a kept one, or the upload
+   * id of a new one
+   */
+  VIDEO,
+  /**
    * An untranslated name a link targets with {@code #name}, unique among the
    * items of its list
    */

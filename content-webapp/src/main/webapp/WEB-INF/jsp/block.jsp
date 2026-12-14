@@ -8,14 +8,16 @@
   boolean canEdit = (boolean) request.getAttribute("canEdit");
   String portletName = portletConfig.getPortletName();
   String id = "Block-" + portletName + "-" + renderRequest.getWindowID();
-  int imageUploadLimit = ExoContainerContext.getService(ContentBlockService.class).getImageUploadLimit();
+  ContentBlockService contentBlockService = ExoContainerContext.getService(ContentBlockService.class);
+  int imageUploadLimit = contentBlockService.getImageUploadLimit();
+  int videoUploadLimit = contentBlockService.getVideoUploadLimit();
 %>
 <div class="VuetifyApp">
   <div data-app="true"
     class="v-application transparent v-application--is-ltr theme--light" flat=""
     id="<%=id%>">
     <script type="text/javascript">
-      require(['PORTLET/content/<%=portletName%>'], app => app.init('<%=id%>', '<%=StringEscapeUtils.escapeEcmaScript(name)%>', <%=canEdit%>, <%=imageUploadLimit%>));
+      require(['PORTLET/content/<%=portletName%>'], app => app.init('<%=id%>', '<%=StringEscapeUtils.escapeEcmaScript(name)%>', <%=canEdit%>, <%=imageUploadLimit%>, <%=videoUploadLimit%>));
     </script>
   </div>
 </div>

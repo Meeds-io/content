@@ -61,6 +61,8 @@ public class ContentBlockSettingsUtils {
 
   public static final String       INVALID_IMAGE      = "contentBlock.error.invalidImage";
 
+  public static final String       INVALID_VIDEO      = "contentBlock.error.invalidVideo";
+
   public static final String       INVALID_ANCHOR     = "contentBlock.error.invalidAnchor";
 
   public static final String       DUPLICATE_ANCHOR   = "contentBlock.error.duplicateAnchor";
@@ -70,10 +72,10 @@ public class ContentBlockSettingsUtils {
   /** The key of an item's id in a list */
   public static final String       ITEM_ID            = "id";
 
-  /** The key of a kept image's file id */
+  /** The key of a kept image's file id, and of a kept video's */
   public static final String       IMAGE_FILE_ID      = "fileId";
 
-  /** The key of a new image's upload id, never stored */
+  /** The key of a new image's upload id, and of a new video's, never stored */
   public static final String       IMAGE_UPLOAD_ID    = "uploadId";
 
   /** The key of an image's alternative text */
@@ -159,8 +161,22 @@ public class ContentBlockSettingsUtils {
    */
   public static List<Map<String, Object>> getImages(ContentBlockSchema schema, Map<String, Object> settings) {
     List<Map<String, Object>> images = new ArrayList<>();
-    collectImages(schema.fields(), settings == null ? Map.of() : settings, images);
+    collectFiles(ContentBlockFieldType.IMAGE, schema.fields(), settings == null ? Map.of() : settings, images);
     return images;
+  }
+
+  /**
+   * @param  schema   the schema of the block's type
+   * @param  settings settings validated by
+   *                    {@link #validate(ContentBlockSchema, Map)}
+   * @return          each video of the settings, items' included, as the
+   *                  map the settings hold: a change to one is a change to the
+   *                  settings
+   */
+  public static List<Map<String, Object>> getVideos(ContentBlockSchema schema, Map<String, Object> settings) {
+    List<Map<String, Object>> videos = new ArrayList<>();
+    collectFiles(ContentBlockFieldType.VIDEO, schema.fields(), settings == null ? Map.of() : settings, videos);
+    return videos;
   }
 
   /**
@@ -253,6 +269,7 @@ public class ContentBlockSettingsUtils {
     }
     case LIST -> validateList(field, value);
     case IMAGE -> validateImage(field, value);
+    case VIDEO -> validateVideo(field, value);
     case ANCHOR -> validateIdentifier(field, value, ANCHOR_PATTERN, INVALID_ANCHOR);
     case REFERENCE -> validateIdentifier(field, value, ITEM_ID_PATTERN, INVALID_VALUE);
     };
@@ -332,16 +349,42 @@ public class ContentBlockSettingsUtils {
     return image;
   }
 
+  private static Object validateVideo(ContentBlockField field, Object value) {
+    check(value instanceof Map, field, INVALID_VIDEO, value);
+    Map<?, ?> values = (Map<?, ?>) value;
+    check(values.keySet().stream().allMatch(key -> IMAGE_FILE_ID.equals(key) || IMAGE_UPLOAD_ID.equals(key)),
+          field,
+          UNKNOWN_FIELD,
+          value);
+    Object fileId = values.get(IMAGE_FILE_ID);
+    Object uploadId = values.get(IMAGE_UPLOAD_ID);
+    if (fileId == null && uploadId == null) {
+      return null;
+    }
+    Map<String, Object> video = new LinkedHashMap<>();
+    if (fileId != null) {
+      check(uploadId == null && fileId instanceof String text && FILE_ID_PATTERN.matcher(text).matches(), field, INVALID_VIDEO, value);
+      video.put(IMAGE_FILE_ID, fileId);
+    } else {
+      check(uploadId instanceof String text && UPLOAD_ID_PATTERN.matcher(text).matches(), field, INVALID_VIDEO, value);
+      video.put(IMAGE_UPLOAD_ID, uploadId);
+    }
+    return video;
+  }
+
   @SuppressWarnings("unchecked")
-  private static void collectImages(List<ContentBlockField> fields, Map<?, ?> values, List<Map<String, Object>> images) {
+  private static void collectFiles(ContentBlockFieldType type,
+                                   List<ContentBlockField> fields,
+                                   Map<?, ?> values,
+                                   List<Map<String, Object>> files) {
     for (ContentBlockField field : fields) {
       Object value = values.get(field.name());
-      if (field.type() == ContentBlockFieldType.IMAGE && value instanceof Map<?, ?> image) {
-        images.add((Map<String, Object>) image);
+      if (field.type() == type && value instanceof Map<?, ?> file) {
+        files.add((Map<String, Object>) file);
       } else if (field.type() == ContentBlockFieldType.OBJECT && value instanceof Map<?, ?> object) {
-        collectImages(field.fields(), object, images);
+        collectFiles(type, field.fields(), object, files);
       } else if (field.type() == ContentBlockFieldType.LIST && value instanceof List<?> items) {
-        items.stream().filter(Map.class::isInstance).forEach(item -> collectImages(field.fields(), (Map<?, ?>) item, images));
+        items.stream().filter(Map.class::isInstance).forEach(item -> collectFiles(type, field.fields(), (Map<?, ?>) item, files));
       }
     }
   }
@@ -352,7 +395,13 @@ public class ContentBlockSettingsUtils {
       return null;
     }
     String url = toAllowedUrl((String) value);
-    return check(url != null, field, INVALID_URL, url);
+    check(url != null, field, INVALID_URL, url);
+    if (!field.values().isEmpty()) {
+      // A field that lists its schemes takes an address of one of them only
+      var matcher = SCHEME_PATTERN.matcher(url);
+      check(matcher.matches() && field.values().contains(matcher.group(1).toLowerCase()), field, INVALID_URL, url);
+    }
+    return url;
   }
 
   private static Object validateTexts(ContentBlockField field, Object value) {

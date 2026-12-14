@@ -62,6 +62,17 @@ public record ContentBlockField(String name,
     return new ContentBlockField(name, ContentBlockFieldType.URL, List.of(), 0, 0, List.of());
   }
 
+  /**
+   * @param  name    the key
+   * @param  schemes the only schemes the address may have: an address
+   *                   without one of them, a path of the site and an anchor
+   *                   included, is refused
+   * @return         the field
+   */
+  public static ContentBlockField url(String name, String... schemes) {
+    return new ContentBlockField(name, ContentBlockFieldType.URL, List.of(schemes), 0, 0, List.of());
+  }
+
   public static ContentBlockField icon(String name) {
     return new ContentBlockField(name, ContentBlockFieldType.ICON, List.of(), 0, 0, List.of());
   }
@@ -76,6 +87,10 @@ public record ContentBlockField(String name,
 
   public static ContentBlockField image(String name) {
     return new ContentBlockField(name, ContentBlockFieldType.IMAGE, List.of(), 0, 0, List.of());
+  }
+
+  public static ContentBlockField video(String name) {
+    return new ContentBlockField(name, ContentBlockFieldType.VIDEO, List.of(), 0, 0, List.of());
   }
 
   public static ContentBlockField anchor(String name) {
