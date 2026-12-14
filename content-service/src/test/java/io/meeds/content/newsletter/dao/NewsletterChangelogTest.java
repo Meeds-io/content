@@ -75,6 +75,9 @@ class NewsletterChangelogTest {
 
   private static final String       FIRST_CHANGESET      = "1.0.0-exip-8.0.0.64-01";
 
+  /** The prefix Liquibase's type factory accepts before a type's name */
+  private static final String       SQL_TYPES_PREFIX     = "JAVA.SQL.TYPES.";
+
   private static final List<String> TABLES               = List.of("NEWSLETTER_NEWSLETTERS",
                                                                    "NEWSLETTER_AUDIENCE",
                                                                    "NEWSLETTER_MANAGING_SPACES",
@@ -160,17 +163,21 @@ class NewsletterChangelogTest {
    * On MySQL, Liquibase emits the national types in a 3-byte charset whatever
    * the table's charset (NVARCHAR and NCHAR as is, NCLOB as LONGTEXT
    * CHARACTER SET utf8), so a text holding an emoji is refused there; this
-   * suite runs HSQLDB only and cannot see it, hence a check on the
-   * changelog's declared types.
+   * suite runs HSQLDB only and cannot see it, hence a check on every type
+   * the changelog declares, read as Liquibase's type factory reads it
+   * (backticks removed, the java.sql.Types prefix accepted).
    */
   @Test
   void testChangelogDeclaresNoNationalCharacterColumn() throws Exception {
     try (InputStream changelog = getClass().getClassLoader().getResourceAsStream(NEWSLETTER_CHANGELOG)) {
       String text = new String(changelog.readAllBytes(), StandardCharsets.UTF_8);
       assertTrue(text.contains("type=\"VARCHAR("));
-      Matcher nationalType = Pattern.compile("type=\"\\s*(NVARCHAR|NCHAR|NCLOB|NTEXT|NATIONAL)", Pattern.CASE_INSENSITIVE)
-                                    .matcher(text);
-      assertFalse(nationalType.find(), () -> "national type declared: " + nationalType.group());
+      Matcher declaredType = Pattern.compile("type=\"([^\"]*)\"").matcher(text);
+      while (declaredType.find()) {
+        String type = declaredType.group(1).replace("`", "").trim().toUpperCase();
+        String name = type.startsWith(SQL_TYPES_PREFIX) ? type.substring(SQL_TYPES_PREFIX.length()) : type;
+        assertFalse(name.matches("(NVARCHAR|NCHAR|NCLOB|NTEXT|NATIONAL)\\b.*"), "national type declared: " + declaredType.group());
+      }
     }
   }
 
