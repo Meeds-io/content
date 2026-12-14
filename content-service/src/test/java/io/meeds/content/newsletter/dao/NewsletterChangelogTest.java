@@ -177,9 +177,10 @@ class NewsletterChangelogTest {
    * text holding an emoji is refused there; this suite runs HSQLDB only and
    * cannot see it. The changelog is read as Liquibase reads it, element by
    * local name: every attribute whose name ends in Type holds a type the
-   * module uses; no changeset holds raw SQL; and a changeset rewrites its
-   * generated SQL only when it creates a table, by one MySQL append of the
-   * table's engine and utf8mb4 charset. A changeset needing another type,
+   * module uses; no changeset holds raw SQL, as an element or as an element's
+   * own text (a rollback's); and a changeset rewrites its generated SQL only
+   * when it creates a table, by one MySQL append of the table's engine and
+   * utf8mb4 charset that names no context, label or other condition. A changeset needing another type,
    * raw SQL or another rewrite changes this test knowingly.
    */
   @Test
@@ -206,6 +207,7 @@ class NewsletterChangelogTest {
           }
         }
         assertFalse(RAW_SQL_ELEMENTS.contains(localName(element).toLowerCase()), id + ": raw SQL <" + localName(element) + ">");
+        assertTrue(ownText(element).isBlank(), id + ": raw SQL as the text of <" + localName(element) + ">");
       }
       List<Element> rewrites = elements(changeSet, "modifySql");
       if (elements(changeSet, "createTable").isEmpty()) {
@@ -213,6 +215,7 @@ class NewsletterChangelogTest {
       } else {
         assertEquals(1, rewrites.size(), id + ": one rewrite on the table it creates");
         Element rewrite = rewrites.get(0);
+        assertEquals(1, rewrite.getAttributes().getLength(), id + ": the rewrite names its engine and nothing else, so it always applies there");
         assertEquals("mysql", rewrite.getAttribute("dbms"), id);
         List<Element> visitors = elements(rewrite, null);
         assertEquals(1, visitors.size(), id + ": the rewrite holds the charset append alone");
@@ -356,6 +359,22 @@ class NewsletterChangelogTest {
       elements.add((Element) nodes.item(i));
     }
     return elements;
+  }
+
+  /**
+   * @return the text the element holds directly, which Liquibase runs as raw
+   *         SQL in a rollback
+   */
+  private String ownText(Element element) {
+    StringBuilder text = new StringBuilder();
+    NodeList children = element.getChildNodes();
+    for (int i = 0; i < children.getLength(); i++) {
+      Node child = children.item(i);
+      if (child.getNodeType() == Node.TEXT_NODE || child.getNodeType() == Node.CDATA_SECTION_NODE) {
+        text.append(child.getNodeValue());
+      }
+    }
+    return text.toString();
   }
 
   private String localName(Node node) {
