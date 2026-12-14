@@ -75,8 +75,11 @@ class NewsletterChangelogTest {
 
   private static final String       FIRST_CHANGESET      = "1.0.0-exip-8.0.0.64-01";
 
-  /** The prefix Liquibase's type factory accepts before a type's name */
-  private static final String       SQL_TYPES_PREFIX     = "JAVA.SQL.TYPES.";
+  /** Every attribute a Liquibase change reads a column type from, either quote */
+  private static final Pattern      DECLARED_TYPE        = Pattern.compile("\\b(type|newDataType|columnDataType)\\s*=\\s*(\"([^\"]*)\"|'([^']*)')");
+
+  /** The column types the newsletter changelog uses, spelled as it spells them */
+  private static final Pattern      ALLOWED_TYPE         = Pattern.compile("BIGINT|INT|BOOLEAN|DATE|TIMESTAMP|VARCHAR\\(\\d+\\)");
 
   private static final List<String> TABLES               = List.of("NEWSLETTER_NEWSLETTERS",
                                                                    "NEWSLETTER_AUDIENCE",
@@ -160,24 +163,26 @@ class NewsletterChangelogTest {
   }
 
   /**
-   * On MySQL, Liquibase emits the national types in a 3-byte charset whatever
-   * the table's charset (NVARCHAR and NCHAR as is, NCLOB as LONGTEXT
-   * CHARACTER SET utf8), so a text holding an emoji is refused there; this
-   * suite runs HSQLDB only and cannot see it, hence a check on every type
-   * the changelog declares, read as Liquibase's type factory reads it
-   * (backticks removed, the java.sql.Types prefix accepted).
+   * On MySQL, Liquibase emits the national types (NVARCHAR, NCHAR, NCLOB and
+   * their aliases) in a 3-byte charset whatever the table's charset, so a
+   * text holding an emoji is refused there; this suite runs HSQLDB only and
+   * cannot see it. Rather than chase every spelling Liquibase accepts for
+   * them, every type the changelog declares, in any attribute that takes one,
+   * must be one of the types the module uses: a changeset needing another
+   * type adds it here, knowingly.
    */
   @Test
-  void testChangelogDeclaresNoNationalCharacterColumn() throws Exception {
+  void testChangelogDeclaresOnlyTheTypesTheModuleUses() throws Exception {
     try (InputStream changelog = getClass().getClassLoader().getResourceAsStream(NEWSLETTER_CHANGELOG)) {
       String text = new String(changelog.readAllBytes(), StandardCharsets.UTF_8);
-      assertTrue(text.contains("type=\"VARCHAR("));
-      Matcher declaredType = Pattern.compile("type=\"([^\"]*)\"").matcher(text);
+      Matcher declaredType = DECLARED_TYPE.matcher(text);
+      int declared = 0;
       while (declaredType.find()) {
-        String type = declaredType.group(1).replace("`", "").trim().toUpperCase();
-        String name = type.startsWith(SQL_TYPES_PREFIX) ? type.substring(SQL_TYPES_PREFIX.length()) : type;
-        assertFalse(name.matches("(NVARCHAR|NCHAR|NCLOB|NTEXT|NATIONAL)\\b.*"), "national type declared: " + declaredType.group());
+        declared++;
+        String value = declaredType.group(3) != null ? declaredType.group(3) : declaredType.group(4);
+        assertTrue(ALLOWED_TYPE.matcher(value).matches(), "type outside the module's own: " + declaredType.group());
       }
+      assertTrue(declared > 0);
     }
   }
 
