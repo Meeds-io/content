@@ -31,20 +31,25 @@
         <span class="text-truncate">{{ headerTitle }}</span>
       </span>
     </div>
-    <div v-if="showSeeAll && !hideSeeAllButton" class="d-flex flex-column my-auto me-2">
-      <v-btn
+    <div v-if="seeAllDisplayed" class="d-flex flex-column my-auto">
+      <!-- hover-swap-alt sits on a wrapper: on a v-btn, Vuetify's .v-btn position
+           overrides the helper's absolute one and keeps the hidden button in the flow -->
+      <div
         v-if="$root.canManageNewsList"
-        :aria-label="$t('news.published.seeAll')"
-        class="hover-swap-alt primary--text my-auto"
-        icon
-        small
-        @click="seeAllNews">
-        <v-icon
-          size="18"
-          icon>
-          fas fa-external-link-alt
-        </v-icon>
-      </v-btn>
+        class="hover-swap-alt">
+        <v-btn
+          :aria-label="$t('news.published.seeAll')"
+          class="primary--text my-auto"
+          icon
+          small
+          @click="seeAllNews">
+          <v-icon
+            size="18"
+            icon>
+            fas fa-external-link-alt
+          </v-icon>
+        </v-btn>
+      </div>
       <v-btn
         :tabindex="$root.canManageNewsList ? '-1' : null"
         :aria-hidden="$root.canManageNewsList ? 'true' : null"
@@ -60,9 +65,11 @@
         </span>
       </v-btn>
     </div>
+    <!-- beside a See all, the settings button is swapped in with the icon and leaves the flow
+         at rest, so no hidden button takes room after the link; alone, hover-reveal keeps its place -->
     <div
-      :class="[showHeader && headerTitle ? 'd-flex flex-column' : 'd-flex flex-column']"
-      class="my-auto">
+      :class="seeAllDisplayed && 'hover-swap-alt'"
+      class="d-flex flex-column my-auto">
       <v-btn
         v-if="$root.canManageNewsList && showSettingsIcon"
         :class="classButtonOpenSettings"
@@ -122,7 +129,10 @@ export default {
     },
     showSettingsIcon() {
       return !this.hideOpenSettingButton;
-    }
+    },
+    seeAllDisplayed() {
+      return this.showSeeAll && !this.hideSeeAllButton;
+    },
   },
   created() {
     this.$root.$on('saved-news-settings', () => {
