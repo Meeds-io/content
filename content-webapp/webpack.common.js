@@ -33,6 +33,8 @@ const config = {
     blockAccordionSettings: './src/main/webapp/vue-app/blocks/accordion/settings.js',
     blockTabs: './src/main/webapp/vue-app/blocks/tabs/main.js',
     blockTabsSettings: './src/main/webapp/vue-app/blocks/tabs/settings.js',
+    blockKeyFigures: './src/main/webapp/vue-app/blocks/key-figures/main.js',
+    blockKeyFiguresSettings: './src/main/webapp/vue-app/blocks/key-figures/settings.js',
   },
   output: {
     filename: 'js/[name].bundle.js',
