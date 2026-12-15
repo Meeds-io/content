@@ -19,6 +19,9 @@
 package io.meeds.content.block.portlet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -27,20 +30,26 @@ import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Field;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.portlet.PortletConfig;
+import javax.portlet.PortletPreferences;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
 import org.exoplatform.container.ExoContainerContext;
+import org.exoplatform.social.rest.api.RestUtils;
 
 import io.meeds.content.block.constant.ContentBlockScope;
 import io.meeds.content.block.model.ContentBlock;
+import io.meeds.content.block.service.ContentBlockCopyService;
 import io.meeds.content.block.service.ContentBlockService;
 import io.meeds.social.portlet.CMSPortlet;
 
@@ -50,6 +59,8 @@ class BlockPortletTest {
 
   private static final ContentBlockService         CONTENT_BLOCK_SERVICE = mock(ContentBlockService.class);
 
+  private static final ContentBlockCopyService     CONTENT_BLOCK_COPY_SERVICE = mock(ContentBlockCopyService.class);
+
   private static MockedStatic<ExoContainerContext> containerContext;
 
   private BlockPortlet                             portlet;
@@ -58,6 +69,8 @@ class BlockPortletTest {
   static void beforeAll() {
     containerContext = Mockito.mockStatic(ExoContainerContext.class);
     containerContext.when(() -> ExoContainerContext.getService(ContentBlockService.class)).thenReturn(CONTENT_BLOCK_SERVICE);
+    containerContext.when(() -> ExoContainerContext.getService(ContentBlockCopyService.class))
+                    .thenReturn(CONTENT_BLOCK_COPY_SERVICE);
   }
 
   @AfterAll
@@ -89,6 +102,38 @@ class BlockPortletTest {
     portlet.postSettingInit(null, NAME);
 
     verify(CONTENT_BLOCK_SERVICE).initBlock(NAME, "button");
+  }
+
+  @Test
+  void testBindingRenderOfACopiedWindowGivesItsBlockTheContentItWasCopiedWithOnce() {
+    List<String> savedPreferences = new ArrayList<>();
+    BlockPortlet copiedWindow = new BlockPortlet() {
+      @Override
+      protected void savePreference(String name, String value) {
+        savedPreferences.add(name + "=" + value);
+      }
+    };
+    PortletPreferences preferences = mock(PortletPreferences.class);
+    when(preferences.getValue(CMSPortlet.DATA_INIT_PREFERENCE_NAME, null)).thenReturn("{\"type\":\"button\"}");
+    try (MockedStatic<RestUtils> restUtils = Mockito.mockStatic(RestUtils.class)) {
+      restUtils.when(RestUtils::getCurrentUserIdentityId).thenReturn(5L);
+
+      copiedWindow.postSettingInit(preferences, NAME);
+
+      // The block exists before it receives its content, which the window then holds no more
+      InOrder inOrder = Mockito.inOrder(CONTENT_BLOCK_SERVICE, CONTENT_BLOCK_COPY_SERVICE);
+      inOrder.verify(CONTENT_BLOCK_SERVICE).initBlock(eq(NAME), any());
+      inOrder.verify(CONTENT_BLOCK_COPY_SERVICE).importBlock(NAME, "{\"type\":\"button\"}", 5L);
+      assertEquals(List.of(CMSPortlet.DATA_INIT_PREFERENCE_NAME + "=null"), savedPreferences);
+
+      // A window that was not copied gives its block nothing
+      clearInvocations(CONTENT_BLOCK_COPY_SERVICE);
+      savedPreferences.clear();
+      when(preferences.getValue(CMSPortlet.DATA_INIT_PREFERENCE_NAME, null)).thenReturn(" ");
+      copiedWindow.postSettingInit(preferences, NAME);
+      verify(CONTENT_BLOCK_COPY_SERVICE, never()).importBlock(any(), any(), anyLong());
+      assertEquals(List.of(), savedPreferences);
+    }
   }
 
   @Test

@@ -251,6 +251,86 @@ public class ContentBlockService {
     return new ContentBlockView(savedBlock.name(), savedBlock.type(), validSettings, true, toMillis(savedBlock));
   }
 
+  /**
+   * @param  name the block name
+   * @return      the settings of the block as stored, with every language of
+   *              each text; null when the block does not exist or its type
+   *              is not declared anymore. No right is checked.
+   */
+  public Map<String, Object> getStoredSettings(String name) {
+    ContentBlock block = getBlock(name);
+    return block == null || contentBlockTypeRegistry.getSchema(block.type()) == null ? null : parseSettings(block);
+  }
+
+  /**
+   * @param  type a block type
+   * @return      its schema, null when no application declares the type
+   */
+  public ContentBlockSchema getSchema(String type) {
+    return contentBlockTypeRegistry.getSchema(type);
+  }
+
+  /**
+   * @param  name the name of a block bound to a page
+   * @return      the reference of that page, a draft page being the page it
+   *              is the draft of; null when the block is bound to none
+   */
+  public String getPageReference(String name) {
+    ContentBlock block = getBlock(name);
+    if (block == null || !isBoundToPage(block)) {
+      return null;
+    }
+    String pageReference = cmsService.getSetting(CONTENT_TYPE, block.name()).getPageReference();
+    return StringUtils.substringBefore(pageReference, "_draft_");
+  }
+
+  /**
+   * Stores the settings of a block created from a copy: the content a
+   * window received from the window it was copied from. No writer is
+   * checked, the copy being made at the first render of the window by
+   * whoever renders it: its caller validated the settings against the
+   * block's schema and checked each file as an upload is.
+   *
+   * @param  name           the block name
+   * @param  settings       the validated settings, each image and video
+   *                          naming one of the files
+   * @param  files          the checked file of each image and video, by the
+   *                          upload id the settings name it with
+   * @param  userIdentityId the social identity id the files are stored
+   *                          under
+   */
+  public void writeCopiedBlock(String name,
+                               Map<String, Object> settings,
+                               Map<String, UploadResource> files,
+                               long userIdentityId) throws ObjectNotFoundException, ContentBlockSaveInProgressException {
+    ContentBlock block = getBlock(name);
+    if (block == null) {
+      throw new ObjectNotFoundException(String.format(BLOCK_NOT_FOUND, name));
+    }
+    ContentBlockSchema schema = getSchema(block);
+    List<Map<String, Object>> blockFiles = new ArrayList<>(ContentBlockSettingsUtils.getImages(schema, settings));
+    blockFiles.addAll(ContentBlockSettingsUtils.getVideos(schema, settings));
+    if (blockFiles.stream().anyMatch(file -> !files.containsKey(file.get(ContentBlockSettingsUtils.IMAGE_UPLOAD_ID)))) {
+      // A copy holds its own files: it names none of another block
+      throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_IMAGE);
+    }
+    ContentBlock savedBlock;
+    if (blockFiles.isEmpty()) {
+      savedBlock = writeRow(name, settings);
+    } else {
+      ContentBlockLock lock = contentBlockImageWriter.lock(name);
+      try {
+        contentBlockImageWriter.attachNewImages(name, blockFiles, files, userIdentityId);
+        savedBlock = writeRow(name, settings);
+      } finally {
+        lock.unlock();
+      }
+    }
+    if (savedBlock != null) {
+      broadcast(BLOCK_UPDATED_EVENT, null, savedBlock);
+    }
+  }
+
   public boolean hasAccessPermission(String name, Identity identity) {
     ContentBlock block = getBlock(name);
     return block != null && hasAccessPermission(block, identity);
