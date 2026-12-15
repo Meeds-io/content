@@ -111,9 +111,6 @@
             label-key="contentBlock.tabs.tab.mediaPosition"
             class-prefix="block-tabs-tab"
             name="mediaPosition" />
-          <div v-if="tabPosition === 'left'" class="caption text-sub-title block-tabs-tab-media-position-help">
-            {{ $t('contentBlock.tabs.tab.mediaPosition.withLeftTabs') }}
-          </div>
           <block-tabs-image-input
             v-model="tab.image"
             :active="tab.media === 'image'"
@@ -173,7 +170,6 @@ export default {
     tab: null,
     original: null,
     name: null,
-    tabPosition: null,
     usedAnchors: [],
     content: null,
     anchorEdited: false,
@@ -224,10 +220,9 @@ export default {
         this.$nextTick(() => this.tab.anchor = value.replace(/^#+/, ''));
       }
     },
-    open(tab, name, tabPosition, usedAnchors) {
+    open(tab, name, usedAnchors) {
       this.original = tab || null;
       this.name = name;
-      this.tabPosition = tabPosition;
       this.usedAnchors = usedAnchors || [];
       this.imageTooLarge = false;
       this.tab = this.$tabsStyle.toEditedTab(tab);
