@@ -60,9 +60,10 @@ import io.meeds.social.util.JsonUtils;
 
 /**
  * The settings of the page builder applications kept as blocks.
- * {@link #saveBlock(String, Map, Identity)} and
+ * {@link #saveBlock(String, Map, Identity)},
+ * {@link #writeCopiedBlock(String, Map, Map, long)} and
  * {@link #initBlock(String, String)} must not be called inside a
- * transaction. The write of a save would join it, and the cache eviction and
+ * transaction. The write of a save or of a copy would join it, and the cache eviction and
  * the listeners that follow would run before the commit. The insert of a
  * first render would be refused by the engine at the caller's flush or
  * commit, past the point where this service reads the block another render
@@ -213,7 +214,9 @@ public class ContentBlockService {
 
   /**
    * Validates the settings against the schema of the block's type and
-   * stores them. Every path that stores a block goes through this method.
+   * stores them. Every write a person asks for goes through this method;
+   * the content a copied window starts with is stored by
+   * {@link #writeCopiedBlock(String, Map, Map, long)}.
    *
    * @param  name                     the block name
    * @param  settings                 the settings to store, with every
@@ -249,6 +252,103 @@ public class ContentBlockService {
     }
     broadcast(BLOCK_UPDATED_EVENT, identity.getUserId(), savedBlock);
     return new ContentBlockView(savedBlock.name(), savedBlock.type(), validSettings, true, toMillis(savedBlock));
+  }
+
+  /**
+   * @param  name the block name
+   * @return      the settings of the block as stored, with every language of
+   *              each text; null when the block does not exist or its type
+   *              is not declared anymore. No right is checked.
+   */
+  public Map<String, Object> getStoredSettings(String name) {
+    ContentBlock block = getBlock(name);
+    return block == null || contentBlockTypeRegistry.getSchema(block.type()) == null ? null : parseSettings(block);
+  }
+
+  /**
+   * @param  type a block type
+   * @return      its schema, null when no application declares the type
+   */
+  public ContentBlockSchema getSchema(String type) {
+    return contentBlockTypeRegistry.getSchema(type);
+  }
+
+  /**
+   * @param  name the name of a block bound to a page
+   * @return      the reference of that page, a draft page being the page it
+   *              is the draft of; null when the block is bound to none
+   */
+  public String getPageReference(String name) {
+    ContentBlock block = getBlock(name);
+    if (block == null || !isBoundToPage(block)) {
+      return null;
+    }
+    String pageReference = cmsService.getSetting(CONTENT_TYPE, block.name()).getPageReference();
+    return StringUtils.substringBefore(pageReference, "_draft_");
+  }
+
+  /**
+   * Stores the settings of a block created from a copy: the content a
+   * window received from the window it was copied from. No writer is
+   * checked, the copy being made at the first render of the window by
+   * whoever renders it: its caller validated the settings against the
+   * block's schema and checked each file as an upload is. A block that
+   * already holds settings or files is refused, among the writes of this
+   * server: as for a save, nothing orders two writes that two servers of a
+   * cluster receive at once.
+   *
+   * @param  name           the block name
+   * @param  settings       the validated settings, each image and video
+   *                          naming one of the files
+   * @param  files          the checked file of each image and video, by the
+   *                          upload id the settings name it with
+   * @param  userIdentityId the social identity id the files are stored
+   *                          under
+   */
+  public void writeCopiedBlock(String name,
+                               Map<String, Object> settings,
+                               Map<String, UploadResource> files,
+                               long userIdentityId) throws ObjectNotFoundException, ContentBlockSaveInProgressException {
+    ContentBlock block = getBlock(name);
+    if (block == null) {
+      throw new ObjectNotFoundException(String.format(BLOCK_NOT_FOUND, name));
+    }
+    ContentBlockSchema schema = getSchema(block);
+    List<Map<String, Object>> blockFiles = new ArrayList<>(ContentBlockSettingsUtils.getImages(schema, settings));
+    blockFiles.addAll(ContentBlockSettingsUtils.getVideos(schema, settings));
+    if (blockFiles.stream().anyMatch(file -> !isCopiedFile(file, files))) {
+      // A copy holds its own files: it names none of another block
+      throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_IMAGE);
+    }
+    ContentBlock savedBlock;
+    ContentBlockLock lock = contentBlockImageWriter.lock(name);
+    try {
+      // A copy is given its content once, while it holds none: the first
+      // render of a window is not its only one
+      if (!parseSettings(getBlock(name)).isEmpty()
+          || !attachmentService.getAttachmentFileIds(CONTENT_TYPE, name).isEmpty()) {
+        throw new IllegalStateException(String.format("Block %s already holds a content", name));
+      }
+      savedBlock = null;
+      try {
+        if (!blockFiles.isEmpty()) {
+          contentBlockImageWriter.attachNewImages(name, blockFiles, files, userIdentityId);
+        }
+        savedBlock = writeRow(name, settings);
+      } finally {
+        if (savedBlock == null && !blockFiles.isEmpty()) {
+          // The block held no file: the ones this copy attached are not
+          // kept without the settings that name them, whatever stopped the
+          // write, its block being removed meanwhile included
+          detachFiles(name);
+        }
+      }
+    } finally {
+      lock.unlock();
+    }
+    if (savedBlock != null) {
+      broadcast(BLOCK_UPDATED_EVENT, null, savedBlock);
+    }
   }
 
   public boolean hasAccessPermission(String name, Identity identity) {
@@ -295,6 +395,20 @@ public class ContentBlockService {
       return getImageUploadLimit();
     }
     return imageUploadLimit > 0 ? Math.min(videoUploadLimit, imageUploadLimit) : videoUploadLimit;
+  }
+
+  private boolean isCopiedFile(Map<String, Object> file, Map<String, UploadResource> files) {
+    return file.get(ContentBlockSettingsUtils.IMAGE_UPLOAD_ID) instanceof String uploadId && files.containsKey(uploadId);
+  }
+
+  private void detachFiles(String name) {
+    for (String fileId : attachmentService.getAttachmentFileIds(CONTENT_TYPE, name)) {
+      try {
+        attachmentService.deleteAttachment(CONTENT_TYPE, name, fileId);
+      } catch (Exception e) {
+        LOG.warn("The file {} of block {} is not removed, the block is not given a content anymore", fileId, name, e);
+      }
+    }
   }
 
   private ContentBlock writeRow(String name, Map<String, Object> settings) {
