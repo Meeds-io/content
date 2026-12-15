@@ -22,9 +22,9 @@
   <v-app v-if="canView">
     <v-hover v-model="hover" :disabled="!canEdit">
       <div class="block-comparison-table-application position-relative">
-        <block-comparison-table-view
-          v-if="$root.hasTable"
-          :settings="$root.settings" />
+        <div v-if="$root.hasTable" class="block-comparison-table-body border-box-sizing pa-5">
+          <block-comparison-table-view :settings="$root.settings" />
+        </div>
         <div
           v-else-if="canEdit"
           class="block-comparison-table-empty d-flex align-center justify-center pa-4">
