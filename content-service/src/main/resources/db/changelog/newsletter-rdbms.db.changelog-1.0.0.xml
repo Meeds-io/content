@@ -1,0 +1,270 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ This file is part of the Meeds project (https://meeds.io/).
+
+ Copyright (C) 2020 - 2026 Meeds Association contact@meeds.io
+
+ This program is free software; you can redistribute it and/or
+ modify it under the terms of the GNU Lesser General Public
+ License as published by the Free Software Foundation; either
+ version 3 of the License, or (at your option) any later version.
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ Lesser General Public License for more details.
+
+ You should have received a copy of the GNU Lesser General Public License
+ along with this program; if not, write to the Free Software Foundation,
+ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
+-->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.4.xsd">
+
+  <property name="autoIncrement" value="true" dbms="mysql,hsqldb" global="false" />
+  <property name="autoIncrement" value="false" dbms="postgresql" global="false" />
+  <property name="now" value="now()" dbms="mysql,hsqldb,postgresql" global="false" />
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-01" dbms="postgresql,hsqldb">
+    <createSequence sequenceName="SEQ_NEWSLETTER_NEWSLETTERS_ID" startValue="1" incrementBy="1" />
+    <createSequence sequenceName="SEQ_NEWSLETTER_AUDIENCE_ID" startValue="1" incrementBy="1" />
+    <createSequence sequenceName="SEQ_NEWSLETTER_MANAGING_SPACES_ID" startValue="1" incrementBy="1" />
+    <createSequence sequenceName="SEQ_NEWSLETTER_EMAILS_ID" startValue="1" incrementBy="1" />
+    <createSequence sequenceName="SEQ_NEWSLETTER_CAMPAIGNS_ID" startValue="1" incrementBy="1" />
+    <createSequence sequenceName="SEQ_NEWSLETTER_CAMPAIGN_AUDIENCE_ID" startValue="1" incrementBy="1" />
+    <rollback>
+      <dropSequence sequenceName="SEQ_NEWSLETTER_CAMPAIGN_AUDIENCE_ID" />
+      <dropSequence sequenceName="SEQ_NEWSLETTER_CAMPAIGNS_ID" />
+      <dropSequence sequenceName="SEQ_NEWSLETTER_EMAILS_ID" />
+      <dropSequence sequenceName="SEQ_NEWSLETTER_MANAGING_SPACES_ID" />
+      <dropSequence sequenceName="SEQ_NEWSLETTER_AUDIENCE_ID" />
+      <dropSequence sequenceName="SEQ_NEWSLETTER_NEWSLETTERS_ID" />
+    </rollback>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-02" dbms="mysql,postgresql,hsqldb">
+    <createTable tableName="NEWSLETTER_NEWSLETTERS">
+      <column name="ID" type="BIGINT" autoIncrement="${autoIncrement}" startWith="1">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="PK_NEWSLETTER_NEWSLETTERS" />
+      </column>
+      <column name="NAME" type="VARCHAR(200)">
+        <constraints nullable="false" />
+      </column>
+      <column name="EMAIL_SUBJECT" type="VARCHAR(250)" />
+      <column name="ADDRESS" type="VARCHAR(200)">
+        <constraints nullable="false" unique="true" uniqueConstraintName="UK_NEWSLETTER_NEWSLETTERS_ADDRESS" />
+      </column>
+      <column name="AUDIENCE_TYPE" type="VARCHAR(20)">
+        <constraints nullable="false" />
+      </column>
+      <column name="CREATOR_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="PUBLIC_MANAGER_ID" type="BIGINT" />
+      <column name="LAST_EDITOR_ID" type="BIGINT" />
+      <column name="STATUS" type="VARCHAR(20)">
+        <constraints nullable="false" />
+      </column>
+      <column name="DELETED" type="BOOLEAN" defaultValueBoolean="false">
+        <constraints nullable="false" />
+      </column>
+      <column name="CREATED_DATE" type="TIMESTAMP" defaultValueDate="${now}">
+        <constraints nullable="false" />
+      </column>
+      <column name="UPDATED_DATE" type="TIMESTAMP" defaultValueDate="${now}">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <rollback>
+      <dropTable tableName="NEWSLETTER_NEWSLETTERS" />
+    </rollback>
+    <modifySql dbms="mysql">
+      <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
+    </modifySql>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-03" dbms="mysql,postgresql,hsqldb">
+    <createTable tableName="NEWSLETTER_AUDIENCE">
+      <column name="ID" type="BIGINT" autoIncrement="${autoIncrement}" startWith="1">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="PK_NEWSLETTER_AUDIENCE" />
+      </column>
+      <column name="NEWSLETTER_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="KIND" type="VARCHAR(20)">
+        <constraints nullable="false" />
+      </column>
+      <column name="REFERENCE" type="VARCHAR(200)" />
+    </createTable>
+    <rollback>
+      <dropTable tableName="NEWSLETTER_AUDIENCE" />
+    </rollback>
+    <modifySql dbms="mysql">
+      <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
+    </modifySql>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-04" dbms="mysql,postgresql,hsqldb">
+    <createTable tableName="NEWSLETTER_MANAGING_SPACES">
+      <column name="ID" type="BIGINT" autoIncrement="${autoIncrement}" startWith="1">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="PK_NEWSLETTER_MANAGING_SPACES" />
+      </column>
+      <column name="NEWSLETTER_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="SPACE_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <rollback>
+      <dropTable tableName="NEWSLETTER_MANAGING_SPACES" />
+    </rollback>
+    <modifySql dbms="mysql">
+      <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
+    </modifySql>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-05" dbms="mysql,postgresql,hsqldb">
+    <createTable tableName="NEWSLETTER_EMAILS">
+      <column name="ID" type="BIGINT" autoIncrement="${autoIncrement}" startWith="1">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="PK_NEWSLETTER_EMAILS" />
+      </column>
+      <column name="NEWSLETTER_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="ADDRESS" type="VARCHAR(254)">
+        <constraints nullable="false" />
+      </column>
+      <column name="ADDRESS_LOWER" type="VARCHAR(254)">
+        <constraints nullable="false" />
+      </column>
+      <column name="UNSUBSCRIBED" type="BOOLEAN" defaultValueBoolean="false">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <rollback>
+      <dropTable tableName="NEWSLETTER_EMAILS" />
+    </rollback>
+    <modifySql dbms="mysql">
+      <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
+    </modifySql>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-06" dbms="mysql,postgresql,hsqldb">
+    <createTable tableName="NEWSLETTER_CAMPAIGNS">
+      <column name="ID" type="BIGINT" autoIncrement="${autoIncrement}" startWith="1">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="PK_NEWSLETTER_CAMPAIGNS" />
+      </column>
+      <column name="NEWSLETTER_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="KIND" type="VARCHAR(20)">
+        <constraints nullable="false" />
+      </column>
+      <column name="CAMPAIGN_DATE" type="DATE" />
+      <column name="DATE_SUFFIX" type="INT" defaultValueNumeric="1">
+        <constraints nullable="false" />
+      </column>
+      <column name="REQUEST_ID" type="VARCHAR(64)" />
+      <column name="STATUS" type="VARCHAR(20)">
+        <constraints nullable="false" />
+      </column>
+      <column name="SENT_DATE" type="TIMESTAMP" />
+      <column name="CREATED_DATE" type="TIMESTAMP" defaultValueDate="${now}">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <rollback>
+      <dropTable tableName="NEWSLETTER_CAMPAIGNS" />
+    </rollback>
+    <modifySql dbms="mysql">
+      <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
+    </modifySql>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-07" dbms="mysql,postgresql,hsqldb">
+    <createTable tableName="NEWSLETTER_CAMPAIGN_AUDIENCE">
+      <column name="ID" type="BIGINT" autoIncrement="${autoIncrement}" startWith="1">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="PK_NEWSLETTER_CAMPAIGN_AUDIENCE" />
+      </column>
+      <column name="CAMPAIGN_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="KIND" type="VARCHAR(20)">
+        <constraints nullable="false" />
+      </column>
+      <column name="REFERENCE" type="VARCHAR(200)" />
+    </createTable>
+    <rollback>
+      <dropTable tableName="NEWSLETTER_CAMPAIGN_AUDIENCE" />
+    </rollback>
+    <modifySql dbms="mysql">
+      <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
+    </modifySql>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-08" dbms="mysql,postgresql,hsqldb">
+    <createIndex tableName="NEWSLETTER_AUDIENCE" indexName="IDX_NEWSLETTER_AUDIENCE_NEWSLETTER">
+      <column name="NEWSLETTER_ID" />
+    </createIndex>
+    <addForeignKeyConstraint baseTableName="NEWSLETTER_AUDIENCE" baseColumnNames="NEWSLETTER_ID" constraintName="FK_NEWSLETTER_AUDIENCE_NEWSLETTER" referencedTableName="NEWSLETTER_NEWSLETTERS" referencedColumnNames="ID" />
+    <rollback>
+      <dropForeignKeyConstraint baseTableName="NEWSLETTER_AUDIENCE" constraintName="FK_NEWSLETTER_AUDIENCE_NEWSLETTER" />
+      <dropIndex tableName="NEWSLETTER_AUDIENCE" indexName="IDX_NEWSLETTER_AUDIENCE_NEWSLETTER" />
+    </rollback>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-09" dbms="mysql,postgresql,hsqldb">
+    <addUniqueConstraint tableName="NEWSLETTER_MANAGING_SPACES" columnNames="NEWSLETTER_ID, SPACE_ID" constraintName="UK_NEWSLETTER_MANAGING_SPACES" />
+    <createIndex tableName="NEWSLETTER_MANAGING_SPACES" indexName="IDX_NEWSLETTER_MANAGING_SPACES_SPACE">
+      <column name="SPACE_ID" />
+    </createIndex>
+    <addForeignKeyConstraint baseTableName="NEWSLETTER_MANAGING_SPACES" baseColumnNames="NEWSLETTER_ID" constraintName="FK_NEWSLETTER_MANAGING_SPACES_NEWSLETTER" referencedTableName="NEWSLETTER_NEWSLETTERS" referencedColumnNames="ID" />
+    <rollback>
+      <dropForeignKeyConstraint baseTableName="NEWSLETTER_MANAGING_SPACES" constraintName="FK_NEWSLETTER_MANAGING_SPACES_NEWSLETTER" />
+      <dropIndex tableName="NEWSLETTER_MANAGING_SPACES" indexName="IDX_NEWSLETTER_MANAGING_SPACES_SPACE" />
+      <dropUniqueConstraint tableName="NEWSLETTER_MANAGING_SPACES" constraintName="UK_NEWSLETTER_MANAGING_SPACES" />
+    </rollback>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-10" dbms="mysql,postgresql,hsqldb">
+    <addUniqueConstraint tableName="NEWSLETTER_EMAILS" columnNames="NEWSLETTER_ID, ADDRESS_LOWER" constraintName="UK_NEWSLETTER_EMAILS_ADDRESS" />
+    <addForeignKeyConstraint baseTableName="NEWSLETTER_EMAILS" baseColumnNames="NEWSLETTER_ID" constraintName="FK_NEWSLETTER_EMAILS_NEWSLETTER" referencedTableName="NEWSLETTER_NEWSLETTERS" referencedColumnNames="ID" />
+    <rollback>
+      <dropForeignKeyConstraint baseTableName="NEWSLETTER_EMAILS" constraintName="FK_NEWSLETTER_EMAILS_NEWSLETTER" />
+      <dropUniqueConstraint tableName="NEWSLETTER_EMAILS" constraintName="UK_NEWSLETTER_EMAILS_ADDRESS" />
+    </rollback>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-11" dbms="mysql,postgresql,hsqldb">
+    <addUniqueConstraint tableName="NEWSLETTER_CAMPAIGNS" columnNames="NEWSLETTER_ID, CAMPAIGN_DATE, DATE_SUFFIX" constraintName="UK_NEWSLETTER_CAMPAIGNS_DATE" />
+    <addUniqueConstraint tableName="NEWSLETTER_CAMPAIGNS" columnNames="NEWSLETTER_ID, REQUEST_ID" constraintName="UK_NEWSLETTER_CAMPAIGNS_REQUEST" />
+    <createIndex tableName="NEWSLETTER_CAMPAIGNS" indexName="IDX_NEWSLETTER_CAMPAIGNS_STATUS_SENT">
+      <column name="STATUS" />
+      <column name="SENT_DATE" descending="true" />
+    </createIndex>
+    <addForeignKeyConstraint baseTableName="NEWSLETTER_CAMPAIGNS" baseColumnNames="NEWSLETTER_ID" constraintName="FK_NEWSLETTER_CAMPAIGNS_NEWSLETTER" referencedTableName="NEWSLETTER_NEWSLETTERS" referencedColumnNames="ID" />
+    <rollback>
+      <dropForeignKeyConstraint baseTableName="NEWSLETTER_CAMPAIGNS" constraintName="FK_NEWSLETTER_CAMPAIGNS_NEWSLETTER" />
+      <dropIndex tableName="NEWSLETTER_CAMPAIGNS" indexName="IDX_NEWSLETTER_CAMPAIGNS_STATUS_SENT" />
+      <dropUniqueConstraint tableName="NEWSLETTER_CAMPAIGNS" constraintName="UK_NEWSLETTER_CAMPAIGNS_REQUEST" />
+      <dropUniqueConstraint tableName="NEWSLETTER_CAMPAIGNS" constraintName="UK_NEWSLETTER_CAMPAIGNS_DATE" />
+    </rollback>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-12" dbms="mysql,postgresql,hsqldb">
+    <createIndex tableName="NEWSLETTER_CAMPAIGN_AUDIENCE" indexName="IDX_NEWSLETTER_CAMPAIGN_AUDIENCE_CAMPAIGN">
+      <column name="CAMPAIGN_ID" />
+    </createIndex>
+    <createIndex tableName="NEWSLETTER_CAMPAIGN_AUDIENCE" indexName="IDX_NEWSLETTER_CAMPAIGN_AUDIENCE_KIND">
+      <column name="KIND" />
+      <column name="REFERENCE" />
+    </createIndex>
+    <addForeignKeyConstraint baseTableName="NEWSLETTER_CAMPAIGN_AUDIENCE" baseColumnNames="CAMPAIGN_ID" constraintName="FK_NEWSLETTER_CAMPAIGN_AUDIENCE_CAMPAIGN" referencedTableName="NEWSLETTER_CAMPAIGNS" referencedColumnNames="ID" />
+    <rollback>
+      <dropForeignKeyConstraint baseTableName="NEWSLETTER_CAMPAIGN_AUDIENCE" constraintName="FK_NEWSLETTER_CAMPAIGN_AUDIENCE_CAMPAIGN" />
+      <dropIndex tableName="NEWSLETTER_CAMPAIGN_AUDIENCE" indexName="IDX_NEWSLETTER_CAMPAIGN_AUDIENCE_KIND" />
+      <dropIndex tableName="NEWSLETTER_CAMPAIGN_AUDIENCE" indexName="IDX_NEWSLETTER_CAMPAIGN_AUDIENCE_CAMPAIGN" />
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>

@@ -1,3 +1,9 @@
 io.meeds.content.link.entity.LinkEntity
 io.meeds.content.link.entity.LinkSettingEntity
 io.meeds.content.block.entity.ContentBlockEntity
+io.meeds.content.newsletter.entity.NewsletterEntity
+io.meeds.content.newsletter.entity.NewsletterAudienceEntity
+io.meeds.content.newsletter.entity.NewsletterManagingSpaceEntity
+io.meeds.content.newsletter.entity.NewsletterEmailEntity
+io.meeds.content.newsletter.entity.NewsletterCampaignEntity
+io.meeds.content.newsletter.entity.NewsletterCampaignAudienceEntity
