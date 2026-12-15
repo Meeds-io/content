@@ -50,6 +50,7 @@
         <links-radius-input
           :key="`radius-${version}`"
           :value="settings.radius"
+          :default-value="defaultRadius"
           class="mb-4"
           @input="update('radius', $event)" />
         <links-option
@@ -157,7 +158,7 @@
   </div>
 </template>
 <script>
-import {PRESETS, applyPreset, getSkinPrimaryColor, isBubbles, isCards, isCircle, isNameBelow} from '../../js/linksDisplay.js';
+import {PRESETS, applyPreset, getPresetRadius, getSkinPrimaryColor, isBubbles, isCards, isCircle, isNameBelow} from '../../js/linksDisplay.js';
 
 const H_ALIGN = {
   key: 'hAlign',
@@ -200,7 +201,10 @@ export default {
       return isBubbles(this.settings) && !this.settings.transparent;
     },
     colorLabel() {
-      return this.filledBubbles ? this.$t('links.label.fallbackColor') : this.$t('links.label.cardColor');
+      return this.filledBubbles && this.settings.linkColors ? this.$t('links.label.fallbackColor') : this.$t('links.label.cardColor');
+    },
+    defaultRadius() {
+      return getPresetRadius(this.settings.stylePreset);
     },
     circle() {
       return isCircle(this.settings);
