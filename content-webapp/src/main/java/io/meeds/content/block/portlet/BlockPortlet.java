@@ -24,8 +24,12 @@ import javax.portlet.PortletPreferences;
 import javax.portlet.RenderRequest;
 import javax.portlet.RenderResponse;
 
-import org.exoplatform.container.ExoContainerContext;
+import org.apache.commons.lang3.StringUtils;
 
+import org.exoplatform.container.ExoContainerContext;
+import org.exoplatform.social.rest.api.RestUtils;
+
+import io.meeds.content.block.service.ContentBlockCopyService;
 import io.meeds.content.block.service.ContentBlockService;
 import io.meeds.social.portlet.CMSPortlet;
 
@@ -42,6 +46,8 @@ public class BlockPortlet extends CMSPortlet {
 
   private static ContentBlockService contentBlockService;
 
+  private static ContentBlockCopyService contentBlockCopyService;
+
   private String                     blockType;
 
   @Override
@@ -54,6 +60,13 @@ public class BlockPortlet extends CMSPortlet {
   @Override
   protected void postSettingInit(PortletPreferences preferences, String name) {
     getContentBlockService().initBlock(name, blockType);
+    // A copied window holds the content of the block it was copied from: its
+    // own block is created from it, once
+    String data = preferences == null ? null : preferences.getValue(DATA_INIT_PREFERENCE_NAME, null);
+    if (StringUtils.isNotBlank(data)) {
+      getContentBlockCopyService().importBlock(name, data, RestUtils.getCurrentUserIdentityId());
+      savePreference(DATA_INIT_PREFERENCE_NAME, null);
+    }
   }
 
   @Override
@@ -63,6 +76,13 @@ public class BlockPortlet extends CMSPortlet {
       // creation of its block
       getContentBlockService().initBlock(name, blockType);
     }
+  }
+
+  private static ContentBlockCopyService getContentBlockCopyService() {
+    if (contentBlockCopyService == null) {
+      contentBlockCopyService = ExoContainerContext.getService(ContentBlockCopyService.class);
+    }
+    return contentBlockCopyService;
   }
 
   private static ContentBlockService getContentBlockService() {
