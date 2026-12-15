@@ -21,6 +21,7 @@ import AccordionItemDrawer from './components/settings/AccordionItemDrawer.vue';
 import AccordionGroupDrawer from './components/settings/AccordionGroupDrawer.vue';
 import AccordionItemsInput from './components/settings/AccordionItemsInput.vue';
 import BlockItemList from '../common/components/BlockItemList.vue';
+import BlockAddLink from '../common/components/BlockAddLink.vue';
 
 const components = {
   'block-accordion-settings-drawer': AccordionSettingsDrawer,
@@ -28,6 +29,7 @@ const components = {
   'block-accordion-group-drawer': AccordionGroupDrawer,
   'block-accordion-items-input': AccordionItemsInput,
   'block-item-list': BlockItemList,
+  'block-add-link': BlockAddLink,
 };
 
 for (const key in components) {
