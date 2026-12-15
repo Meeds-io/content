@@ -1,0 +1,19 @@
+{
+   "descriptors":[
+      {
+         "id":"newsletter",
+         "order":200,
+         "names":{
+            "en":"layout.pageTemplate.newsletter.title"
+         },
+         "descriptions":{
+            "en":"layout.pageTemplate.newsletter.description"
+         },
+         "category": "default",
+         "system": true,
+         "newsletter": true,
+         "illustrationPath":"war:/../images/page-templates/newsletter.webp",
+         "layoutPath":"war:/conf/content/portal/template/pages/newsletter/page.xml"
+      }
+   ]
+}
