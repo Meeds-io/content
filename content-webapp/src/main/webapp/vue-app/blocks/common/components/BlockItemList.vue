@@ -146,12 +146,13 @@ export default {
       }
       const items = this.items.slice();
       items.splice(to, 0, items.splice(from, 1)[0]);
-      this.$emit('input', items);
+      // The moved item, for a list whose items are not all of one kind
+      this.$emit('input', items, this.items[from]);
     },
     remove(index) {
       const items = this.items.slice();
       items.splice(index, 1);
-      this.$emit('input', items);
+      this.$emit('input', items, this.items[index]);
     },
   },
 };
