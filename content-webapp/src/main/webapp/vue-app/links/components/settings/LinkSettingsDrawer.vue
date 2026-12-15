@@ -152,7 +152,6 @@
                         <v-switch
                           v-model="showHeader"
                           class="my-0 me-n2"
-                          dense
                           hide-details />
                       </div>
                       <div v-if="showHeader && settings?.header" class="d-flex mb-2">
@@ -179,7 +178,6 @@
                         <v-switch
                           v-model="seeMore"
                           class="my-0 me-n2"
-                          dense
                           hide-details />
                       </div>
                       <div v-if="seeMore" class="mb-2">
@@ -205,7 +203,6 @@
                         v-model="settings.allowHide"
                         :aria-label="$t('links.label.allowHide')"
                         class="my-0 me-n2"
-                        dense
                         hide-details />
                     </div>
                     <links-display-options

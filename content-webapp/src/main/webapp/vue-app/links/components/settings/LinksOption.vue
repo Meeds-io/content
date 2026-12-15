@@ -33,7 +33,6 @@
       :input-value="value"
       :aria-label="label"
       class="my-0 me-n2 pt-0 flex-grow-0 flex-shrink-0"
-      dense
       hide-details
       @change="$emit('input', !!$event)" />
   </div>

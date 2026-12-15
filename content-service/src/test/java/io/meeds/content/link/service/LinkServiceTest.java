@@ -65,6 +65,7 @@ import org.exoplatform.portal.mop.service.LayoutService;
 import org.exoplatform.portal.pom.spi.portlet.Portlet;
 import org.exoplatform.portal.pom.spi.portlet.Preference;
 import org.exoplatform.services.resources.LocaleConfigService;
+import org.exoplatform.services.security.Identity;
 import org.exoplatform.services.security.IdentityRegistry;
 import org.exoplatform.services.security.MembershipEntry;
 import org.exoplatform.social.core.mock.MockUploadService;
@@ -476,6 +477,54 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     linkService.saveLinkSetting(saved, List.of(link));
     assertDefaultStyle(linkService.getLinkSettingByName(settingName));
     assertNull(linkService.getLinks(settingName).get(0).getColor());
+  }
+
+  /** Saved by a user, a value that is not accepted is refused and nothing is written; copied from a template, it takes its default */
+  @Test
+  @SneakyThrows
+  public void testSaveLinkStyleOfUser() {
+    String settingName = "linkStyleUserSetting";
+    initLinkSetting(settingName, "testSaveLinkStyleOfUser");
+    Identity admin = registerAdministratorUser(USERNAME);
+    assertStyleRefused(settingName, admin, "red", "8", "#7257FF", LinkService.LINK_SETTING_COLOR_IS_INVALID);
+    assertStyleRefused(settingName, admin, "#7257FF", "121", "#7257FF", LinkService.LINK_SETTING_RADIUS_IS_INVALID);
+    assertStyleRefused(settingName, admin, "#7257FF", "8", "#7257FF80", LinkService.LINK_COLOR_IS_INVALID);
+
+    linkService.saveLinkSetting(styledSetting(settingName, "", ""), List.of(coloredLink("")), admin);
+    assertDefaultStyle(linkService.getLinkSettingByName(settingName));
+    assertNull(linkService.getLinks(settingName).get(0).getColor());
+
+    String copyPage = createPage("testSaveLinkStyleOfUserCopy", UserACL.EVERYONE, ADMINISTRATORS_GROUP);
+    linkService.copyLinkSetting("linkStyleUserCopy",
+                                copyPage,
+                                SPACE_ID,
+                                styledSetting(settingName, "red", "121"),
+                                List.of(coloredLink("#7257FF80")),
+                                admin);
+    assertDefaultStyle(linkService.getLinkSettingByName("linkStyleUserCopy"));
+    assertNull(linkService.getLinks("linkStyleUserCopy").get(0).getColor());
+  }
+
+  private void assertStyleRefused(String settingName, Identity identity, String color, String radius, String linkColor, String message) {
+    LinkSetting setting = styledSetting(settingName, color, radius);
+    List<Link> links = List.of(coloredLink(linkColor));
+    assertEquals(message,
+                 assertThrows(IllegalArgumentException.class, () -> linkService.saveLinkSetting(setting, links, identity)).getMessage());
+    assertDefaultStyle(linkService.getLinkSettingByName(settingName));
+    assertTrue(linkService.getLinks(settingName).isEmpty());
+  }
+
+  private LinkSetting styledSetting(String settingName, String color, String radius) {
+    LinkSetting setting = linkService.getLinkSettingByName(settingName).clone();
+    setting.setColor(color);
+    setting.setRadius(radius);
+    return setting;
+  }
+
+  private Link coloredLink(String color) {
+    Link link = new Link(0, Map.of("en", "Link"), Map.of(), "/a", "fa-globe", true, 0, 0);
+    link.setColor(color);
+    return link;
   }
 
   /** A page or a template stored before the styles existed names none */

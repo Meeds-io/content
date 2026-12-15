@@ -111,6 +111,7 @@ public class LinkRest {
   @Operation(summary = "Saves a link application settings with associated links", description = "Saves a link application settings with associated links", method = "GET")
   @ApiResponses(value = {
     @ApiResponse(responseCode = "200", description = "Request fulfilled"),
+    @ApiResponse(responseCode = "400", description = "Invalid color or corners"),
     @ApiResponse(responseCode = "401", description = "Unauthorized"),
   })
   public LinkSettingRestEntity saveLinkSetting(
@@ -125,6 +126,8 @@ public class LinkRest {
       List<Link> linksToSave = LinkEntityBuilder.toLinks(linkSettingEntity);
       linkSetting = linkService.saveLinkSetting(linkSetting, linksToSave, RestUtils.getCurrentUserAclIdentity());
       return getLinkSettingEntity(linkSetting, null);
+    } catch (IllegalArgumentException e) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
     } catch (IllegalAccessException e) {
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, e.getMessage());
     } catch (ObjectNotFoundException e) {
