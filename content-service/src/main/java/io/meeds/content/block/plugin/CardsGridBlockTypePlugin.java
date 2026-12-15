@@ -51,6 +51,7 @@ public class CardsGridBlockTypePlugin implements ContentBlockTypePlugin {
                                                                         List.of(enumeration("display", "grid", "carousel"),
                                                                                 integer("cardsPerRow", 2, 4),
                                                                                 enumeration("imageFit", "cover", "contain"),
+                                                                                // Accepted for the blocks stored with it: no setting offers it and nothing reads it
                                                                                 color("labelColor"),
                                                                                 enumeration("clickable", "card", "button"),
                                                                                 bool("shadow"),

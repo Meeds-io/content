@@ -38,7 +38,7 @@
           class="pa-4"
           @submit.prevent="apply">
           <div class="text-header mb-2">{{ $t('contentBlock.cardsGrid.card.image') }}</div>
-          <div class="d-flex align-center block-cards-grid-card-image-input">
+          <div class="d-flex flex-wrap align-center block-cards-grid-card-image-input">
             <div
               v-if="imagePreview"
               class="block-cards-grid-card-image-preview me-2"
@@ -66,9 +66,17 @@
             <v-btn
               class="btn block-cards-grid-card-image-upload"
               text
-              @click="openImageDrawer">
+              @click="openImageDrawer(false)">
               <v-icon size="14" class="me-2">fa-upload</v-icon>
               {{ $t('contentBlock.cardsGrid.card.uploadImage') }}
+            </v-btn>
+            <v-btn
+              v-if="card.image"
+              class="btn block-cards-grid-card-image-edit"
+              text
+              @click="openImageDrawer(true)">
+              <v-icon size="14" class="me-2">fa-edit</v-icon>
+              {{ $t('contentBlock.cardsGrid.card.editImage') }}
             </v-btn>
             <v-btn
               v-if="card.image || card.imageIcon"
@@ -251,19 +259,15 @@ export default {
       return !!this.card?.image?.uploadId && this.$cardsGridStyle.isOverUploadLimit(this.newImagePreview, this.$root.imageUploadLimit);
     },
     lowContrast() {
-      // The accent color shows where the card uses it: under the button's label and the badge icon over an image,
-      // in the more readable of a light and a dark text; as the badge icon of a card with no image, on the card's
-      // surface
+      // The accent color fills the card's button and its badge, whose label and icon take the more readable of
+      // a light and a dark text
       const accentColor = this.card && (this.card.accentColor || this.defaultAccentColor);
       if (!accentColor) {
         return false;
       }
-      const hasImage = !!this.card.image || !!this.card.imageIcon;
       const hasButton = !!this.card.url?.trim?.() && Object.values(this.card.buttonLabel || {}).some(value => value?.trim?.());
-      return ((hasButton || (!!this.card.badgeIcon && hasImage))
-          && this.$blockColors.hasLowContrast(this.$blockColors.getReadableTextColor(accentColor), [accentColor]))
-        || (!!this.card.badgeIcon && !hasImage
-          && this.$blockColors.hasLowContrast(accentColor, [this.$cardsGridStyle.getCardBackgroundColor(this.$root.$el)]));
+      return (hasButton || !!this.card.badgeIcon)
+        && this.$blockColors.hasLowContrast(this.$blockColors.getReadableTextColor(accentColor), [accentColor]);
     },
     buttonLabelMissing() {
       // With the button alone clickable, a card with a link and no button label can't be opened
@@ -297,8 +301,9 @@ export default {
       this.card = this.$cardsGridStyle.toEditedCard(card);
       this.$refs.drawer.open();
     },
-    openImageDrawer() {
-      this.$refs.imageDrawer.open(this.card.image ? {src: this.imagePreview, altText: this.card.image.altText} : null, true);
+    openImageDrawer(edit) {
+      // Upload takes a new image; Edit opens 'Edit your picture' on the card's image
+      this.$refs.imageDrawer.open(edit && this.card.image ? {src: this.imagePreview, altText: this.card.image.altText} : null, true);
     },
     chooseImageIcon(icon) {
       this.card.imageIcon = icon || null;

@@ -43,42 +43,40 @@
         v-else
         class="block-cards-grid-card-image-icon d-flex align-center justify-center"
         style="width: 100%; height: 100%;">
-        <!-- In the card's text color, as its texts: the accent color is the badge icon's and the button's -->
+        <!-- In the platform's text color: the accent color is the badge's and the button's -->
         <v-icon :style="{color: cardStyle.color}" size="48">{{ card.imageIcon }}</v-icon>
       </div>
-      <v-icon
+      <div
         v-if="card.badgeIcon"
         :style="badgeStyle"
-        class="block-cards-grid-card-badge position-absolute pa-2 rounded-circle"
-        style="bottom: 8px; inset-inline-start: 16px;"
-        size="20">
-        {{ card.badgeIcon }}
-      </v-icon>
+        class="block-cards-grid-card-badge position-absolute d-flex align-center justify-center border-radius"
+        style="width: 48px; height: 48px; bottom: -24px; inset-inline-start: 16px;">
+        <v-icon :style="{color: badgeStyle.color}" size="20">{{ card.badgeIcon }}</v-icon>
+      </div>
     </div>
-    <div class="block-cards-grid-card-body d-flex flex-column flex-grow-1 pa-4">
-      <v-icon
+    <div
+      :class="card.badgeIcon && hasImage ? 'pt-9' : 'pt-4'"
+      class="block-cards-grid-card-body d-flex flex-column flex-grow-1 px-4 pb-4">
+      <div
         v-if="card.badgeIcon && !hasImage"
-        :style="{color: accentColor}"
-        class="block-cards-grid-card-badge align-self-start mb-3"
-        size="24">
-        {{ card.badgeIcon }}
-      </v-icon>
+        :style="badgeStyle"
+        class="block-cards-grid-card-badge d-flex align-center justify-center align-self-start border-radius mb-3"
+        style="width: 48px; height: 48px;">
+        <v-icon :style="{color: badgeStyle.color}" size="20">{{ card.badgeIcon }}</v-icon>
+      </div>
       <div
         v-if="card.topic"
-        :style="labelStyle"
-        class="block-cards-grid-card-topic text-subtitle-2 mb-1">
+        class="block-cards-grid-card-topic text-subtitle mb-1">
         {{ card.topic }}
       </div>
       <div
         v-if="card.name"
-        :style="labelStyle"
-        class="block-cards-grid-card-name text-h6 font-weight-bold mb-1">
+        class="block-cards-grid-card-name text-title mb-1">
         {{ card.name }}
       </div>
       <div
         v-if="card.subtitle"
-        :style="labelStyle"
-        class="block-cards-grid-card-subtitle text-body-2">
+        class="block-cards-grid-card-subtitle text-body">
         {{ card.subtitle }}
       </div>
       <div
@@ -87,7 +85,8 @@
         <span
           v-if="wholeCard"
           :style="buttonStyle"
-          class="btn block-cards-grid-card-button">
+          :title="card.buttonLabel"
+          class="btn block-cards-grid-card-button d-inline-block text-truncate font-weight-bold align-top">
           {{ card.buttonLabel }}
         </span>
         <a
@@ -96,7 +95,8 @@
           :target="target"
           :rel="target === '_blank' ? 'noopener noreferrer' : null"
           :style="buttonStyle"
-          class="btn block-cards-grid-card-button">
+          :title="card.buttonLabel"
+          class="btn block-cards-grid-card-button d-inline-block text-truncate font-weight-bold align-top">
           {{ card.buttonLabel }}
         </a>
       </div>
@@ -151,18 +151,19 @@ export default {
       return {
         'border-radius': this.$cardsGridStyle.getRadius(this.settings?.radius),
         'background-color': this.$cardsGridStyle.CARD_BACKGROUND,
-        // Its texts take the label color, else the platform's text one, a whole-card link included
-        'color': this.settings?.labelColor || this.$cardsGridStyle.CARD_TEXT_COLOR,
+        // A whole-card link takes the platform's text color
+        'color': this.$cardsGridStyle.CARD_TEXT_COLOR,
       };
     },
-    labelStyle() {
-      return this.settings?.labelColor ? {color: this.settings.labelColor} : null;
+    readableColor() {
+      return this.$blockColors.getReadableTextColor(this.accentColor);
     },
     badgeStyle() {
-      return {'background-color': this.accentColor, 'color': this.$blockColors.getReadableTextColor(this.accentColor)};
+      return {'background-color': this.accentColor, 'color': this.readableColor};
     },
     buttonStyle() {
-      return {'background-color': this.accentColor, 'border-color': this.accentColor, 'color': this.$blockColors.getReadableTextColor(this.accentColor)};
+      // Important: the skin's hover and focus color of a button is important too
+      return {'background-color': this.accentColor, 'border-color': this.accentColor, 'color': `${this.readableColor} !important`, 'max-width': '100%'};
     },
   },
 };

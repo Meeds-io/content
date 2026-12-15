@@ -22,10 +22,11 @@
   <v-app v-if="canView">
     <v-hover v-model="hover" :disabled="!canEdit">
       <div class="block-cards-grid-application position-relative">
-        <block-cards-grid-view
-          v-if="$root.hasCards"
-          :settings="$root.settings"
-          :name="$root.name" />
+        <div v-if="$root.hasCards" class="block-cards-grid-body border-box-sizing pa-5">
+          <block-cards-grid-view
+            :settings="$root.settings"
+            :name="$root.name" />
+        </div>
         <div
           v-else-if="canEdit"
           class="block-cards-grid-empty d-flex align-center justify-center pa-4">
