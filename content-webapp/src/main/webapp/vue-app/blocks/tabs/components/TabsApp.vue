@@ -22,10 +22,11 @@
   <v-app v-if="canView">
     <v-hover v-model="hover" :disabled="!canEdit">
       <div class="block-tabs-application position-relative">
-        <block-tabs-view
-          v-if="$root.hasTabs"
-          :settings="$root.settings"
-          :name="$root.name" />
+        <div v-if="$root.hasTabs" class="block-tabs-body border-box-sizing pa-5">
+          <block-tabs-view
+            :settings="$root.settings"
+            :name="$root.name" />
+        </div>
         <div
           v-else-if="canEdit"
           class="block-tabs-empty d-flex align-center justify-center pa-4">
