@@ -20,85 +20,31 @@
 -->
 <template>
   <div class="block-accordion-items-input">
-    <div
-      v-for="(section, sectionIndex) in sections"
-      :key="section.id"
-      :class="section.group && 'block-accordion-settings-group'"
-      class="block-accordion-settings-section">
-      <div
-        v-if="section.group"
-        class="block-accordion-settings-group-row d-flex align-center py-1">
-        <span class="block-accordion-settings-group-name flex-grow-1 text-truncate font-weight-bold">
-          {{ groupLabel(section.group) }}
+    <block-item-list
+      :items="rows"
+      :item-class="rowClass"
+      class="block-accordion-items"
+      no-add
+      @input="updateRows"
+      @edit="edit(rows[$event])">
+      <template #default="{item}">
+        <span v-if="item.kind === 'group'" class="block-accordion-settings-group-name font-weight-bold">
+          {{ $t('contentBlock.accordion.groupLabel', {0: groupLabel(item.value)}) }}
         </span>
-        <v-btn
-          :disabled="sectionIndex === 1"
-          :title="$t('contentBlock.list.moveUp')"
-          :aria-label="$t('contentBlock.list.moveUp')"
-          class="block-accordion-settings-group-up"
-          icon
-          small
-          @click="moveGroup(section.group, -1)">
-          <v-icon size="14">fa-arrow-up</v-icon>
-        </v-btn>
-        <v-btn
-          :disabled="sectionIndex === sections.length - 1"
-          :title="$t('contentBlock.list.moveDown')"
-          :aria-label="$t('contentBlock.list.moveDown')"
-          class="block-accordion-settings-group-down"
-          icon
-          small
-          @click="moveGroup(section.group, 1)">
-          <v-icon size="14">fa-arrow-down</v-icon>
-        </v-btn>
-        <v-btn
-          :title="$t('contentBlock.list.edit')"
-          :aria-label="$t('contentBlock.list.edit')"
-          class="block-accordion-settings-group-edit"
-          icon
-          small
-          @click="$emit('edit-group', section.group)">
-          <v-icon class="icon-default-color" size="14">fa-edit</v-icon>
-        </v-btn>
-        <v-btn
-          :title="$t('contentBlock.list.delete')"
-          :aria-label="$t('contentBlock.list.delete')"
-          class="block-accordion-settings-group-delete"
-          icon
-          small
-          @click="deleteGroup(section.group)">
-          <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
-        </v-btn>
-      </div>
-      <block-item-list
-        :items="section.items"
-        :class="section.group && 'ms-4'"
-        class="block-accordion-items"
-        no-add
-        @input="updateSection(section, $event)"
-        @edit="$emit('edit-item', section.items[$event])">
-        <template #default="{item}">
-          {{ itemLabel(item) }}
-        </template>
-      </block-item-list>
-    </div>
+        <template v-else>{{ itemLabel(item.value) }}</template>
+      </template>
+    </block-item-list>
     <div class="d-flex flex-wrap mt-2">
-      <v-btn
+      <block-add-link
         v-if="items.length < $accordionStyle.MAX_ITEMS"
-        class="btn block-accordion-add-item me-2"
-        text
-        @click="$emit('add-item')">
-        <v-icon size="14" class="me-2">fa-plus</v-icon>
-        {{ $t('contentBlock.accordion.addItem') }}
-      </v-btn>
-      <v-btn
+        label-key="contentBlock.accordion.addItem"
+        class="block-accordion-add-item me-4"
+        @click="$emit('add-item')" />
+      <block-add-link
         v-if="groups.length < $accordionStyle.MAX_GROUPS"
-        class="btn block-accordion-add-group"
-        text
-        @click="$emit('add-group')">
-        <v-icon size="14" class="me-2">fa-plus</v-icon>
-        {{ $t('contentBlock.accordion.addGroup') }}
-      </v-btn>
+        label-key="contentBlock.accordion.addGroup"
+        class="block-accordion-add-group"
+        @click="$emit('add-group')" />
     </div>
   </div>
 </template>
@@ -115,17 +61,17 @@ export default {
     },
   },
   computed: {
-    sections() {
-      // The items with no group, then each group with its items: the order the application shows them in. The
-      // first section, with no group, is always there: a group's up button is disabled at index 1.
+    rows() {
+      // One list, in the order the application shows: the items with no group, then each group followed by its items
       const groupIds = this.groups.map(group => group.id);
+      // An item added in this session has no id until the block is saved
+      const toRow = item => ({id: `item-${item.id || `new-${this.items.indexOf(item)}`}`, kind: 'item', value: item});
       return [
-        {id: 'ungrouped', group: null, items: this.items.filter(item => !groupIds.includes(item.group))},
-        ...this.groups.map(group => ({
-          id: group.id,
-          group,
-          items: this.items.filter(item => item.group === group.id),
-        })),
+        ...this.items.filter(item => !groupIds.includes(item.group)).map(toRow),
+        ...this.groups.flatMap(group => [
+          {id: `group-${group.id}`, kind: 'group', value: group},
+          ...this.items.filter(item => item.group === group.id).map(toRow),
+        ]),
       ];
     },
   },
@@ -138,26 +84,59 @@ export default {
       return this.$accordionStyle.getText(group.name, this.$root.language, this.$root.defaultLanguage)
         || this.$t('contentBlock.accordion.untitledGroup');
     },
-    updateSection(section, items) {
-      // A section's list reorders or deletes its own items
-      this.$emit('update:items', this.sections.flatMap(current => (current.id === section.id ? items : current.items)));
+    rowClass(row) {
+      return row.kind === 'group' ? 'block-accordion-settings-group-row light-grey-background-color' : null;
     },
-    moveGroup(group, offset) {
-      const groups = this.groups.slice();
-      const index = groups.indexOf(group);
-      const target = index + offset;
-      if (index < 0 || target < 0 || target >= groups.length) {
-        return;
+    edit(row) {
+      this.$emit(row.kind === 'group' ? 'edit-group' : 'edit-item', row.value);
+    },
+    updateRows(rows, changed) {
+      if (changed?.kind !== 'group') {
+        this.updateItems(rows);
+      } else if (rows.includes(changed)) {
+        this.moveGroup(changed.value, rows);
+      } else {
+        this.deleteGroup(changed.value);
       }
-      groups.splice(target, 0, groups.splice(index, 1)[0]);
+    },
+    updateItems(rows) {
+      // A moved item belongs to the group above it in the list, and to none above the first group
+      // The group of an edited item with no group is an empty text
+      let groupId = '';
+      const items = [];
+      rows.forEach(row => {
+        if (row.kind === 'group') {
+          groupId = row.value.id;
+        } else {
+          items.push((row.value.group || '') === groupId ? row.value : {...row.value, group: groupId});
+        }
+      });
+      this.$emit('update:items', items);
+    },
+    moveGroup(group, rows) {
+      // A group moves with its items: the place of its row among the other groups' rows is its new position
+      let groups = rows.filter(row => row.kind === 'group').map(row => row.value);
+      const index = this.groups.indexOf(group);
+      if (groups.indexOf(group) === index) {
+        // Its row passed no other group's row. Moved by one row, as its arrows do, it takes the place of the
+        // next group in that direction; dropped further among its own items, it stays where it is.
+        const offset = rows.findIndex(row => row.value === group) - this.rows.findIndex(row => row.value === group);
+        const target = index + offset;
+        if (Math.abs(offset) !== 1 || target < 0 || target >= groups.length) {
+          return;
+        }
+        groups = this.groups.slice();
+        groups.splice(target, 0, groups.splice(index, 1)[0]);
+      }
       this.$emit('update:groups', groups);
       this.$emit('update:items', this.$accordionStyle.sortItems(this.items, groups));
     },
     deleteGroup(group) {
       // The items of a deleted group stay, with no group
-      const groups = this.groups.filter(current => current.id !== group.id);
-      this.$emit('update:groups', groups);
-      this.$emit('update:items', this.items.map(item => (item.group === group.id ? {...item, group: null} : item)));
+      this.$emit('update:groups', this.groups.filter(current => current !== group));
+      this.$emit('update:items', this.$accordionStyle.sortItems(
+        this.items.map(item => (item.group === group.id ? {...item, group: ''} : item)),
+        this.groups.filter(current => current !== group)));
     },
   },
 };

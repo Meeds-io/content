@@ -132,9 +132,9 @@ export default {
       return this.settings && this.$blockColors.getPrimaryColor();
     },
     lowContrast() {
-      // An open item's heading shows in its color on the accordion's background
+      // An open item's heading shows on its color, in the more readable of a light and a dark text
       const color = this.settings?.openItemColor || this.defaultOpenItemColor;
-      return !!color && this.$blockColors.hasLowContrast(color, [this.$accordionStyle.getBackgroundColor(this.$root.$el)]);
+      return !!color && this.$blockColors.hasLowContrast(this.$blockColors.getReadableTextColor(color), [color]);
     },
     confirmCloseLabels() {
       return {

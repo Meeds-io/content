@@ -16,7 +16,7 @@
  * along with this program; if not, write to the Free Software Foundation,
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
-import {DARK_TEXT_COLOR, LIGHT_TEXT_COLOR, getPrimaryColor, resolveColor} from '../../common/js/BlockColors.js';
+import {DARK_TEXT_COLOR, getPrimaryColor} from '../../common/js/BlockColors.js';
 import {newId, toStoredText} from '../../common/js/BlockTexts.js';
 
 export {ANCHOR_PATTERN, MAX_ANCHOR_LENGTH, getText, toAnchor} from '../../common/js/BlockTexts.js';
@@ -26,8 +26,6 @@ export const MAX_ITEMS = 100;
 export const MAX_GROUP_NAME_LENGTH = 150;
 export const MAX_HEADING_LENGTH = 300;
 export const MAX_ANSWER_LENGTH = 20000;
-// What the accordion is painted over: the site's base background, then the application's own background
-export const BACKDROP = ['var(--allPagesBaseBackground, #ffffff)', 'var(--appBackgroundColor, var(--allPagesAppBackgroundColor, #ffffff))'];
 
 // The settings a new Accordion shows until its editor changes them
 export const DEFAULTS = {
@@ -120,14 +118,6 @@ export function sortItems(items, groups) {
     ...(items || []).filter(item => !groupIds.includes(item.group)),
     ...groupIds.flatMap(groupId => (items || []).filter(item => item.group === groupId)),
   ];
-}
-
-/**
- * @param {Element} element an element of the application, the page's root when none
- * @returns {string} the color behind the accordion's texts, as a hex color
- */
-export function getBackgroundColor(element) {
-  return resolveColor(BACKDROP, element) || LIGHT_TEXT_COLOR;
 }
 
 /**
