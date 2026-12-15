@@ -19,6 +19,7 @@
 package io.meeds.content.block.plugin;
 
 import static io.meeds.content.block.model.ContentBlockField.enumeration;
+import static io.meeds.content.block.model.ContentBlockField.fileLink;
 import static io.meeds.content.block.model.ContentBlockField.image;
 import static io.meeds.content.block.model.ContentBlockField.url;
 import static io.meeds.content.block.model.ContentBlockField.video;
@@ -30,22 +31,32 @@ import org.springframework.stereotype.Component;
 import io.meeds.content.block.model.ContentBlockSchema;
 
 /**
- * The Video: a video read from an address or uploaded, shown under an
- * optional cover image in one of four formats
+ * The Video: a video read from an address, chosen in the documents or
+ * uploaded, shown under an optional cover image in one of four formats
  */
 @Component
 public class VideoBlockTypePlugin implements ContentBlockTypePlugin {
 
   public static final String              TYPE   = "video";
 
+  /**
+   * The service a video of the documents is read from, under the REST
+   * context: it serves a document to those who may read it
+   */
+  public static final String              DOCUMENT_SERVICE = "v1/documents/content";
+
   private static final ContentBlockSchema SCHEMA =
                                                  new ContentBlockSchema(TYPE,
-                                                                        List.of(enumeration("source", "url", "upload"),
+                                                                        List.of(enumeration("source", "url", "documents", "upload"),
                                                                                 // A video of another site: a path of
                                                                                 // this one is no video
                                                                                 url("url", "http", "https"),
                                                                                 // The uploaded video is kept under the name of the type
                                                                                 video(TYPE),
+                                                                                // The video of the documents: the
+                                                                                // application that holds them serves
+                                                                                // it to those who may read it
+                                                                                fileLink("document", DOCUMENT_SERVICE),
                                                                                 image("cover"),
                                                                                 enumeration("format",
                                                                                             "16:9",
