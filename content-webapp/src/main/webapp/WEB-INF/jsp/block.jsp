@@ -11,13 +11,15 @@
   ContentBlockService contentBlockService = ExoContainerContext.getService(ContentBlockService.class);
   int imageUploadLimit = contentBlockService.getImageUploadLimit();
   int videoUploadLimit = contentBlockService.getVideoUploadLimit();
+  // Read for the one application whose settings tell a page anyone may view apart
+  boolean publicPage = canEdit && "Video".equals(portletName) && contentBlockService.isPublic(name);
 %>
 <div class="VuetifyApp">
   <div data-app="true"
     class="v-application transparent v-application--is-ltr theme--light" flat=""
     id="<%=id%>">
     <script type="text/javascript">
-      require(['PORTLET/content/<%=portletName%>'], app => app.init('<%=id%>', '<%=StringEscapeUtils.escapeEcmaScript(name)%>', <%=canEdit%>, <%=imageUploadLimit%>, <%=videoUploadLimit%>));
+      require(['PORTLET/content/<%=portletName%>'], app => app.init('<%=id%>', '<%=StringEscapeUtils.escapeEcmaScript(name)%>', <%=canEdit%>, <%=imageUploadLimit%>, <%=videoUploadLimit%>, <%=publicPage%>));
     </script>
   </div>
 </div>

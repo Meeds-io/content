@@ -34,6 +34,8 @@ class VideoBlockTypePluginTest {
 
   private final VideoBlockTypePlugin plugin = new VideoBlockTypePlugin();
 
+  private static final String DOCUMENT_URL = "/portal/rest/v1/documents/content/3f2a-91";
+
   @Test
   void testVideoSettingsAreAccepted() {
     Map<String, Object> settings = new LinkedHashMap<>();
@@ -55,7 +57,7 @@ class VideoBlockTypePluginTest {
 
   @Test
   void testVideoRefusesWhatItsSettingsDoNotOffer() {
-    assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, Map.of("source", "documents"));
+    assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, Map.of("source", "library"));
     assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, Map.of("format", "21:9"));
     assertRefused(ContentBlockSettingsUtils.UNKNOWN_FIELD, Map.of("autoplay", true));
     assertRefused(ContentBlockSettingsUtils.INVALID_VIDEO, Map.of("video", "film.mp4"));
@@ -82,6 +84,73 @@ class VideoBlockTypePluginTest {
   }
 
   @Test
+  void testADocumentIsReadFromAServiceOfThePlatformOnly() {
+    Map<String, Object> document = Map.of("url", DOCUMENT_URL, "name", " Film.mp4 ");
+    assertEquals(Map.of("url", DOCUMENT_URL, "name", "Film.mp4"), validatedDocument(document));
+    assertEquals(Map.of("url", DOCUMENT_URL), validatedDocument(Map.of("url", DOCUMENT_URL)));
+    assertTrue(ContentBlockSettingsUtils.validate(plugin.getSchema(), Map.of("document", Map.of())).isEmpty());
+
+    for (String url : List.of("https://example.org/portal/rest/v1/documents/content/3f2a-91",
+                              "//example.org/portal/rest/v1/documents/content/3f2a-91",
+                              // Another service of the platform, one that acts on a simple read included
+                              "/portal/rest/files/a.mp4",
+                              "/portal/rest/social/notifications/validateRequestToJoinSpace/12/john",
+                              "/portal/rest/v1/documents/3f2a-91",
+                              "/portal/rest/v1/documents/content",
+                              "/portal/rest/v1/documents/content/",
+                              "/portal/rest/v1/documents/content/3f2a-91/",
+                              "/portal/rest/v1/documents/content/3f2a/91",
+                              "/portal/rest/v1/documents/content/..",
+                              "/portal/rest/v1/documents/content/3f2a.91",
+                              "/portal/rest/v1/documents/content/3f2a-91?delete=true",
+                              "/portal/rest/v1/documents/content/3f2a-91#b",
+                              "/portal/rest/v1/documents/content/3f2a%2e91",
+                              "/portal/rest/v1/documents/content/3f2a 91",
+                              "/portal/rest/v1/documents/content/" + "a".repeat(65),
+                              "/portal/rest/x/v1/documents/content/3f2a-91",
+                              "/portal/v1/documents/content/3f2a-91",
+                              "portal/rest/v1/documents/content/3f2a-91",
+                              "/portal/dw/home",
+                              "javascript:alert(1)",
+                              "/" + "a".repeat(ContentBlockSettingsUtils.MAX_URL_LENGTH) + "/rest/v1/documents/content/3f2a-91")) {
+      assertRefused(ContentBlockSettingsUtils.INVALID_FILE_LINK, Map.of("document", Map.of("url", url)));
+    }
+    assertRefused(ContentBlockSettingsUtils.INVALID_FILE_LINK, Map.of("document", DOCUMENT_URL));
+    assertRefused(ContentBlockSettingsUtils.INVALID_FILE_LINK, Map.of("document", Map.of("name", "Film.mp4")));
+    assertRefused(ContentBlockSettingsUtils.INVALID_FILE_LINK, Map.of("document", Map.of("url", 12)));
+    assertRefused(ContentBlockSettingsUtils.INVALID_FILE_LINK,
+                  Map.of("document", Map.of("url", DOCUMENT_URL, "name", Map.of("en", "Film"))));
+    assertRefused(ContentBlockSettingsUtils.INVALID_FILE_LINK,
+                  Map.of("document",
+                         Map.of("url", DOCUMENT_URL, "name", "a".repeat(ContentBlockSettingsUtils.MAX_FILE_NAME_LENGTH + 1))));
+    assertRefused(ContentBlockSettingsUtils.UNKNOWN_FIELD,
+                  Map.of("document", Map.of("url", DOCUMENT_URL, "fileId", "12")));
+    // A linked file is no file of the block
+    Map<String, Object> settings = ContentBlockSettingsUtils.validate(plugin.getSchema(), Map.of("document", document));
+    assertEquals(List.of(), ContentBlockSettingsUtils.getVideos(plugin.getSchema(), settings));
+    assertEquals(List.of(), ContentBlockSettingsUtils.getImages(plugin.getSchema(), settings));
+  }
+
+  @Test
+  void testAReaderGetsThePathOfTheDocumentWithoutItsName() {
+    Map<String, Object> settings = ContentBlockSettingsUtils.validate(plugin.getSchema(),
+                                                                      Map.of("source",
+                                                                             "documents",
+                                                                             "document",
+                                                                             Map.of("url", DOCUMENT_URL, "name", "Salaries 2026.mp4")));
+    assertEquals(Map.of("url", DOCUMENT_URL, "name", "Salaries 2026.mp4"), settings.get("document"));
+    // The block's editor reads the name it chose the file under
+    assertEquals(Map.of("url", DOCUMENT_URL, "name", "Salaries 2026.mp4"),
+                 ContentBlockSettingsUtils.sanitize(plugin.getSchema(), settings).get("document"));
+    assertEquals(Map.of("source", "documents", "document", Map.of("url", DOCUMENT_URL)),
+                 ContentBlockSettingsUtils.resolve(plugin.getSchema(), settings, List.of("en")));
+    assertEquals(Map.of("source", "documents"),
+                 ContentBlockSettingsUtils.resolve(plugin.getSchema(),
+                                                   Map.of("source", "documents", "document", Map.of("name", "Salaries 2026.mp4")),
+                                                   List.of("en")));
+  }
+
+  @Test
   void testAVideoWithNoFileIsNotKept() {
     assertTrue(ContentBlockSettingsUtils.validate(plugin.getSchema(), Map.of("video", Map.of())).isEmpty());
     assertEquals(List.of(), ContentBlockSettingsUtils.getVideos(plugin.getSchema(), Map.of("source", "url")));
@@ -93,6 +162,10 @@ class VideoBlockTypePluginTest {
     // A video is no image of the block, and its cover no video
     assertEquals(List.of(Map.of("fileId", "12")), ContentBlockSettingsUtils.getVideos(plugin.getSchema(), settings));
     assertEquals(List.of(Map.of("fileId", "13")), ContentBlockSettingsUtils.getImages(plugin.getSchema(), settings));
+  }
+
+  private Object validatedDocument(Map<String, Object> document) {
+    return ContentBlockSettingsUtils.validate(plugin.getSchema(), Map.of("document", document)).get("document");
   }
 
   private Object validatedUrl(String url) {

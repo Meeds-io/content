@@ -744,6 +744,9 @@
 
   <module>
     <name>blockVideoSettings</name>
+    <!-- A module of another application that contributes a source of the video joins this group under a name
+         holding ContentBlockVideoSourceExtension: it is then served with the drawer, which runs it -->
+    <load-group>blockVideoSettingsGRP</load-group>
     <script>
       <minify>false</minify>
       <path>/js/blockVideoSettings.bundle.js</path>
