@@ -67,6 +67,10 @@ const DEFAULT_PRIMARY_COLOR = '#3F8487';
 // Read once: a theme change reloads the page
 let skinPrimaryColor = null;
 
+export function getPresetRadius(stylePreset) {
+  return PRESET_SETTINGS[stylePreset].radius;
+}
+
 export function applyPreset(settings, stylePreset) {
   return {...settings, ...PRESET_SETTINGS[stylePreset], stylePreset};
 }
@@ -206,9 +210,12 @@ function parseColor(color) {
   return channels && [1, 2, 3].map(index => parseInt(channels[index], 16)).concat(channels[4] ? parseInt(channels[4], 16) / 255 : 1);
 }
 
-// Shaded away from the icon's color only: the icon contrasts with every part at least as much as with the color itself
+// Shaded away from the icon's color only: the icon contrasts with every part at least as much as with the color itself.
+// Flat when mostly transparent, the icon keeping the page's color, light or dark
 function getGradient(color, rgba) {
-  const [from, to] = getReadableColor(color) === WHITE ? [color, mixColor(rgba, 0, 0.2)] : [mixColor(rgba, 255, 0.2), color];
+  const readableColor = getReadableColor(color);
+  const from = readableColor && readableColor !== WHITE ? mixColor(rgba, 255, 0.2) : color;
+  const to = readableColor === WHITE ? mixColor(rgba, 0, 0.2) : color;
   return `linear-gradient(135deg, ${from}, ${to})`;
 }
 

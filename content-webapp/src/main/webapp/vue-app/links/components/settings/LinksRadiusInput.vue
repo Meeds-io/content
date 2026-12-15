@@ -21,7 +21,7 @@
   <div>
     <links-option
       :label="$t('links.label.radius.label')"
-      :hint="$t('links.label.radius.hint')" />
+      :hint="$t('links.label.radius.hint', {0: defaultValue})" />
     <v-radio-group
       :value="different"
       :disabled="disabled"
@@ -76,6 +76,11 @@ export default {
   props: {
     // One radius, or the four corners joined by '-', top left first then clockwise
     value: {
+      type: String,
+      default: '8',
+    },
+    // The corners of the style preset, named in the hint
+    defaultValue: {
       type: String,
       default: '8',
     },
