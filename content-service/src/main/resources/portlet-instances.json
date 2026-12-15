@@ -237,7 +237,8 @@
       "permissions":[
         "Everyone"
       ],
-      "system":true
+      "system":true,
+      "newsletter":true
     },
     {
       "nameId":"Image",
@@ -256,7 +257,8 @@
       "permissions":[
         "Everyone"
       ],
-      "system":true
+      "system":true,
+      "newsletter":true
     }
   ]
 }
