@@ -21,8 +21,11 @@ package io.meeds.content.block.service;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
@@ -474,10 +477,17 @@ public class ContentBlockCopyService {
   }
 
   private File newTemporaryFile(List<File> temporaryFiles) throws IOException {
-    // Created for its owner alone
-    File file = Files.createTempFile("content-block-copy", ".tmp").toFile();
+    File file = Files.createTempFile("content-block-copy", ".tmp", ownerOnlyAttributes()).toFile();
     temporaryFiles.add(file);
     return file;
+  }
+
+  private FileAttribute<?>[] ownerOnlyAttributes() {
+    if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+      return new FileAttribute<?>[] { PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")) };
+    } else {
+      return new FileAttribute<?>[0];
+    }
   }
 
   private void delete(File file) {
