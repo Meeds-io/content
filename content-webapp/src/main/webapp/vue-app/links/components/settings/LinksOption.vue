@@ -21,19 +21,8 @@
 <!-- A line of the display options: a label with its switch, or with the control given in the slot -->
 <template>
   <div class="d-flex align-center mb-4">
-    <div class="flex-grow-1 flex-shrink-1 text-color me-2">
-      <div>
-        {{ label }}
-        <v-chip
-          v-if="isNew"
-          color="primary"
-          class="ms-1 px-1"
-          label
-          x-small
-          dark>
-          {{ $t('links.label.new') }}
-        </v-chip>
-      </div>
+    <div class="flex-grow-1 flex-shrink-1 text-color text-start me-2">
+      <div>{{ label }}</div>
       <div v-if="hint" class="text-subtitle">{{ hint }}</div>
     </div>
     <div v-if="$slots.default" class="flex-grow-0 flex-shrink-0">
@@ -64,10 +53,6 @@ export default {
     value: {
       type: Boolean,
       default: null,
-    },
-    isNew: {
-      type: Boolean,
-      default: false,
     },
   },
 };

@@ -110,8 +110,7 @@
         </div>
         <links-option
           :label="$t('links.label.linkColor')"
-          class="mb-2"
-          is-new />
+          class="mb-2" />
         <links-color-input
           :value="link.color"
           @input="link.color = $event || null" />

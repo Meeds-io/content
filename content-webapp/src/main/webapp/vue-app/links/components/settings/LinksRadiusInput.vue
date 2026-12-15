@@ -21,8 +21,7 @@
   <div>
     <links-option
       :label="$t('links.label.radius.label')"
-      :hint="$t('links.label.radius.hint')"
-      is-new />
+      :hint="$t('links.label.radius.hint')" />
     <v-radio-group
       :value="different"
       :disabled="disabled"
