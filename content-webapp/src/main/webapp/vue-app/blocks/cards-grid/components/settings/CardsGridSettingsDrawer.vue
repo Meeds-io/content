@@ -72,23 +72,6 @@
             class-prefix="block-cards-grid"
             name="imageFit" />
 
-          <styling-color-picker
-            :value="settings.labelColor"
-            :placeholder="defaultLabelColor"
-            :label="$t('contentBlock.cardsGrid.labelColor')"
-            class="mt-4 block-cards-grid-label-color"
-            resettable
-            @input="settings.labelColor = $event || null" />
-          <v-alert
-            v-if="lowContrast"
-            type="warning"
-            class="mt-2 mb-0 block-cards-grid-contrast-warning"
-            dense
-            outlined
-            text>
-            {{ $t('contentBlock.warning.lowContrast') }}
-          </v-alert>
-
           <block-choice-input
             v-model="settings.clickable"
             :choices="$cardsGridStyle.CLICKABLE"
@@ -146,14 +129,6 @@ export default {
     },
     disabled() {
       return !this.valid || !this.modified;
-    },
-    lowContrast() {
-      // The texts show on the card's surface, read where the application sits
-      const cardColor = this.$cardsGridStyle.getCardBackgroundColor(this.$root.$el);
-      return !!this.settings?.labelColor && this.$blockColors.hasLowContrast(this.settings.labelColor, [cardColor]);
-    },
-    defaultLabelColor() {
-      return this.settings && this.$cardsGridStyle.getDefaultLabelColor(this.$root.$el);
     },
     confirmCloseLabels() {
       return {
