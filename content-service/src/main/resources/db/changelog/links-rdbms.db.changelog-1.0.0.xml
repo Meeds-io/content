@@ -139,5 +139,22 @@
       <column name="ALLOW_HIDE" type="BOOLEAN" defaultValueBoolean="false" />
     </addColumn>
   </changeSet>
+  <changeSet author="links" id="1.0.0-exo-97589-01">
+    <addColumn tableName="SOC_LINKS">
+      <column name="COLOR" type="NVARCHAR(9)" />
+    </addColumn>
+  </changeSet>
+  <changeSet author="links" id="1.0.0-exo-97589-02">
+    <addColumn tableName="SOC_LINK_SETTINGS">
+      <column name="STYLE_PRESET" type="TINYINT" defaultValueNumeric="0" />
+      <column name="RADIUS" type="NVARCHAR(15)" defaultValue="8" />
+      <column name="TRANSPARENT_ITEMS" type="BOOLEAN" defaultValueBoolean="false" />
+      <column name="ITEM_BORDER" type="BOOLEAN" defaultValueBoolean="false" />
+      <column name="OUTLINED" type="BOOLEAN" defaultValueBoolean="true" />
+      <column name="LINK_COLORS" type="BOOLEAN" defaultValueBoolean="false" />
+      <column name="COLOR" type="NVARCHAR(9)" />
+      <column name="NAME_POSITION" type="TINYINT" defaultValueNumeric="0" />
+    </addColumn>
+  </changeSet>
 
 </databaseChangeLog>

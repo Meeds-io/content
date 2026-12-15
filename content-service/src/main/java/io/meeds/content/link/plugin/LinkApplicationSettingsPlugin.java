@@ -45,6 +45,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,10 +59,13 @@ import org.exoplatform.services.security.Identity;
 
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStylePreset;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
 import io.meeds.content.link.model.LinkSetting;
 import io.meeds.content.link.service.LinkService;
+import io.meeds.content.link.utils.LinkStyleUtils;
 import io.meeds.layout.model.ApplicationSettingsContext;
 import io.meeds.layout.plugin.ApplicationSettingsPlugin;
 import io.meeds.layout.service.ApplicationSettingsService;
@@ -108,6 +112,22 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
 
   public static final String  V_ALIGN                = "v_align";
 
+  public static final String  STYLE_PRESET           = "style_preset";
+
+  public static final String  RADIUS                 = "radius";
+
+  public static final String  TRANSPARENT            = "transparent";
+
+  public static final String  BORDER                 = "border";
+
+  public static final String  OUTLINED               = "outlined";
+
+  public static final String  LINK_COLORS            = "link_colors";
+
+  public static final String  COLOR                  = "color";
+
+  public static final String  NAME_POSITION          = "name_position";
+
   public static final String  LINKS                  = "links";
 
   public static final String  LINK_ID                = "id";
@@ -119,6 +139,8 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
   public static final String  LINK_URL               = "url";
 
   public static final String  LINK_SAME_TAB          = "same_tab";
+
+  public static final String  LINK_COLOR             = "color";
 
   public static final String  LINK_NOT_FOUND         = "does not exist: link";
 
@@ -147,13 +169,22 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
                                                                      SEE_MORE,
                                                                      H_ALIGN,
                                                                      V_ALIGN,
+                                                                     STYLE_PRESET,
+                                                                     RADIUS,
+                                                                     TRANSPARENT,
+                                                                     BORDER,
+                                                                     OUTLINED,
+                                                                     LINK_COLORS,
+                                                                     COLOR,
+                                                                     NAME_POSITION,
                                                                      LINKS);
 
   private static final List<String> LINK_OPTIONS     = Arrays.asList(LINK_ID,
                                                                      LINK_NAME,
                                                                      LINK_DESCRIPTION,
                                                                      LINK_URL,
-                                                                     LINK_SAME_TAB);
+                                                                     LINK_SAME_TAB,
+                                                                     LINK_COLOR);
 
   @Autowired
   private LinkService                linkService;
@@ -195,6 +226,9 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     link.put(LINK_DESCRIPTION, translationsSchema(MAX_TEXT_LENGTH, "Description per language tag, shown in the COLUMN and ROW types"));
     link.put(LINK_URL, stringSchema("Target: an http(s) URL or a path of the platform; a stored target sent back unchanged is kept"));
     link.put(LINK_SAME_TAB, booleanSchema("Opens the link in the same tab"));
+    link.put(LINK_COLOR,
+             stringSchema("Color of the link, #RRGGBB, shown when link_colors is on; an empty text removes it. An uploaded image is"
+                 + " never recolored"));
     Map<String, Object> properties = new LinkedHashMap<>();
     properties.put(TYPE, enumSchema(enumNames(LinkDisplayType.class), "Display type"));
     properties.put(HEADER, translationsSchema(MAX_TEXT_LENGTH, "Header per language tag, replacing every language; {} removes the header"));
@@ -206,6 +240,26 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     properties.put(SEE_MORE, stringSchema("See more target: an http(s) URL or a path of the platform; an empty text removes it"));
     properties.put(H_ALIGN, enumSchema(enumNames(LinkAlignType.class), "Horizontal alignment"));
     properties.put(V_ALIGN, enumSchema(enumNames(LinkAlignType.class), "Vertical alignment"));
+    properties.put(STYLE_PRESET,
+                   enumSchema(enumNames(LinkStylePreset.class),
+                              "CARD type only: TILES are square cards, BUBBLES 64 pixel items filled with a color. The drawer's pick"
+                                  + " also sets, for BUBBLES, radius 32, icon_size 26, name_position BELOW and border true; for"
+                                  + " TILES, radius 8, icon_size 34, name_position INSIDE and border false; for both, transparent false"
+                                  + " and an empty color. Give them along"));
+    properties.put(RADIUS,
+                   stringSchema("CARD type only: the corners in pixels, 0 to " + LinkStyleUtils.MAX_RADIUS
+                       + ", one for all or four joined by '-', top left first then clockwise"));
+    properties.put(TRANSPARENT, booleanSchema("CARD type only: no fill and no border, only the icon and the name show"));
+    properties.put(BORDER, booleanSchema("CARD type only: a light ring around each link"));
+    properties.put(OUTLINED, booleanSchema("ROW type only: a border around each link"));
+    properties.put(LINK_COLORS,
+                   booleanSchema("Colors each icon with its link's color; with the BUBBLES style_preset, fills the bubble with it instead,"
+                       + " color being the one of a link without any"));
+    properties.put(COLOR,
+                   stringSchema("CARD type only: color of the cards, #RRGGBB or #RRGGBBAA; an empty text restores the default one"));
+    properties.put(NAME_POSITION,
+                   enumSchema(enumNames(LinkNamePosition.class),
+                              "CARD type only: the name inside the card or below it; always below a circle"));
     properties.put(LINKS, arraySchema(objectSchema(link), "The links, in order, replacing the stored list; [] removes them all"));
     return objectSchema(properties);
   }
@@ -235,6 +289,14 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     settings.put(SEE_MORE, StringUtils.defaultString(setting.getSeeMore()));
     settings.put(H_ALIGN, setting.getHAlign() == null ? null : setting.getHAlign().name());
     settings.put(V_ALIGN, setting.getVAlign() == null ? null : setting.getVAlign().name());
+    settings.put(STYLE_PRESET, setting.getStylePreset() == null ? null : setting.getStylePreset().name());
+    settings.put(RADIUS, setting.getRadius());
+    settings.put(TRANSPARENT, setting.isTransparent());
+    settings.put(BORDER, setting.isBorder());
+    settings.put(OUTLINED, setting.isOutlined());
+    settings.put(LINK_COLORS, setting.isLinkColors());
+    settings.put(COLOR, StringUtils.defaultString(setting.getColor()));
+    settings.put(NAME_POSITION, setting.getNamePosition() == null ? null : setting.getNamePosition().name());
     settings.put(LINKS, links.stream().map(this::toLinkSettings).toList());
     return settings;
   }
@@ -376,7 +438,53 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     if (settings.containsKey(V_ALIGN)) {
       setting.setVAlign(toEnum(settings.get(V_ALIGN), V_ALIGN, LinkAlignType.class));
     }
+    mergeStyle(setting, settings);
     return setting;
+  }
+
+  private void mergeStyle(LinkSetting setting, Map<String, Object> settings) {
+    if (settings.containsKey(STYLE_PRESET)) {
+      setting.setStylePreset(toEnum(settings.get(STYLE_PRESET), STYLE_PRESET, LinkStylePreset.class));
+    }
+    if (settings.containsKey(RADIUS)) {
+      String radius = LinkStyleUtils.getRadius(String.valueOf(settings.get(RADIUS)));
+      if (radius == null) {
+        throw notAccepted(RADIUS);
+      }
+      setting.setRadius(radius);
+    }
+    if (settings.containsKey(TRANSPARENT)) {
+      setting.setTransparent(toBoolean(settings.get(TRANSPARENT), TRANSPARENT));
+    }
+    if (settings.containsKey(BORDER)) {
+      setting.setBorder(toBoolean(settings.get(BORDER), BORDER));
+    }
+    if (settings.containsKey(OUTLINED)) {
+      setting.setOutlined(toBoolean(settings.get(OUTLINED), OUTLINED));
+    }
+    if (settings.containsKey(LINK_COLORS)) {
+      setting.setLinkColors(toBoolean(settings.get(LINK_COLORS), LINK_COLORS));
+    }
+    if (settings.containsKey(COLOR)) {
+      setting.setColor(toColor(settings.get(COLOR), COLOR, LinkStyleUtils::getColor));
+    }
+    if (settings.containsKey(NAME_POSITION)) {
+      setting.setNamePosition(toEnum(settings.get(NAME_POSITION), NAME_POSITION, LinkNamePosition.class));
+    }
+  }
+
+  /**
+   * @return the color, null for an empty text, which removes it
+   */
+  private static String toColor(Object value, String option, UnaryOperator<String> reader) {
+    if ("".equals(value)) {
+      return null;
+    }
+    String color = value instanceof String text ? reader.apply(text) : null;
+    if (color == null) {
+      throw notAccepted(option);
+    }
+    return color;
   }
 
   /**
@@ -433,6 +541,9 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
       if (values.containsKey(LINK_SAME_TAB)) {
         link.setSameTab(toBoolean(values.get(LINK_SAME_TAB), LINK_SAME_TAB));
       }
+      if (values.containsKey(LINK_COLOR)) {
+        link.setColor(toColor(values.get(LINK_COLOR), LINK_COLOR, LinkStyleUtils::getLinkColor));
+      }
       if (link.getName() == null || StringUtils.isBlank(link.getName().get(defaultLanguage))) {
         throw notAccepted(LINK_NAME);
       }
@@ -467,6 +578,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     settings.put(LINK_DESCRIPTION, withoutBlankTexts(link.getDescription()));
     settings.put(LINK_URL, link.getUrl());
     settings.put(LINK_SAME_TAB, link.isSameTab());
+    settings.put(LINK_COLOR, StringUtils.defaultString(link.getColor()));
     return settings;
   }
 

@@ -52,7 +52,15 @@ public class EntityMapper {
                            linkSettingEntity.isShowDescription(),
                            linkSettingEntity.getSeeMore(),
                            linkSettingEntity.getLastModified().toEpochMilli(),
-                           linkSettingEntity.isAllowHide());
+                           linkSettingEntity.isAllowHide(),
+                           linkSettingEntity.getStylePreset(),
+                           linkSettingEntity.getRadius(),
+                           linkSettingEntity.isTransparent(),
+                           linkSettingEntity.isBorder(),
+                           linkSettingEntity.isOutlined(),
+                           linkSettingEntity.isLinkColors(),
+                           linkSettingEntity.getColor(),
+                           linkSettingEntity.getNamePosition());
   }
 
   public static LinkSettingEntity fromModel(LinkSetting linkSetting, LinkSettingEntity existingLinkSettingEntity) {
@@ -78,6 +86,14 @@ public class EntityMapper {
                                  linkSetting.getSeeMore(),
                                  Instant.now(),
                                  linkSetting.isAllowHide(),
+                                 linkSetting.getStylePreset(),
+                                 linkSetting.getRadius(),
+                                 linkSetting.isTransparent(),
+                                 linkSetting.isBorder(),
+                                 linkSetting.isOutlined(),
+                                 linkSetting.isLinkColors(),
+                                 linkSetting.getColor(),
+                                 linkSetting.getNamePosition(),
                                  null);
   }
 
@@ -89,7 +105,8 @@ public class EntityMapper {
                     linkEntity.getIcon(),
                     linkEntity.isSameTab(),
                     linkEntity.getOrder(),
-                    linkEntity.getIconFileId());
+                    linkEntity.getIconFileId(),
+                    linkEntity.getColor());
   }
 
   public static LinkEntity fromModel(Link link, LinkSettingEntity linkSettingEntity) {
@@ -99,6 +116,7 @@ public class EntityMapper {
                           link.isSameTab(),
                           link.getOrder(),
                           link.getIconFileId(),
+                          link.getColor(),
                           linkSettingEntity);
   }
 

@@ -171,49 +171,6 @@
                           required />
                       </div>
                     </div>
-                    <div class="d-flex mb-4">
-                      <div class="d-flex align-center flex-grow-1 flex-shrink-1 text-truncate text-color">
-                        {{ $t('links.label.showIcon') }}
-                      </div>
-                      <v-switch
-                        v-model="settings.showIcon"
-                        class="my-0 me-n2"
-                        dense
-                        hide-details />
-                    </div>
-                    <div v-if="settings.showIcon" class="d-flex mb-4">
-                      <div class="d-flex align-center flex-grow-1 flex-shrink-1 text-truncate text-color">
-                        {{ $t('links.label.iconsSize') }}
-                      </div>
-                      <number-input
-                        v-model="settings.iconSize"
-                        :min="12"
-                        :max="60"
-                        :step="1"
-                        class="ms-auto my-n2" />
-                    </div>
-                    <div class="d-flex mb-4">
-                      <div class="d-flex align-center flex-grow-1 flex-shrink-1 text-truncate text-color">
-                        {{ $t('links.label.showName') }}
-                      </div>
-                      <v-switch
-                        v-model="settings.showName"
-                        class="my-0 me-n2"
-                        dense
-                        hide-details />
-                    </div>
-                    <div
-                      v-if="settings?.type === 'COLUMN' || settings?.type === 'ROW'"
-                      class="d-flex mb-4">
-                      <div class="d-flex align-center flex-grow-1 flex-shrink-1 text-truncate text-color">
-                        {{ $t('links.label.showDescription') }}
-                      </div>
-                      <v-switch
-                        v-model="settings.showDescription"
-                        class="my-0 me-n2"
-                        dense
-                        hide-details />
-                    </div>
                     <div class="mb-2">
                       <div class="d-flex mb-2">
                         <div class="d-flex align-center flex-grow-1 flex-shrink-1 text-truncate text-color">
@@ -251,63 +208,9 @@
                         dense
                         hide-details />
                     </div>
-                    <div class="d-flex flex-column mb-4">
-                      <div class="d-flex align-center flex-grow-1 flex-shrink-1 text-truncate text-color mb-2">
-                        {{ $t('links.label.align') }}
-                      </div>
-                      <div class="d-flex">
-                        <div class="col-6 pa-0">
-                          <v-radio-group v-model="settings.hAlign">
-                            <v-radio
-                              value="START"
-                              class="ma-0 pa-0">
-                              <template #label>
-                                <span class="text-body">{{ $t('links.label.left') }}</span>
-                              </template>
-                            </v-radio>
-                            <v-radio
-                              value="CENTER"
-                              class="ma-0 pa-0">
-                              <template #label>
-                                <span class="text-body">{{ $t('links.label.center') }}</span>
-                              </template>
-                            </v-radio>
-                            <v-radio
-                              value="END"
-                              class="ma-0 pa-0">
-                              <template #label>
-                                <span class="text-body">{{ $t('links.label.right') }}</span>
-                              </template>
-                            </v-radio>
-                          </v-radio-group>
-                        </div>
-                        <div class="col-6 pa-0">
-                          <v-radio-group v-model="settings.vAlign">
-                            <v-radio
-                              value="START"
-                              class="ma-0 pa-0">
-                              <template #label>
-                                <span class="text-body">{{ $t('links.label.top') }}</span>
-                              </template>
-                            </v-radio>
-                            <v-radio
-                              value="CENTER"
-                              class="ma-0 pa-0">
-                              <template #label>
-                                <span class="text-body">{{ $t('links.label.middle') }}</span>
-                              </template>
-                            </v-radio>
-                            <v-radio
-                              value="END"
-                              class="ma-0 pa-0">
-                              <template #label>
-                                <span class="text-body">{{ $t('links.label.bottom') }}</span>
-                              </template>
-                            </v-radio>
-                          </v-radio-group>
-                        </div>
-                      </div>
-                    </div>
+                    <links-display-options
+                      :settings="settings"
+                      @update="updateSettings" />
                   </div>
                 </v-form>
               </div>
@@ -560,6 +463,9 @@ export default {
     close() {
       this.originalSettings = null;
       return this.$nextTick().then(() => this.$refs.drawer.close());
+    },
+    updateSettings(settings) {
+      this.settings = {...this.settings, ...settings};
     },
     refreshValidation() {
       this.$nextTick().then(() => {

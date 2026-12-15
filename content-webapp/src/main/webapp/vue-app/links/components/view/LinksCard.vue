@@ -19,140 +19,171 @@
 
 -->
 <template>
-  <component
-    v-bind="isCard && {
-      hover: true,
-      outlined: true,
-      class: 'mt-2 mb-5'
-    } || {
-      text: true,
-      class: 'transparent',
-    }"
-    :is="isCard && 'v-card' || 'v-btn'"
+  <!-- The name is below the card, which alone is filled, rounded and focused -->
+  <a
+    v-if="nameBelow"
     :href="url"
     :target="target"
-    :min-width="itemWidth"
-    :width="itemWidth"
-    :max-width="itemWidth"
-    :min-height="itemHeight"
-    :height="displayDescription && 'auto' || itemHeight"
-    :max-height="!displayDescription && itemHeight || null"
-    class="mx-2">
+    :title="description || name"
+    :style="{width: `${itemWidth}px`, outline: 'none'}"
+    :class="margin"
+    class="links-card-item d-flex flex-column flex-shrink-0 align-center text-decoration-none"
+    @focus="onFocus"
+    @blur="focused = false"
+    @mouseenter="hover = true"
+    @mouseleave="hover = false">
+    <v-card
+      ref="shape"
+      :outlined="outlined"
+      :width="size.width"
+      :height="size.height"
+      :class="raised && 'elevation-2'"
+      :style="[itemStyle, focusStyle]"
+      class="links-card-shape d-flex flex-shrink-0 align-center justify-center border-box-sizing"
+      flat>
+      <links-icon
+        v-if="settings.showIcon"
+        :icon-size="settings.iconSize"
+        :icon-url="iconUrl"
+        :icon="icon"
+        :color="iconColor" />
+    </v-card>
+    <div
+      v-if="showName"
+      :class="bordered ? 'mt-4' : 'mt-2'"
+      class="full-width px-1 text-center text-truncate-2 text-body">
+      {{ name }}
+      <v-icon
+        v-if="!link.sameTab"
+        size="12"
+        class="icon-default-color">
+        fa-external-link-alt
+      </v-icon>
+    </div>
+  </a>
+  <v-card
+    v-else
+    ref="shape"
+    :href="url"
+    :target="target"
+    :min-width="size.width"
+    :width="size.width"
+    :max-width="size.width"
+    :min-height="size.height"
+    :height="size.height"
+    :max-height="size.height"
+    :hover="!settings.transparent"
+    :outlined="outlined"
+    :class="margin"
+    :style="[itemStyle, focusStyle]"
+    class="links-card-item links-card-shape"
+    @focus.native="onFocus"
+    @blur.native="focused = false">
     <v-card
       :title="description || name"
-      :min-width="itemWidth"
-      :max-width="itemWidth"
-      :min-height="itemHeight"
-      :max-height="!displayDescription && itemHeight || null"
       class="d-flex flex-column full-height full-width transparent border-box-sizing align-center justify-start overflow-hidden text-none"
       flat>
       <links-icon
-        v-if="showIcon"
-        :icon-size="iconSize"
+        v-if="settings.showIcon"
+        :icon-size="settings.iconSize"
         :icon-url="iconUrl"
         :icon="icon"
-        :class="(showName || displayDescription) && 'pb-0 col-6 align-end' || 'col-12 align-center'"
+        :color="iconColor"
+        :class="iconClass"
         class="justify-center" />
       <div
-        v-if="showName && name"
-        :class="!showIcon && !displayDescription && 'pb-3 my-auto'"
-        class="pt-3 px-1 full-width text-truncate-2 text-body">
-        {{ showName && name || '' }}
+        v-if="showName"
+        :class="nameClass"
+        class="px-1 full-width text-truncate-2 text-body">
+        <span :style="nameColor && {color: nameColor}">{{ name }}</span>
         <v-icon
           v-if="!link.sameTab"
-          size="12"
-          class="icon-default-color">
+          :color="nameColor"
+          :class="!nameColor && 'icon-default-color'"
+          size="12">
           fa-external-link-alt
         </v-icon>
       </div>
-      <div
-        v-if="displayDescription"
-        :class="showName && name && 'pt-1' || 'pt-3'"
-        class="pb-3 px-1 full-width text-wrap text-truncate-3 text-subtitle">
-        {{ description }}
-      </div>
     </v-card>
-  </component>
+  </v-card>
 </template>
 <script>
+import linkItem from '../../js/linkItem.js';
+import {getItemSize, getItemStyle, getNameColor, getSymbolColor, isBordered, isBubbles, isNameBelow} from '../../js/linksDisplay.js';
+
 export default {
-  props: {
-    link: {
-      type: Object,
-      default: null,
-    },
-    type: {
-      type: String,
-      default: null,
-    },
-    showName: {
-      type: Boolean,
-      default: false,
-    },
-    showDescription: {
-      type: Boolean,
-      default: false,
-    },
-    showIcon: {
-      type: Boolean,
-      default: false,
-    },
-    largeIcon: {
-      type: Boolean,
-      default: false,
-    },
-    iconSize: {
-      type: Number,
-      default: () => 0,
-    },
-  },
+  mixins: [linkItem],
+  data: () => ({
+    hover: false,
+    // The color the page gives a card with none of its own, which its icon is read on
+    cardColor: null,
+  }),
   computed: {
-    name() {
-      return this.$t(this.link?.name?.[this.$root.language] || this.link?.name?.[this.$root.defaultLanguage]);
+    nameBelow() {
+      return isNameBelow(this.settings);
     },
-    description() {
-      return this.$t(this.link?.description?.[this.$root.language] || this.link?.description?.[this.$root.defaultLanguage]);
+    bubbles() {
+      return isBubbles(this.settings);
     },
-    url() {
-      return this.$utils.toLinkUrl(this.link?.url, {
-        urls: true,
-        email: true,
-        phone: true,
-      });
+    bordered() {
+      return isBordered(this.settings);
     },
-    target() {
-      return this.link?.sameTab && '_self' || '_blank';
+    outlined() {
+      return !this.bubbles && !this.settings.transparent;
     },
-    iconUrl() {
-      if (this.link?.iconSrc) {
-        return this.$utils.convertImageDataAsSrc(this.link.iconSrc);
-      } else {
-        return this.link?.iconUrl;
-      }
+    // The border is a shadow, which an elevation would replace
+    raised() {
+      return this.hover && !this.bordered && !this.settings.transparent;
     },
-    icon() {
-      return this.link?.icon;
-    },
-    itemSize() {
-      return this.iconSize >= 20 ? this.iconSize * 5 : (this.iconSize < 20 && this.iconSize > 15 ? this.iconSize * 7 : this.iconSize * 8);
+    size() {
+      return getItemSize(this.settings);
     },
     itemWidth() {
-      return this.isColumn ? (this.showName && this.itemSize || parseInt(this.itemSize / 2)) : 168;
+      return this.showName ? Math.max(114, this.size.width) : this.size.width;
     },
-    itemHeight() {
-      return this.isColumn ? (this.showName && this.itemSize || parseInt(this.itemSize / 2)) : 168;
+    margin() {
+      if (this.bordered) {
+        return 'ma-4';
+      }
+      return this.nameBelow || this.bubbles ? 'ma-2' : 'mx-2 mt-2 mb-5';
     },
-    isCard() {
-      return this.type === 'CARD';
+    iconClass() {
+      if (!this.showName) {
+        return 'col-12 align-center';
+      }
+      return this.bubbles ? 'mt-auto' : 'pb-0 col-6 align-end';
     },
-    isColumn() {
-      return this.type === 'COLUMN';
+    nameClass() {
+      if (!this.settings.showIcon) {
+        return 'pt-3 pb-3 my-auto';
+      }
+      return this.bubbles ? 'pt-1 mb-auto' : 'pt-3';
     },
-    isRow() {
-      return this.type === 'ROW';
+    itemStyle() {
+      return getItemStyle(this.settings, this.link);
     },
-    displayDescription() {
-      return this.isRow && this.showDescription && !!this.description;
+    iconColor() {
+      return getSymbolColor(this.settings, this.link, this.cardColor);
+    },
+    nameColor() {
+      return getNameColor(this.settings, this.link);
+    },
+    plainCard() {
+      return this.outlined && !this.settings.color;
+    },
+  },
+  watch: {
+    plainCard() {
+      this.$nextTick().then(this.readCardColor);
+    },
+  },
+  mounted() {
+    this.readCardColor();
+  },
+  methods: {
+    readCardColor() {
+      const card = this.$refs.shape?.$el;
+      this.cardColor = this.plainCard && card ? window.getComputedStyle(card).backgroundColor : null;
     },
   },
 };

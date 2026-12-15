@@ -27,6 +27,11 @@
       class="flex-grow-0 flex-shrink-0 me-2" />
     <div class="flex-grow-1 flex-shrink-1 text-truncate-2 text-color text-start me-2">
       {{ name || url }}
+      <span
+        v-if="link && link.color"
+        :style="{backgroundColor: link.color, width: '10px', height: '10px'}"
+        :title="$t('links.label.linkColor')"
+        class="link-color-dot d-inline-block rounded-circle ms-1"></span>
     </div>
     <div class="d-flex flex-grow-0 flex-shrink-0 align-center">
       <div class="d-flex flex-column me-2">

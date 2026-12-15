@@ -49,6 +49,20 @@ public class Link implements Serializable, Cloneable {
 
   private long                iconFileId;
 
+  /** #RRGGBB, null for none */
+  private String              color;
+
+  public Link(long id, // NOSONAR
+              Map<String, String> name,
+              Map<String, String> description,
+              String url,
+              String icon,
+              boolean sameTab,
+              int order,
+              long iconFileId) {
+    this(id, name, description, url, icon, sameTab, order, iconFileId, null);
+  }
+
   public Link(Link link) {
     id = link.id;
     name = new HashMap<>(link.name);
@@ -58,6 +72,7 @@ public class Link implements Serializable, Cloneable {
     sameTab = link.sameTab;
     order = link.order;
     iconFileId = link.iconFileId;
+    color = link.color;
   }
 
   @Override

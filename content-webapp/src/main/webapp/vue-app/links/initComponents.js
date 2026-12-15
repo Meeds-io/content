@@ -24,12 +24,17 @@ import LinkFormDrawer from './components/settings/LinkFormDrawer.vue';
 import LinkDisplayPreview from './components/settings/LinkDisplayPreview.vue';
 import LinkInput from './components/settings/LinkInput.vue';
 import LinkIconInput from './components/settings/LinkIconInput.vue';
+import LinkColorInput from './components/settings/LinkColorInput.vue';
+import LinksOption from './components/settings/LinksOption.vue';
+import LinksRadiusInput from './components/settings/LinksRadiusInput.vue';
+import LinksDisplayOptions from './components/settings/LinksDisplayOptions.vue';
 
 import LinksList from './components/view/LinksList.vue';
 import LinksHeader from './components/view/LinksHeader.vue';
 import LinksIcon from './components/view/LinksIcon.vue';
 import LinksColumn from './components/view/LinksColumn.vue';
 import LinksCard from './components/view/LinksCard.vue';
+import LinksRow from './components/view/LinksRow.vue';
 
 const components = {
   'links-app': LinksApp,
@@ -38,12 +43,17 @@ const components = {
   'links-display-preview': LinkDisplayPreview,
   'links-input': LinkInput,
   'links-icon-input': LinkIconInput,
+  'links-color-input': LinkColorInput,
+  'links-option': LinksOption,
+  'links-radius-input': LinksRadiusInput,
+  'links-display-options': LinksDisplayOptions,
 
   'links-list': LinksList,
   'links-header': LinksHeader,
   'links-icon': LinksIcon,
   'links-column': LinksColumn,
   'links-card': LinksCard,
+  'links-row': LinksRow,
 };
 
 for (const key in components) {

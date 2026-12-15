@@ -108,6 +108,16 @@
             @icon="link.icon = $event"
             @src="link.iconSrc = $event" />
         </div>
+        <links-option
+          :label="$t('links.label.linkColor')"
+          class="mb-2"
+          is-new />
+        <links-color-input
+          :value="link.color"
+          @input="link.color = $event || null" />
+        <div class="text-subtitle mt-2">
+          {{ colorHint }}
+        </div>
       </v-form>
     </template>
     <template #footer>
@@ -128,6 +138,8 @@
   </exo-drawer>
 </template>
 <script>
+import {hasImage} from '../../js/linksDisplay.js';
+
 export default {
   data: () => ({
     link: null,
@@ -149,6 +161,9 @@ export default {
     },
     modified() {
       return this.originalLink && JSON.stringify(this.originalLink) !== JSON.stringify(this.link || {});
+    },
+    colorHint() {
+      return hasImage(this.link) ? this.$t('links.label.linkColor.imageHint') : this.$t('links.label.linkColor.hint');
     },
     confirmCloseLabels() {
       return {
@@ -239,6 +254,9 @@ export default {
       }
       if (!link.icon) {
         link.icon = null;
+      }
+      if (!link.color) {
+        link.color = null;
       }
       if (link.icon && link.iconUrl) {
         link.icon = null;

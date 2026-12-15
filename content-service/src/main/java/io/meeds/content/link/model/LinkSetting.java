@@ -23,6 +23,9 @@ import java.util.Map;
 
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStylePreset;
+import io.meeds.content.link.utils.LinkStyleUtils;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -75,6 +78,31 @@ public class LinkSetting implements Serializable, Cloneable {
    */
   private boolean             allowHide        = false;
 
+  private LinkStylePreset     stylePreset      = LinkStylePreset.TILES;
+
+  /**
+   * The corners of the cards in pixels: one radius, or the four joined by
+   * '-', top left first then clockwise
+   */
+  private String              radius           = LinkStyleUtils.DEFAULT_RADIUS;
+
+  /** Cards with no fill and no border */
+  private boolean             transparent      = false;
+
+  /** A light ring around each card */
+  private boolean             border           = false;
+
+  /** A border around each link of a row */
+  private boolean             outlined         = true;
+
+  /** Whether the links' own colors are used */
+  private boolean             linkColors       = false;
+
+  /** The cards' color, #RRGGBB or #RRGGBBAA, null for the default one */
+  private String              color;
+
+  private LinkNamePosition    namePosition     = LinkNamePosition.INSIDE;
+
   @Override
   public LinkSetting clone() { // NOSONAR
     return new LinkSetting(id,
@@ -92,7 +120,15 @@ public class LinkSetting implements Serializable, Cloneable {
                            showDescription,
                            seeMore,
                            lastModified,
-                           allowHide);
+                           allowHide,
+                           stylePreset,
+                           radius,
+                           transparent,
+                           border,
+                           outlined,
+                           linkColors,
+                           color,
+                           namePosition);
   }
 
 }

@@ -74,6 +74,8 @@ import org.exoplatform.upload.UploadService;
 import io.meeds.content.AbstractSpringConfigurationTest;
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStylePreset;
 import io.meeds.content.link.model.LinkSetting;
 import io.meeds.content.link.rest.model.LinkRestEntity;
 import io.meeds.content.link.rest.model.LinkSettingRestEntity;
@@ -182,6 +184,17 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
     registerAdministratorUser(USERNAME);
     response = saveLink(false, true);
     response.andExpect(status().isOk());
+
+    LinkSettingRestEntity saved = getLinkSetting(getLink(false, true));
+    assertEquals(LinkStylePreset.BUBBLES, saved.getStylePreset());
+    assertEquals("32-0-8-120", saved.getRadius());
+    assertTrue(saved.isTransparent());
+    assertTrue(saved.isBorder());
+    assertFalse(saved.isOutlined());
+    assertTrue(saved.isLinkColors());
+    assertEquals("#11223344", saved.getColor());
+    assertEquals(LinkNamePosition.BELOW, saved.getNamePosition());
+    assertEquals(Arrays.asList(null, "#7257FF"), saved.getLinks().stream().map(LinkRestEntity::getColor).toList());
   }
 
   @Test
@@ -467,6 +480,7 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
 
     List<LinkRestEntity> links = new ArrayList<>();
     links.add(new LinkRestEntity(0, linkNames, linkDescriptions, "url1", "icon1", true, 2, null, 0, UPLOAD_ID));
+    links.get(0).setColor("#7257FF");
     uploadResource();
     links.add(new LinkRestEntity(0, linkNames, linkDescriptions, "/portal/test/missingNode", "icon2", false, 1, null, 0, null));
 
@@ -487,7 +501,15 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
                                      "#SeeMore",
                                      links,
                                      false,
-                                     false);
+                                     false,
+                                     LinkStylePreset.BUBBLES,
+                                     "32-0-8-120",
+                                     true,
+                                     true,
+                                     false,
+                                     true,
+                                     "#11223344",
+                                     LinkNamePosition.BELOW);
   }
 
   @SneakyThrows
@@ -561,7 +583,15 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
                                      "#SeeMore",
                                      links,
                                      false,
-                                     false);
+                                     false,
+                                     LinkStylePreset.BUBBLES,
+                                     "32-0-8-120",
+                                     true,
+                                     true,
+                                     false,
+                                     true,
+                                     "#11223344",
+                                     LinkNamePosition.BELOW);
   }
 
   private void registerAnonymousUser() {

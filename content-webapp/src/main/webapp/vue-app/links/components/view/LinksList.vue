@@ -32,12 +32,8 @@
         :key="link.id"
         :is="componentName"
         :link="link"
-        :type="type"
-        :show-name="showName"
-        :show-description="showDescription"
-        :show-icon="showIcon"
-        :icon-size="iconSize"
-        :large-icon="largeIcon" />
+        v-bind="isColumn && {largeIcon}"
+        :settings="itemSettings" />
     </component>
   </div>
 </template>
@@ -57,12 +53,6 @@ export default {
     type() {
       return this.settings?.type || 'CARD';
     },
-    showName() {
-      return this.settings?.showName || false;
-    },
-    showDescription() {
-      return this.settings?.showDescription || false;
-    },
     showIcon() {
       return this.settings?.showIcon || false;
     },
@@ -71,6 +61,9 @@ export default {
     },
     largeIcon() {
       return this.iconSize > 40;
+    },
+    itemSettings() {
+      return {...this.settings, type: this.type, iconSize: this.iconSize};
     },
     header() {
       return this.settings?.header?.[this.$root.language] || this.settings?.header?.[this.$root.defaultLanguage];
@@ -86,7 +79,7 @@ export default {
       return this.type === 'COLUMN';
     },
     componentName() {
-      return this.isColumn && 'links-column' || 'links-card';
+      return {COLUMN: 'links-column', ROW: 'links-row'}[this.type] || 'links-card';
     },
     hAlign() {
       return this.settings?.hAlign || 'CENTER';
