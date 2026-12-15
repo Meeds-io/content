@@ -66,20 +66,14 @@
             </template>
           </block-item-list>
           <div v-if="settings.rows.length < $comparisonTableStyle.MAX_ROWS" class="d-flex flex-wrap mt-2">
-            <v-btn
-              class="btn block-comparison-table-add-row me-2"
-              text
-              @click="editRow()">
-              <v-icon size="14" class="me-2">fa-plus</v-icon>
-              {{ $t('contentBlock.comparisonTable.addRow') }}
-            </v-btn>
-            <v-btn
-              class="btn block-comparison-table-add-group"
-              text
-              @click="editGroup()">
-              <v-icon size="14" class="me-2">fa-plus</v-icon>
-              {{ $t('contentBlock.comparisonTable.addGroup') }}
-            </v-btn>
+            <block-add-link
+              label-key="contentBlock.comparisonTable.addRow"
+              class="block-comparison-table-add-row me-4"
+              @click="editRow()" />
+            <block-add-link
+              label-key="contentBlock.comparisonTable.addGroup"
+              class="block-comparison-table-add-group"
+              @click="editGroup()" />
           </div>
 
           <div
