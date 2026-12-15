@@ -405,9 +405,22 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
     return REST_PATH + "/" + LINK_SETTING_NAME;
   }
 
+  @Test
   @SneakyThrows
-  private ResultActions saveLink(boolean user, boolean admin) {
+  public void testSaveLinkWithInvalidColor() {
+    initLinkSetting(LINK_SETTING_NAME, "testSaveLinkWithInvalidColor", true);
+    registerAdministratorUser(USERNAME);
     LinkSettingRestEntity linkSettingEntity = newLinkSettingRestEntity();
+    linkSettingEntity.setColor("red");
+    saveLink(linkSettingEntity, false, true).andExpect(status().isBadRequest());
+  }
+
+  private ResultActions saveLink(boolean user, boolean admin) {
+    return saveLink(newLinkSettingRestEntity(), user, admin);
+  }
+
+  @SneakyThrows
+  private ResultActions saveLink(LinkSettingRestEntity linkSettingEntity, boolean user, boolean admin) {
     MockHttpServletRequestBuilder responseBuilder = put(getUrl()).content(toJsonString(linkSettingEntity))
                                                                  .contentType(MediaType.APPLICATION_JSON);
     if (admin) {

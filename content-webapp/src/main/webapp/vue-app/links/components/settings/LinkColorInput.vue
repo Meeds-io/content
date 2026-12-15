@@ -29,8 +29,8 @@
       :aria-pressed="String(!value)"
       :class="!value && 'border-color-black'"
       class="link-color-none border-color me-2"
-      width="28"
-      height="28"
+      width="30"
+      height="30"
       icon
       @click="$emit('input', null)">
       <v-icon size="14" class="icon-default-color">fa-ban</v-icon>
@@ -43,9 +43,9 @@
       :aria-pressed="String(isSelected(color))"
       :color="color"
       class="link-color-suggestion me-2"
-      width="28"
-      height="28"
-      min-width="28"
+      width="30"
+      height="30"
+      min-width="30"
       depressed
       fab
       @click="$emit('input', color)">
@@ -60,7 +60,7 @@
       :value="value"
       :label="$t('links.label.linkColor.custom')"
       class="link-color-custom text-start mt-2"
-      swatch-size="28px"
+      swatch-size="30px"
       opaque
       @input="$emit('input', $event)" />
   </div>

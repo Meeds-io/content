@@ -100,6 +100,12 @@ public class LinkService {
 
   public static final String    LINK_SETTING_NAME_IS_MANDATORY = "link setting name is mandatory";
 
+  public static final String    LINK_SETTING_COLOR_IS_INVALID  = "links.invalidColor";
+
+  public static final String    LINK_SETTING_RADIUS_IS_INVALID = "links.invalidRadius";
+
+  public static final String    LINK_COLOR_IS_INVALID          = "links.invalidLinkColor";
+
   public static final String    ERROR_READING_ICON             = "Error while reading link icon fir setting '%s' with id '%s'";
 
   public static final String    FILE_API_NAMESPACE             = "links";
@@ -255,6 +261,8 @@ public class LinkService {
    * @throws IllegalAccessException when user isn't allowed to write link
    *           settings
    * @throws ObjectNotFoundException when {@link LinkSetting} not found
+   * @throws IllegalArgumentException when a color or the corners are not
+   *           accepted
    */
   public LinkSetting saveLinkSetting(LinkSetting linkSetting, List<Link> links, Identity identity) throws IllegalAccessException,
                                                                                                    ObjectNotFoundException {
@@ -268,6 +276,7 @@ public class LinkService {
                                                      identity == null ? IdentityConstants.ANONIM : identity.getUserId()));
     }
 
+    checkStyle(linkSetting, links);
     LinkSetting existingLinkSetting = saveLinkSetting(linkSetting, links);
 
     existingLinkSetting.setHeader(linkSetting.getHeader());
@@ -313,7 +322,7 @@ public class LinkService {
     if (CollectionUtils.isEmpty(links)) {
       links = Collections.emptyList();
     }
-    links.forEach(link -> link.setColor(LinkStyleUtils.getLinkColor(link.getColor())));
+    setLinkColors(links);
     processNewLinks(linkSettingName, existingLinks, links);
     processUpdatedLinks(linkSettingName, existingLinks, links);
     processDeletedLinks(linkSettingName, existingLinks, links);
@@ -419,6 +428,9 @@ public class LinkService {
     String sourceName = linkSetting.getName();
     initLinkSetting(linkSettingName, pageReference, spaceId);
     linkSetting.setName(linkSettingName);
+    // Template data: a value that is not accepted takes its default here too
+    setStyle(linkSetting, linkSetting);
+    setLinkColors(links);
     LinkSetting copy = saveLinkSetting(linkSetting, links, identity);
     if (linkSetting.isAllowHide() && isReadableHidableSource(sourceName, linkSettingName, identity)) {
       // The window takes the copy's name: the users who hid it keep it hidden
@@ -674,6 +686,23 @@ public class LinkService {
     target.setBorder(source.isBorder());
     target.setOutlined(source.isOutlined());
     target.setLinkColors(source.isLinkColors());
+  }
+
+  private void setLinkColors(List<Link> links) {
+    links.forEach(link -> link.setColor(LinkStyleUtils.getLinkColor(link.getColor())));
+  }
+
+  private void checkStyle(LinkSetting linkSetting, List<Link> links) {
+    if (StringUtils.isNotBlank(linkSetting.getColor()) && LinkStyleUtils.getColor(linkSetting.getColor()) == null) {
+      throw new IllegalArgumentException(LINK_SETTING_COLOR_IS_INVALID);
+    } else if (StringUtils.isNotBlank(linkSetting.getRadius()) && LinkStyleUtils.getRadius(linkSetting.getRadius()) == null) {
+      throw new IllegalArgumentException(LINK_SETTING_RADIUS_IS_INVALID);
+    } else if (links != null
+               && links.stream()
+                       .map(Link::getColor)
+                       .anyMatch(color -> StringUtils.isNotBlank(color) && LinkStyleUtils.getLinkColor(color) == null)) {
+      throw new IllegalArgumentException(LINK_COLOR_IS_INVALID);
+    }
   }
 
   private void processNewLinks(String linkSettingName, List<Link> existingLinks, List<Link> links) {

@@ -161,7 +161,7 @@ export function getItemStyle(settings, link) {
   const rgba = isBubbles(settings) && parseColor(color);
   if (rgba) {
     style.backgroundColor = 'transparent';
-    style.backgroundImage = `linear-gradient(135deg, ${mixColor(rgba, 255, 0.12)}, ${mixColor(rgba, 0, 0.08)})`;
+    style.backgroundImage = getGradient(color, rgba);
   } else if (color) {
     style.backgroundColor = color;
   }
@@ -204,6 +204,12 @@ function parseColor(color) {
   }
   const channels = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})?$/i.exec(color || '');
   return channels && [1, 2, 3].map(index => parseInt(channels[index], 16)).concat(channels[4] ? parseInt(channels[4], 16) / 255 : 1);
+}
+
+// Shaded away from the icon's color only: the icon contrasts with every part at least as much as with the color itself
+function getGradient(color, rgba) {
+  const [from, to] = getReadableColor(color) === WHITE ? [color, mixColor(rgba, 0, 0.2)] : [mixColor(rgba, 255, 0.2), color];
+  return `linear-gradient(135deg, ${from}, ${to})`;
 }
 
 function mixColor(rgba, channel, ratio) {
