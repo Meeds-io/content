@@ -22,7 +22,16 @@ import {getImageUrl} from '../../common/js/BlockImages.js';
 
 export {IMAGE_MAX_WIDTH, MAX_ALT_TEXT_LENGTH, getImageUrl, isOverUploadLimit} from '../../common/js/BlockImages.js';
 
-export const SOURCES = ['url', 'upload'];
+export const SOURCES = ['url', 'documents', 'upload'];
+// The source an application of the platform that holds documents contributes: it is offered where one does
+export const DOCUMENTS_SOURCE = 'documents';
+// The service a video of the documents is read from, and the identifier it reads it by
+export const DOCUMENT_SERVICE = 'v1/documents/content';
+export const DOCUMENT_ID = /^[A-Za-z0-9-]{1,64}$/;
+export const SOURCE_EXTENSION_APP = 'content-block-video';
+export const SOURCE_EXTENSION_TYPE = 'source';
+// What the name of a module that contributes a source holds: the drawer requires each of them by it
+export const SOURCE_EXTENSION_MODULE = 'ContentBlockVideoSourceExtension';
 // Each format with the name its class is built from: a class holds no colon
 export const FORMATS = [
   {value: '16:9', name: 'landscape', ratio: 16 / 9},
@@ -58,7 +67,34 @@ export function getVideoUrl(name, fileId) {
  * @returns {boolean} whether it has a video to play
  */
 export function hasVideo(settings) {
-  return settings?.source === 'upload' ? !!settings?.video?.fileId : !!settings?.url && VIDEO_URL.test(settings.url);
+  if (settings?.source === 'upload') {
+    return !!settings?.video?.fileId;
+  } else if (settings?.source === DOCUMENTS_SOURCE) {
+    return !!getDocumentUrl(settings);
+  }
+  return !!settings?.url && VIDEO_URL.test(settings.url);
+}
+
+/**
+ * @param {object} settings the settings of a Video
+ * @returns {string} the path its document is read from, null when it is not a file of the service that serves the
+ *          documents of this platform (VideoBlockTypePlugin)
+ */
+export function getDocumentUrl(settings) {
+  const url = settings?.document?.url;
+  const service = `${eXo.env.portal.context}/${eXo.env.portal.rest}/${DOCUMENT_SERVICE}/`;
+  return typeof url === 'string' && url.startsWith(service) && DOCUMENT_ID.test(url.substring(service.length)) ? url : null;
+}
+
+/**
+ * @returns {object} what the platform contributes to choose a video in its documents: {id: 'documents', pick}, pick
+ *          resolving with the {url, name} of the chosen video or null; null when no application contributes it
+ */
+export function getDocumentsSource() {
+  // The registry is a dependency of the application's modules, not a property of the page
+  const registry = typeof extensionRegistry === 'undefined' ? null : extensionRegistry;
+  return registry?.loadExtensions?.(SOURCE_EXTENSION_APP, SOURCE_EXTENSION_TYPE)
+    ?.find?.(extension => extension?.id === DOCUMENTS_SOURCE && typeof extension.pick === 'function') || null;
 }
 
 /**
@@ -85,6 +121,7 @@ export function toEditedSettings(settings) {
     source: SOURCES.includes(settings?.source) ? settings.source : 'url',
     url: settings?.url || '',
     video: settings?.video || null,
+    document: settings?.document || null,
     cover: settings?.cover || null,
     format: FORMATS.some(format => format.value === settings?.format) ? settings.format : DEFAULT_FORMAT,
   };
@@ -100,6 +137,7 @@ export function toStoredSettings(settings) {
     source: settings.source,
     url: settings.source === 'url' ? (settings.url?.trim() || null) : null,
     video: settings.source === 'upload' ? (settings.video || null) : null,
+    document: settings.source === DOCUMENTS_SOURCE ? (settings.document || null) : null,
     cover: cover || null,
     format: settings.format,
   };

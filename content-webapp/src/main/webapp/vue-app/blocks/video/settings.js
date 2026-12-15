@@ -18,12 +18,14 @@
  */
 import VideoSettingsDrawer from './components/settings/VideoSettingsDrawer.vue';
 import VideoFileInput from './components/settings/VideoFileInput.vue';
+import VideoDocumentInput from './components/settings/VideoDocumentInput.vue';
 import VideoCoverInput from './components/settings/VideoCoverInput.vue';
 import BlockChoiceInput from '../common/components/BlockChoiceInput.vue';
 
 const components = {
   'block-video-settings-drawer': VideoSettingsDrawer,
   'block-video-file-input': VideoFileInput,
+  'block-video-document-input': VideoDocumentInput,
   'block-video-cover-input': VideoCoverInput,
   'block-choice-input': BlockChoiceInput,
 };

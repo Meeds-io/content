@@ -49,6 +49,12 @@ public enum ContentBlockFieldType {
    */
   VIDEO,
   /**
+   * A file another application of the platform serves under its own access
+   * rule: the path it is read from, one of the services the field lists, and
+   * the name it is shown under
+   */
+  FILE_LINK,
+  /**
    * An untranslated name a link targets with {@code #name}, unique among the
    * items of its list
    */

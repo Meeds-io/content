@@ -93,6 +93,20 @@ public record ContentBlockField(String name,
     return new ContentBlockField(name, ContentBlockFieldType.VIDEO, List.of(), 0, 0, List.of());
   }
 
+  /**
+   * @param  name     the key
+   * @param  services the only REST services the file may be read from, each
+   *                    by its path under the REST context, such as
+   *                    "v1/documents/content": the file is one identifier
+   *                    under one of them
+   * @return          the field of a file another application of the platform
+   *                  serves under its own access rule: the path it is read
+   *                  from and the name it is shown under
+   */
+  public static ContentBlockField fileLink(String name, String... services) {
+    return new ContentBlockField(name, ContentBlockFieldType.FILE_LINK, List.of(services), 0, 0, List.of());
+  }
+
   public static ContentBlockField anchor(String name) {
     return new ContentBlockField(name, ContentBlockFieldType.ANCHOR, List.of(), 0, 0, List.of());
   }
