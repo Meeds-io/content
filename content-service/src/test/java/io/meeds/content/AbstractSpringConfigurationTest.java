@@ -45,6 +45,12 @@ import io.meeds.content.link.dao.LinkDAO;
 import io.meeds.content.link.dao.LinkSettingDAO;
 import io.meeds.content.link.service.LinkService;
 import io.meeds.content.link.storage.cache.CachedLinkStorage;
+import io.meeds.content.newsletter.dao.NewsletterAudienceDAO;
+import io.meeds.content.newsletter.dao.NewsletterCampaignAudienceDAO;
+import io.meeds.content.newsletter.dao.NewsletterCampaignDAO;
+import io.meeds.content.newsletter.dao.NewsletterDAO;
+import io.meeds.content.newsletter.dao.NewsletterEmailDAO;
+import io.meeds.content.newsletter.dao.NewsletterManagingSpaceDAO;
 import io.meeds.kernel.test.AbstractSpringTest;
 import io.meeds.spring.AvailableIntegration;
 import io.meeds.spring.kernel.KernelSchedulingConfiguration;
@@ -98,6 +104,24 @@ public abstract class AbstractSpringConfigurationTest extends AbstractSpringTest
   public ContentBlockDAO       contentBlockDAO;
 
   @Autowired
+  public NewsletterDAO                 newsletterDAO;
+
+  @Autowired
+  public NewsletterAudienceDAO         newsletterAudienceDAO;
+
+  @Autowired
+  public NewsletterManagingSpaceDAO    newsletterManagingSpaceDAO;
+
+  @Autowired
+  public NewsletterEmailDAO            newsletterEmailDAO;
+
+  @Autowired
+  public NewsletterCampaignDAO         newsletterCampaignDAO;
+
+  @Autowired
+  public NewsletterCampaignAudienceDAO newsletterCampaignAudienceDAO;
+
+  @Autowired
   public SecurityFilterChain   filterChain;
 
   @Autowired
@@ -124,6 +148,13 @@ public abstract class AbstractSpringConfigurationTest extends AbstractSpringTest
     linkSettingDAO.deleteAll();
     restartTransaction();
     contentBlockDAO.deleteAll();
+    restartTransaction();
+    newsletterCampaignAudienceDAO.deleteAll();
+    newsletterCampaignDAO.deleteAll();
+    newsletterEmailDAO.deleteAll();
+    newsletterManagingSpaceDAO.deleteAll();
+    newsletterAudienceDAO.deleteAll();
+    newsletterDAO.deleteAll();
     end();
   }
 
