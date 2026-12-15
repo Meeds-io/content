@@ -292,7 +292,7 @@ public class ContentBlockService {
    * checked, the copy being made at the first render of the window by
    * whoever renders it: its caller validated the settings against the
    * block's schema and checked each file as an upload is. A block that
-   * already holds settings or files is refused.
+   * already holds settings is refused.
    *
    * @param  name           the block name
    * @param  settings       the validated settings, each image and video
@@ -322,8 +322,7 @@ public class ContentBlockService {
     try {
       // A copy is given its content once, while it holds none: the first
       // render of a window is not its only one
-      if (!parseSettings(getBlock(name)).isEmpty()
-          || !attachmentService.getAttachmentFileIds(CONTENT_TYPE, name).isEmpty()) {
+      if (!parseSettings(getBlock(name)).isEmpty()) {
         throw new IllegalStateException(String.format("Block %s already holds a content", name));
       }
       if (!blockFiles.isEmpty()) {
