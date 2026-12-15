@@ -344,6 +344,27 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
   }
 
   @Test
+  public void testACopyWhoseBlockIsRemovedMeanwhileKeepsNoFile() throws Exception {
+    String copy = newBlock("portal", SITE, "copyRemovedPage", "copyRemovedCopy");
+    Map<String, Object> settings = new HashMap<>();
+    settings.put("cover", new HashMap<>(Map.of(IMAGE_UPLOAD_ID, "image-0")));
+    Map<String, UploadResource> files = new HashMap<>();
+    files.put("image-0", ((MockUploadService) uploadService).getUploadResources().get(upload(PNG, "image/png")));
+    // The writer finds no row to write: no exception tells that the copy was not written
+    ContentBlockWriter writer = (ContentBlockWriter) ReflectionTestUtils.getField(contentBlockService, "contentBlockWriter");
+    ContentBlockWriter noRow = Mockito.mock(ContentBlockWriter.class);
+    ReflectionTestUtils.setField(contentBlockService, "contentBlockWriter", noRow);
+    try {
+      contentBlockService.writeCopiedBlock(copy, settings, files, 1L);
+    } finally {
+      ReflectionTestUtils.setField(contentBlockService, "contentBlockWriter", writer);
+    }
+    Mockito.verify(noRow).write(Mockito.eq(copy), Mockito.anyString());
+    restartTransaction();
+    assertTrue(fileIds(copy).isEmpty());
+  }
+
+  @Test
   public void testABlockThatHoldsAFileIsNotGivenAContent() throws Exception {
     String source = newSource("portal", SITE, "copyHeldPage", "copyHeldSource");
     String copy = newBlock("portal", SITE, "copyHeldPage", "copyHeldCopy");

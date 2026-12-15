@@ -60,9 +60,10 @@ import io.meeds.social.util.JsonUtils;
 
 /**
  * The settings of the page builder applications kept as blocks.
- * {@link #saveBlock(String, Map, Identity)} and
+ * {@link #saveBlock(String, Map, Identity)},
+ * {@link #writeCopiedBlock(String, Map, Map, long)} and
  * {@link #initBlock(String, String)} must not be called inside a
- * transaction. The write of a save would join it, and the cache eviction and
+ * transaction. The write of a save or of a copy would join it, and the cache eviction and
  * the listeners that follow would run before the commit. The insert of a
  * first render would be refused by the engine at the caller's flush or
  * commit, past the point where this service reads the block another render
