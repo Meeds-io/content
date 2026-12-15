@@ -64,7 +64,8 @@ export default {
     rows() {
       // One list, in the order the application shows: the items with no group, then each group followed by its items
       const groupIds = this.groups.map(group => group.id);
-      const toRow = item => ({id: `item-${item.id}`, kind: 'item', value: item});
+      // An item added in this session has no id until the block is saved
+      const toRow = item => ({id: `item-${item.id || `new-${this.items.indexOf(item)}`}`, kind: 'item', value: item});
       return [
         ...this.items.filter(item => !groupIds.includes(item.group)).map(toRow),
         ...this.groups.flatMap(group => [
@@ -89,19 +90,53 @@ export default {
     edit(row) {
       this.$emit(row.kind === 'group' ? 'edit-group' : 'edit-item', row.value);
     },
-    updateRows(rows) {
-      // An item belongs to the group above it in the list, and to none above the first group
-      let groupId = null;
+    updateRows(rows, changed) {
+      if (changed?.kind !== 'group') {
+        this.updateItems(rows);
+      } else if (rows.includes(changed)) {
+        this.moveGroup(changed.value, rows);
+      } else {
+        this.deleteGroup(changed.value);
+      }
+    },
+    updateItems(rows) {
+      // A moved item belongs to the group above it in the list, and to none above the first group
+      // The group of an edited item with no group is an empty text
+      let groupId = '';
       const items = [];
       rows.forEach(row => {
         if (row.kind === 'group') {
           groupId = row.value.id;
         } else {
-          items.push(row.value.group === groupId ? row.value : {...row.value, group: groupId});
+          items.push((row.value.group || '') === groupId ? row.value : {...row.value, group: groupId});
         }
       });
-      this.$emit('update:groups', rows.filter(row => row.kind === 'group').map(row => row.value));
       this.$emit('update:items', items);
+    },
+    moveGroup(group, rows) {
+      // A group moves with its items: the place of its row among the other groups' rows is its new position
+      let groups = rows.filter(row => row.kind === 'group').map(row => row.value);
+      const index = this.groups.indexOf(group);
+      if (groups.indexOf(group) === index) {
+        // Its row passed no other group's row. Moved by one row, as its arrows do, it takes the place of the
+        // next group in that direction; dropped further among its own items, it stays where it is.
+        const offset = rows.findIndex(row => row.value === group) - this.rows.findIndex(row => row.value === group);
+        const target = index + offset;
+        if (Math.abs(offset) !== 1 || target < 0 || target >= groups.length) {
+          return;
+        }
+        groups = this.groups.slice();
+        groups.splice(target, 0, groups.splice(index, 1)[0]);
+      }
+      this.$emit('update:groups', groups);
+      this.$emit('update:items', this.$accordionStyle.sortItems(this.items, groups));
+    },
+    deleteGroup(group) {
+      // The items of a deleted group stay, with no group
+      this.$emit('update:groups', this.groups.filter(current => current !== group));
+      this.$emit('update:items', this.$accordionStyle.sortItems(
+        this.items.map(item => (item.group === group.id ? {...item, group: ''} : item)),
+        this.groups.filter(current => current !== group)));
     },
   },
 };

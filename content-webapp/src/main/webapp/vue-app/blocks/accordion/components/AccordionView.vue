@@ -48,6 +48,7 @@
             :style="isOpen(item) && openStyle || null"
             :class="isOpen(item) && 'block-accordion-heading-open'"
             class="block-accordion-heading d-flex align-center width-full text-start text-title py-4 px-5"
+            style="outline-offset: -2px;"
             type="button"
             @click="toggle(item)"
             @keydown="moveFocus">
