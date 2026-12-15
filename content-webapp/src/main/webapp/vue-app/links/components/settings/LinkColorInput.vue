@@ -21,7 +21,7 @@
 <template>
   <div
     :aria-label="$t('links.label.linkColor')"
-    class="d-flex flex-wrap align-center"
+    class="d-flex flex-wrap align-center text-start"
     role="group">
     <v-btn
       :title="$t('links.label.linkColor.none')"
@@ -59,7 +59,7 @@
     <color-picker
       :value="value"
       :label="$t('links.label.linkColor.custom')"
-      class="link-color-custom mt-2"
+      class="link-color-custom text-start mt-2"
       swatch-size="28px"
       opaque
       @input="$emit('input', $event)" />

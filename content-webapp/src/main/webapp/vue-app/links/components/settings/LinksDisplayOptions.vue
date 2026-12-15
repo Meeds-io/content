@@ -30,10 +30,9 @@
         :label="$t('links.label.outlined')"
         :hint="$t('links.label.outlined.hint')"
         :value="settings.outlined"
-        is-new
         @input="update('outlined', $event)" />
       <template v-else>
-        <links-option :label="$t('links.label.stylePreset')" is-new>
+        <links-option :label="$t('links.label.stylePreset')">
           <select
             id="linksStylePreset"
             :value="settings.stylePreset"
@@ -57,14 +56,12 @@
           :label="$t('links.label.transparent')"
           :hint="$t('links.label.transparent.hint')"
           :value="settings.transparent"
-          is-new
           @input="update('transparent', $event)" />
         <links-option
           v-if="!settings.transparent"
           :label="$t('links.label.border')"
           :hint="$t('links.label.border.hint')"
           :value="settings.border"
-          is-new
           @input="update('border', $event)" />
       </template>
     </template>
@@ -93,12 +90,10 @@
       :label="$t('links.label.linkColors')"
       :hint="filledBubbles ? $t('links.label.linkColors.bubblesHint') : $t('links.label.linkColors.hint')"
       :value="settings.linkColors"
-      is-new
       @input="update('linkColors', $event)" />
     <links-option
       v-if="cards && !settings.transparent"
-      :label="colorLabel"
-      is-new>
+      :label="colorLabel">
       <color-picker
         :value="settings.color"
         :placeholder="filledBubbles ? primaryColor : null"
@@ -117,8 +112,7 @@
     <links-option
       v-if="cards"
       :label="$t('links.label.namePosition')"
-      :hint="circle ? $t('links.label.namePosition.circleHint') : null"
-      is-new>
+      :hint="circle ? $t('links.label.namePosition.circleHint') : null">
       <select
         id="linksNamePosition"
         :value="nameBelow ? 'BELOW' : 'INSIDE'"
