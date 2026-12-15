@@ -100,9 +100,15 @@ export default {
       return this.settings?.source === 'upload';
     },
     playerUrl() {
-      return this.uploaded ? null : this.$videoStyle.getPlayerUrl(this.settings?.url);
+      return this.uploaded || this.fromDocuments ? null : this.$videoStyle.getPlayerUrl(this.settings?.url);
+    },
+    fromDocuments() {
+      return this.settings?.source === this.$videoStyle.DOCUMENTS_SOURCE;
     },
     videoUrl() {
+      if (this.fromDocuments) {
+        return this.$videoStyle.getDocumentUrl(this.settings);
+      }
       return this.uploaded ? this.$videoStyle.getVideoUrl(this.name, this.settings?.video?.fileId) : this.settings?.url;
     },
     coverUrl() {
@@ -113,7 +119,7 @@ export default {
       return this.settings?.cover?.altText || '';
     },
     source() {
-      return `${this.settings?.source}-${this.settings?.url}-${this.settings?.video?.fileId}`;
+      return `${this.settings?.source}-${this.settings?.url}-${this.settings?.video?.fileId}-${this.settings?.document?.url}`;
     },
   },
   watch: {
