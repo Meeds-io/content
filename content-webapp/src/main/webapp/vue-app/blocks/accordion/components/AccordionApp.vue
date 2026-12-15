@@ -22,10 +22,11 @@
   <v-app v-if="canView">
     <v-hover v-model="hover" :disabled="!canEdit">
       <div class="block-accordion-application position-relative">
-        <block-accordion-view
-          v-if="$root.hasItems"
-          :settings="$root.settings"
-          :name="$root.name" />
+        <div v-if="$root.hasItems" class="block-accordion-body border-box-sizing pa-5">
+          <block-accordion-view
+            :settings="$root.settings"
+            :name="$root.name" />
+        </div>
         <div
           v-else-if="canEdit"
           class="block-accordion-empty d-flex align-center justify-center pa-4">
