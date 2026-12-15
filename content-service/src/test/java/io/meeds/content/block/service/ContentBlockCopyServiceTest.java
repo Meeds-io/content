@@ -329,6 +329,37 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
     }
   }
 
+  @Test
+  public void testACopiedBlockIsWrittenWithItsOwnFilesOnly() throws Exception {
+    String source = newSource("portal", SITE, "copyWritePage", "copyWriteSource");
+    String coverFileId = (String) ((Map<?, ?>) contentBlockService.getStoredSettings(source).get("cover")).get(IMAGE_FILE_ID);
+    String copy = newBlock("portal", SITE, "copyWritePage", "copyWriteCopy");
+
+    // A file of another block, named as a kept file
+    Map<String, Object> settings = new HashMap<>();
+    settings.put("cover", new HashMap<>(Map.of(IMAGE_FILE_ID, coverFileId)));
+    assertWriteRefused(copy, settings);
+    // A file the copy was not given
+    settings.put("cover", new HashMap<>(Map.of(IMAGE_UPLOAD_ID, "image-0")));
+    assertWriteRefused(copy, settings);
+    assertWriteRefused("copyUnknownBlock", new HashMap<>());
+
+    restartTransaction();
+    assertTrue(contentBlockService.getStoredSettings(copy).isEmpty());
+    assertTrue(fileIds(copy).isEmpty());
+  }
+
+  private void assertWriteRefused(String name, Map<String, Object> settings) {
+    try {
+      contentBlockService.writeCopiedBlock(name, settings, Map.of(), 1L);
+      org.junit.Assert.fail("The block " + name + " is written");
+    } catch (IllegalArgumentException | org.exoplatform.commons.exception.ObjectNotFoundException e) {
+      // Expected
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
   private void assertLeftEmpty(String name, String data) throws Exception {
     String copy = newBlock("portal", SITE, "copyRefusedPage", name);
     contentBlockCopyService.importBlock(copy, data, 1L);

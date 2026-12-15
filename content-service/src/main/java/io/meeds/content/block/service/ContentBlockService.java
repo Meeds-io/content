@@ -310,7 +310,7 @@ public class ContentBlockService {
     ContentBlockSchema schema = getSchema(block);
     List<Map<String, Object>> blockFiles = new ArrayList<>(ContentBlockSettingsUtils.getImages(schema, settings));
     blockFiles.addAll(ContentBlockSettingsUtils.getVideos(schema, settings));
-    if (blockFiles.stream().anyMatch(file -> !files.containsKey(file.get(ContentBlockSettingsUtils.IMAGE_UPLOAD_ID)))) {
+    if (blockFiles.stream().anyMatch(file -> !isCopiedFile(file, files))) {
       // A copy holds its own files: it names none of another block
       throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_IMAGE);
     }
@@ -329,6 +329,10 @@ public class ContentBlockService {
     if (savedBlock != null) {
       broadcast(BLOCK_UPDATED_EVENT, null, savedBlock);
     }
+  }
+
+  private boolean isCopiedFile(Map<String, Object> file, Map<String, UploadResource> files) {
+    return file.get(ContentBlockSettingsUtils.IMAGE_UPLOAD_ID) instanceof String uploadId && files.containsKey(uploadId);
   }
 
   public boolean hasAccessPermission(String name, Identity identity) {
