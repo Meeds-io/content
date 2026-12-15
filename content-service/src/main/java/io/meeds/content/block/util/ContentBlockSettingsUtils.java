@@ -63,6 +63,8 @@ public class ContentBlockSettingsUtils {
 
   public static final String       INVALID_VIDEO      = "contentBlock.error.invalidVideo";
 
+  public static final String       INVALID_FILE_LINK  = "contentBlock.error.invalidFileLink";
+
   public static final String       INVALID_ANCHOR     = "contentBlock.error.invalidAnchor";
 
   public static final String       DUPLICATE_ANCHOR   = "contentBlock.error.duplicateAnchor";
@@ -85,6 +87,14 @@ public class ContentBlockSettingsUtils {
 
   public static final int          MAX_URL_LENGTH     = 2000;
 
+  /** The key a linked file holds the path it is read from under */
+  public static final String       FILE_LINK_URL      = "url";
+
+  /** The key a linked file holds the name it is shown under */
+  public static final String       FILE_LINK_NAME     = "name";
+
+  public static final int          MAX_FILE_NAME_LENGTH = 255;
+
   public static final int          MAX_LANGUAGES      = 100;
 
   private static final Log         LOG                = ExoLogger.getLogger(ContentBlockSettingsUtils.class);
@@ -106,6 +116,12 @@ public class ContentBlockSettingsUtils {
   private static final Pattern     ANCHOR_PATTERN     = Pattern.compile("[A-Za-z0-9-]{1,64}");
 
   private static final Pattern     FILE_ID_PATTERN    = Pattern.compile("[0-9]{1,19}");
+
+  // The path of a file a REST service serves: the portal and its REST
+  // context, the service, then the identifier of the file. No query, no
+  // fragment, no encoded character, nothing after the identifier
+  private static final Pattern     FILE_LINK_PATTERN  =
+                                                     Pattern.compile("/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/([A-Za-z0-9_/-]+)/[A-Za-z0-9-]{1,64}");
 
   private static final Pattern     UPLOAD_ID_PATTERN  = Pattern.compile("[A-Za-z0-9_.-]{1,100}");
 
@@ -270,6 +286,7 @@ public class ContentBlockSettingsUtils {
     case LIST -> validateList(field, value);
     case IMAGE -> validateImage(field, value);
     case VIDEO -> validateVideo(field, value);
+    case FILE_LINK -> validateFileLink(field, value);
     case ANCHOR -> validateIdentifier(field, value, ANCHOR_PATTERN, INVALID_ANCHOR);
     case REFERENCE -> validateIdentifier(field, value, ITEM_ID_PATTERN, INVALID_VALUE);
     };
@@ -372,6 +389,38 @@ public class ContentBlockSettingsUtils {
     return video;
   }
 
+  private static Object validateFileLink(ContentBlockField field, Object value) {
+    check(value instanceof Map, field, INVALID_FILE_LINK, value);
+    Map<?, ?> values = (Map<?, ?>) value;
+    check(values.keySet().stream().allMatch(key -> FILE_LINK_URL.equals(key) || FILE_LINK_NAME.equals(key)),
+          field,
+          UNKNOWN_FIELD,
+          value);
+    Object url = values.get(FILE_LINK_URL);
+    Object name = values.get(FILE_LINK_NAME);
+    if (url == null && name == null) {
+      return null;
+    }
+    // The file is read from one of the services the field lists, and from
+    // nothing else of the platform: a visitor's browser asks for this path
+    check(url instanceof String path && path.length() <= MAX_URL_LENGTH && isFileOfServices(path, field.values()),
+          field,
+          INVALID_FILE_LINK,
+          value);
+    check(name == null || name instanceof String text && text.length() <= MAX_FILE_NAME_LENGTH, field, INVALID_FILE_LINK, value);
+    Map<String, Object> fileLink = new LinkedHashMap<>();
+    fileLink.put(FILE_LINK_URL, url);
+    if (StringUtils.isNotBlank((String) name)) {
+      fileLink.put(FILE_LINK_NAME, ((String) name).trim());
+    }
+    return fileLink;
+  }
+
+  private static boolean isFileOfServices(String path, List<String> services) {
+    var matcher = FILE_LINK_PATTERN.matcher(path);
+    return matcher.matches() && services.contains(matcher.group(1));
+  }
+
   @SuppressWarnings("unchecked")
   private static void collectFiles(ContentBlockFieldType type,
                                    List<ContentBlockField> fields,
@@ -462,6 +511,12 @@ public class ContentBlockSettingsUtils {
         resolved = value instanceof Map<?, ?> object ? resolveObject(field.fields(), object, languages) : null;
       } else if (field.type() == ContentBlockFieldType.LIST) {
         resolved = value instanceof List<?> items ? resolveList(field, items, languages) : null;
+      } else if (field.type() == ContentBlockFieldType.FILE_LINK) {
+        // A reader of the block gets the path only: the name of the file is
+        // for those its application lets read it, and for the block's editor
+        resolved = value instanceof Map<?, ?> file && file.get(FILE_LINK_URL) != null
+                                                                                      ? Map.of(FILE_LINK_URL, file.get(FILE_LINK_URL))
+                                                                                      : null;
       }
       if (resolved != null) {
         result.put(field.name(), resolved);
