@@ -335,7 +335,7 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
     try {
       contentBlockService.writeCopiedBlock(copy, settings, files, 1L);
       org.junit.Assert.fail("The block is written");
-    } catch (RuntimeException e) {
+    } catch (RuntimeException _) {
       // Expected
     }
     restartTransaction();
@@ -620,7 +620,7 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
     try {
       contentBlockService.writeCopiedBlock(name, settings, Map.of(), 1L);
       org.junit.Assert.fail("The block " + name + " is written");
-    } catch (IllegalArgumentException | org.exoplatform.commons.exception.ObjectNotFoundException e) {
+    } catch (IllegalArgumentException | org.exoplatform.commons.exception.ObjectNotFoundException _) {
       // Expected
     } catch (Exception e) {
       throw new IllegalStateException(e);

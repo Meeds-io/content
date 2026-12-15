@@ -73,10 +73,11 @@ public class ContentBlockPortletInstancePreferencePlugin implements PortletInsta
     if (StringUtils.isBlank(name)) {
       // A window never rendered since its own copy still holds the content
       // it was copied with
-      return StringUtils.isBlank(data) ? Collections.emptyList()
-                                       : List.of(new PortletInstancePreference(DATA_INIT_PREFERENCE,
-                                                                               exported ? contentBlockCopyService.toExported(data)
-                                                                                        : data));
+      if (StringUtils.isBlank(data)) {
+        return Collections.emptyList();
+      }
+      return List.of(new PortletInstancePreference(DATA_INIT_PREFERENCE,
+                                                   exported ? contentBlockCopyService.toExported(data) : data));
     } else if (!exported && isDraft(portletInstanceContext)) {
       return List.of(new PortletInstancePreference(NAME_PREFERENCE, name));
     }

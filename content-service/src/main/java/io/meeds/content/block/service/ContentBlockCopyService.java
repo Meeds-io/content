@@ -25,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -178,11 +179,9 @@ public class ContentBlockCopyService {
       // may hold is not loaded
       FileInfo file = fileId == null || !attachedFileIds.contains(fileId) ? null : getImageInfo(name, fileId);
       long size = file == null ? 0 : file.getSize();
-      Map<String, Object> embedded = file == null || isOverImageLimit(size) || isOverImagesLimit(embeddedSize + size)
-                                                                                                                     ? null
-                                                                                                                     : readImage(name,
-                                                                                                                                 file);
-      if (embedded == null) {
+      boolean leftOut = file == null || isOverImageLimit(size) || isOverImagesLimit(embeddedSize + size);
+      Map<String, Object> embedded = leftOut ? Collections.emptyMap() : readImage(name, file);
+      if (embedded.isEmpty()) {
         // The image is not there anymore, is larger than a block accepts
         // today, or the copy already holds as much as a copy may: its copy
         // has none
@@ -382,7 +381,7 @@ public class ContentBlockCopyService {
     try {
       FileItem file = fileService.getFile(info.getId());
       if (file == null) {
-        return null;
+        return Collections.emptyMap();
       }
       Map<String, Object> image = new LinkedHashMap<>();
       image.put(FILE_DATA, Base64.getEncoder().encodeToString(file.getAsByte()));
@@ -391,7 +390,7 @@ public class ContentBlockCopyService {
       return image;
     } catch (Exception e) {
       LOG.warn("The image {} of block {} is not read, its copy has none", info.getId(), name, e);
-      return null;
+      return Collections.emptyMap();
     }
   }
 
@@ -475,7 +474,8 @@ public class ContentBlockCopyService {
   }
 
   private File newTemporaryFile(List<File> temporaryFiles) throws IOException {
-    File file = File.createTempFile("content-block-copy", ".tmp");
+    // Created for its owner alone
+    File file = Files.createTempFile("content-block-copy", ".tmp").toFile();
     temporaryFiles.add(file);
     return file;
   }
