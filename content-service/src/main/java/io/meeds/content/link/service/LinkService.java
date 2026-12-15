@@ -65,6 +65,8 @@ import org.exoplatform.services.security.IdentityConstants;
 import org.exoplatform.upload.UploadResource;
 import org.exoplatform.upload.UploadService;
 
+import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStylePreset;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
 import io.meeds.content.link.model.LinkSetting;
@@ -73,6 +75,7 @@ import io.meeds.content.link.model.LinkWithImageContent;
 import io.meeds.content.link.plugin.LinkSettingTranslationPlugin;
 import io.meeds.content.link.plugin.LinkTranslationPlugin;
 import io.meeds.content.link.storage.LinkStorage;
+import io.meeds.content.link.utils.LinkStyleUtils;
 import io.meeds.social.cms.service.CMSService;
 import io.meeds.social.hidden.service.HiddenApplicationService;
 import io.meeds.social.translation.model.TranslationField;
@@ -291,6 +294,7 @@ public class LinkService {
     existingLinkSetting.setShowName(linkSetting.isShowName());
     existingLinkSetting.setShowIcon(linkSetting.isShowIcon());
     existingLinkSetting.setShowDescription(linkSetting.isShowDescription());
+    setStyle(existingLinkSetting, linkSetting);
     boolean hidingDisabled = existingLinkSetting.isAllowHide() && !linkSetting.isAllowHide();
     existingLinkSetting.setAllowHide(linkSetting.isAllowHide());
     if (hidingDisabled) {
@@ -309,6 +313,7 @@ public class LinkService {
     if (CollectionUtils.isEmpty(links)) {
       links = Collections.emptyList();
     }
+    links.forEach(link -> link.setColor(LinkStyleUtils.getLinkColor(link.getColor())));
     processNewLinks(linkSettingName, existingLinks, links);
     processUpdatedLinks(linkSettingName, existingLinks, links);
     processDeletedLinks(linkSettingName, existingLinks, links);
@@ -654,6 +659,21 @@ public class LinkService {
     return linkSetting != null
            && linkSetting.isAllowHide()
            && hiddenApplicationService.isHidden(LINK_APPLICATION_TYPE, linkSetting.getName(), username);
+  }
+
+  /**
+   * Sets the look of the links: a value that is not accepted, which a
+   * template's data may carry, takes its default
+   */
+  private void setStyle(LinkSetting target, LinkSetting source) {
+    target.setStylePreset(source.getStylePreset() == null ? LinkStylePreset.TILES : source.getStylePreset());
+    target.setNamePosition(source.getNamePosition() == null ? LinkNamePosition.INSIDE : source.getNamePosition());
+    target.setRadius(StringUtils.defaultString(LinkStyleUtils.getRadius(source.getRadius()), LinkStyleUtils.DEFAULT_RADIUS));
+    target.setColor(LinkStyleUtils.getColor(source.getColor()));
+    target.setTransparent(source.isTransparent());
+    target.setBorder(source.isBorder());
+    target.setOutlined(source.isOutlined());
+    target.setLinkColors(source.isLinkColors());
   }
 
   private void processNewLinks(String linkSettingName, List<Link> existingLinks, List<Link> links) {

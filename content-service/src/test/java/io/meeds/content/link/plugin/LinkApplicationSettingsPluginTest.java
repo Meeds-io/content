@@ -19,6 +19,7 @@
 package io.meeds.content.link.plugin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -64,6 +65,8 @@ import org.exoplatform.services.security.Identity;
 
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStylePreset;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
 import io.meeds.content.link.model.LinkSetting;
@@ -403,7 +406,7 @@ class LinkApplicationSettingsPluginTest {
   void testFirstWriteOnAnUnkeyedWindowImportsItsInitialData() throws Exception {
     ApplicationSettingsContext context = context(true, Map.of("data.init", initialData()));
 
-    assertEquals(List.of(Map.of("id", 7L, "name", Map.of("en", "Link"), "description", Map.of(), "url", "/a", "same_tab", false)),
+    assertEquals(List.of(Map.of("id", 7L, "name", Map.of("en", "Link"), "description", Map.of(), "url", "/a", "same_tab", false, "color", "")),
                  plugin.read(context).get("links"));
     assertEquals("CARD", plugin.read(context).get("type"));
     plugin.validate(context, Map.of("links", List.of(link(7L, "en", "Renamed", "/a"), link(null, "en", "New", "/new"))));
@@ -446,6 +449,44 @@ class LinkApplicationSettingsPluginTest {
     assertTrue(setting.getValue().isShowName());
     assertEquals(1, links.getValue().size());
     assertEquals(7, links.getValue().get(0).getId());
+  }
+
+  @Test
+  void testStyleOptionsAreCheckedAndSaved() throws Exception {
+    mockSource(LIVE_PAGE, storedLink(7, 0));
+    when(applicationSettingsService.isOwner(any())).thenReturn(true);
+    ApplicationSettingsContext context = context(false, Map.of("name", LIVE_SETTING));
+    assertRefused(context, Map.of("style_preset", "ROUND"), "value is not accepted for style_preset");
+    assertRefused(context, Map.of("radius", "121"), "value is not accepted for radius");
+    assertRefused(context, Map.of("radius", "8-8"), "value is not accepted for radius");
+    assertRefused(context, Map.of("color", "red"), "value is not accepted for color");
+    assertRefused(context, Map.of("name_position", "ABOVE"), "value is not accepted for name_position");
+    assertRefused(context, Map.of("links", List.of(Map.of("id", 7, "color", "#7257FF80"))), "value is not accepted for color");
+
+    plugin.apply(context,
+                 Map.of("style_preset", "BUBBLES",
+                        "radius", "32",
+                        "transparent", true,
+                        "border", true,
+                        "outlined", false,
+                        "link_colors", true,
+                        "color", "#11223344",
+                        "name_position", "BELOW",
+                        "links", List.of(Map.of("id", 7, "color", "#7257FF"))));
+
+    ArgumentCaptor<LinkSetting> setting = ArgumentCaptor.forClass(LinkSetting.class);
+    @SuppressWarnings("unchecked")
+    ArgumentCaptor<List<Link>> links = ArgumentCaptor.forClass(List.class);
+    verify(linkService).saveLinkSetting(setting.capture(), links.capture(), eq(identity));
+    assertEquals(LinkStylePreset.BUBBLES, setting.getValue().getStylePreset());
+    assertEquals("32", setting.getValue().getRadius());
+    assertTrue(setting.getValue().isTransparent());
+    assertTrue(setting.getValue().isBorder());
+    assertFalse(setting.getValue().isOutlined());
+    assertTrue(setting.getValue().isLinkColors());
+    assertEquals("#11223344", setting.getValue().getColor());
+    assertEquals(LinkNamePosition.BELOW, setting.getValue().getNamePosition());
+    assertEquals("#7257FF", links.getValue().get(0).getColor());
   }
 
   @Test

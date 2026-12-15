@@ -24,6 +24,7 @@
       :icon-size="iconSize"
       :icon-url="iconUrl"
       :icon="icon"
+      :color="link && link.color"
       class="flex-grow-0 flex-shrink-0 me-4" />
     <font-icon-input
       v-model="icon"

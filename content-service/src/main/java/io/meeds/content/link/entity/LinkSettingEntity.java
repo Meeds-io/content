@@ -24,6 +24,9 @@ import java.util.Set;
 
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStylePreset;
+import io.meeds.content.link.utils.LinkStyleUtils;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -100,6 +103,32 @@ public class LinkSettingEntity implements Serializable {
 
   @Column(name = "ALLOW_HIDE")
   private boolean           allowHide;
+
+  @Enumerated(EnumType.ORDINAL)
+  @Column(name = "STYLE_PRESET")
+  private LinkStylePreset   stylePreset  = LinkStylePreset.TILES;
+
+  @Column(name = "RADIUS")
+  private String            radius       = LinkStyleUtils.DEFAULT_RADIUS;
+
+  @Column(name = "TRANSPARENT_ITEMS")
+  private boolean           transparent  = false;
+
+  @Column(name = "ITEM_BORDER")
+  private boolean           border       = false;
+
+  @Column(name = "OUTLINED")
+  private boolean           outlined     = true;
+
+  @Column(name = "LINK_COLORS")
+  private boolean           linkColors   = false;
+
+  @Column(name = "COLOR")
+  private String            color;
+
+  @Enumerated(EnumType.ORDINAL)
+  @Column(name = "NAME_POSITION")
+  private LinkNamePosition  namePosition = LinkNamePosition.INSIDE;
 
   @lombok.EqualsAndHashCode.Exclude
   @lombok.ToString.Exclude

@@ -73,12 +73,15 @@ import org.exoplatform.upload.UploadService;
 import io.meeds.content.AbstractSpringConfigurationTest;
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStylePreset;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
 import io.meeds.content.link.model.LinkSetting;
 import io.meeds.content.link.model.LinkWithIconAttachment;
 import io.meeds.social.hidden.model.HiddenApplication;
 import io.meeds.social.hidden.service.HiddenApplicationService;
+import io.meeds.social.util.JsonUtils;
 
 import lombok.SneakyThrows;
 
@@ -420,6 +423,77 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
 
     file = fileService.getFile(savedLink2.getIconFileId());
     assertTrue(file == null || file.getFileInfo().isDeleted());
+  }
+
+  @Test
+  @SneakyThrows
+  public void testSaveLinkStyle() {
+    String settingName = "linkStyleSetting";
+    LinkSetting linkSetting = initLinkSetting(settingName, "testSaveLinkStyle");
+    assertDefaultStyle(linkSetting);
+    assertDefaultStyle(linkService.getLinkSettingByName(settingName));
+
+    linkSetting.setStylePreset(LinkStylePreset.BUBBLES);
+    linkSetting.setRadius("32-0-008-120");
+    linkSetting.setTransparent(true);
+    linkSetting.setBorder(true);
+    linkSetting.setOutlined(false);
+    linkSetting.setLinkColors(true);
+    linkSetting.setColor("#11223344");
+    linkSetting.setNamePosition(LinkNamePosition.BELOW);
+    Link link = new Link(0, Map.of("en", "Link"), Map.of(), "/a", "fa-globe", true, 0, 0);
+    link.setColor("#7257FF");
+    linkService.saveLinkSetting(linkSetting, List.of(link));
+
+    LinkSetting saved = linkService.getLinkSettingByName(settingName);
+    assertEquals(LinkStylePreset.BUBBLES, saved.getStylePreset());
+    assertEquals("32-0-8-120", saved.getRadius());
+    assertTrue(saved.isTransparent());
+    assertTrue(saved.isBorder());
+    assertFalse(saved.isOutlined());
+    assertTrue(saved.isLinkColors());
+    assertEquals("#11223344", saved.getColor());
+    assertEquals(LinkNamePosition.BELOW, saved.getNamePosition());
+    assertEquals("#7257FF", linkService.getLinks(settingName).get(0).getColor());
+
+    LinkData data = linkService.getLinkDataByName(settingName);
+    assertEquals("#7257FF", linkService.toLinkCopies(data.getLinks()).get(0).getColor());
+    initLinkSetting("linkStyleCopy", "testSaveLinkStyleCopy");
+    linkService.saveLinkData("linkStyleCopy", JsonUtils.fromJsonString(JsonUtils.toJsonString(data), LinkData.class), null);
+    assertEquals(LinkStylePreset.BUBBLES, linkService.getLinkSettingByName("linkStyleCopy").getStylePreset());
+    assertEquals("#7257FF", linkService.getLinks("linkStyleCopy").get(0).getColor());
+
+    saved.setStylePreset(null);
+    saved.setRadius("121");
+    saved.setTransparent(false);
+    saved.setBorder(false);
+    saved.setOutlined(true);
+    saved.setLinkColors(false);
+    saved.setColor("red;background:url(x)");
+    saved.setNamePosition(null);
+    link = linkService.getLinks(settingName, null, true).get(0);
+    link.setColor("#7257FF80");
+    linkService.saveLinkSetting(saved, List.of(link));
+    assertDefaultStyle(linkService.getLinkSettingByName(settingName));
+    assertNull(linkService.getLinks(settingName).get(0).getColor());
+  }
+
+  /** A page or a template stored before the styles existed names none */
+  @Test
+  public void testDataStoredBeforeTheStylesKeepsTodaysLook() {
+    assertDefaultStyle(JsonUtils.fromJsonString("{\"linkSetting\":{\"type\":\"CARD\"},\"links\":[]}", LinkData.class)
+                                .getLinkSetting());
+  }
+
+  private void assertDefaultStyle(LinkSetting linkSetting) {
+    assertEquals(LinkStylePreset.TILES, linkSetting.getStylePreset());
+    assertEquals("8", linkSetting.getRadius());
+    assertFalse(linkSetting.isTransparent());
+    assertFalse(linkSetting.isBorder());
+    assertTrue(linkSetting.isOutlined());
+    assertFalse(linkSetting.isLinkColors());
+    assertNull(linkSetting.getColor());
+    assertEquals(LinkNamePosition.INSIDE, linkSetting.getNamePosition());
   }
 
   @Test

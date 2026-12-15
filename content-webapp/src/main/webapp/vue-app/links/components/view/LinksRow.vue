@@ -1,0 +1,70 @@
+<!--
+ * This file is part of the Meeds project (https://meeds.io/).
+ *
+ * Copyright (C) 2026 Meeds Association contact@meeds.io
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+-->
+<template>
+  <v-card
+    :title="description || name"
+    :href="url"
+    :target="target"
+    :style="[borderStyle, focusStyle]"
+    class="links-row-item d-flex flex-shrink-0 align-center rounded-pill ma-1 px-4 py-2"
+    flat
+    @focus.native="onFocus"
+    @blur.native="focused = false">
+    <links-icon
+      v-if="settings.showIcon"
+      :icon-size="settings.iconSize"
+      :icon-url="iconUrl"
+      :icon="icon"
+      :color="iconColor" />
+    <div
+      v-if="showName || showDescription"
+      :class="settings.showIcon && 'ms-2'"
+      class="text-start text-no-wrap">
+      <div v-if="showName" class="text-body">
+        {{ name }}
+        <v-icon
+          v-if="!link.sameTab"
+          size="12"
+          class="icon-default-color">
+          fa-external-link-alt
+        </v-icon>
+      </div>
+      <div v-if="showDescription" class="text-subtitle">
+        {{ description }}
+      </div>
+    </div>
+  </v-card>
+</template>
+<script>
+import linkItem from '../../js/linkItem.js';
+
+export default {
+  mixins: [linkItem],
+  computed: {
+    // Not outlined, the room of the border stays, so that toggling it moves nothing
+    borderStyle() {
+      return {
+        border: `thin solid ${this.settings.outlined ? 'var(--allPagesBorderColor, #E1E8EE)' : 'transparent'}`,
+        backgroundColor: 'transparent',
+      };
+    },
+  },
+};
+</script>
