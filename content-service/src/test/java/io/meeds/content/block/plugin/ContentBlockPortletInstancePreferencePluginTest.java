@@ -34,6 +34,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import org.exoplatform.portal.pom.spi.portlet.Portlet;
+import org.exoplatform.services.security.ConversationState;
+import org.exoplatform.services.security.Identity;
 
 import io.meeds.content.block.service.ContentBlockCopyService;
 import io.meeds.layout.model.PortletInstanceContext;
@@ -59,8 +61,8 @@ class ContentBlockPortletInstancePreferencePluginTest {
 
   @Test
   void testACopyStartsWithTheContentOfTheBlockAndNotItsName() {
-    when(service.exportBlock(NAME, false)).thenReturn("copied");
-    when(service.exportBlock(NAME, true)).thenReturn("exported");
+    when(service.exportBlock(NAME, false, null)).thenReturn("copied");
+    when(service.exportBlock(NAME, true, null)).thenReturn("exported");
 
     assertEquals("Video", plugin.getPortletName());
     assertEquals(Map.of("data.init", "copied"), generate(window(NAME, null), COPY));
@@ -78,10 +80,10 @@ class ContentBlockPortletInstancePreferencePluginTest {
   @Test
   void testAWindowOfASiteDraftKeepsTheNameOfItsBlock() {
     assertEquals(Map.of("name", NAME), generate(window(NAME, null), DRAFT));
-    verify(service, never()).exportBlock(any(), anyBoolean());
+    verify(service, never()).exportBlock(any(), anyBoolean(), any());
 
     // An export never keeps a name, whatever its properties say
-    when(service.exportBlock(NAME, true)).thenReturn("exported");
+    when(service.exportBlock(NAME, true, null)).thenReturn("exported");
     PortletInstanceContext exportedDraft = new PortletInstanceContext(true, Map.of(PortletInstanceContext.DRAFT_PROPERTY, "true"));
     assertEquals(Map.of("data.init", "exported"), generate(window(NAME, null), exportedDraft));
   }
@@ -95,12 +97,26 @@ class ContentBlockPortletInstancePreferencePluginTest {
     assertEquals(Map.of("data.init", "exported"), generate(window(null, "copied"), EXPORT));
     assertEquals(Map.of(), generate(window(null, null), COPY));
     assertEquals(Map.of(), generate(null, COPY));
-    verify(service, never()).exportBlock(any(), anyBoolean());
+    verify(service, never()).exportBlock(any(), anyBoolean(), any());
+  }
+
+  @Test
+  void testTheBlockIsAskedForWhoCopiesTheWindow() {
+    Identity identity = new Identity("copier");
+    when(service.exportBlock(NAME, false, identity)).thenReturn("readable");
+    ConversationState.setCurrent(new ConversationState(identity));
+    try {
+      assertEquals(Map.of("data.init", "readable"), generate(window(NAME, null), COPY));
+    } finally {
+      ConversationState.setCurrent(null);
+    }
+    // And for a visitor who is not signed in otherwise: the mock gives them nothing
+    assertEquals(Map.of(), generate(window(NAME, null), COPY));
   }
 
   @Test
   void testAWindowWhoseBlockIsGoneStartsEmpty() {
-    when(service.exportBlock(NAME, false)).thenReturn(null);
+    when(service.exportBlock(NAME, false, null)).thenReturn(null);
 
     assertEquals(Map.of(), generate(window(NAME, null), COPY));
   }

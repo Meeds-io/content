@@ -33,6 +33,7 @@ import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import org.exoplatform.commons.file.model.FileItem;
@@ -40,6 +41,7 @@ import org.exoplatform.commons.file.services.FileService;
 import org.exoplatform.portal.config.UserACL;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
+import org.exoplatform.services.security.Identity;
 import org.exoplatform.social.attachment.AttachmentService;
 import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.upload.UploadResource;
@@ -129,22 +131,36 @@ public class ContentBlockCopyService {
   @Autowired
   private IdentityManager          identityManager;
 
+  /**
+   * The size of the images a copy embeds in all, in megabytes: the content
+   * of a copy is held in memory, and stored with its window until the first
+   * render. 0 sets no limit.
+   */
+  @Value("${content.block.copy.imagesLimit:50}")
+  private int                      imagesLimit;
+
   @Autowired
   private UserACL                  userAcl;
 
   /**
    * @param  name     the block name
+   * @param  reader   who copies the window, null for a visitor who is not
+   *                    signed in: a block that reader may not read gives
+   *                    its copy nothing
    * @param  exported true when the content leaves the platform (an
    *                    export): it then names no block to copy the videos
    *                    from
    * @return          the content the copy of the block's window starts
    *                  with: its settings, each image embedded, and outside an
    *                  export the block its uploaded videos are copied from;
-   *                  null when the block does not exist
+   *                  null when the block does not exist or is not given
+   *                  to that reader. The images are embedded up to the size
+   *                  a copy may hold in all; the ones beyond it are left
+   *                  out.
    */
-  public String exportBlock(String name, boolean exported) {
+  public String exportBlock(String name, boolean exported, Identity reader) {
     ContentBlock block = contentBlockService.getBlock(name);
-    Map<String, Object> settings = block == null ? null : contentBlockService.getStoredSettings(name);
+    Map<String, Object> settings = block == null || !isReadable(name, reader) ? null : contentBlockService.getStoredSettings(name);
     if (settings == null) {
       return null;
     }
@@ -154,16 +170,21 @@ public class ContentBlockCopyService {
     List<String> attachedFileIds = images.isEmpty() ? List.of()
                                                     : attachmentService.getAttachmentFileIds(ContentBlockService.CONTENT_TYPE,
                                                                                              name);
+    long embeddedSize = 0;
     for (Map<String, Object> image : images) {
       String fileId = (String) image.remove(ContentBlockSettingsUtils.IMAGE_FILE_ID);
-      Map<String, Object> file = fileId == null || !attachedFileIds.contains(fileId) ? null : readImage(name, fileId);
-      if (file == null) {
-        // The image is not there anymore: its copy has none
+      FileItem file = fileId == null || !attachedFileIds.contains(fileId) ? null : getImageFile(name, fileId);
+      long size = file == null ? 0 : file.getFileInfo().getSize();
+      Map<String, Object> embedded = file == null || isOverImagesLimit(embeddedSize + size) ? null : readImage(name, file);
+      if (embedded == null) {
+        // The image is not there anymore, or the copy already holds as much
+        // as a copy may: its copy has none
         image.clear();
       } else {
         String id = IMAGE_PREFIX + files.size();
         image.put(ContentBlockSettingsUtils.IMAGE_UPLOAD_ID, id);
-        files.put(id, file);
+        files.put(id, embedded);
+        embeddedSize += size;
       }
     }
     Map<String, Object> videos = new LinkedHashMap<>();
@@ -276,7 +297,7 @@ public class ContentBlockCopyService {
       }
       contentBlockService.writeCopiedBlock(name, settings, files, userIdentityId > 0 ? userIdentityId : getSuperUserIdentityId());
     } catch (Exception e) {
-      LOG.warn("Block {} is left empty: the content it was copied with is refused ({})", name, e.getMessage());
+      LOG.warn("Block {} is not given the content it was copied with: {}", name, e.getMessage());
       LOG.debug("Content of block {} refused", name, e);
     } finally {
       temporaryFiles.forEach(this::delete);
@@ -300,26 +321,55 @@ public class ContentBlockCopyService {
     if (sourcePage == null || page == null || StringUtils.equals(name, sourceName)) {
       return false;
     }
-    return sourcePage.equals(page) || TEMPLATE_SITE_TYPES.contains(StringUtils.substringBefore(sourcePage, "::").toLowerCase());
+    return sourcePage.equals(page) || isTemplatePage(sourcePage);
   }
 
   private long getSuperUserIdentityId() {
     return Long.parseLong(identityManager.getOrCreateUserIdentity(userAcl.getSuperUser()).getId());
   }
 
-  private Map<String, Object> readImage(String name, String fileId) {
+  /**
+   * @param  name   the name of a block
+   * @param  reader who copies its window, null for a visitor who is not
+   *                  signed in
+   * @return        true when the content of the block is given to that
+   *                copy: the window names its block by a preference any
+   *                editor of its page writes, so a block is given to who
+   *                may read it only. A block of a template site is given to
+   *                whoever makes a site from the template.
+   */
+  private boolean isReadable(String name, Identity reader) {
+    return isTemplatePage(contentBlockService.getPageReference(name)) || contentBlockService.hasAccessPermission(name, reader);
+  }
+
+  private boolean isTemplatePage(String pageReference) {
+    return pageReference != null
+           && TEMPLATE_SITE_TYPES.contains(StringUtils.substringBefore(pageReference, "::").toLowerCase());
+  }
+
+  private boolean isOverImagesLimit(long size) {
+    return imagesLimit > 0 && size > imagesLimit * 1024d * 1024d;
+  }
+
+  private FileItem getImageFile(String name, String fileId) {
     try {
       FileItem file = fileService.getFile(Long.parseLong(fileId));
-      if (file == null || file.getFileInfo() == null) {
-        return null;
-      }
+      return file == null || file.getFileInfo() == null ? null : file;
+    } catch (Exception e) {
+      LOG.warn("The image {} of block {} is not read, its copy has none", fileId, name, e);
+      return null;
+    }
+  }
+
+  private Map<String, Object> readImage(String name, FileItem file) {
+    try {
       Map<String, Object> image = new LinkedHashMap<>();
       image.put(FILE_DATA, Base64.getEncoder().encodeToString(file.getAsByte()));
       image.put(FILE_TYPE, file.getFileInfo().getMimetype());
       image.put(FILE_NAME, file.getFileInfo().getName());
       return image;
     } catch (Exception e) {
-      LOG.warn("The image {} of block {} is not read, its copy has none", fileId, name, e);
+      LOG.warn("The image {} of block {} is not read, its copy has none", file.getFileInfo().getId(), name, e);
       return null;
     }
   }

@@ -112,6 +112,7 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
   @Override
   public void tearDown() {
     ReflectionTestUtils.setField(contentBlockService, "imageUploadLimit", 10);
+    ReflectionTestUtils.setField(contentBlockCopyService, "imagesLimit", 50);
     super.tearDown();
   }
 
@@ -119,7 +120,7 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
   public void testACopyOnThePageOfItsSourceHasItsTextsItsImagesAndItsVideo() throws Exception {
     String source = newSource("portal", SITE, "copySamePage", "copySamePageSource");
     List<String> sourceFileIds = fileIds(source);
-    String data = contentBlockCopyService.exportBlock(source, false);
+    String data = contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR);
     Map<String, Object> content = parse(data);
     assertEquals(source, content.get(ContentBlockCopyService.COPY_OF));
     assertEquals(VideoBlockTypePlugin.TYPE, content.get(ContentBlockCopyService.TYPE));
@@ -175,7 +176,7 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
     String source = newSource("portal", SITE, "copyAnonymousPage", "copyAnonymousSource");
     String copy = newBlock("portal", SITE, "copyAnonymousPage", "copyAnonymousCopy");
 
-    contentBlockCopyService.importBlock(copy, contentBlockCopyService.exportBlock(source, false), 0L);
+    contentBlockCopyService.importBlock(copy, contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR), 0L);
     restartTransaction();
 
     assertEquals("4:3", contentBlockService.getStoredSettings(copy).get("format"));
@@ -183,9 +184,82 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
   }
 
   @Test
+  public void testABlockIsGivenToTheCopyOfWhoMayReadItOnly() throws Exception {
+    String restricted = "copyRestrictedSource";
+    PageKey pageKey = new PageKey("portal", SITE, "copyRestrictedPage");
+    layoutService.save(new PageContext(pageKey,
+                                       new PageState("restricted",
+                                                     null,
+                                                     false,
+                                                     null,
+                                                     Collections.singletonList(ADMINISTRATORS_GROUP),
+                                                     ADMINISTRATORS_GROUP)));
+    newSource("portal", SITE, "copyRestrictedPage", restricted);
+    Identity member = new Identity("copyMember", Arrays.asList(MembershipEntry.parse(USERS_GROUP)));
+
+    assertNotNull(contentBlockCopyService.exportBlock(restricted, false, ADMINISTRATOR));
+    // Whoever names the block in a window of a page of their own
+    assertNull(contentBlockCopyService.exportBlock(restricted, false, member));
+    assertNull(contentBlockCopyService.exportBlock(restricted, true, member));
+    assertNull(contentBlockCopyService.exportBlock(restricted, false, null));
+
+    // A block of a page everyone reads, and a block of a template site whoever makes a site from it
+    String open = newSource("portal", SITE, "copyOpenPage", "copyOpenSource");
+    assertNotNull(contentBlockCopyService.exportBlock(open, false, member));
+    assertNotNull(contentBlockCopyService.exportBlock(open, false, null));
+    PageKey templatePageKey = new PageKey("portal_template", "copiedBlocksRestrictedTemplate", "home");
+    String template = newSource("portal_template", "copiedBlocksRestrictedTemplate", "home", "copyRestrictedTemplateSource");
+    layoutService.save(new PageContext(templatePageKey,
+                                       new PageState("restricted",
+                                                     null,
+                                                     false,
+                                                     null,
+                                                     Collections.singletonList(ADMINISTRATORS_GROUP),
+                                                     ADMINISTRATORS_GROUP)));
+    restartTransaction();
+    assertFalse(contentBlockService.hasAccessPermission(template, member));
+    assertNotNull(contentBlockCopyService.exportBlock(template, false, member));
+  }
+
+  @Test
+  public void testACopyEmbedsImagesUpToTheSizeACopyMayHold() throws Exception {
+    String source = newBlock("portal", SITE, "copyBoundPage", "copyBoundSource");
+    byte[] large = new byte[1024 * 1024 + 512 * 1024];
+    System.arraycopy(PNG, 0, large, 0, PNG.length);
+    Map<String, Object> sourceSettings = new HashMap<>();
+    sourceSettings.put("source", "url");
+    sourceSettings.put("url", "https://example.org/video.mp4");
+    sourceSettings.put("format", "4:3");
+    sourceSettings.put("cover", new HashMap<>(Map.of(IMAGE_UPLOAD_ID, upload(large, "image/png"))));
+    contentBlockService.saveBlock(source, sourceSettings, ADMINISTRATOR);
+    restartTransaction();
+    assertEquals(1, ((Map<?, ?>) parse(contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR)).get(ContentBlockCopyService.FILES)).size());
+
+    ReflectionTestUtils.setField(contentBlockCopyService, "imagesLimit", 1);
+    String data = contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR);
+    assertTrue(((Map<?, ?>) parse(data).get(ContentBlockCopyService.FILES)).isEmpty());
+
+    // The copy keeps its texts
+    String copy = newBlock("portal", SITE, "copyBoundPage", "copyBoundCopy");
+    contentBlockCopyService.importBlock(copy, data, 1L);
+    restartTransaction();
+    Map<String, Object> settings = contentBlockService.getStoredSettings(copy);
+    assertEquals("https://example.org/video.mp4", settings.get("url"));
+    assertEquals("4:3", settings.get("format"));
+    assertTrue(fileIds(copy).isEmpty());
+
+    // And is given its content once, files or not
+    Map<String, Object> content = parse(data);
+    settings(content).put("format", "1:1");
+    contentBlockCopyService.importBlock(copy, JsonUtils.toJsonString(content), 1L);
+    restartTransaction();
+    assertEquals("4:3", contentBlockService.getStoredSettings(copy).get("format"));
+  }
+
+  @Test
   public void testACopyIsGivenItsContentOnce() throws Exception {
     String source = newSource("portal", SITE, "copyOncePage", "copyOnceSource");
-    String data = contentBlockCopyService.exportBlock(source, false);
+    String data = contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR);
     String copy = newBlock("portal", SITE, "copyOncePage", "copyOnceCopy");
     contentBlockCopyService.importBlock(copy, data, 1L);
     restartTransaction();
@@ -205,7 +279,7 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
   public void testAnImageOneByteOverTheLimitIsRefusedAsItsUploadIs() throws Exception {
     String source = newSource("portal", SITE, "copyRefusedPage", "copyLimitSource");
     ReflectionTestUtils.setField(contentBlockService, "imageUploadLimit", 1);
-    Map<String, Object> content = parse(contentBlockCopyService.exportBlock(source, false));
+    Map<String, Object> content = parse(contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR));
     byte[] large = new byte[1024 * 1024 + 1];
     System.arraycopy(PNG, 0, large, 0, PNG.length);
     files(content).put("image-0", file(large, "image/png"));
@@ -229,7 +303,7 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
     // Whoever renders the copy first, a reader of the source's page included
     assertTrue(contentBlockService.hasAccessPermission(source, ADMINISTRATOR));
 
-    contentBlockCopyService.importBlock(copy, contentBlockCopyService.exportBlock(source, false), 1L);
+    contentBlockCopyService.importBlock(copy, contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR), 1L);
     restartTransaction();
 
     Map<String, Object> settings = contentBlockService.getStoredSettings(copy);
@@ -247,7 +321,7 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
     String copy = newBlock("portal", SITE, "copyFromTemplate", "copyTemplateCopy");
     assertTrue(contentBlockCopyService.isCopySource(copy, source));
 
-    contentBlockCopyService.importBlock(copy, contentBlockCopyService.exportBlock(source, false), 1L);
+    contentBlockCopyService.importBlock(copy, contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR), 1L);
     restartTransaction();
 
     Map<?, ?> video = (Map<?, ?>) contentBlockService.getStoredSettings(copy).get("video");
@@ -265,7 +339,7 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
   @Test
   public void testAnExportNamesNoBlockAndHoldsNoVideo() throws Exception {
     String source = newSource("portal", SITE, "copyExportPage", "copyExportSource");
-    String data = contentBlockCopyService.exportBlock(source, true);
+    String data = contentBlockCopyService.exportBlock(source, true, ADMINISTRATOR);
     Map<String, Object> content = parse(data);
     assertNull(content.get(ContentBlockCopyService.COPY_OF));
     assertNull(content.get(ContentBlockCopyService.VIDEOS));
@@ -280,11 +354,11 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
     assertEquals(1, fileIds(copy).size());
 
     // The content of a window never rendered since its copy is exported without its source either
-    Map<String, Object> exported = parse(contentBlockCopyService.toExported(contentBlockCopyService.exportBlock(source, false)));
+    Map<String, Object> exported = parse(contentBlockCopyService.toExported(contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR)));
     assertNull(exported.get(ContentBlockCopyService.COPY_OF));
     assertNull(exported.get(ContentBlockCopyService.VIDEOS));
     assertEquals("not a content", contentBlockCopyService.toExported("not a content"));
-    assertNull(contentBlockCopyService.exportBlock("copyUnknownBlock", false));
+    assertNull(contentBlockCopyService.exportBlock("copyUnknownBlock", false, ADMINISTRATOR));
   }
 
   @Test
@@ -292,7 +366,7 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
     String source = newSource("portal", SITE, "copyHandPage", "copyHandSource");
     String other = newSource("portal", SITE, "copyHandPage", "copyHandOther");
     String otherVideoFileId = (String) ((Map<?, ?>) contentBlockService.getStoredSettings(other).get("video")).get(IMAGE_FILE_ID);
-    Map<String, Object> content = parse(contentBlockCopyService.exportBlock(source, false));
+    Map<String, Object> content = parse(contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR));
     // The file of another block than the one named, on the same page
     content.put(ContentBlockCopyService.VIDEOS, Map.of("video-0", otherVideoFileId));
 
@@ -314,7 +388,7 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
   @Test
   public void testAContentTheBlockWouldRefuseLeavesItEmpty() throws Exception {
     String source = newSource("portal", SITE, "copyRefusedPage", "copyRefusedSource");
-    String data = contentBlockCopyService.exportBlock(source, false);
+    String data = contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR);
 
     // An address its drawer refuses
     Map<String, Object> content = parse(data);
@@ -376,7 +450,7 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
     ReflectionTestUtils.setField(uploadService, "uploadFileValidators", new ArrayList<>(List.of(new SvgUploadValidator(1024L * 1024L))));
     try {
       String source = newSource("portal", SITE, "copyValidatorPage", "copyValidatorSource");
-      String data = contentBlockCopyService.exportBlock(source, false);
+      String data = contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR);
 
       Map<String, Object> content = parse(data);
       String svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"10\" height=\"10\"/></svg>";

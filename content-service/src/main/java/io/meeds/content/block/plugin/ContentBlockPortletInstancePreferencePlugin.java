@@ -26,6 +26,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.exoplatform.portal.config.model.Application;
 import org.exoplatform.portal.pom.spi.portlet.Portlet;
 import org.exoplatform.portal.pom.spi.portlet.Preference;
+import org.exoplatform.services.security.ConversationState;
 
 import io.meeds.content.block.service.ContentBlockCopyService;
 import io.meeds.layout.model.PortletInstanceContext;
@@ -79,7 +80,12 @@ public class ContentBlockPortletInstancePreferencePlugin implements PortletInsta
     } else if (!exported && isDraft(portletInstanceContext)) {
       return List.of(new PortletInstancePreference(NAME_PREFERENCE, name));
     }
-    String content = contentBlockCopyService.exportBlock(name, exported);
+    // The name is a preference any editor of the page writes: the block is
+    // given to who copies the window only when they may read it
+    ConversationState conversationState = ConversationState.getCurrent();
+    String content = contentBlockCopyService.exportBlock(name,
+                                                         exported,
+                                                         conversationState == null ? null : conversationState.getIdentity());
     return content == null ? Collections.emptyList() : List.of(new PortletInstancePreference(DATA_INIT_PREFERENCE, content));
   }
 
