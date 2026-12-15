@@ -22,6 +22,7 @@ import ComparisonTableRowDrawer from './components/settings/ComparisonTableRowDr
 import ComparisonTableGroupDrawer from './components/settings/ComparisonTableGroupDrawer.vue';
 import ComparisonTableValueInput from './components/settings/ComparisonTableValueInput.vue';
 import BlockItemList from '../common/components/BlockItemList.vue';
+import BlockAddLink from '../common/components/BlockAddLink.vue';
 
 const components = {
   'block-comparison-table-settings-drawer': ComparisonTableSettingsDrawer,
@@ -30,6 +31,7 @@ const components = {
   'block-comparison-table-group-drawer': ComparisonTableGroupDrawer,
   'block-comparison-table-value-input': ComparisonTableValueInput,
   'block-item-list': BlockItemList,
+  'block-add-link': BlockAddLink,
 };
 
 for (const key in components) {

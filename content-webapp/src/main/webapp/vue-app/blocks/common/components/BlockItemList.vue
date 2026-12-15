@@ -81,18 +81,20 @@
         <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
       </v-btn>
     </div>
-    <v-btn
+    <block-add-link
       v-if="!noAdd && (!max || items.length < max)"
-      class="btn block-item-add mt-2"
-      text
-      @click="$emit('add')">
-      <v-icon size="14" class="me-2">fa-plus</v-icon>
-      {{ $t(addLabelKey) }}
-    </v-btn>
+      :label-key="addLabelKey"
+      class="block-item-add mt-2"
+      @click="$emit('add')" />
   </div>
 </template>
 <script>
+import BlockAddLink from './BlockAddLink.vue';
+
 export default {
+  components: {
+    'block-add-link': BlockAddLink,
+  },
   props: {
     items: {
       type: Array,
