@@ -156,6 +156,71 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
   }
 
   @Test
+  public void testASectionClonedInTheDraftOfThePageOfItsSourceHasItsVideo() throws Exception {
+    String source = newSource("portal", SITE, "copyDraftPage", "copyDraftSource");
+    String copy = "copyDraftCopy";
+    cmsService.saveSettingName(ContentBlockService.CONTENT_TYPE, copy, "portal::" + SITE + "::copyDraftPage_draft_root", 0L, 1L);
+    contentBlockService.initBlock(copy, VideoBlockTypePlugin.TYPE);
+    assertEquals("portal::" + SITE + "::copyDraftPage", contentBlockService.getPageReference(copy));
+    assertTrue(contentBlockCopyService.isCopySource(copy, source));
+    // The draft of another page is another page
+    String other = "copyDraftOther";
+    cmsService.saveSettingName(ContentBlockService.CONTENT_TYPE, other, "portal::" + SITE + "::copyOtherDraft_draft_root", 0L, 1L);
+    contentBlockService.initBlock(other, VideoBlockTypePlugin.TYPE);
+    assertFalse(contentBlockCopyService.isCopySource(other, source));
+  }
+
+  @Test
+  public void testACopyFirstRenderedByAVisitorWhoIsNotSignedInHasItsFiles() throws Exception {
+    String source = newSource("portal", SITE, "copyAnonymousPage", "copyAnonymousSource");
+    String copy = newBlock("portal", SITE, "copyAnonymousPage", "copyAnonymousCopy");
+
+    contentBlockCopyService.importBlock(copy, contentBlockCopyService.exportBlock(source, false), 0L);
+    restartTransaction();
+
+    assertEquals("4:3", contentBlockService.getStoredSettings(copy).get("format"));
+    assertEquals(2, fileIds(copy).size());
+  }
+
+  @Test
+  public void testACopyIsGivenItsContentOnce() throws Exception {
+    String source = newSource("portal", SITE, "copyOncePage", "copyOnceSource");
+    String data = contentBlockCopyService.exportBlock(source, false);
+    String copy = newBlock("portal", SITE, "copyOncePage", "copyOnceCopy");
+    contentBlockCopyService.importBlock(copy, data, 1L);
+    restartTransaction();
+    List<String> copyFileIds = fileIds(copy);
+    assertEquals(2, copyFileIds.size());
+
+    Map<String, Object> content = parse(data);
+    settings(content).put("format", "1:1");
+    contentBlockCopyService.importBlock(copy, JsonUtils.toJsonString(content), 1L);
+    restartTransaction();
+
+    assertEquals("4:3", contentBlockService.getStoredSettings(copy).get("format"));
+    assertEquals(copyFileIds, fileIds(copy));
+  }
+
+  @Test
+  public void testAnImageOneByteOverTheLimitIsRefusedAsItsUploadIs() throws Exception {
+    String source = newSource("portal", SITE, "copyRefusedPage", "copyLimitSource");
+    ReflectionTestUtils.setField(contentBlockService, "imageUploadLimit", 1);
+    Map<String, Object> content = parse(contentBlockCopyService.exportBlock(source, false));
+    byte[] large = new byte[1024 * 1024 + 1];
+    System.arraycopy(PNG, 0, large, 0, PNG.length);
+    files(content).put("image-0", file(large, "image/png"));
+    assertLeftEmpty("copyLimitOver", JsonUtils.toJsonString(content));
+
+    byte[] largest = new byte[1024 * 1024];
+    System.arraycopy(PNG, 0, largest, 0, PNG.length);
+    files(content).put("image-0", file(largest, "image/png"));
+    String copy = newBlock("portal", SITE, "copyRefusedPage", "copyLimitAt");
+    contentBlockCopyService.importBlock(copy, JsonUtils.toJsonString(content), 1L);
+    restartTransaction();
+    assertEquals(2, fileIds(copy).size());
+  }
+
+  @Test
   public void testACopyOnAnotherPageHasNoVideoOfItsSource() throws Exception {
     String source = newSource("portal", SITE, "copySourcePage", "copyOtherPageSource");
     List<String> sourceFileIds = fileIds(source);
@@ -189,6 +254,9 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
     assertNotNull(video.get(IMAGE_FILE_ID));
     assertEquals(2, fileIds(copy).size());
     assertTrue(Collections.disjoint(fileIds(copy), fileIds(source)));
+    // A space made from a space template copies the blocks of the template's site
+    String spaceSource = newBlock("group_template", "copiedBlocksSpaceTemplate", "home", "copyGroupTemplateSource");
+    assertTrue(contentBlockCopyService.isCopySource(copy, spaceSource));
     // A block is never the source of itself, nor a block bound to no page
     assertFalse(contentBlockCopyService.isCopySource(source, source));
     assertFalse(contentBlockCopyService.isCopySource(copy, "copyUnknownBlock"));

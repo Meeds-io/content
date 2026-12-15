@@ -213,7 +213,9 @@ public class ContentBlockService {
 
   /**
    * Validates the settings against the schema of the block's type and
-   * stores them. Every path that stores a block goes through this method.
+   * stores them. Every write a person asks for goes through this method;
+   * the content a copied window starts with is stored by
+   * {@link #writeCopiedBlock(String, Map, Map, long)}.
    *
    * @param  name                     the block name
    * @param  settings                 the settings to store, with every
@@ -289,7 +291,8 @@ public class ContentBlockService {
    * window received from the window it was copied from. No writer is
    * checked, the copy being made at the first render of the window by
    * whoever renders it: its caller validated the settings against the
-   * block's schema and checked each file as an upload is.
+   * block's schema and checked each file as an upload is. A block that
+   * already holds settings or files is refused.
    *
    * @param  name           the block name
    * @param  settings       the validated settings, each image and video
@@ -315,16 +318,20 @@ public class ContentBlockService {
       throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_IMAGE);
     }
     ContentBlock savedBlock;
-    if (blockFiles.isEmpty()) {
-      savedBlock = writeRow(name, settings);
-    } else {
-      ContentBlockLock lock = contentBlockImageWriter.lock(name);
-      try {
-        contentBlockImageWriter.attachNewImages(name, blockFiles, files, userIdentityId);
-        savedBlock = writeRow(name, settings);
-      } finally {
-        lock.unlock();
+    ContentBlockLock lock = contentBlockImageWriter.lock(name);
+    try {
+      // A copy is given its content once, while it holds none: the first
+      // render of a window is not its only one
+      if (!parseSettings(getBlock(name)).isEmpty()
+          || !attachmentService.getAttachmentFileIds(CONTENT_TYPE, name).isEmpty()) {
+        throw new IllegalStateException(String.format("Block %s already holds a content", name));
       }
+      if (!blockFiles.isEmpty()) {
+        contentBlockImageWriter.attachNewImages(name, blockFiles, files, userIdentityId);
+      }
+      savedBlock = writeRow(name, settings);
+    } finally {
+      lock.unlock();
     }
     if (savedBlock != null) {
       broadcast(BLOCK_UPDATED_EVENT, null, savedBlock);

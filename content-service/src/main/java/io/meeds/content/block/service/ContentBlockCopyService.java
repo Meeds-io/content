@@ -37,9 +37,11 @@ import org.springframework.stereotype.Service;
 
 import org.exoplatform.commons.file.model.FileItem;
 import org.exoplatform.commons.file.services.FileService;
+import org.exoplatform.portal.config.UserACL;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 import org.exoplatform.social.attachment.AttachmentService;
+import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.upload.UploadResource;
 import org.exoplatform.upload.UploadService;
 
@@ -67,6 +69,21 @@ import io.meeds.social.util.JsonUtils;
  */
 @Service
 public class ContentBlockCopyService {
+
+  /**
+   * The portlet name of each block application, as its descriptor declares
+   * it: the page builder finds what the copy of a window starts with by this
+   * name.
+   */
+  public static final List<String> BLOCK_PORTLET_NAMES = List.of("Button",
+                                                                 "CardsGrid",
+                                                                 "Accordion",
+                                                                 "Tabs",
+                                                                 "Video",
+                                                                 "KeyFigures",
+                                                                 "ImageWall",
+                                                                 "ComparisonTable",
+                                                                 "ResourceList");
 
   /** The key of the type of the copied block */
   public static final String       TYPE          = "type";
@@ -109,11 +126,17 @@ public class ContentBlockCopyService {
   @Autowired
   private UploadService            uploadService;
 
+  @Autowired
+  private IdentityManager          identityManager;
+
+  @Autowired
+  private UserACL                  userAcl;
+
   /**
    * @param  name     the block name
-   * @param  exported true when the content leaves the platform or is kept
-   *                    apart from its site (an export, a stored template):
-   *                    it then names no block to copy the videos from
+   * @param  exported true when the content leaves the platform (an
+   *                    export): it then names no block to copy the videos
+   *                    from
    * @return          the content the copy of the block's window starts
    *                  with: its settings, each image embedded, and outside an
    *                  export the block its uploaded videos are copied from;
@@ -127,9 +150,13 @@ public class ContentBlockCopyService {
     }
     ContentBlockSchema schema = contentBlockService.getSchema(block.type());
     Map<String, Object> files = new LinkedHashMap<>();
-    for (Map<String, Object> image : ContentBlockSettingsUtils.getImages(schema, settings)) {
+    List<Map<String, Object>> images = ContentBlockSettingsUtils.getImages(schema, settings);
+    List<String> attachedFileIds = images.isEmpty() ? List.of()
+                                                    : attachmentService.getAttachmentFileIds(ContentBlockService.CONTENT_TYPE,
+                                                                                             name);
+    for (Map<String, Object> image : images) {
       String fileId = (String) image.remove(ContentBlockSettingsUtils.IMAGE_FILE_ID);
-      Map<String, Object> file = fileId == null ? null : readImage(name, fileId);
+      Map<String, Object> file = fileId == null || !attachedFileIds.contains(fileId) ? null : readImage(name, fileId);
       if (file == null) {
         // The image is not there anymore: its copy has none
         image.clear();
@@ -190,7 +217,11 @@ public class ContentBlockCopyService {
    *
    * @param name           the block name, created and bound to its page
    * @param data           the content the window was copied with
-   * @param userIdentityId the social identity id the files are stored under
+   * @param userIdentityId the social identity id the files are stored
+   *                         under; 0 when the window is first rendered by a
+   *                         visitor who is not signed in: the files are then
+   *                         stored under the super user, as the window's
+   *                         setting is
    */
   @SuppressWarnings("unchecked")
   public void importBlock(String name, String data, long userIdentityId) {
@@ -211,12 +242,16 @@ public class ContentBlockCopyService {
       // take it: otherwise the copy has none
       Map<?, ?> videoFileIds = content.get(VIDEOS) instanceof Map<?, ?> ids ? ids : Map.of();
       String sourceName = content.get(COPY_OF) instanceof String source && isCopySource(name, source) ? source : null;
+      List<String> sourceFileIds = sourceName == null ? List.of()
+                                                      : attachmentService.getAttachmentFileIds(ContentBlockService.CONTENT_TYPE,
+                                                                                               sourceName);
       boolean videoLeftOut = false;
       for (Map<String, Object> video : ContentBlockSettingsUtils.getVideos(schema, settings)) {
         String id = (String) video.get(ContentBlockSettingsUtils.IMAGE_UPLOAD_ID);
         UploadResource file = id == null || files.containsKey(id) || sourceName == null
                                                                                          ? null
                                                                                          : copyVideo(sourceName,
+                                                                                                     sourceFileIds,
                                                                                                      videoFileIds.get(id),
                                                                                                      id,
                                                                                                      temporaryFiles);
@@ -239,7 +274,7 @@ public class ContentBlockCopyService {
         }
         files.put(id, readEmbeddedImage(id, (Map<?, ?>) images.get(id), temporaryFiles));
       }
-      contentBlockService.writeCopiedBlock(name, settings, files, userIdentityId);
+      contentBlockService.writeCopiedBlock(name, settings, files, userIdentityId > 0 ? userIdentityId : getSuperUserIdentityId());
     } catch (Exception e) {
       LOG.warn("Block {} is left empty: the content it was copied with is refused ({})", name, e.getMessage());
       LOG.debug("Content of block {} refused", name, e);
@@ -268,11 +303,12 @@ public class ContentBlockCopyService {
     return sourcePage.equals(page) || TEMPLATE_SITE_TYPES.contains(StringUtils.substringBefore(sourcePage, "::").toLowerCase());
   }
 
+  private long getSuperUserIdentityId() {
+    return Long.parseLong(identityManager.getOrCreateUserIdentity(userAcl.getSuperUser()).getId());
+  }
+
   private Map<String, Object> readImage(String name, String fileId) {
     try {
-      if (!attachmentService.getAttachmentFileIds(ContentBlockService.CONTENT_TYPE, name).contains(fileId)) {
-        return null;
-      }
       FileItem file = fileService.getFile(Long.parseLong(fileId));
       if (file == null || file.getFileInfo() == null) {
         return null;
@@ -298,7 +334,8 @@ public class ContentBlockCopyService {
       throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_IMAGE);
     }
     int limit = contentBlockService.getImageUploadLimit();
-    // Four characters of the encoded content hold three bytes of the image
+    // Four characters of the encoded content hold three bytes of the image:
+    // a content that cannot fit is not decoded
     if (limit > 0 && data.length() / 4d * 3d > limit * 1024d * 1024d + 3) {
       throw new IllegalArgumentException(ContentBlockService.IMAGE_TOO_LARGE);
     }
@@ -307,6 +344,9 @@ public class ContentBlockCopyService {
       bytes = Base64.getDecoder().decode(data);
     } catch (IllegalArgumentException e) {
       throw new IllegalArgumentException(ContentBlockSettingsUtils.INVALID_IMAGE, e);
+    }
+    if (limit > 0 && bytes.length > limit * 1024d * 1024d) {
+      throw new IllegalArgumentException(ContentBlockService.IMAGE_TOO_LARGE);
     }
     File file = newTemporaryFile(temporaryFiles);
     Files.write(file.toPath(), bytes);
@@ -323,9 +363,12 @@ public class ContentBlockCopyService {
     return toUpload(id, fileName, mimeType, file);
   }
 
-  private UploadResource copyVideo(String sourceName, Object fileId, String id, List<File> temporaryFiles) throws IOException {
-    if (!(fileId instanceof String sourceFileId)
-        || !attachmentService.getAttachmentFileIds(ContentBlockService.CONTENT_TYPE, sourceName).contains(sourceFileId)) {
+  private UploadResource copyVideo(String sourceName,
+                                   List<String> sourceFileIds,
+                                   Object fileId,
+                                   String id,
+                                   List<File> temporaryFiles) throws IOException {
+    if (!(fileId instanceof String sourceFileId) || !sourceFileIds.contains(sourceFileId)) {
       return null;
     }
     FileItem video;

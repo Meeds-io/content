@@ -27,6 +27,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -65,6 +66,11 @@ class ContentBlockPortletInstancePreferencePluginTest {
     assertEquals(Map.of("data.init", "copied"), generate(window(NAME, null), COPY));
     assertEquals(Map.of("data.init", "copied"), generate(window(NAME, null), null));
     assertEquals(Map.of("data.init", "exported"), generate(window(NAME, null), EXPORT));
+    // The contexts of the exports of a site and of an application of the catalogue, and of a copy with other properties
+    assertEquals(Map.of("data.init", "exported"), generate(window(NAME, null), new PortletInstanceContext(true, new HashMap<>())));
+    assertEquals(Map.of("data.init", "copied"), generate(window(NAME, null), new PortletInstanceContext(false, new HashMap<>())));
+    assertEquals(Map.of("data.init", "copied"),
+                 generate(window(NAME, null), new PortletInstanceContext(false, Map.of(PortletInstanceContext.DRAFT_PROPERTY, "false"))));
     // The content a window kept from an earlier copy is not the one of its block
     assertEquals(Map.of("data.init", "copied"), generate(window(NAME, "older"), COPY));
   }

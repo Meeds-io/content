@@ -18,8 +18,6 @@
  */
 package io.meeds.content.block.plugin;
 
-import java.util.List;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -39,17 +37,6 @@ import jakarta.annotation.PostConstruct;
 @Profile("layout")
 public class ContentBlockPortletInstancePreferencePlugins {
 
-  /** The portlet name of each block application (portlet.xml) */
-  public static final List<String> PORTLET_NAMES = List.of("Button",
-                                                           "CardsGrid",
-                                                           "Accordion",
-                                                           "Tabs",
-                                                           "Video",
-                                                           "KeyFigures",
-                                                           "ImageWall",
-                                                           "ComparisonTable",
-                                                           "ResourceList");
-
   @Autowired
   private ContentBlockCopyService  contentBlockCopyService;
 
@@ -61,7 +48,7 @@ public class ContentBlockPortletInstancePreferencePlugins {
     if (portletInstanceService == null) {
       portletInstanceService = ExoContainerContext.getService(PortletInstanceService.class);
     }
-    PORTLET_NAMES.forEach(portletName -> portletInstanceService.addPortletInstancePreferencePlugin(new ContentBlockPortletInstancePreferencePlugin(portletName,
+    ContentBlockCopyService.BLOCK_PORTLET_NAMES.forEach(portletName -> portletInstanceService.addPortletInstancePreferencePlugin(new ContentBlockPortletInstancePreferencePlugin(portletName,
                                                                                                                                               contentBlockCopyService)));
   }
 

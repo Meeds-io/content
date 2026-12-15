@@ -28,13 +28,17 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.io.File;
 import java.lang.reflect.Field;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeSet;
 
 import javax.portlet.PortletConfig;
 import javax.portlet.PortletPreferences;
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -43,6 +47,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
 import org.exoplatform.container.ExoContainerContext;
 import org.exoplatform.social.rest.api.RestUtils;
@@ -134,6 +140,27 @@ class BlockPortletTest {
       verify(CONTENT_BLOCK_COPY_SERVICE, never()).importBlock(any(), any(), anyLong());
       assertEquals(List.of(), savedPreferences);
     }
+  }
+
+  @Test
+  void testEachBlockApplicationOfTheDescriptorHasItsCopyPlugin() throws Exception {
+    DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+    factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+    factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+    NodeList portlets = factory.newDocumentBuilder()
+                               .parse(new File("src/main/webapp/WEB-INF/portlet.xml"))
+                               .getElementsByTagName("portlet");
+    List<String> blockPortletNames = new ArrayList<>();
+    for (int i = 0; i < portlets.getLength(); i++) {
+      Element portletElement = (Element) portlets.item(i);
+      if (BlockPortlet.class.getName().equals(portletElement.getElementsByTagName("portlet-class").item(0).getTextContent().trim())) {
+        blockPortletNames.add(portletElement.getElementsByTagName("portlet-name").item(0).getTextContent().trim());
+      }
+    }
+
+    // A block application with no plugin keeps the name of its block when its window is copied, and shares it
+    assertEquals(9, blockPortletNames.size());
+    assertEquals(new TreeSet<>(blockPortletNames), new TreeSet<>(ContentBlockCopyService.BLOCK_PORTLET_NAMES));
   }
 
   @Test
