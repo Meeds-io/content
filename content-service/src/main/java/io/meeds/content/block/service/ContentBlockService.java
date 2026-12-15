@@ -328,16 +328,19 @@ public class ContentBlockService {
           || !attachmentService.getAttachmentFileIds(CONTENT_TYPE, name).isEmpty()) {
         throw new IllegalStateException(String.format("Block %s already holds a content", name));
       }
+      savedBlock = null;
       try {
         if (!blockFiles.isEmpty()) {
           contentBlockImageWriter.attachNewImages(name, blockFiles, files, userIdentityId);
         }
         savedBlock = writeRow(name, settings);
-      } catch (RuntimeException e) {
-        // The block held no file: the ones this copy attached are not kept
-        // without the settings that name them
-        detachFiles(name);
-        throw e;
+      } finally {
+        if (savedBlock == null && !blockFiles.isEmpty()) {
+          // The block held no file: the ones this copy attached are not
+          // kept without the settings that name them, whatever stopped the
+          // write, its block being removed meanwhile included
+          detachFiles(name);
+        }
       }
     } finally {
       lock.unlock();

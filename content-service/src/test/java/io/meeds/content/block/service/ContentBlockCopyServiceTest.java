@@ -43,9 +43,11 @@ import java.util.UUID;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import org.exoplatform.commons.file.services.FileService;
 import org.exoplatform.portal.config.UserACL;
 import org.exoplatform.portal.config.model.PortalConfig;
 import org.exoplatform.portal.mop.page.PageContext;
@@ -241,6 +243,12 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
     String data = contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR);
     assertTrue(((Map<?, ?>) parse(data).get(ContentBlockCopyService.FILES)).isEmpty());
 
+    // An image larger than a block accepts today is left out as well
+    ReflectionTestUtils.setField(contentBlockCopyService, "imagesLimit", 50);
+    ReflectionTestUtils.setField(contentBlockService, "imageUploadLimit", 1);
+    assertTrue(((Map<?, ?>) parse(contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR)).get(ContentBlockCopyService.FILES)).isEmpty());
+    ReflectionTestUtils.setField(contentBlockService, "imageUploadLimit", 10);
+
     // The copy keeps its texts
     String copy = newBlock("portal", SITE, "copyBoundPage", "copyBoundCopy");
     contentBlockCopyService.importBlock(copy, data, 1L);
@@ -278,7 +286,20 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
 
     // Each image fits what a copy may hold, the first two together do not
     ReflectionTestUtils.setField(contentBlockCopyService, "imagesLimit", 1);
-    String data = contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR);
+    List<?> stored = (List<?>) contentBlockService.getStoredSettings(source).get("images");
+    FileService fileService = (FileService) ReflectionTestUtils.getField(contentBlockCopyService, "fileService");
+    FileService readFiles = Mockito.spy(fileService);
+    ReflectionTestUtils.setField(contentBlockCopyService, "fileService", readFiles);
+    String data;
+    try {
+      data = contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR);
+      // The image left out is not loaded: its size is read first
+      Mockito.verify(readFiles).getFile(fileId(stored, 0));
+      Mockito.verify(readFiles, Mockito.never()).getFile(fileId(stored, 1));
+      Mockito.verify(readFiles).getFile(fileId(stored, 2));
+    } finally {
+      ReflectionTestUtils.setField(contentBlockCopyService, "fileService", fileService);
+    }
     Map<String, Object> content = parse(data);
     Map<String, Map<String, Object>> files = files(content);
     assertEquals(2, files.size());
@@ -583,6 +604,10 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
     } catch (Exception e) {
       throw new IllegalStateException(e);
     }
+  }
+
+  private long fileId(List<?> images, int index) {
+    return Long.parseLong((String) ((Map<?, ?>) ((Map<?, ?>) images.get(index)).get("image")).get(IMAGE_FILE_ID));
   }
 
   private void assertLeftEmpty(String name, String data) throws Exception {

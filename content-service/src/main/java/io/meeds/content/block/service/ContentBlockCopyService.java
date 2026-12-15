@@ -157,7 +157,7 @@ public class ContentBlockCopyService {
    *                  null when the block does not exist or is not given
    *                  to that reader. The images are embedded up to the size
    *                  a copy may hold in all; the ones beyond it are left
-   *                  out.
+   *                  out, as an image larger than a block accepts is.
    */
   public String exportBlock(String name, boolean exported, Identity reader) {
     ContentBlock block = contentBlockService.getBlock(name);
@@ -178,10 +178,14 @@ public class ContentBlockCopyService {
       // may hold is not loaded
       FileInfo file = fileId == null || !attachedFileIds.contains(fileId) ? null : getImageInfo(name, fileId);
       long size = file == null ? 0 : file.getSize();
-      Map<String, Object> embedded = file == null || isOverImagesLimit(embeddedSize + size) ? null : readImage(name, file);
+      Map<String, Object> embedded = file == null || isOverImageLimit(size) || isOverImagesLimit(embeddedSize + size)
+                                                                                                                     ? null
+                                                                                                                     : readImage(name,
+                                                                                                                                 file);
       if (embedded == null) {
-        // The image is not there anymore, or the copy already holds as much
-        // as a copy may: its copy has none
+        // The image is not there anymore, is larger than a block accepts
+        // today, or the copy already holds as much as a copy may: its copy
+        // has none
         image.clear();
       } else {
         String id = IMAGE_PREFIX + files.size();
@@ -350,6 +354,15 @@ public class ContentBlockCopyService {
   private boolean isTemplatePage(String pageReference) {
     return pageReference != null
            && TEMPLATE_SITE_TYPES.contains(StringUtils.substringBefore(pageReference, "::").toLowerCase());
+  }
+
+  /**
+   * An image stored before the limit of an image was lowered is left out:
+   * the copy would be refused as a whole for it.
+   */
+  private boolean isOverImageLimit(long size) {
+    int limit = contentBlockService.getImageUploadLimit();
+    return limit > 0 && size > limit * 1024d * 1024d;
   }
 
   private boolean isOverImagesLimit(long size) {
