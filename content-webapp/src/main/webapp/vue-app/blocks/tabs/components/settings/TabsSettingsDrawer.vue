@@ -179,11 +179,11 @@ export default {
         || this.$t('contentBlock.tabs.untitledTab');
     },
     addTab() {
-      this.$refs.itemDrawer.open(null, this.$root.name, this.settings.tabPosition, this.usedAnchors(null));
+      this.$refs.itemDrawer.open(null, this.$root.name, this.usedAnchors(null));
     },
     editTab(index) {
       const tab = this.settings.tabs[index];
-      this.$refs.itemDrawer.open(tab, this.$root.name, this.settings.tabPosition, this.usedAnchors(tab));
+      this.$refs.itemDrawer.open(tab, this.$root.name, this.usedAnchors(tab));
     },
     usedAnchors(tab) {
       return this.settings.tabs.filter(other => other !== tab && other.anchor).map(other => other.anchor);

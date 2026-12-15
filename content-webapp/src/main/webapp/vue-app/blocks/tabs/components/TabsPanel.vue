@@ -79,15 +79,10 @@ export default {
       type: Boolean,
       default: false,
     },
-    vertical: {
-      type: Boolean,
-      default: false,
-    },
   },
   computed: {
     mediaLeft() {
-      // With the tabs on the left, the media is on the right
-      return !this.vertical && this.tab.mediaPosition === 'left';
+      return this.tab.mediaPosition === 'left';
     },
     hasImage() {
       return this.$tabsStyle.hasImage(this.tab);

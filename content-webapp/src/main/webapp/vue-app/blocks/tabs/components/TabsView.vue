@@ -101,8 +101,7 @@
         <block-tabs-panel
           :tab="tab"
           :name="name"
-          :mobile="mobile"
-          :vertical="vertical" />
+          :mobile="mobile" />
       </div>
     </div>
   </div>
