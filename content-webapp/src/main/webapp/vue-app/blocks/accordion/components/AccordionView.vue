@@ -29,14 +29,14 @@
         v-if="section.title"
         :aria-level="2"
         role="heading"
-        class="block-accordion-group-title text-header-title mt-4 mb-2">
+        class="block-accordion-group-title text-body mt-4 mb-2">
         {{ section.title }}
       </div>
       <div
         v-for="item in section.items"
         :key="item.id"
         :data-anchor="item.anchor || null"
-        class="block-accordion-item">
+        class="block-accordion-item border-color border-radius overflow-hidden mb-3">
         <div
           :aria-level="section.title ? 3 : 2"
           role="heading"
@@ -47,13 +47,14 @@
             :aria-controls="panelId(item)"
             :style="isOpen(item) && openStyle || null"
             :class="isOpen(item) && 'block-accordion-heading-open'"
-            class="block-accordion-heading d-flex align-center width-full text-start text-title py-3 px-2"
+            class="block-accordion-heading d-flex align-center width-full text-start text-title py-4 px-5"
+            style="outline-offset: -2px;"
             type="button"
             @click="toggle(item)"
             @keydown="moveFocus">
             <span class="flex-grow-1">{{ item.heading }}</span>
             <v-icon
-              :color="isOpen(item) && openColor || null"
+              :color="isOpen(item) && openTextColor || null"
               class="block-accordion-chevron ms-2"
               size="16">
               {{ isOpen(item) && 'fa-chevron-up' || 'fa-chevron-down' }}
@@ -65,7 +66,7 @@
           :id="panelId(item)"
           :aria-labelledby="headingId(item)"
           role="region"
-          class="block-accordion-answer px-2 pb-3">
+          class="block-accordion-answer px-5 py-4">
           <div v-sanitized-document="item.answer || ''" class="rich-editor-content"></div>
         </div>
       </div>
@@ -125,8 +126,12 @@ export default {
       // Unique per component on the page: ids of two accordions never collide
       return `BlockAccordion${this._uid}`;
     },
+    openTextColor() {
+      return this.$blockColors.getReadableTextColor(this.openColor);
+    },
     openStyle() {
-      return {color: this.openColor};
+      // An open item's heading is filled with the open item color: the text-title class sets its own color
+      return {'background-color': this.openColor, 'color': `${this.openTextColor} !important`};
     },
   },
   watch: {
