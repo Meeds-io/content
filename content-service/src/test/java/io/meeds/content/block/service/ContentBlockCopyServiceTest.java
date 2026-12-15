@@ -55,12 +55,14 @@ import org.exoplatform.portal.mop.service.LayoutService;
 import org.exoplatform.services.security.Identity;
 import org.exoplatform.services.security.MembershipEntry;
 import org.exoplatform.social.attachment.AttachmentService;
+import org.exoplatform.social.attachment.model.UploadedAttachmentDetail;
 import org.exoplatform.social.core.mock.MockUploadService;
 import org.exoplatform.upload.SvgUploadValidator;
 import org.exoplatform.upload.UploadResource;
 import org.exoplatform.upload.UploadService;
 
 import io.meeds.content.AbstractSpringConfigurationTest;
+import io.meeds.content.block.plugin.ImageWallBlockTypePlugin;
 import io.meeds.content.block.plugin.VideoBlockTypePlugin;
 import io.meeds.social.cms.service.CMSService;
 import io.meeds.social.util.JsonUtils;
@@ -254,6 +256,87 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
     contentBlockCopyService.importBlock(copy, JsonUtils.toJsonString(content), 1L);
     restartTransaction();
     assertEquals("4:3", contentBlockService.getStoredSettings(copy).get("format"));
+  }
+
+  @Test
+  public void testTheImagesOfACopyAreBoundedInAllAndTheOnesBeyondLeftOut() throws Exception {
+    String source = newBlock("portal", SITE, "copyWallPage", "copyWallSource", ImageWallBlockTypePlugin.TYPE);
+    byte[] large = new byte[600 * 1024];
+    System.arraycopy(PNG, 0, large, 0, PNG.length);
+    List<Map<String, Object>> images = new ArrayList<>();
+    for (byte[] bytes : List.of(large, large, PNG)) {
+      Map<String, Object> image = new HashMap<>();
+      image.put("image", new HashMap<>(Map.of(IMAGE_UPLOAD_ID, upload(bytes, "image/png"))));
+      image.put("title", new HashMap<>(Map.of("en", "Image " + images.size())));
+      images.add(image);
+    }
+    Map<String, Object> wall = new HashMap<>();
+    wall.put("images", images);
+    contentBlockService.saveBlock(source, wall, ADMINISTRATOR);
+    restartTransaction();
+    assertEquals(3, fileIds(source).size());
+
+    // Each image fits what a copy may hold, the first two together do not
+    ReflectionTestUtils.setField(contentBlockCopyService, "imagesLimit", 1);
+    String data = contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR);
+    Map<String, Object> content = parse(data);
+    Map<String, Map<String, Object>> files = files(content);
+    assertEquals(2, files.size());
+    assertEquals(Base64.getEncoder().encodeToString(large), files.get("image-0").get(ContentBlockCopyService.FILE_DATA));
+    assertEquals(Base64.getEncoder().encodeToString(PNG), files.get("image-1").get(ContentBlockCopyService.FILE_DATA));
+
+    String copy = newBlock("portal", SITE, "copyWallPage", "copyWallCopy", ImageWallBlockTypePlugin.TYPE);
+    contentBlockCopyService.importBlock(copy, data, 1L);
+    restartTransaction();
+    List<?> copied = (List<?>) contentBlockService.getStoredSettings(copy).get("images");
+    assertEquals(3, copied.size());
+    assertEquals(2, fileIds(copy).size());
+    assertNotNull(((Map<?, ?>) ((Map<?, ?>) copied.get(0)).get("image")).get(IMAGE_FILE_ID));
+    assertNull(((Map<?, ?>) copied.get(1)).get("image"));
+    assertNotNull(((Map<?, ?>) ((Map<?, ?>) copied.get(2)).get("image")).get(IMAGE_FILE_ID));
+  }
+
+  @Test
+  public void testACopyThatCannotBeWrittenKeepsNoFile() throws Exception {
+    String copy = newBlock("portal", SITE, "copyFailedPage", "copyFailedCopy");
+    Map<String, Object> settings = new HashMap<>();
+    settings.put("source", "upload");
+    settings.put("cover", new HashMap<>(Map.of(IMAGE_UPLOAD_ID, "image-0")));
+    settings.put("video", new HashMap<>(Map.of(IMAGE_UPLOAD_ID, "video-0")));
+    Map<String, UploadResource> files = new HashMap<>();
+    files.put("image-0", ((MockUploadService) uploadService).getUploadResources().get(upload(PNG, "image/png")));
+    UploadResource missing = new UploadResource("video-0", "video.mp4");
+    missing.setMimeType("video/mp4");
+    missing.setStatus(UploadResource.UPLOADED_STATUS);
+    missing.setStoreLocation("/nowhere/video.mp4");
+    files.put("video-0", missing);
+
+    try {
+      contentBlockService.writeCopiedBlock(copy, settings, files, 1L);
+      org.junit.Assert.fail("The block is written");
+    } catch (RuntimeException e) {
+      // Expected
+    }
+    restartTransaction();
+    assertTrue(contentBlockService.getStoredSettings(copy).isEmpty());
+    assertTrue(fileIds(copy).isEmpty());
+  }
+
+  @Test
+  public void testABlockThatHoldsAFileIsNotGivenAContent() throws Exception {
+    String source = newSource("portal", SITE, "copyHeldPage", "copyHeldSource");
+    String copy = newBlock("portal", SITE, "copyHeldPage", "copyHeldCopy");
+    UploadResource held = ((MockUploadService) uploadService).getUploadResources().get(upload(PNG, "image/png"));
+    attachmentService.saveAttachment(new UploadedAttachmentDetail(held), ContentBlockService.CONTENT_TYPE, copy, null, 1L);
+    restartTransaction();
+    List<String> heldFileIds = fileIds(copy);
+    assertEquals(1, heldFileIds.size());
+
+    contentBlockCopyService.importBlock(copy, contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR), 1L);
+    restartTransaction();
+
+    assertTrue(contentBlockService.getStoredSettings(copy).isEmpty());
+    assertEquals(heldFileIds, fileIds(copy));
   }
 
   @Test
@@ -554,6 +637,10 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
   }
 
   private String newBlock(String siteType, String siteName, String pageName, String name) throws Exception {
+    return newBlock(siteType, siteName, pageName, name, VideoBlockTypePlugin.TYPE);
+  }
+
+  private String newBlock(String siteType, String siteName, String pageName, String name, String type) throws Exception {
     if (layoutService.getPortalConfig(siteType, siteName) == null) {
       PortalConfig portal = new PortalConfig();
       portal.setType(siteType);
@@ -570,7 +657,7 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
       layoutService.save(new PageContext(pageKey, pageState));
     }
     cmsService.saveSettingName(ContentBlockService.CONTENT_TYPE, name, pageKey.format(), 0L, 1L);
-    contentBlockService.initBlock(name, VideoBlockTypePlugin.TYPE);
+    contentBlockService.initBlock(name, type);
     assertNotEquals(null, contentBlockService.getPageReference(name));
     return name;
   }

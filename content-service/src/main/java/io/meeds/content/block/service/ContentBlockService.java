@@ -292,7 +292,9 @@ public class ContentBlockService {
    * checked, the copy being made at the first render of the window by
    * whoever renders it: its caller validated the settings against the
    * block's schema and checked each file as an upload is. A block that
-   * already holds settings is refused.
+   * already holds settings or files is refused, among the writes of this
+   * server: as for a save, nothing orders two writes that two servers of a
+   * cluster receive at once.
    *
    * @param  name           the block name
    * @param  settings       the validated settings, each image and video
@@ -322,23 +324,27 @@ public class ContentBlockService {
     try {
       // A copy is given its content once, while it holds none: the first
       // render of a window is not its only one
-      if (!parseSettings(getBlock(name)).isEmpty()) {
+      if (!parseSettings(getBlock(name)).isEmpty()
+          || !attachmentService.getAttachmentFileIds(CONTENT_TYPE, name).isEmpty()) {
         throw new IllegalStateException(String.format("Block %s already holds a content", name));
       }
-      if (!blockFiles.isEmpty()) {
-        contentBlockImageWriter.attachNewImages(name, blockFiles, files, userIdentityId);
+      try {
+        if (!blockFiles.isEmpty()) {
+          contentBlockImageWriter.attachNewImages(name, blockFiles, files, userIdentityId);
+        }
+        savedBlock = writeRow(name, settings);
+      } catch (RuntimeException e) {
+        // The block held no file: the ones this copy attached are not kept
+        // without the settings that name them
+        detachFiles(name);
+        throw e;
       }
-      savedBlock = writeRow(name, settings);
     } finally {
       lock.unlock();
     }
     if (savedBlock != null) {
       broadcast(BLOCK_UPDATED_EVENT, null, savedBlock);
     }
-  }
-
-  private boolean isCopiedFile(Map<String, Object> file, Map<String, UploadResource> files) {
-    return file.get(ContentBlockSettingsUtils.IMAGE_UPLOAD_ID) instanceof String uploadId && files.containsKey(uploadId);
   }
 
   public boolean hasAccessPermission(String name, Identity identity) {
@@ -385,6 +391,20 @@ public class ContentBlockService {
       return getImageUploadLimit();
     }
     return imageUploadLimit > 0 ? Math.min(videoUploadLimit, imageUploadLimit) : videoUploadLimit;
+  }
+
+  private boolean isCopiedFile(Map<String, Object> file, Map<String, UploadResource> files) {
+    return file.get(ContentBlockSettingsUtils.IMAGE_UPLOAD_ID) instanceof String uploadId && files.containsKey(uploadId);
+  }
+
+  private void detachFiles(String name) {
+    for (String fileId : attachmentService.getAttachmentFileIds(CONTENT_TYPE, name)) {
+      try {
+        attachmentService.deleteAttachment(CONTENT_TYPE, name, fileId);
+      } catch (Exception e) {
+        LOG.warn("The file {} of block {} is not removed, the block is not given a content anymore", fileId, name, e);
+      }
+    }
   }
 
   private ContentBlock writeRow(String name, Map<String, Object> settings) {

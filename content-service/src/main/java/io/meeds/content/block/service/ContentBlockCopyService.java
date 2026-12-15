@@ -36,6 +36,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import org.exoplatform.commons.file.model.FileInfo;
 import org.exoplatform.commons.file.model.FileItem;
 import org.exoplatform.commons.file.services.FileService;
 import org.exoplatform.portal.config.UserACL;
@@ -173,8 +174,10 @@ public class ContentBlockCopyService {
     long embeddedSize = 0;
     for (Map<String, Object> image : images) {
       String fileId = (String) image.remove(ContentBlockSettingsUtils.IMAGE_FILE_ID);
-      FileItem file = fileId == null || !attachedFileIds.contains(fileId) ? null : getImageFile(name, fileId);
-      long size = file == null ? 0 : file.getFileInfo().getSize();
+      // The size is read before the image is: an image beyond what a copy
+      // may hold is not loaded
+      FileInfo file = fileId == null || !attachedFileIds.contains(fileId) ? null : getImageInfo(name, fileId);
+      long size = file == null ? 0 : file.getSize();
       Map<String, Object> embedded = file == null || isOverImagesLimit(embeddedSize + size) ? null : readImage(name, file);
       if (embedded == null) {
         // The image is not there anymore, or the copy already holds as much
@@ -336,7 +339,9 @@ public class ContentBlockCopyService {
    *                copy: the window names its block by a preference any
    *                editor of its page writes, so a block is given to who
    *                may read it only. A block of a template site is given to
-   *                whoever makes a site from the template.
+   *                anyone who names it, whatever the rights of its page: a
+   *                site or a space is made from a template by people who
+   *                do not read the template's own pages.
    */
   private boolean isReadable(String name, Identity reader) {
     return isTemplatePage(contentBlockService.getPageReference(name)) || contentBlockService.hasAccessPermission(name, reader);
@@ -351,25 +356,28 @@ public class ContentBlockCopyService {
     return imagesLimit > 0 && size > imagesLimit * 1024d * 1024d;
   }
 
-  private FileItem getImageFile(String name, String fileId) {
+  private FileInfo getImageInfo(String name, String fileId) {
     try {
-      FileItem file = fileService.getFile(Long.parseLong(fileId));
-      return file == null || file.getFileInfo() == null ? null : file;
+      return fileService.getFileInfo(Long.parseLong(fileId));
     } catch (Exception e) {
       LOG.warn("The image {} of block {} is not read, its copy has none", fileId, name, e);
       return null;
     }
   }
 
-  private Map<String, Object> readImage(String name, FileItem file) {
+  private Map<String, Object> readImage(String name, FileInfo info) {
     try {
+      FileItem file = fileService.getFile(info.getId());
+      if (file == null) {
+        return null;
+      }
       Map<String, Object> image = new LinkedHashMap<>();
       image.put(FILE_DATA, Base64.getEncoder().encodeToString(file.getAsByte()));
-      image.put(FILE_TYPE, file.getFileInfo().getMimetype());
-      image.put(FILE_NAME, file.getFileInfo().getName());
+      image.put(FILE_TYPE, info.getMimetype());
+      image.put(FILE_NAME, info.getName());
       return image;
     } catch (Exception e) {
-      LOG.warn("The image {} of block {} is not read, its copy has none", file.getFileInfo().getId(), name, e);
+      LOG.warn("The image {} of block {} is not read, its copy has none", info.getId(), name, e);
       return null;
     }
   }
