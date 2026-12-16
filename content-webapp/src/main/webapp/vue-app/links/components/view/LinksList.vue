@@ -38,7 +38,7 @@
   </div>
 </template>
 <script>
-import {getMaxIconSize} from '../../js/linksDisplay.js';
+import {getMaxIconSize, isBubbles} from '../../js/linksDisplay.js';
 
 export default {
   props: {
@@ -66,7 +66,7 @@ export default {
     },
     itemSettings() {
       const settings = {...this.settings, type: this.type};
-      return {...settings, iconSize: Math.min(this.iconSize, getMaxIconSize(settings))};
+      return {...settings, iconSize: isBubbles(settings) ? Math.min(this.iconSize, getMaxIconSize(settings)) : this.iconSize};
     },
     header() {
       return this.settings?.header?.[this.$root.language] || this.settings?.header?.[this.$root.defaultLanguage];
