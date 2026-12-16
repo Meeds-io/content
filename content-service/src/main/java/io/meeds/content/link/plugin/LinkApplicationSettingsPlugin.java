@@ -223,7 +223,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     Map<String, Object> link = new LinkedHashMap<>();
     link.put(LINK_ID, integerSchema(1, Integer.MAX_VALUE, "Id of a link the read returned, to keep it and its icon; omitted for a new link"));
     link.put(LINK_NAME, translationsSchema(MAX_NAME_LENGTH, "Name per language tag, required in the default language"));
-    link.put(LINK_DESCRIPTION, translationsSchema(MAX_TEXT_LENGTH, "Description per language tag, shown in the COLUMN and ROW types"));
+    link.put(LINK_DESCRIPTION, translationsSchema(MAX_TEXT_LENGTH, "Description per language tag, shown when show_description is on"));
     link.put(LINK_URL, stringSchema("Target: an http(s) URL or a path of the platform; a stored target sent back unchanged is kept"));
     link.put(LINK_SAME_TAB, booleanSchema("Opens the link in the same tab"));
     link.put(LINK_COLOR,
@@ -237,7 +237,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
                    integerSchema("Icon size in pixels, from 12 to 60, shown at most 40 with the BUBBLES style_preset; a stored size"
                        + " sent back unchanged is kept"));
     properties.put(SHOW_NAME, booleanSchema("Shows the link names"));
-    properties.put(SHOW_DESCRIPTION, booleanSchema("Shows the link descriptions, in the COLUMN and ROW types"));
+    properties.put(SHOW_DESCRIPTION, booleanSchema("Shows the link descriptions"));
     properties.put(SEE_MORE, stringSchema("See more target: an http(s) URL or a path of the platform; an empty text removes it"));
     properties.put(H_ALIGN, enumSchema(enumNames(LinkAlignType.class), "Horizontal alignment"));
     properties.put(V_ALIGN, enumSchema(enumNames(LinkAlignType.class), "Vertical alignment"));
@@ -261,7 +261,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
                        + " the default one"));
     properties.put(NAME_POSITION,
                    enumSchema(enumNames(LinkNamePosition.class),
-                              "CARD type only: the name inside the card or below it; always below a circle"));
+                              "CARD type only: the name and the description inside the card or below it; always below a circle"));
     properties.put(LINKS, arraySchema(objectSchema(link), "The links, in order, replacing the stored list; [] removes them all"));
     return objectSchema(properties);
   }
