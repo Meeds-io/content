@@ -56,9 +56,9 @@
         :aria-label="$t('contentBlock.resourceList.resource.image.delete')"
         class="ms-2 block-resource-list-image-delete"
         icon
-        small
+        large
         @click="deleteImage">
-        <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
+        <v-icon size="16" class="error-color">fa-trash-alt</v-icon>
       </v-btn>
     </div>
     <v-alert

@@ -238,5 +238,7 @@ export function getEditedText(texts, language, defaultLanguage) {
 // The colors of the application's own marks: the site's primary color, its borders and its card surface
 export const PRIMARY_COLOR = `var(--allPagesPrimaryColor, ${FALLBACK_PRIMARY_COLOR})`;
 export const BORDER_COLOR = 'var(--allPagesBorderColor, #F0F0F0)';
+// The font style of the layout's subtitle text style, for a text that takes the size of that style without its color
+export const SUBTITLE_FONT_STYLE = 'var(--appTextSubtitleFontStyle, var(--allPagesBaseTextSubtitleFontStyle, normal))';
 export const CARD_BACKGROUND = 'var(--tintedSurfaceBackgroundColor, var(--allPagesBaseBackground, #FFFFFF))';
 export const TEXT_COLOR = 'var(--appTextColor, var(--allPagesBaseTextColor, #20282C))';

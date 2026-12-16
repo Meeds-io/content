@@ -109,17 +109,19 @@
             class-prefix="block-resource-list"
             name="pagination" />
 
-          <div class="text-header mt-4 mb-2">{{ $t('contentBlock.resourceList.loadMoreLabel') }}</div>
-          <translation-text-field
-            id="blockResourceListLoadMoreLabel"
-            v-model="settings.loadMoreLabel"
-            :maxlength="$resourceListStyle.MAX_LOAD_MORE_LABEL_LENGTH"
-            :placeholder="$t('contentBlock.resourceList.loadMore')"
-            drawer-title="contentBlock.resourceList.loadMoreLabel.translation"
-            class="width-auto flex-grow-1 block-resource-list-load-more-label"
-            no-expand-icon
-            back-icon />
-          <div class="text-subtitle mt-2">{{ $t('contentBlock.resourceList.loadMoreLabel.help') }}</div>
+          <template v-if="settings.pagination === 'loadMore'">
+            <div class="text-header mt-4 mb-2">{{ $t('contentBlock.resourceList.loadMoreLabel') }}</div>
+            <translation-text-field
+              id="blockResourceListLoadMoreLabel"
+              v-model="settings.loadMoreLabel"
+              :maxlength="$resourceListStyle.MAX_LOAD_MORE_LABEL_LENGTH"
+              :placeholder="$t('contentBlock.resourceList.loadMore')"
+              drawer-title="contentBlock.resourceList.loadMoreLabel.translation"
+              class="width-auto flex-grow-1 block-resource-list-load-more-label"
+              no-expand-icon
+              back-icon />
+            <div class="text-subtitle mt-2">{{ $t('contentBlock.resourceList.loadMoreLabel.help') }}</div>
+          </template>
         </v-form>
       </template>
       <template #footer>

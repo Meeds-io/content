@@ -30,7 +30,7 @@
       :key="filter.id"
       :aria-pressed="filter.id === value ? 'true' : 'false'"
       :style="filterStyles[filter.id === value ? 'picked' : 'other']"
-      :class="filter.id === value ? 'block-resource-list-filter-picked' : (!pills && 'text-subtitle-color')"
+      :class="filterClass(filter)"
       class="block-resource-list-filter flex-shrink-0 text-no-wrap"
       type="button"
       @click="$emit('input', filter.id)">
@@ -78,6 +78,7 @@ export default {
       const primary = this.$resourceListStyle.PRIMARY_COLOR;
       const common = {
         'font-family': 'inherit',
+        'font-style': this.$resourceListStyle.SUBTITLE_FONT_STYLE,
         'cursor': 'pointer',
       };
       if (this.pills) {
@@ -85,8 +86,6 @@ export default {
           ...common,
           'padding': '7px 14px',
           'border-radius': '999px',
-          'font-size': '12px',
-          'line-height': '12px',
           'font-weight': 'bold',
         };
         return {
@@ -110,13 +109,21 @@ export default {
         'padding': '6px 0',
         'background': 'transparent',
         'border': 0,
-        'font-size': '16px',
-        'line-height': '16px',
       };
       return {
         picked: {...tab, 'border-bottom': `2px solid ${primary}`, 'color': primary, 'font-weight': 'bold'},
         other: {...tab, 'border-bottom': '2px solid transparent', },
       };
+    },
+  },
+  methods: {
+    // The typography follows the subtitle text style of the layout. Its helper class
+    // forces a color too, so it is used whole only where its color is the one wanted.
+    filterClass(filter) {
+      if (filter.id === this.value) {
+        return 'block-resource-list-filter-picked text-subtitle-font-size';
+      }
+      return this.pills ? 'text-subtitle-font-size' : 'text-subtitle';
     },
   },
 };
