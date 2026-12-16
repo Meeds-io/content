@@ -623,6 +623,25 @@ class LinkApplicationSettingsPluginTest {
   }
 
   @Test
+  void testStoredIconSizeSentBackWithTheTypeCardIsKept() throws Exception {
+    LinkSetting stored = liveSetting(LIVE_PAGE);
+    stored.setType(LinkDisplayType.ROW);
+    stored.setIconSize(8);
+    mockSource(LIVE_PAGE);
+    when(linkService.getLinkSettingByName(LIVE_SETTING, null, true)).thenReturn(stored);
+    when(applicationSettingsService.isOwner(any())).thenReturn(true);
+    ApplicationSettingsContext context = context(true, Map.of("name", LIVE_SETTING));
+
+    plugin.apply(context, Map.of("type", "CARD", "icon_size", 8));
+
+    ArgumentCaptor<LinkSetting> setting = ArgumentCaptor.forClass(LinkSetting.class);
+    verify(linkService).saveLinkSetting(setting.capture(), any(), eq(identity));
+    assertEquals(LinkDisplayType.CARD, setting.getValue().getType());
+    assertEquals(8, setting.getValue().getIconSize());
+    assertRefused(context, Map.of("type", "CARD", "icon_size", 9), "value is not accepted for icon_size");
+  }
+
+  @Test
   void testReadOfANeverRenderedWindowIsEmpty() throws Exception {
     assertEquals(null, plugin.read(context(true, Collections.emptyMap())));
   }
