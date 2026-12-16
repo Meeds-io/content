@@ -46,6 +46,7 @@
       label-key="contentBlock.tabs.tab.captionLinkUrl"
       placeholder-key="contentBlock.tabs.tab.captionLinkUrl.placeholder"
       same-tab-key="contentBlock.tabs.tab.captionLinkSameTab"
+      same-tab-switch
       class-prefix="block-tabs-tab-caption"
       @update:url="$emit('update:link-url', $event)"
       @update:same-tab="$emit('update:link-same-tab', $event)" />
