@@ -21,16 +21,29 @@
 <template>
   <div class="block-accordion">
     <div
-      v-for="section in sections"
+      v-for="(section, index) in sections"
       :key="section.id"
       :class="section.title && 'block-accordion-group'"
       class="block-accordion-section">
+      <!-- The first line also carries the actions: with no group label first, it holds them alone -->
       <div
-        v-if="section.title"
-        :aria-level="2"
-        role="heading"
-        class="block-accordion-group-title text-body mt-4 mb-2">
-        {{ section.title }}
+        v-if="section.title || (index === 0 && $scopedSlots.actions)"
+        :class="index === 0 ? 'mb-2' : 'mt-4 mb-2'"
+        class="block-accordion-group-header d-flex align-start">
+        <div
+          v-if="section.title"
+          :aria-level="2"
+          role="heading"
+          :class="index === 0 && $scopedSlots.actions && 'my-auto'"
+          style="min-width: 0;"
+          class="block-accordion-group-title text-body text-break flex-grow-1">
+          {{ section.title }}
+        </div>
+        <div
+          v-if="index === 0 && $scopedSlots.actions"
+          class="block-accordion-actions flex-shrink-0 ms-auto ps-2">
+          <slot name="actions"></slot>
+        </div>
       </div>
       <div
         v-for="item in section.items"

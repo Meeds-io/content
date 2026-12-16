@@ -75,15 +75,14 @@
             class="mt-4 block-accordion-open-item-color"
             resettable
             @input="settings.openItemColor = $event || null" />
-          <v-alert
-            v-if="lowContrast"
-            type="warning"
-            class="mt-2 mb-0 block-accordion-contrast-warning"
-            dense
-            outlined
-            text>
-            {{ $t('contentBlock.warning.lowContrast') }}
-          </v-alert>
+          <!-- The region is always there: a screen reader announces what appears inside an existing one -->
+          <div role="status">
+            <div
+              v-if="lowContrast"
+              class="error-color text-font-small-size text-start mt-2 block-accordion-contrast-warning">
+              {{ $t('contentBlock.warning.lowContrast') }}
+            </div>
+          </div>
         </v-form>
       </template>
       <template #footer>
