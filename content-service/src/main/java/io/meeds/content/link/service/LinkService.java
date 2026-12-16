@@ -66,7 +66,6 @@ import org.exoplatform.upload.UploadResource;
 import org.exoplatform.upload.UploadService;
 
 import io.meeds.content.link.constant.LinkNamePosition;
-import io.meeds.content.link.constant.LinkStylePreset;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
 import io.meeds.content.link.model.LinkSetting;
@@ -678,7 +677,7 @@ public class LinkService {
    * template's data may carry, takes its default
    */
   private void setStyle(LinkSetting target, LinkSetting source) {
-    target.setStylePreset(source.getStylePreset() == null ? LinkStylePreset.TILES : source.getStylePreset());
+    target.setCompact(source.isCompact());
     target.setNamePosition(source.getNamePosition() == null ? LinkNamePosition.INSIDE : source.getNamePosition());
     target.setRadius(StringUtils.defaultString(LinkStyleUtils.getRadius(source.getRadius()), LinkStyleUtils.DEFAULT_RADIUS));
     target.setColor(LinkStyleUtils.getColor(source.getColor()));

@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -35,6 +36,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -66,7 +68,6 @@ import org.exoplatform.services.security.Identity;
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
 import io.meeds.content.link.constant.LinkNamePosition;
-import io.meeds.content.link.constant.LinkStylePreset;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
 import io.meeds.content.link.model.LinkSetting;
@@ -479,7 +480,6 @@ class LinkApplicationSettingsPluginTest {
     mockSource(LIVE_PAGE, storedLink(7, 0));
     when(applicationSettingsService.isOwner(any())).thenReturn(true);
     ApplicationSettingsContext context = context(false, Map.of("name", LIVE_SETTING));
-    assertRefused(context, Map.of("style_preset", "ROUND"), "value is not accepted for style_preset");
     assertRefused(context, Map.of("radius", "121"), "value is not accepted for radius");
     assertRefused(context, Map.of("radius", "8-8"), "value is not accepted for radius");
     assertRefused(context, Map.of("color", "red"), "value is not accepted for color");
@@ -487,8 +487,7 @@ class LinkApplicationSettingsPluginTest {
     assertRefused(context, Map.of("links", List.of(Map.of("id", 7, "color", "#7257F"))), "value is not accepted for color");
 
     plugin.apply(context,
-                 Map.of("style_preset", "BUBBLES",
-                        "radius", "32",
+                 Map.of("radius", "32",
                         "transparent", true,
                         "border", true,
                         "outlined", false,
@@ -501,7 +500,6 @@ class LinkApplicationSettingsPluginTest {
     @SuppressWarnings("unchecked")
     ArgumentCaptor<List<Link>> links = ArgumentCaptor.forClass(List.class);
     verify(linkService).saveLinkSetting(setting.capture(), links.capture(), eq(identity));
-    assertEquals(LinkStylePreset.BUBBLES, setting.getValue().getStylePreset());
     assertEquals("32", setting.getValue().getRadius());
     assertTrue(setting.getValue().isTransparent());
     assertTrue(setting.getValue().isBorder());
@@ -510,6 +508,49 @@ class LinkApplicationSettingsPluginTest {
     assertEquals("#11223344", setting.getValue().getColor());
     assertEquals(LinkNamePosition.BELOW, setting.getValue().getNamePosition());
     assertEquals("#7257FF80", links.getValue().get(0).getColor());
+  }
+
+  /**
+   * A list that becomes CARD takes the look the drawer gives it, but the
+   * options given along; one that is CARD already keeps its own
+   */
+  @Test
+  void testChangingTheTypeToCardSetsTheCardsLook() throws Exception {
+    when(applicationSettingsService.isOwner(any())).thenReturn(true);
+    ApplicationSettingsContext context = context(false, Map.of("name", LIVE_SETTING));
+    LinkSetting row = liveSetting(LIVE_PAGE);
+    row.setIconSize(34);
+    row.setColor("#FFFFFF00");
+    when(linkService.hasLinkSetting(LIVE_SETTING)).thenReturn(true);
+    when(linkService.hasAccessPermission(LIVE_SETTING, identity)).thenReturn(true);
+    when(linkService.getLinkSettingByName(LIVE_SETTING, null, true)).thenReturn(row);
+
+    plugin.apply(context, Map.of("type", "CARD", "icon_size", 30, "border", false));
+    row.setColor("#11223344");
+    plugin.apply(context, Map.of("type", "CARD"));
+    row.setType(LinkDisplayType.CARD);
+    plugin.apply(context, Map.of("type", "CARD", "show_name", true));
+
+    ArgumentCaptor<LinkSetting> settings = ArgumentCaptor.forClass(LinkSetting.class);
+    verify(linkService, times(3)).saveLinkSetting(settings.capture(), any(), eq(identity));
+    LinkSetting cards = settings.getAllValues().get(0);
+    assertTrue(cards.isCompact());
+    assertEquals("8", cards.getRadius());
+    assertEquals(30, cards.getIconSize());
+    assertFalse(cards.isBorder());
+    assertTrue(cards.isLinkColors());
+    assertEquals(LinkNamePosition.BELOW, cards.getNamePosition());
+    assertNull(cards.getColor());
+    LinkSetting defaultCards = settings.getAllValues().get(1);
+    assertEquals(26, defaultCards.getIconSize());
+    assertTrue(defaultCards.isBorder());
+    assertEquals("#11223344", defaultCards.getColor());
+    LinkSetting keptCards = settings.getAllValues().get(2);
+    assertFalse(keptCards.isCompact());
+    assertEquals("4", keptCards.getRadius());
+    assertEquals(34, keptCards.getIconSize());
+    assertFalse(keptCards.isLinkColors());
+    assertEquals(LinkNamePosition.INSIDE, keptCards.getNamePosition());
   }
 
   @Test

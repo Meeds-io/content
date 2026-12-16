@@ -33,7 +33,6 @@
     @mouseenter="hover = true"
     @mouseleave="hover = false">
     <v-card
-      ref="shape"
       :outlined="outlined"
       :width="size.width"
       :height="size.height"
@@ -68,7 +67,6 @@
   </a>
   <v-card
     v-else
-    ref="shape"
     :href="url"
     :target="target"
     :min-width="size.width"
@@ -86,33 +84,30 @@
     @blur.native="focused = false">
     <links-card-content
       :link="link"
-      :settings="settings"
-      :symbol-color="iconColor" />
+      :settings="settings" />
   </v-card>
 </template>
 <script>
 import linkItem from '../../js/linkItem.js';
-import {getItemSize, getItemStyle, getSymbolColor, isBordered, isBubbles, isNameBelow} from '../../js/linksDisplay.js';
+import {getItemSize, getItemStyle, isBordered, isCompact, isNameBelow} from '../../js/linksDisplay.js';
 
 export default {
   mixins: [linkItem],
   data: () => ({
     hover: false,
-    // The color the page gives a card with none of its own, which its icon is read on
-    cardColor: null,
   }),
   computed: {
     nameBelow() {
       return isNameBelow(this.settings);
     },
-    bubbles() {
-      return isBubbles(this.settings);
+    compact() {
+      return isCompact(this.settings);
     },
     bordered() {
       return isBordered(this.settings);
     },
     outlined() {
-      return !this.bubbles && !this.settings.transparent;
+      return !this.compact && !this.settings.transparent;
     },
     // The border is a shadow, which an elevation would replace
     raised() {
@@ -131,30 +126,10 @@ export default {
       if (this.bordered) {
         return 'ma-4';
       }
-      return this.nameBelow || this.bubbles ? 'ma-2' : 'mx-2 mt-2 mb-5';
+      return this.nameBelow || this.compact ? 'ma-2' : 'mx-2 mt-2 mb-5';
     },
     itemStyle() {
       return getItemStyle(this.settings, this.link);
-    },
-    iconColor() {
-      return getSymbolColor(this.settings, this.link, this.cardColor);
-    },
-    plainCard() {
-      return this.outlined && !this.settings.color;
-    },
-  },
-  watch: {
-    plainCard() {
-      this.$nextTick().then(this.readCardColor);
-    },
-  },
-  mounted() {
-    this.readCardColor();
-  },
-  methods: {
-    readCardColor() {
-      const card = this.$refs.shape?.$el;
-      this.cardColor = this.plainCard && card ? window.getComputedStyle(card).backgroundColor : null;
     },
   },
 };

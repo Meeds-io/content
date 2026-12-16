@@ -23,7 +23,7 @@
     role="group">
     <links-option
       :label="$t('links.label.radius.label')"
-      :hint="$t('links.label.radius.hint', {0: defaultValue})" />
+      :hint="$t('links.label.radius.hint', {0: defaultRadius})" />
     <v-radio-group
       :value="different"
       class="mt-n2 pa-0"
@@ -74,7 +74,7 @@
 </template>
 
 <script>
-import {MAX_RADIUS, getCorners} from '../../js/linksDisplay.js';
+import {MAX_RADIUS, NEW_LIST_RADIUS, getCorners} from '../../js/linksDisplay.js';
 import {syncRadios} from '../../js/syncRadios.js';
 
 export default {
@@ -84,14 +84,10 @@ export default {
       type: String,
       default: '4',
     },
-    // The corners of the style preset, named in the hint
-    defaultValue: {
-      type: String,
-      default: '8',
-    },
   },
   data: () => ({
     maxRadius: MAX_RADIUS,
+    defaultRadius: NEW_LIST_RADIUS,
     cornerNames: ['topLeft', 'topRight', 'bottomRight', 'bottomLeft'],
   }),
   computed: {

@@ -18,76 +18,68 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 */
 
-export const PRESETS = ['BUBBLES', 'TILES'];
-
 // The server's LinkStyleUtils.MAX_RADIUS
 export const MAX_RADIUS = 120;
 
-// A larger icon touches the edge of a bubble
-const MAX_BUBBLE_ICON_SIZE = 40;
+// The server's LinkStyleUtils.NEW_LIST_RADIUS
+export const NEW_LIST_RADIUS = '8';
 
 // The server's LinkApplicationSettingsPlugin.MAX_ICON_SIZE
 const MAX_ICON_SIZE = 60;
+const MAX_CARD_ICON_SIZE = 40;
 
-// What picking a preset sets: the list's color is kept
-const PRESET_SETTINGS = {
-  BUBBLES: {
-    radius: '32',
-    iconSize: 26,
-    border: true,
-    transparent: false,
-    namePosition: 'BELOW',
-  },
-  TILES: {
-    radius: '8',
-    iconSize: 34,
-    border: false,
-    transparent: false,
-    namePosition: 'INSIDE',
-  },
+// What picking the Cards sets. Mirrored by LinkApplicationSettingsPlugin#setCardsLook
+const CARDS_LOOK = {
+  compact: true,
+  radius: NEW_LIST_RADIUS,
+  iconSize: 26,
+  transparent: false,
+  border: true,
+  linkColors: true,
+  namePosition: 'BELOW',
 };
 
-const TILE_SIZE = 168;
-const BUBBLE_SIZE = 64;
-// The room around the icon of a tile whose name is below it
-const TILE_ICON_SPACING = 56;
-// A bubble that holds its name or description
-const NAMED_BUBBLE_WIDTH = 130;
-const NAMED_BUBBLE_HEIGHT = 92;
+// The room around the icon of a card, and what its name or description adds to it
+const CARD_ICON_SPACING = 38;
+const NAMED_CARD_WIDTH = 130;
+const NAME_HEIGHT = 28;
+
+// The cards of a list made before they followed their icon
+const LARGE_CARD_SIZE = 168;
+const LARGE_CARD_ICON_SPACING = 56;
 
 // Translucent white, dimmer on a dark page: the skin sets the color scheme
 const ITEM_BORDER = '0 0 0 8px light-dark(rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.12))';
 
 const WHITE = '#FFFFFF';
 const BLACK = '#000000';
-// The skin's @textColorDefault
-const DARK_TEXT_COLOR = '#20282C';
-const MIN_SYMBOL_CONTRAST = 4.5;
-const MIN_LINK_COLOR_CONTRAST = 3;
+const MIN_ICON_CONTRAST = 3;
 
-// The skin's @primaryColorDefault
-const DEFAULT_PRIMARY_COLOR = '#3F8487';
+// The skin's colors, with their defaults
+const PRIMARY_COLOR = ['--allPagesPrimaryColor', '#3F8487'];
+const ICON_COLOR = ['--allPagesGreyColorLighten1', '#707070'];
 
 // Read once: a theme change reloads the page
-let skinPrimaryColor = null;
+const skinColors = {};
 
-export function getPresetRadius(stylePreset) {
-  return PRESET_SETTINGS[stylePreset].radius;
+// The Cards as first picked: the list's color is kept, unless fully transparent
+export function getCardsLook(settings) {
+  return {...CARDS_LOOK, color: getSolidColor(settings.color) && settings.color};
 }
 
-export function applyPreset(settings, stylePreset) {
-  return {...settings, ...PRESET_SETTINGS[stylePreset], stylePreset};
+// The settings the Cards have their own values of
+export function getLook(settings) {
+  return Object.fromEntries([...Object.keys(CARDS_LOOK), 'color'].map(key => [key, settings[key]]));
 }
 
 export function isCards(settings) {
   return settings?.type === 'CARD';
 }
 
-export function isBubbles(settings) {
-  return isCards(settings) && settings.stylePreset === 'BUBBLES';
+export function isCompact(settings) {
+  return isCards(settings) && !!settings.compact;
 }
 
-// A pill of a Row not outlined is filled as a bubble is
 export function isFilledRow(settings) {
   return settings?.type === 'ROW' && !settings.outlined;
 }
@@ -99,11 +91,13 @@ export function getCorners(radius) {
 }
 
 export function getMaxIconSize(settings) {
-  return isBubbles(settings) ? MAX_BUBBLE_ICON_SIZE : MAX_ICON_SIZE;
+  return isCompact(settings) ? MAX_CARD_ICON_SIZE : MAX_ICON_SIZE;
 }
 
 function getShapeSize(settings) {
-  return isBubbles(settings) ? BUBBLE_SIZE : settings.iconSize + TILE_ICON_SPACING;
+  return isCompact(settings)
+    ? Math.min(settings.iconSize, MAX_CARD_ICON_SIZE) + CARD_ICON_SPACING
+    : settings.iconSize + LARGE_CARD_ICON_SPACING;
 }
 
 export function isCircle(settings) {
@@ -120,13 +114,15 @@ export function isBordered(settings) {
 }
 
 export function getItemSize(settings) {
+  const size = getShapeSize(settings);
   if (isNameBelow(settings)) {
-    const size = getShapeSize(settings);
     return {width: size, height: size};
-  } else if (isBubbles(settings)) {
-    return settings.showName || settings.showDescription ? {width: NAMED_BUBBLE_WIDTH, height: NAMED_BUBBLE_HEIGHT} : {width: BUBBLE_SIZE, height: BUBBLE_SIZE};
+  } else if (!isCompact(settings)) {
+    return {width: LARGE_CARD_SIZE, height: LARGE_CARD_SIZE};
   }
-  return {width: TILE_SIZE, height: TILE_SIZE};
+  return settings.showName || settings.showDescription
+    ? {width: Math.max(size, NAMED_CARD_WIDTH), height: size + NAME_HEIGHT}
+    : {width: size, height: size};
 }
 
 // An uploaded image is never recolored
@@ -140,10 +136,11 @@ function getLinkColor(settings, link) {
 
 // The color a card or a pill is filled with, null where the page's own stays
 export function getItemColor(settings, link) {
-  if (isFilledRow(settings) || isBubbles(settings) && !settings.transparent) {
-    return getLinkColor(settings, link) || settings.color || getSkinPrimaryColor();
+  if (isFilledRow(settings) || isCards(settings) && !settings.transparent) {
+    const color = getLinkColor(settings, link) || settings.color;
+    return color || (isFilledRow(settings) || settings.compact || settings.linkColors ? getSkinPrimaryColor() : null);
   }
-  return isCards(settings) && !settings.transparent && settings.color || null;
+  return null;
 }
 
 // The color an icon takes from a link's: solid, so that a transparent fill never hides it, null when fully transparent
@@ -151,25 +148,19 @@ export function getSolidColor(color) {
   return parseColor(color)?.[3] ? color.substring(0, 7) : null;
 }
 
-// The color of a link's icon, null where the page's own stays. cardColor is the one the page gives a card with no fill
-export function getSymbolColor(settings, link, cardColor) {
+// The color of a link's icon, null for the skin's icon color, which a light fill keeps while it shows enough
+export function getSymbolColor(settings, link) {
   const fill = getItemColor(settings, link);
-  if (fill && (isBubbles(settings) || isFilledRow(settings))) {
-    return getReadableColor(fill);
+  if (!fill) {
+    return getSolidColor(getLinkColor(settings, link));
   }
-  const linkColor = getSolidColor(getLinkColor(settings, link));
-  // A fully transparent card lets the page through, which is unknown here
-  const ground = parseColor(fill)?.[3] === 0 ? null : fill || cardColor;
-  if (linkColor && (!parseColor(ground) || getContrast(linkColor, ground) >= MIN_LINK_COLOR_CONTRAST)) {
-    return linkColor;
-  }
-  return fill ? getReadableColor(fill) : null;
+  const textColor = getReadableColor(fill);
+  return textColor === BLACK && getContrast(getSkinColor(ICON_COLOR), fill) >= MIN_ICON_CONTRAST ? null : textColor;
 }
 
 // The color of a name written over a fill, null elsewhere: never the link's
 export function getNameColor(settings, link) {
-  const fill = !isNameBelow(settings) && getItemColor(settings, link);
-  return fill ? getReadableColor(fill) : null;
+  return isNameBelow(settings) ? null : getReadableColor(getItemColor(settings, link));
 }
 
 // The style of an item of the Cards display
@@ -179,28 +170,22 @@ export function getItemStyle(settings, link) {
     return {...style, backgroundColor: 'transparent', boxShadow: 'none'};
   }
   const color = getItemColor(settings, link);
-  const rgba = isBubbles(settings) && parseColor(color);
-  if (rgba) {
+  if (color && settings.linkColors) {
     style.backgroundColor = 'transparent';
-    style.backgroundImage = getGradient(color, rgba);
+    style.backgroundImage = getGradient(color);
   } else if (color) {
     style.backgroundColor = color;
   }
   return isBordered(settings) ? {...style, boxShadow: ITEM_BORDER} : style;
 }
 
-// White or the dark text color, whichever contrasts more with the fill, or black where neither reaches 4.5:1. Null over
-// a fill that lets more than half of the page through
+// White or black, whichever contrasts more with the fill, null with none or one that lets more than half of the page through
 function getReadableColor(fill) {
   const rgba = parseColor(fill);
   if (!rgba || rgba[3] < 0.5) {
     return null;
   }
-  const [white, dark] = [WHITE, DARK_TEXT_COLOR].map(color => getContrast(color, fill));
-  if (Math.max(white, dark) >= MIN_SYMBOL_CONTRAST) {
-    return white >= dark ? WHITE : DARK_TEXT_COLOR;
-  }
-  return BLACK;
+  return getContrast(WHITE, fill) >= getContrast(BLACK, fill) ? WHITE : BLACK;
 }
 
 function getContrast(color, otherColor) {
@@ -229,9 +214,10 @@ function parseColor(color) {
 
 // Shaded away from the icon's color only: the icon contrasts with every part at least as much as with the color itself.
 // Flat when mostly transparent, the icon keeping the page's color, light or dark
-function getGradient(color, rgba) {
+function getGradient(color) {
+  const rgba = parseColor(color);
   const readableColor = getReadableColor(color);
-  const from = readableColor && readableColor !== WHITE ? mixColor(rgba, 255, 0.2) : color;
+  const from = readableColor === BLACK ? mixColor(rgba, 255, 0.2) : color;
   const to = readableColor === WHITE ? mixColor(rgba, 0, 0.2) : color;
   return `linear-gradient(135deg, ${from}, ${to})`;
 }
@@ -245,17 +231,21 @@ export function withAlpha(color) {
   return /^#[0-9a-f]{6}$/i.test(color || '') ? `${color}FF` : color;
 }
 
-// The skin's primary color as #RRGGBB, whatever the shape the stylesheet gives it in
 export function getSkinPrimaryColor() {
-  if (!skinPrimaryColor) {
+  return getSkinColor(PRIMARY_COLOR);
+}
+
+// As #RRGGBB, whatever the shape the stylesheet gives the color in
+function getSkinColor([variable, defaultColor]) {
+  if (!skinColors[variable]) {
     const probe = document.createElement('span');
-    probe.style.color = `var(--allPagesPrimaryColor, ${DEFAULT_PRIMARY_COLOR})`;
+    probe.style.color = `var(${variable}, ${defaultColor})`;
     document.body.appendChild(probe);
     const channels = parseColor(window.getComputedStyle(probe).color);
     probe.remove();
-    skinPrimaryColor = channels
+    skinColors[variable] = channels
       ? `#${channels.slice(0, 3).map(channel => channel.toString(16).padStart(2, '0')).join('').toUpperCase()}`
-      : DEFAULT_PRIMARY_COLOR;
+      : defaultColor;
   }
-  return skinPrimaryColor;
+  return skinColors[variable];
 }

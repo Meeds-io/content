@@ -32,6 +32,10 @@ public class LinkStyleUtils {
 
   public static final int      MAX_RADIUS        = 120;
 
+  private static final String  TRANSPARENT_ALPHA = "00";
+
+  private static final int     RGBA_LENGTH       = 9;
+
   private static final Pattern COLOR_VALUE       = Pattern.compile("^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$");
 
   private static final Pattern RADIUS_VALUE      = Pattern.compile("^\\d{1,3}(?:-\\d{1,3}-\\d{1,3}-\\d{1,3})?$");
@@ -45,6 +49,10 @@ public class LinkStyleUtils {
    */
   public static String getColor(String color) {
     return color != null && COLOR_VALUE.matcher(color).matches() ? color : null;
+  }
+
+  public static boolean isFullyTransparent(String color) {
+    return getColor(color) != null && color.length() == RGBA_LENGTH && color.endsWith(TRANSPARENT_ALPHA);
   }
 
   /**

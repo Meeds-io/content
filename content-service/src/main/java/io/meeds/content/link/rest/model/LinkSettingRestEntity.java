@@ -25,7 +25,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
 import io.meeds.content.link.constant.LinkNamePosition;
-import io.meeds.content.link.constant.LinkStylePreset;
 import io.meeds.content.link.utils.LinkStyleUtils;
 
 import lombok.AllArgsConstructor;
@@ -73,7 +72,7 @@ public class LinkSettingRestEntity {
    */
   private boolean              hidden;
 
-  private LinkStylePreset      stylePreset  = LinkStylePreset.TILES;
+  private boolean              compact      = false;
 
   private String               radius       = LinkStyleUtils.DEFAULT_RADIUS;
 

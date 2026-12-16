@@ -25,7 +25,6 @@ import java.util.Set;
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
 import io.meeds.content.link.constant.LinkNamePosition;
-import io.meeds.content.link.constant.LinkStylePreset;
 import io.meeds.content.link.utils.LinkStyleUtils;
 
 import jakarta.persistence.Column;
@@ -104,9 +103,8 @@ public class LinkSettingEntity implements Serializable {
   @Column(name = "ALLOW_HIDE")
   private boolean           allowHide;
 
-  @Enumerated(EnumType.ORDINAL)
-  @Column(name = "STYLE_PRESET")
-  private LinkStylePreset   stylePreset  = LinkStylePreset.TILES;
+  @Column(name = "COMPACT_CARDS")
+  private boolean           compact      = false;
 
   @Column(name = "RADIUS")
   private String            radius       = LinkStyleUtils.DEFAULT_RADIUS;

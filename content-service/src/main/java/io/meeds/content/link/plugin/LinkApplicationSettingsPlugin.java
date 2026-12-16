@@ -59,7 +59,6 @@ import org.exoplatform.services.security.Identity;
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
 import io.meeds.content.link.constant.LinkNamePosition;
-import io.meeds.content.link.constant.LinkStylePreset;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
 import io.meeds.content.link.model.LinkSetting;
@@ -111,8 +110,6 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
 
   public static final String  V_ALIGN                = "v_align";
 
-  public static final String  STYLE_PRESET           = "style_preset";
-
   public static final String  RADIUS                 = "radius";
 
   public static final String  TRANSPARENT            = "transparent";
@@ -157,6 +154,9 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
   /** The size the views show for such a setting marked with a large icon */
   public static final int     LARGE_ICON_SIZE        = 48;
 
+  /** The icon size the drawer gives the cards it sets */
+  private static final int    CARDS_ICON_SIZE        = 26;
+
   private static final String SETTING_NAME_PREFIX    = "Untitled";
 
   private static final List<String> OPTIONS          = Arrays.asList(TYPE,
@@ -168,7 +168,6 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
                                                                      SEE_MORE,
                                                                      H_ALIGN,
                                                                      V_ALIGN,
-                                                                     STYLE_PRESET,
                                                                      RADIUS,
                                                                      TRANSPARENT,
                                                                      BORDER,
@@ -229,24 +228,22 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
              stringSchema("Color of the link, #RRGGBB or #RRGGBBAA, shown when link_colors is on; an empty text removes it. An"
                  + " uploaded image is never recolored, and an icon never transparent: the transparency is the one of a fill"));
     Map<String, Object> properties = new LinkedHashMap<>();
-    properties.put(TYPE, enumSchema(enumNames(LinkDisplayType.class), "Display type"));
+    properties.put(TYPE,
+                   enumSchema(enumNames(LinkDisplayType.class),
+                              "Display type. Changing it to CARD sets, for the options not given along, radius "
+                                  + LinkStyleUtils.NEW_LIST_RADIUS + ", icon_size " + CARDS_ICON_SIZE
+                                  + ", transparent false, border true, link_colors true and name_position BELOW,"
+                                  + " as the drawer's pick does"));
     properties.put(HEADER, translationsSchema(MAX_TEXT_LENGTH, "Header per language tag, replacing every language; {} removes the header"));
     properties.put(SHOW_ICON, booleanSchema("Shows the link icons"));
     properties.put(ICON_SIZE,
-                   integerSchema("Icon size in pixels, from 12 to 60, shown at most 40 with the BUBBLES style_preset; a stored size"
-                       + " sent back unchanged is kept"));
+                   integerSchema("Icon size in pixels, from 12 to 60, shown at most 40 in a CARD list, unless it was made before"
+                       + " its cards followed their icon; a stored size sent back unchanged is kept"));
     properties.put(SHOW_NAME, booleanSchema("Shows the link names"));
     properties.put(SHOW_DESCRIPTION, booleanSchema("Shows the link descriptions"));
     properties.put(SEE_MORE, stringSchema("See more target: an http(s) URL or a path of the platform; an empty text removes it"));
     properties.put(H_ALIGN, enumSchema(enumNames(LinkAlignType.class), "Horizontal alignment"));
     properties.put(V_ALIGN, enumSchema(enumNames(LinkAlignType.class), "Vertical alignment"));
-    properties.put(STYLE_PRESET,
-                   enumSchema(enumNames(LinkStylePreset.class),
-                              "CARD type only: TILES are square cards, BUBBLES 64 pixel items, larger with the name"
-                                  + " inside, filled with a color. The drawer's pick"
-                                  + " also sets, for BUBBLES, radius 32, icon_size 26, name_position BELOW and border true; for"
-                                  + " TILES, radius 8, icon_size 34, name_position INSIDE and border false; for both, transparent false."
-                                  + " Give them along"));
     properties.put(RADIUS,
                    stringSchema("CARD type only: the corners in pixels, 0 to " + LinkStyleUtils.MAX_RADIUS
                        + ", one for all or four joined by '-', top left first then clockwise"));
@@ -254,7 +251,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     properties.put(BORDER, booleanSchema("CARD type only: a light ring around each link"));
     properties.put(OUTLINED, booleanSchema("ROW type only: a border around each link; false fills each link with a color instead"));
     properties.put(LINK_COLORS,
-                   booleanSchema("Colors each icon with its link's color; with the BUBBLES style_preset, or in a ROW not outlined, fills the"
+                   booleanSchema("Colors each icon with its link's color; in a CARD, unless transparent, or in a ROW not outlined, fills the"
                        + " link with it instead, color being the one of a link without any"));
     properties.put(COLOR,
                    stringSchema("Color of the cards, or of the links of a ROW not outlined, #RRGGBB or #RRGGBBAA; an empty text restores"
@@ -291,7 +288,6 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     settings.put(SEE_MORE, StringUtils.defaultString(setting.getSeeMore()));
     settings.put(H_ALIGN, setting.getHAlign() == null ? null : setting.getHAlign().name());
     settings.put(V_ALIGN, setting.getVAlign() == null ? null : setting.getVAlign().name());
-    settings.put(STYLE_PRESET, setting.getStylePreset() == null ? null : setting.getStylePreset().name());
     settings.put(RADIUS, setting.getRadius());
     settings.put(TRANSPARENT, setting.isTransparent());
     settings.put(BORDER, setting.isBorder());
@@ -416,7 +412,11 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     LinkSetting setting = source == null ? newSetting() : source.clone();
     Set<String> languages = getLanguages(localeConfigService);
     if (settings.containsKey(TYPE)) {
-      setting.setType(toEnum(settings.get(TYPE), TYPE, LinkDisplayType.class));
+      LinkDisplayType type = toEnum(settings.get(TYPE), TYPE, LinkDisplayType.class);
+      if (type == LinkDisplayType.CARD && setting.getType() != LinkDisplayType.CARD) {
+        setCardsLook(setting);
+      }
+      setting.setType(type);
     }
     if (settings.containsKey(HEADER)) {
       setting.setHeader(toTranslations(settings.get(HEADER), HEADER, MAX_TEXT_LENGTH, languages));
@@ -451,10 +451,21 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     return setting;
   }
 
-  private void mergeStyle(LinkSetting setting, Map<String, Object> settings) {
-    if (settings.containsKey(STYLE_PRESET)) {
-      setting.setStylePreset(toEnum(settings.get(STYLE_PRESET), STYLE_PRESET, LinkStylePreset.class));
+  /** Mirrors the drawer's pick, linksDisplay.js#getCardsLook */
+  private void setCardsLook(LinkSetting setting) {
+    setting.setCompact(true);
+    setting.setRadius(LinkStyleUtils.NEW_LIST_RADIUS);
+    setting.setIconSize(CARDS_ICON_SIZE);
+    setting.setTransparent(false);
+    setting.setBorder(true);
+    setting.setLinkColors(true);
+    setting.setNamePosition(LinkNamePosition.BELOW);
+    if (LinkStyleUtils.isFullyTransparent(setting.getColor())) {
+      setting.setColor(null);
     }
+  }
+
+  private void mergeStyle(LinkSetting setting, Map<String, Object> settings) {
     if (settings.containsKey(RADIUS)) {
       String radius = LinkStyleUtils.getRadius(String.valueOf(settings.get(RADIUS)));
       if (radius == null) {
@@ -569,7 +580,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
    * @return the size the Links views show the icons at, as LinksList.vue
    *         decides it when the icons are shown: the stored size, else the
    *         legacy large icon flag's size; a stored size the drawer would not
-   *         set is returned as is, the BUBBLES limit of the views included, and
+   *         set is returned as is, the limit of the cards included, and
    *         kept when sent back unchanged
    */
   @SuppressWarnings("deprecation")

@@ -75,7 +75,6 @@ import io.meeds.content.AbstractSpringConfigurationTest;
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
 import io.meeds.content.link.constant.LinkNamePosition;
-import io.meeds.content.link.constant.LinkStylePreset;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
 import io.meeds.content.link.model.LinkSetting;
@@ -435,7 +434,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     assertDefaultStyle(linkSetting, LinkStyleUtils.NEW_LIST_RADIUS);
     assertDefaultStyle(linkService.getLinkSettingByName(settingName), LinkStyleUtils.NEW_LIST_RADIUS);
 
-    linkSetting.setStylePreset(LinkStylePreset.BUBBLES);
+    linkSetting.setCompact(true);
     linkSetting.setRadius("32-0-008-120");
     linkSetting.setTransparent(true);
     linkSetting.setBorder(true);
@@ -448,7 +447,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     linkService.saveLinkSetting(linkSetting, List.of(link));
 
     LinkSetting saved = linkService.getLinkSettingByName(settingName);
-    assertEquals(LinkStylePreset.BUBBLES, saved.getStylePreset());
+    assertTrue(saved.isCompact());
     assertEquals("32-0-8-120", saved.getRadius());
     assertTrue(saved.isTransparent());
     assertTrue(saved.isBorder());
@@ -462,10 +461,10 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     assertEquals("#7257FF80", linkService.toLinkCopies(data.getLinks()).get(0).getColor());
     initLinkSetting("linkStyleCopy", "testSaveLinkStyleCopy");
     linkService.saveLinkData("linkStyleCopy", JsonUtils.fromJsonString(JsonUtils.toJsonString(data), LinkData.class), null);
-    assertEquals(LinkStylePreset.BUBBLES, linkService.getLinkSettingByName("linkStyleCopy").getStylePreset());
+    assertTrue(linkService.getLinkSettingByName("linkStyleCopy").isCompact());
     assertEquals("#7257FF80", linkService.getLinks("linkStyleCopy").get(0).getColor());
 
-    saved.setStylePreset(null);
+    saved.setCompact(false);
     saved.setRadius("121");
     saved.setTransparent(false);
     saved.setBorder(false);
@@ -540,7 +539,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
   }
 
   private void assertDefaultStyle(LinkSetting linkSetting, String radius) {
-    assertEquals(LinkStylePreset.TILES, linkSetting.getStylePreset());
+    assertFalse(linkSetting.isCompact());
     assertEquals(radius, linkSetting.getRadius());
     assertFalse(linkSetting.isTransparent());
     assertFalse(linkSetting.isBorder());

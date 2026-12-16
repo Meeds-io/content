@@ -29,7 +29,7 @@
       :icon-size="settings.iconSize"
       :icon-url="iconUrl"
       :icon="icon"
-      :color="symbolColor"
+      :color="iconColor"
       :class="iconClass"
       class="justify-center" />
     <div
@@ -54,7 +54,7 @@
       </div>
       <div v-if="showDescription" class="text-subtitle">
         <span
-          :class="bubbles ? 'd-block text-truncate' : 'text-truncate-2'"
+          :class="compact ? 'd-block text-truncate' : 'text-truncate-2'"
           :style="nameColor && {color: nameColor}">
           {{ description }}
         </span>
@@ -64,20 +64,13 @@
 </template>
 <script>
 import linkItem from '../../js/linkItem.js';
-import {getNameColor, isBubbles} from '../../js/linksDisplay.js';
+import {getNameColor, isCompact} from '../../js/linksDisplay.js';
 
 export default {
   mixins: [linkItem],
-  props: {
-    // Computed by the card, which knows the color the page gives it
-    symbolColor: {
-      type: String,
-      default: null,
-    },
-  },
   computed: {
-    bubbles() {
-      return isBubbles(this.settings);
+    compact() {
+      return isCompact(this.settings);
     },
     showText() {
       return this.showName || this.showDescription;
@@ -86,13 +79,13 @@ export default {
       if (!this.showText) {
         return 'col-12 align-center';
       }
-      return this.bubbles ? 'mt-auto' : 'pb-0 col-6 align-end';
+      return this.compact ? 'mt-auto' : 'pb-0 col-6 align-end';
     },
     textClass() {
       if (!this.settings.showIcon) {
         return 'pt-3 pb-3 my-auto';
       }
-      return this.bubbles ? 'pt-1 mb-auto' : 'pt-3';
+      return this.compact ? 'pt-1 mb-auto' : 'pt-3';
     },
     nameColor() {
       return getNameColor(this.settings, this.link);
