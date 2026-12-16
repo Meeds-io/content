@@ -146,13 +146,18 @@ export function getItemColor(settings, link) {
   return isCards(settings) && !settings.transparent && settings.color || null;
 }
 
+// The color an icon takes from a link's: solid, so that a transparent fill never hides it, null when fully transparent
+export function getSolidColor(color) {
+  return parseColor(color)?.[3] ? color.substring(0, 7) : null;
+}
+
 // The color of a link's icon, null where the page's own stays. cardColor is the one the page gives a card with no fill
 export function getSymbolColor(settings, link, cardColor) {
   const fill = getItemColor(settings, link);
   if (fill && (isBubbles(settings) || isFilledRow(settings))) {
     return getReadableColor(fill);
   }
-  const linkColor = getLinkColor(settings, link);
+  const linkColor = getSolidColor(getLinkColor(settings, link));
   const ground = fill || cardColor;
   if (linkColor && (!parseColor(ground) || getContrast(linkColor, ground) >= MIN_LINK_COLOR_CONTRAST)) {
     return linkColor;

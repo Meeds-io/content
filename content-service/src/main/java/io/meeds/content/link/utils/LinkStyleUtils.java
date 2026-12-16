@@ -32,8 +32,6 @@ public class LinkStyleUtils {
 
   public static final int      MAX_RADIUS        = 120;
 
-  private static final Pattern LINK_COLOR_VALUE  = Pattern.compile("^#[0-9A-Fa-f]{6}$");
-
   private static final Pattern COLOR_VALUE       = Pattern.compile("^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$");
 
   private static final Pattern RADIUS_VALUE      = Pattern.compile("^\\d{1,3}(?:-\\d{1,3}-\\d{1,3}-\\d{1,3})?$");
@@ -43,14 +41,7 @@ public class LinkStyleUtils {
   }
 
   /**
-   * @return the color of a link, #RRGGBB, null when it is not one
-   */
-  public static String getLinkColor(String color) {
-    return color != null && LINK_COLOR_VALUE.matcher(color).matches() ? color : null;
-  }
-
-  /**
-   * @return the color of a list, #RRGGBB or #RRGGBBAA, null when it is not one
+   * @return the color of a list or a link, #RRGGBB or #RRGGBBAA, null when it is not one
    */
   public static String getColor(String color) {
     return color != null && COLOR_VALUE.matcher(color).matches() ? color : null;

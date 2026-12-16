@@ -24,7 +24,7 @@
       :icon-size="iconSize"
       :icon-url="iconUrl"
       :icon="icon"
-      :color="link && link.color"
+      :color="iconColor"
       class="flex-grow-0 flex-shrink-0 me-4" />
     <font-icon-input
       v-model="icon"
@@ -63,6 +63,8 @@
   </div>
 </template>
 <script>
+import {getSolidColor} from '../../js/linksDisplay.js';
+
 export default {
   props: {
     link: {
@@ -78,6 +80,9 @@ export default {
     icon: null,
   }),
   computed: {
+    iconColor() {
+      return getSolidColor(this.link?.color);
+    },
     iconUrl() {
       if (this.link?.iconSrc) {
         return this.$utils.convertImageDataAsSrc(this.link.iconSrc);
