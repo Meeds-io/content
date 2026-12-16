@@ -36,7 +36,7 @@
     <div
       v-if="sameTabSwitch"
       class="d-flex align-center mt-2">
-      <div class="text-header text-start flex-grow-1">{{ $t(sameTabKey) }}</div>
+      <div class="text-body text-start flex-grow-1">{{ $t(sameTabKey) }}</div>
       <v-switch
         ref="sameTabInput"
         :input-value="sameTab"
