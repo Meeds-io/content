@@ -18,14 +18,26 @@
  */
 package io.meeds.content.newsletter.service;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
+import org.exoplatform.commons.ObjectAlreadyExistsException;
+import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.portal.config.UserACL;
+import org.exoplatform.services.log.ExoLogger;
+import org.exoplatform.services.log.Log;
+import org.exoplatform.services.organization.OrganizationService;
 import org.exoplatform.services.security.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.social.core.space.SpaceUtils;
@@ -34,10 +46,18 @@ import org.exoplatform.social.core.space.spi.SpaceService;
 
 import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
+import io.meeds.content.newsletter.constant.NewsletterMessages;
+import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaign;
+import io.meeds.content.newsletter.model.NewsletterDetails;
+import io.meeds.content.newsletter.model.NewsletterPage;
+import io.meeds.content.newsletter.model.NewsletterSave;
+import io.meeds.content.newsletter.model.NewsletterSummary;
+import io.meeds.content.newsletter.model.NewsletterWrite;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
+import io.meeds.content.newsletter.util.NewsletterEmailAddressUtils;
 import io.meeds.social.space.template.service.SpaceTemplateService;
 
 /**
@@ -47,8 +67,33 @@ import io.meeds.social.space.template.service.SpaceTemplateService;
 @Service
 public class NewsletterService {
 
+  /** The length of the NAME column. */
+  public static final int      MAX_NAME_LENGTH          = 200;
+
+  /** The length of the EMAIL_SUBJECT column. */
+  public static final int      MAX_EMAIL_SUBJECT_LENGTH = 250;
+
+  /** The most rows one read of the managers' list returns. */
+  public static final int      MAX_LIST_LIMIT           = 100;
+
+  /**
+   * How many times a creation runs when its insert is refused: another
+   * newsletter took its address between the read and the insert.
+   */
+  static final int             MAX_CREATION_ATTEMPTS    = 3;
+
+  /** The digits a space id holds at most: a longer reference names no space. */
+  private static final int     MAX_ID_DIGITS            = 18;
+
+  private static final Log     LOG                      = ExoLogger.getLogger(NewsletterService.class);
+
+  private static final String  NOT_FOUND                = "Newsletter %s not found";
+
   @Autowired
   private NewsletterStorage    newsletterStorage;
+
+  @Autowired
+  private NewsletterWriter     newsletterWriter;
 
   @Autowired
   private UserACL              userAcl;
@@ -61,6 +106,165 @@ public class NewsletterService {
 
   @Autowired
   private IdentityManager      identityManager;
+
+  @Autowired
+  private OrganizationService  organizationService;
+
+  /**
+   * @param  username the user
+   * @return          whether the user may create a newsletter: a platform
+   *                  administrator, or one who administers at least one space
+   */
+  public boolean canCreate(String username) {
+    return !userAcl.isAnonymousUser(username) && (isPlatformAdministrator(username) || administersASpace(username));
+  }
+
+  /**
+   * The newsletters of a status the user manages, the one changed last first:
+   * all of them for a platform administrator. For anyone else, each space
+   * that manages such a newsletter is checked once, then those whose every
+   * managing space passed are kept, never one with no managing space, with
+   * the Public ones whose Public manager the user is while administering a
+   * space. Each row's audience and counts are read once for the page, never
+   * for each row.
+   *
+   * @param  status   the status
+   * @param  offset   how many newsletters to skip
+   * @param  limit    how many to return, {@value #MAX_LIST_LIMIT} at most
+   * @param  username the user
+   * @return          the page, empty for an anonymous user or one who manages
+   *                  none
+   */
+  public NewsletterPage getManagedNewsletters(NewsletterStatus status, int offset, int limit, String username) {
+    if (status == null || userAcl.isAnonymousUser(username)) {
+      return new NewsletterPage(List.of(), false);
+    }
+    int skipped = Math.max(offset, 0);
+    int size = Math.min(Math.max(limit, 1), MAX_LIST_LIMIT);
+    List<Newsletter> newsletters;
+    if (isPlatformAdministrator(username)) {
+      newsletters = newsletterStorage.getNewsletters(status, skipped, size + 1);
+    } else {
+      List<Long> spaceIds = newsletterStorage.getManagingSpaceIds(status)
+                                             .stream()
+                                             .filter(spaceId -> canManageSpace(spaceId, username))
+                                             .toList();
+      long publicManagerId = administersASpace(username) ? getIdentityId(username) : 0;
+      newsletters = newsletterStorage.getManagedNewsletters(status, spaceIds, publicManagerId, skipped, size + 1);
+    }
+    boolean hasMore = newsletters.size() > size;
+    List<Newsletter> page = hasMore ? newsletters.subList(0, size) : newsletters;
+    List<Long> ids = page.stream().map(Newsletter::id).toList();
+    Map<Long, List<NewsletterAudience>> audiences = newsletterStorage.getAudiences(ids);
+    Map<Long, Long> emailsCounts = newsletterStorage.countEmails(ids);
+    Map<Long, Long> campaignsCounts = newsletterStorage.countSentCampaigns(ids);
+    return new NewsletterPage(page.stream()
+                                  .map(newsletter -> new NewsletterSummary(newsletter,
+                                                                           audiences.getOrDefault(newsletter.id(), List.of()),
+                                                                           emailsCounts.getOrDefault(newsletter.id(), 0L),
+                                                                           campaignsCounts.getOrDefault(newsletter.id(), 0L)))
+                                  .toList(),
+                              hasMore);
+  }
+
+  /**
+   * @param  newsletterId            the newsletter
+   * @param  username                the user
+   * @return                         the newsletter with its audience and
+   *                                 email addresses
+   * @throws ObjectNotFoundException when the newsletter does not exist, is
+   *                                   deleted or is not managed by the user
+   */
+  public NewsletterDetails getNewsletter(long newsletterId, String username) throws ObjectNotFoundException {
+    return toDetails(getManagedNewsletter(newsletterId, username));
+  }
+
+  /**
+   * Creates a draft newsletter. A platform administrator saves any audience.
+   * Anyone else saves only Spaces whose every space they can manage, or
+   * Public, whose manager they become.
+   *
+   * @param  save                         the stepper's save
+   * @param  username                     the user
+   * @return                              the created newsletter
+   * @throws IllegalAccessException       when the user may create no
+   *                                        newsletter, or not for this
+   *                                        audience
+   * @throws ObjectAlreadyExistsException when no address made from the name
+   *                                        could be taken
+   * @throws IllegalArgumentException     with a code of
+   *                                        {@link NewsletterMessages} when the
+   *                                        name, the email subject, the
+   *                                        audience or an email address is
+   *                                        not accepted
+   */
+  public NewsletterDetails createNewsletter(NewsletterSave save, String username) throws IllegalAccessException,
+                                                                                    ObjectAlreadyExistsException {
+    if (!canCreate(username)) {
+      throw new IllegalAccessException("User " + username + " may not create a newsletter");
+    }
+    NewsletterWrite write = toWrite(save, username);
+    for (int attempt = 1; attempt <= MAX_CREATION_ATTEMPTS; attempt++) {
+      try {
+        Newsletter created = newsletterWriter.create(write);
+        if (created == null) {
+          break;
+        }
+        return toDetails(created);
+      } catch (RuntimeException e) {
+        if (!isRefusedByAConstraint(e)) {
+          throw e;
+        }
+        LOG.debug("Creation of newsletter '{}' refused at attempt {}", write.name(), attempt, e);
+      }
+    }
+    throw new ObjectAlreadyExistsException(write.name(), "No address could be taken for newsletter " + write.name());
+  }
+
+  /**
+   * Saves a newsletter the user manages, under the audience rules of
+   * {@link #createNewsletter(NewsletterSave, String)}. The managing spaces
+   * are written again from the audience. The Public manager changes only when
+   * the user saves it Public without being a platform administrator.
+   *
+   * @param  newsletterId             the newsletter
+   * @param  save                     the stepper's save
+   * @param  username                 the user
+   * @return                          the saved newsletter
+   * @throws ObjectNotFoundException  when the newsletter does not exist, is
+   *                                    deleted or is not managed by the user
+   * @throws IllegalAccessException   when the user may not save this audience
+   * @throws IllegalArgumentException with a code of {@link NewsletterMessages}
+   *                                    when the name, the email subject, the
+   *                                    audience or an email address is not
+   *                                    accepted
+   */
+  public NewsletterDetails updateNewsletter(long newsletterId, NewsletterSave save, String username) throws ObjectNotFoundException,
+                                                                                                     IllegalAccessException {
+    getManagedNewsletter(newsletterId, username);
+    Newsletter updated = newsletterWriter.update(newsletterId, toWrite(save, username));
+    if (updated == null) {
+      throw new ObjectNotFoundException(String.format(NOT_FOUND, newsletterId));
+    }
+    return toDetails(updated);
+  }
+
+  /**
+   * Deletes a newsletter the user manages. Its row stays, so its address is
+   * never taken again.
+   *
+   * @param  newsletterId            the newsletter
+   * @param  username                the user
+   * @throws ObjectNotFoundException when the newsletter does not exist, is
+   *                                   deleted already or is not managed by
+   *                                   the user
+   */
+  public void deleteNewsletter(long newsletterId, String username) throws ObjectNotFoundException {
+    getManagedNewsletter(newsletterId, username);
+    if (!newsletterWriter.delete(newsletterId)) {
+      throw new ObjectNotFoundException(String.format(NOT_FOUND, newsletterId));
+    }
+  }
 
   /**
    * @param  newsletterId the newsletter
@@ -87,7 +291,7 @@ public class NewsletterService {
   boolean canManage(Newsletter newsletter, String username) {
     if (newsletter == null || userAcl.isAnonymousUser(username)) {
       return false;
-    } else if (userAcl.isAdministrator(userAcl.getUserIdentity(username))) {
+    } else if (isPlatformAdministrator(username)) {
       return true;
     } else if (canManageEveryManagingSpace(newsletter.id(), username)) {
       return true;
@@ -125,10 +329,184 @@ public class NewsletterService {
     return aclIdentity != null && audience.stream().anyMatch(entry -> isAdmitted(entry, aclIdentity, username));
   }
 
+  /**
+   * A refused insert reaches the service as Hibernate's own exception, the
+   * kernel's transaction translating nothing, or as Spring's where a
+   * repository translates it: either one in the chain means a constraint
+   * refused the row.
+   */
+  private static boolean isRefusedByAConstraint(Throwable failure) {
+    for (Throwable cause = failure; cause != null; cause = cause.getCause() == cause ? null : cause.getCause()) {
+      if (cause instanceof DataIntegrityViolationException || cause instanceof ConstraintViolationException) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private Newsletter getManagedNewsletter(long newsletterId, String username) throws ObjectNotFoundException {
+    Newsletter newsletter = newsletterStorage.getNewsletter(newsletterId);
+    if (newsletter == null || newsletter.deleted() || !canManage(newsletter, username)) {
+      throw new ObjectNotFoundException(String.format(NOT_FOUND, newsletterId));
+    }
+    return newsletter;
+  }
+
+  private NewsletterDetails toDetails(Newsletter newsletter) {
+    return new NewsletterDetails(newsletter,
+                                 newsletterStorage.getAudience(newsletter.id()),
+                                 newsletterStorage.getEmails(newsletter.id()));
+  }
+
+  /**
+   * Checks a save in the order its refusals answer: an audience the user may
+   * not save, then a value that is not accepted.
+   */
+  private NewsletterWrite toWrite(NewsletterSave save, String username) throws IllegalAccessException {
+    NewsletterAudienceType audienceType = save == null ? null : save.audienceType();
+    if (audienceType == null) {
+      throw new IllegalArgumentException(NewsletterMessages.INVALID_AUDIENCE);
+    }
+    boolean administrator = isPlatformAdministrator(username);
+    if (!administrator && audienceType != NewsletterAudienceType.SPACES && audienceType != NewsletterAudienceType.PUBLIC) {
+      throw new IllegalAccessException("User " + username + " may not save the audience " + audienceType);
+    }
+    long saverId = getIdentityId(username);
+    if (saverId == 0) {
+      throw new IllegalAccessException("User " + username + " has no identity");
+    }
+    List<NewsletterAudience> audience = toAudience(audienceType, save.audience(), username, administrator);
+    String name = StringUtils.trimToNull(save.name());
+    if (name == null || name.length() > MAX_NAME_LENGTH) {
+      throw new IllegalArgumentException(NewsletterMessages.INVALID_NAME);
+    }
+    String emailSubject = StringUtils.trimToNull(save.emailSubject());
+    if (emailSubject == null || emailSubject.length() > MAX_EMAIL_SUBJECT_LENGTH) {
+      throw new IllegalArgumentException(NewsletterMessages.INVALID_EMAIL_SUBJECT);
+    }
+    return new NewsletterWrite(name,
+                               emailSubject,
+                               audienceType,
+                               audience,
+                               toManagingSpaceIds(audience),
+                               toEmailAddresses(save.emailAddresses()),
+                               saverId,
+                               audienceType == NewsletterAudienceType.PUBLIC && !administrator);
+  }
+
+  /**
+   * The rows an audience type stores: one row of its own kind for All users,
+   * Internal users, Guests and Public; for Spaces and Groups, a row per space
+   * or group picked, each once, one at least. Spaces holds spaces only.
+   * Anyone but a platform administrator saves only spaces they can manage.
+   */
+  private List<NewsletterAudience> toAudience(NewsletterAudienceType audienceType,
+                                              List<NewsletterAudience> entries,
+                                              String username,
+                                              boolean administrator) throws IllegalAccessException {
+    switch (audienceType) {
+    case ALL_USERS:
+      return List.of(new NewsletterAudience(NewsletterAudienceKind.ALL_USERS, null));
+    case INTERNAL:
+      return List.of(new NewsletterAudience(NewsletterAudienceKind.INTERNAL, null));
+    case GUESTS:
+      return List.of(new NewsletterAudience(NewsletterAudienceKind.GUESTS, null));
+    case PUBLIC:
+      return List.of(new NewsletterAudience(NewsletterAudienceKind.PUBLIC, null));
+    default:
+      Set<NewsletterAudience> audience = new LinkedHashSet<>();
+      for (NewsletterAudience entry : entries == null ? List.<NewsletterAudience> of() : entries) {
+        audience.add(toAudienceEntry(audienceType, entry, username, administrator));
+      }
+      if (audience.isEmpty()) {
+        throw new IllegalArgumentException(NewsletterMessages.INVALID_AUDIENCE);
+      }
+      return new ArrayList<>(audience);
+    }
+  }
+
+  private NewsletterAudience toAudienceEntry(NewsletterAudienceType audienceType,
+                                             NewsletterAudience entry,
+                                             String username,
+                                             boolean administrator) throws IllegalAccessException {
+    if (entry == null || entry.kind() == null) {
+      throw new IllegalArgumentException(NewsletterMessages.INVALID_AUDIENCE);
+    } else if (entry.kind() == NewsletterAudienceKind.SPACE) {
+      Space space = getSpace(entry.reference());
+      if (!administrator && !spaceService.canManageSpace(space, username)) {
+        throw new IllegalAccessException("User " + username + " may not save a newsletter for space " + entry.reference());
+      } else if (space == null) {
+        throw new IllegalArgumentException(NewsletterMessages.INVALID_AUDIENCE);
+      }
+      return new NewsletterAudience(NewsletterAudienceKind.SPACE, String.valueOf(space.getSpaceId()));
+    } else if (entry.kind() == NewsletterAudienceKind.GROUP
+               && audienceType == NewsletterAudienceType.GROUPS
+               && isExistingGroup(entry.reference())) {
+      return new NewsletterAudience(NewsletterAudienceKind.GROUP, entry.reference());
+    }
+    throw new IllegalArgumentException(NewsletterMessages.INVALID_AUDIENCE);
+  }
+
+  private Space getSpace(String spaceId) {
+    return StringUtils.isNumeric(spaceId) && spaceId.length() <= MAX_ID_DIGITS ? spaceService.getSpaceById(Long.parseLong(spaceId)) : null;
+  }
+
+  private boolean isExistingGroup(String groupId) {
+    if (!StringUtils.startsWith(groupId, "/")) {
+      return false;
+    }
+    try {
+      return organizationService.getGroupHandler().findGroupById(groupId) != null;
+    } catch (Exception e) {
+      LOG.debug("Group '{}' could not be read", groupId, e);
+      return false;
+    }
+  }
+
+  /**
+   * @return the audience's spaces when every entry is a space, else none: a
+   *         newsletter sent to anything else is left to platform
+   *         administrators
+   */
+  private List<Long> toManagingSpaceIds(List<NewsletterAudience> audience) {
+    if (audience.stream().allMatch(entry -> entry.kind() == NewsletterAudienceKind.SPACE)) {
+      return audience.stream().map(entry -> Long.parseLong(entry.reference())).toList();
+    }
+    return List.of();
+  }
+
+  /**
+   * @return the email addresses, trimmed, one for each lower-case form, the
+   *         first one typed kept
+   */
+  private List<String> toEmailAddresses(List<String> emailAddresses) {
+    Map<String, String> addressesByLowerCase = new LinkedHashMap<>();
+    for (String emailAddress : emailAddresses == null ? List.<String> of() : emailAddresses) {
+      String address = StringUtils.trimToEmpty(emailAddress);
+      if (!NewsletterEmailAddressUtils.isValid(address)) {
+        throw new IllegalArgumentException(NewsletterMessages.INVALID_EMAIL_ADDRESS);
+      }
+      addressesByLowerCase.putIfAbsent(address.toLowerCase(Locale.ROOT), address);
+    }
+    return new ArrayList<>(addressesByLowerCase.values());
+  }
+
+  private boolean isPlatformAdministrator(String username) {
+    return userAcl.isAdministrator(userAcl.getUserIdentity(username));
+  }
+
+  private boolean canManageSpace(long spaceId, String username) {
+    return spaceService.canManageSpace(spaceService.getSpaceById(spaceId), username);
+  }
+
+  private long getIdentityId(String username) {
+    org.exoplatform.social.core.identity.model.Identity userIdentity = identityManager.getOrCreateUserIdentity(username);
+    return userIdentity == null ? 0 : Long.parseLong(userIdentity.getId());
+  }
+
   private boolean canManageEveryManagingSpace(long newsletterId, String username) {
     List<Long> managingSpaceIds = newsletterStorage.getManagingSpaceIds(newsletterId);
-    return !managingSpaceIds.isEmpty()
-           && managingSpaceIds.stream().allMatch(spaceId -> spaceService.canManageSpace(spaceService.getSpaceById(spaceId), username));
+    return !managingSpaceIds.isEmpty() && managingSpaceIds.stream().allMatch(spaceId -> canManageSpace(spaceId, username));
   }
 
   private boolean isPublicManager(Newsletter newsletter, String username) {
