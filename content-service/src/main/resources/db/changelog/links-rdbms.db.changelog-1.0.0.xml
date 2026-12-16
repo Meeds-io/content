@@ -156,5 +156,15 @@
       <column name="NAME_POSITION" type="TINYINT" defaultValueNumeric="0" />
     </addColumn>
   </changeSet>
+  <!-- The existing Row lists (TYPE 0) had no border and no fill: they keep that look -->
+  <changeSet author="links" id="1.0.0-exo-97589-03">
+    <update tableName="SOC_LINK_SETTINGS">
+      <column name="OUTLINED" valueBoolean="false" />
+      <column name="LINK_COLORS" valueBoolean="true" />
+      <column name="COLOR" value="#FFFFFF00" />
+      <where>TYPE = 0</where>
+    </update>
+    <rollback />
+  </changeSet>
 
 </databaseChangeLog>
