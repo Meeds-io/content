@@ -53,8 +53,8 @@
         :min="12"
         :max="maxIconSize"
         :step="1"
-        :minus-title="$t('links.label.decrease', {0: $t('links.label.iconsSize')})"
-        :plus-title="$t('links.label.increase', {0: $t('links.label.iconsSize')})"
+        :minus-title="$t('links.label.decrease', {0: $t('links.label.iconSize')})"
+        :plus-title="$t('links.label.increase', {0: $t('links.label.iconSize')})"
         class="my-n2"
         @input="setIconSize" />
     </links-option>
