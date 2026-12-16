@@ -132,7 +132,8 @@
                     <select
                       id="linkSettingDisplayType"
                       v-model="settings.type"
-                      class="flex-grow-1 ignore-vuetify-classes py-2 mb-4 height-auto width-auto text-truncate">
+                      class="flex-grow-1 ignore-vuetify-classes py-2 mb-4 height-auto width-auto text-truncate"
+                      @change="resetTransparentColor">
                       <option
                         v-for="item in displayTypes"
                         :key="item.value"
@@ -257,6 +258,8 @@
   </exo-drawer>
 </template>
 <script>
+import {getSolidColor, isCards} from '../../js/linksDisplay.js';
+
 export default {
   data: () => ({
     settings: null,
@@ -463,6 +466,12 @@ export default {
     },
     updateSettings(settings) {
       this.settings = {...this.settings, ...settings};
+    },
+    // A Row upgraded with a fully transparent color would become cards with no visible fill
+    resetTransparentColor() {
+      if (isCards(this.settings) && getSolidColor(this.settings.color) === null) {
+        this.settings.color = null;
+      }
     },
     refreshValidation() {
       this.$nextTick().then(() => {

@@ -61,14 +61,15 @@ public class LinkChangelogTest {
           statement.executeUpdate("INSERT INTO SOC_LINK_SETTINGS (LINK_SETTING_ID, NAME, PAGE_REFERENCE, TYPE) VALUES (" +
               (type.ordinal() + 1) + ", '" + type + "', 'page', " + type.ordinal() + ")");
         }
-        statement.executeUpdate("INSERT INTO SOC_LINKS (LINK_ID, LINK_SETTING_ID, URL) VALUES (1, 1, '/link')");
+        statement.executeUpdate("INSERT INTO SOC_LINKS (LINK_ID, LINK_SETTING_ID, URL) SELECT LINK_SETTING_ID, LINK_SETTING_ID, '/link' FROM SOC_LINK_SETTINGS");
+        statement.executeUpdate("INSERT INTO SOC_LINK_SETTINGS (LINK_SETTING_ID, NAME, PAGE_REFERENCE, TYPE) VALUES (10, 'never set up', 'page', 0)");
       }
 
       liquibase.update((String) null);
 
       assertTrue(columnExists(connection, "SOC_LINK_SETTINGS", "RADIUS"));
       try (Statement statement = connection.createStatement();
-          ResultSet setting = statement.executeQuery("SELECT * FROM SOC_LINK_SETTINGS ORDER BY TYPE")) {
+          ResultSet setting = statement.executeQuery("SELECT * FROM SOC_LINK_SETTINGS ORDER BY LINK_SETTING_ID")) {
         for (LinkDisplayType type : LinkDisplayType.values()) {
           boolean row = type == LinkDisplayType.ROW;
           assertTrue(setting.next());
@@ -83,6 +84,11 @@ public class LinkChangelogTest {
           assertEquals(0, setting.getInt("NAME_POSITION"));
           assertFalse(setting.wasNull());
         }
+        assertTrue(setting.next());
+        assertEquals("never set up", setting.getString("NAME"));
+        assertTrue(setting.getBoolean("OUTLINED"));
+        assertFalse(setting.getBoolean("LINK_COLORS"));
+        assertNull(setting.getString("COLOR"));
       }
       try (Statement statement = connection.createStatement();
           ResultSet link = statement.executeQuery("SELECT COLOR FROM SOC_LINKS")) {

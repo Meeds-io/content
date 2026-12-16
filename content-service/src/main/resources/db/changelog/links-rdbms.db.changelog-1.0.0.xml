@@ -156,13 +156,13 @@
       <column name="NAME_POSITION" type="TINYINT" defaultValueNumeric="0" />
     </addColumn>
   </changeSet>
-  <!-- The existing Row lists (TYPE 0) had no border and no fill: they keep that look -->
+  <!-- The existing Row lists (TYPE 0) had no border and no fill: they keep that look. One with no link was never set up -->
   <changeSet author="links" id="1.0.0-exo-97589-03">
     <update tableName="SOC_LINK_SETTINGS">
       <column name="OUTLINED" valueBoolean="false" />
       <column name="LINK_COLORS" valueBoolean="true" />
       <column name="COLOR" value="#FFFFFF00" />
-      <where>TYPE = 0</where>
+      <where>TYPE = 0 AND LINK_SETTING_ID IN (SELECT LINK_SETTING_ID FROM SOC_LINKS)</where>
     </update>
     <rollback />
   </changeSet>
