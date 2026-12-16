@@ -100,22 +100,23 @@
         v-if="showText"
         :class="textClass"
         class="px-1 full-width">
-        <!-- One line with a description, which the item has no room for otherwise -->
-        <div
-          v-if="showName"
-          :class="showDescription ? 'text-truncate' : 'text-truncate-2'"
-          class="text-body">
-          <span :style="nameColor && {color: nameColor}">{{ name }}</span>
-          <v-icon
-            v-if="!link.sameTab"
-            :color="nameColor"
-            :class="!nameColor && 'icon-default-color'"
-            size="12">
-            fa-external-link-alt
-          </v-icon>
+        <!-- The texts are cut in their spans, so that the ellipsis takes their color -->
+        <div v-if="showName" class="text-body">
+          <!-- One line with a description, which the item has no room for otherwise -->
+          <span
+            :class="showDescription ? 'd-block text-truncate' : 'text-truncate-2'"
+            :style="nameColor && {color: nameColor}">
+            {{ name }}
+            <v-icon
+              v-if="!link.sameTab"
+              :color="nameColor"
+              :class="!nameColor && 'icon-default-color'"
+              size="12">
+              fa-external-link-alt
+            </v-icon>
+          </span>
         </div>
         <div v-if="showDescription" class="text-subtitle">
-          <!-- Cut here, so that the ellipsis takes the color of the text -->
           <span
             :class="bubbles ? 'd-block text-truncate' : 'text-truncate-2'"
             :style="nameColor && {color: nameColor}">
