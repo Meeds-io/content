@@ -65,6 +65,8 @@
   </div>
 </template>
 <script>
+import {withAlpha} from '../../js/linksDisplay.js';
+
 export default {
   props: {
     // #RRGGBB or #RRGGBBAA, null for none
@@ -87,9 +89,8 @@ export default {
     },
   }),
   computed: {
-    // color-picker offers no transparency from a #RRGGBB color
     pickerColor() {
-      return this.value?.length === 7 ? `${this.value}FF` : this.value;
+      return withAlpha(this.value);
     },
   },
   methods: {
