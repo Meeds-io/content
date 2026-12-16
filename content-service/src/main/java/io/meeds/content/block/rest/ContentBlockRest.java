@@ -40,6 +40,7 @@ import io.meeds.content.block.exception.ContentBlockSaveInProgressException;
 import io.meeds.content.block.model.ContentBlockView;
 import io.meeds.content.block.rest.model.ContentBlockRestEntity;
 import io.meeds.content.block.service.ContentBlockService;
+import io.meeds.content.block.service.ContentBlockUploadedVideoService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -60,6 +61,46 @@ public class ContentBlockRest {
 
   @Autowired
   private ContentBlockService       contentBlockService;
+
+  @Autowired
+  private ContentBlockUploadedVideoService contentBlockUploadedVideoService;
+
+  @GetMapping(path = "uploadedVideos", produces = MediaType.APPLICATION_JSON_VALUE)
+  @Secured("users")
+  @Operation(summary = "Tells whether blocks hold an uploaded video",
+             method = "GET",
+             description = "Tells whether a block shown in a site, in a page or in a section of a page holds an uploaded video, which a template made from it does not include")
+  @ApiResponses(value = {
+                          @ApiResponse(responseCode = "200", description = "Request fulfilled"),
+                          @ApiResponse(responseCode = "400", description = "Neither a site nor a page is given"),
+                          @ApiResponse(responseCode = "404",
+                                       description = "The site, the page or the section does not exist, or the user may not edit it"),
+  })
+  public ResponseEntity<Boolean> hasUploadedVideos(
+                                                   @Parameter(description = "Site id")
+                                                   @RequestParam(name = "siteId", required = false)
+                                                   Long siteId,
+                                                   @Parameter(description = "Page reference, of a page or of its draft")
+                                                   @RequestParam(name = "pageRef", required = false)
+                                                   String pageRef,
+                                                   @Parameter(description = "Storage id of a section of the page")
+                                                   @RequestParam(name = "containerId", required = false)
+                                                   String containerId) {
+    if (siteId == null && pageRef == null) {
+      return ResponseEntity.badRequest().cacheControl(CACHE_CONTROL).build();
+    }
+    try {
+      boolean uploadedVideos = siteId == null ?
+                                              contentBlockUploadedVideoService.hasUploadedVideoInPage(pageRef,
+                                                                                                      containerId,
+                                                                                                      RestUtils.getCurrentUserAclIdentity()) :
+                                              contentBlockUploadedVideoService.hasUploadedVideoInSite(siteId,
+                                                                                                      RestUtils.getCurrentUserAclIdentity());
+      return ResponseEntity.ok().cacheControl(CACHE_CONTROL).body(uploadedVideos);
+    } catch (ObjectNotFoundException e) {
+      return ResponseEntity.status(HttpStatus.NOT_FOUND).cacheControl(CACHE_CONTROL).build();
+    }
+  }
 
   @GetMapping(path = "{name}", produces = MediaType.APPLICATION_JSON_VALUE)
   @Operation(summary = "Retrieves a block", method = "GET",
