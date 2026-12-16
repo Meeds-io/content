@@ -23,6 +23,14 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
       class="card-border-radius pa-5"
       flat>
       <h2 class="text-title mt-0 mb-4">{{ $t('newsletters.title') }}</h2>
+      <v-btn
+        v-if="$root.canCreate"
+        id="newslettersAddButton"
+        class="btn btn-primary mb-4"
+        @click="$refs.drawer.open()">
+        <v-icon size="14" class="me-2">fa-plus</v-icon>
+        <span class="text-none">{{ $t('newsletters.add') }}</span>
+      </v-btn>
       <v-data-table
         id="newslettersTable"
         ref="table"
@@ -57,6 +65,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
         <template #[`item.actions`]="{item}">
           <newsletter-item-menu
             :newsletter="item"
+            @edit="$refs.drawer.open(item.id)"
             @delete="confirmDelete(item)" />
         </template>
       </v-data-table>
@@ -71,6 +80,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
         {{ $t('newsletters.showMore') }}
       </v-btn>
     </v-card>
+    <newsletter-drawer ref="drawer" @saved="load()" />
     <exo-confirm-dialog
       ref="deleteDialog"
       :title="$t('newsletters.delete.title')"

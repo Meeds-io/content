@@ -38,7 +38,19 @@ export function getNewsletters(status, offset, limit) {
     .then(resp => (resp?.ok ? resp.json() : refuse(resp)));
 }
 
+export function getNewsletter(id) {
+  return fetch(`${BASE_URL}/${id}`, {credentials: 'include'})
+    .then(resp => (resp?.ok ? resp.json() : refuse(resp)));
+}
 
+export function saveNewsletter(id, newsletter) {
+  return fetch(id ? `${BASE_URL}/${id}` : BASE_URL, {
+    method: id ? 'PUT' : 'POST',
+    credentials: 'include',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(newsletter),
+  }).then(resp => (resp?.ok ? resp.json() : refuse(resp)));
+}
 
 export function deleteNewsletter(id) {
   return fetch(`${BASE_URL}/${id}`, {

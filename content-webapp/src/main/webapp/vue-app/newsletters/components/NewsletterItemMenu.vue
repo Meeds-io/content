@@ -36,6 +36,15 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
     </template>
     <v-list dense>
       <v-list-item
+        class="newsletterEditMenuItem px-3"
+        dense
+        @click="$emit('edit')">
+        <v-list-item-icon class="me-2 justify-center">
+          <v-icon size="14">fa-edit</v-icon>
+        </v-list-item-icon>
+        <v-list-item-title>{{ $t('newsletters.menu.edit') }}</v-list-item-title>
+      </v-list-item>
+      <v-list-item
         class="newsletterDeleteMenuItem px-3"
         dense
         @click="$emit('delete')">

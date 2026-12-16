@@ -18,10 +18,20 @@
  */
 import NewslettersApp from './components/NewslettersApp.vue';
 import NewsletterItemMenu from './components/NewsletterItemMenu.vue';
+import NewsletterDrawer from './components/drawer/NewsletterDrawer.vue';
+import NewsletterSettingsStep from './components/drawer/NewsletterSettingsStep.vue';
+import NewsletterRecipientsStep from './components/drawer/NewsletterRecipientsStep.vue';
+import NewsletterAudiencePicker from './components/drawer/NewsletterAudiencePicker.vue';
+import NewsletterEmailsInput from './components/drawer/NewsletterEmailsInput.vue';
 
 const components = {
   'newsletters-app': NewslettersApp,
   'newsletter-item-menu': NewsletterItemMenu,
+  'newsletter-drawer': NewsletterDrawer,
+  'newsletter-settings-step': NewsletterSettingsStep,
+  'newsletter-recipients-step': NewsletterRecipientsStep,
+  'newsletter-audience-picker': NewsletterAudiencePicker,
+  'newsletter-emails-input': NewsletterEmailsInput,
 };
 
 for (const key in components) {
