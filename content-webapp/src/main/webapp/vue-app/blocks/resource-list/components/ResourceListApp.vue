@@ -22,11 +22,12 @@
   <v-app v-if="canView">
     <v-hover v-model="hover" :disabled="!canEdit">
       <div class="block-resource-list-application position-relative">
-        <block-resource-list-view
-          v-if="$root.hasResources"
-          :settings="$root.settings"
-          :resources="$root.resources"
-          :name="$root.name" />
+        <div v-if="$root.hasResources" class="block-resource-list-body border-box-sizing pa-5">
+          <block-resource-list-view
+            :settings="$root.settings"
+            :resources="$root.resources"
+            :name="$root.name" />
+        </div>
         <div
           v-else-if="canEdit"
           class="block-resource-list-empty d-flex align-center justify-center pa-4">
