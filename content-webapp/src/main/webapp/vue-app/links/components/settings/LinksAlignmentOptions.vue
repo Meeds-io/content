@@ -35,7 +35,7 @@
           :value="settings[axis.key]"
           class="mt-0 pa-0"
           hide-details
-          @change="$emit('update', axis.key, $event)">
+          @change="update(axis.key, $event)">
           <v-radio
             v-for="(label, alignment) in axis.labels"
             :key="alignment"
@@ -52,6 +52,7 @@
 </template>
 <script>
 import {isCards} from '../../js/linksDisplay.js';
+import {syncRadios} from '../../js/syncRadios.js';
 
 const V_ALIGN = {
   key: 'vAlign',
@@ -83,6 +84,12 @@ export default {
         },
       };
       return isCards(this.settings) ? [hAlign, V_ALIGN] : [hAlign];
+    },
+  },
+  methods: {
+    update(key, alignment) {
+      this.$emit('update', key, alignment);
+      syncRadios(this.$el);
     },
   },
 };

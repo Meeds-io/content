@@ -36,6 +36,7 @@ import LinksHeader from './components/view/LinksHeader.vue';
 import LinksIcon from './components/view/LinksIcon.vue';
 import LinksColumn from './components/view/LinksColumn.vue';
 import LinksCard from './components/view/LinksCard.vue';
+import LinksCardContent from './components/view/LinksCardContent.vue';
 import LinksRow from './components/view/LinksRow.vue';
 
 const components = {
@@ -57,6 +58,7 @@ const components = {
   'links-icon': LinksIcon,
   'links-column': LinksColumn,
   'links-card': LinksCard,
+  'links-card-content': LinksCardContent,
   'links-row': LinksRow,
 };
 

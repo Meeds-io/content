@@ -364,11 +364,18 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     }
     LinkSetting linkSetting = initial.getLinkSetting().clone();
     linkSetting.setName(initial.getSourceName());
+    // As the import does, so that a value the read returned is accepted when sent back
+    linkSetting.setRadius(StringUtils.defaultString(LinkStyleUtils.getRadius(linkSetting.getRadius()), LinkStyleUtils.DEFAULT_RADIUS));
+    linkSetting.setColor(LinkStyleUtils.getColor(linkSetting.getColor()));
     return linkSetting;
   }
 
   private List<Link> initialLinks(LinkData initial) {
-    return initial == null || initial.getLinks() == null ? Collections.emptyList() : new ArrayList<>(initial.getLinks());
+    if (initial == null || initial.getLinks() == null) {
+      return Collections.emptyList();
+    }
+    initial.getLinks().forEach(link -> link.setColor(LinkStyleUtils.getColor(link.getColor())));
+    return new ArrayList<>(initial.getLinks());
   }
 
   private Identity requireEditor(ApplicationSettingsContext context) throws IllegalAccessException {

@@ -75,6 +75,7 @@
 
 <script>
 import {MAX_RADIUS, getCorners} from '../../js/linksDisplay.js';
+import {syncRadios} from '../../js/syncRadios.js';
 
 export default {
   props: {
@@ -104,6 +105,7 @@ export default {
   methods: {
     setDifferent(different) {
       this.$emit('input', different ? this.corners.join('-') : String(this.corners[0]));
+      syncRadios(this.$el);
     },
     setAll(radius) {
       if (this.isValid(radius)) {

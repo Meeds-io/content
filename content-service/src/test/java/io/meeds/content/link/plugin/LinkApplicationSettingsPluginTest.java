@@ -315,6 +315,26 @@ class LinkApplicationSettingsPluginTest {
   }
 
   @Test
+  void testInvalidStyleOfATemplateIsReadAsImportedAndAcceptedBack() throws Exception {
+    LinkData data = JsonUtils.fromJsonString(initialData(), LinkData.class);
+    data.getLinkSetting().setColor("red");
+    data.getLinkSetting().setRadius("08");
+    data.getLinks().get(0).setColor("blue");
+    ApplicationSettingsContext context = context(true, Map.of("data.init", JsonUtils.toJsonString(data)));
+
+    Map<String, Object> settings = plugin.read(context);
+    assertEquals("", settings.get("color"));
+    assertEquals("8", settings.get("radius"));
+    assertEquals("", ((Map<?, ?>) ((List<?>) settings.get("links")).get(0)).get("color"));
+
+    plugin.validate(context, settings);
+    plugin.apply(context, settings);
+
+    verify(linkService, never()).initLinkSetting(anyString(), anyString(), anyLong());
+    verify(applicationSettingsService, never()).markOwner(any(), anyMap());
+  }
+
+  @Test
   void testOwnedWindowIsWrittenInPlace() throws Exception {
     mockSource(LIVE_PAGE, storedLink(7, 99));
     when(applicationSettingsService.isOwner(any())).thenReturn(true);
