@@ -47,22 +47,46 @@
         <v-icon :style="{color: cardStyle.color}" size="48">{{ card.imageIcon }}</v-icon>
       </div>
       <div
-        v-if="card.badgeIcon"
+        v-if="hasBadge"
         :style="badgeStyle"
         class="block-cards-grid-card-badge position-absolute d-flex align-center justify-center border-radius"
         style="width: 48px; height: 48px; bottom: -24px; inset-inline-start: 16px;">
-        <v-icon :style="{color: badgeStyle.color}" size="20">{{ card.badgeIcon }}</v-icon>
+        <img
+          v-if="badgeImageUrl"
+          :src="badgeImageUrl"
+          class="block-cards-grid-card-badge-image"
+          style="width: 24px; height: 24px; object-fit: contain;"
+          alt=""
+          loading="lazy">
+        <v-icon
+          v-else
+          :style="{color: badgeStyle.color}"
+          size="20">
+          {{ card.badgeIcon }}
+        </v-icon>
       </div>
     </div>
     <div
-      :class="card.badgeIcon && hasImage ? 'pt-9' : 'pt-4'"
+      :class="hasBadge && hasImage ? 'pt-9' : 'pt-4'"
       class="block-cards-grid-card-body d-flex flex-column flex-grow-1 px-4 pb-4">
       <div
-        v-if="card.badgeIcon && !hasImage"
+        v-if="hasBadge && !hasImage"
         :style="badgeStyle"
         class="block-cards-grid-card-badge d-flex align-center justify-center align-self-start border-radius mb-3"
         style="width: 48px; height: 48px;">
-        <v-icon :style="{color: badgeStyle.color}" size="20">{{ card.badgeIcon }}</v-icon>
+        <img
+          v-if="badgeImageUrl"
+          :src="badgeImageUrl"
+          class="block-cards-grid-card-badge-image"
+          style="width: 24px; height: 24px; object-fit: contain;"
+          alt=""
+          loading="lazy">
+        <v-icon
+          v-else
+          :style="{color: badgeStyle.color}"
+          size="20">
+          {{ card.badgeIcon }}
+        </v-icon>
       </div>
       <div
         v-if="card.topic"
@@ -143,6 +167,13 @@ export default {
     // The card's image: an uploaded image, else an icon of the library
     hasImage() {
       return !!this.imageUrl || !!this.card?.imageIcon;
+    },
+    badgeImageUrl() {
+      return this.card?.badgeImage?.fileId && this.$cardsGridStyle.getImageUrl(this.name, this.card.badgeImage.fileId);
+    },
+    // The card's badge: an uploaded image, else an icon of the library
+    hasBadge() {
+      return !!this.badgeImageUrl || !!this.card?.badgeIcon;
     },
     accentColor() {
       return this.$cardsGridStyle.getAccentColor(this.card);

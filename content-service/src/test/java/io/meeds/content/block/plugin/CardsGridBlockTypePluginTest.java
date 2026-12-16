@@ -41,6 +41,7 @@ class CardsGridBlockTypePluginTest {
     card.put("id", "card-1");
     card.put("imageIcon", "fas fa-leaf");
     card.put("badgeIcon", "fas fa-star");
+    card.put("badgeImage", Map.of("fileId", "12"));
     card.put("accentColor", "#476A9C");
     card.put("topic", Map.of("en", "Topic"));
     card.put("name", Map.of("en", "Name"));
@@ -67,6 +68,7 @@ class CardsGridBlockTypePluginTest {
     assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, "display", "masonry");
     assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, "cardsPerRow", 5);
     assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, "cards", List.of(Map.of("imageIcon", "<svg onload=x>")));
+    assertRefused(ContentBlockSettingsUtils.INVALID_IMAGE, "cards", List.of(Map.of("badgeImage", "fas fa-star")));
     assertRefused(ContentBlockSettingsUtils.TEXT_TOO_LONG, "cards", List.of(Map.of("name", Map.of("en", "a".repeat(151)))));
     assertRefused(ContentBlockSettingsUtils.TOO_MANY_ITEMS,
                   "cards",

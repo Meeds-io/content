@@ -111,32 +111,55 @@
           </template>
 
           <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.badgeIcon') }}</div>
-          <div class="d-flex align-center block-cards-grid-card-badge-input">
+          <div class="d-flex flex-wrap align-center block-cards-grid-card-badge-input">
+            <img
+              v-if="badgePreview"
+              :src="badgePreview"
+              class="me-4 block-cards-grid-card-badge-image-preview"
+              style="width: 24px; height: 24px; object-fit: contain;"
+              alt="">
             <v-icon
-              v-if="card.badgeIcon"
+              v-else-if="card.badgeIcon"
               :size="24"
               class="me-4 icon-default-color">
               {{ card.badgeIcon }}
             </v-icon>
+            <span v-else-if="card.badgeImage" class="me-2 text-truncate">{{ $t('contentBlock.cardsGrid.card.newImage') }}</span>
             <font-icon-input
               :value="card.badgeIcon"
-              class="my-auto block-cards-grid-card-badge-update"
+              class="my-auto me-2 block-cards-grid-card-badge-update"
               button-label="contentBlock.cardsGrid.card.badgeIcon.update"
               no-label
               no-icon
               no-default
-              @input="card.badgeIcon = $event || null" />
+              @input="chooseBadgeIcon" />
             <v-btn
-              v-if="card.badgeIcon"
+              class="btn block-cards-grid-card-badge-upload"
+              text
+              @click="$refs.badgeDrawer.open(null, true)">
+              <v-icon size="14" class="me-2">fa-upload</v-icon>
+              {{ $t('contentBlock.cardsGrid.card.badgeIcon.upload') }}
+            </v-btn>
+            <v-btn
+              v-if="card.badgeIcon || card.badgeImage"
               :title="$t('contentBlock.cardsGrid.card.badgeIcon.delete')"
               :aria-label="$t('contentBlock.cardsGrid.card.badgeIcon.delete')"
               class="block-cards-grid-card-badge-delete"
               icon
               small
-              @click="card.badgeIcon = null">
+              @click="deleteBadge">
               <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
             </v-btn>
           </div>
+          <v-alert
+            v-if="badgeTooLarge"
+            type="error"
+            class="mt-2 mb-0 block-cards-grid-card-badge-error"
+            dense
+            outlined
+            text>
+            {{ $t('contentBlock.cardsGrid.card.badgeIcon.tooLarge', {0: $root.imageUploadLimit}) }}
+          </v-alert>
 
           <styling-color-picker
             :value="card.accentColor"
@@ -223,7 +246,7 @@
             {{ $t('contentBlock.label.cancel') }}
           </v-btn>
           <v-btn
-            :disabled="!valid || imageTooLarge"
+            :disabled="!valid || imageTooLarge || badgeTooLarge"
             class="btn primary block-cards-grid-card-apply"
             @click="apply">
             {{ $t('contentBlock.label.apply') }}
@@ -238,6 +261,13 @@
       back-icon
       embedded
       @update="updateImage" />
+    <attachments-image-crop-drawer
+      ref="badgeDrawer"
+      :max-image-width="$cardsGridStyle.BADGE_IMAGE_MAX_WIDTH"
+      can-upload
+      back-icon
+      embedded
+      @update="updateBadgeImage" />
   </div>
 </template>
 <script>
@@ -250,6 +280,7 @@ export default {
     name: null,
     clickable: null,
     newImagePreview: null,
+    newBadgePreview: null,
   }),
   computed: {
     defaultAccentColor() {
@@ -258,9 +289,18 @@ export default {
     imageTooLarge() {
       return !!this.card?.image?.uploadId && this.$cardsGridStyle.isOverUploadLimit(this.newImagePreview, this.$root.imageUploadLimit);
     },
+    badgeTooLarge() {
+      return !!this.card?.badgeImage?.uploadId && this.$cardsGridStyle.isOverUploadLimit(this.newBadgePreview, this.$root.imageUploadLimit);
+    },
+    badgePreview() {
+      if (this.card?.badgeImage?.uploadId) {
+        return this.newBadgePreview;
+      }
+      return this.card?.badgeImage?.fileId && this.$cardsGridStyle.getImageUrl(this.name, this.card.badgeImage.fileId);
+    },
     lowContrast() {
-      // The accent color fills the card's button and its badge, whose label and icon take the more readable of
-      // a light and a dark text
+      // The accent color fills the card's button and its badge, whose label and library icon take the more readable
+      // of a light and a dark text
       const accentColor = this.card && (this.card.accentColor || this.defaultAccentColor);
       if (!accentColor) {
         return false;
@@ -291,6 +331,7 @@ export default {
     // Each drawer moves itself under the page's applications root: it is removed with this component
     this.$refs.drawer?.$el?.remove();
     this.$refs.imageDrawer?.$el?.remove();
+    this.$refs.badgeDrawer?.$el?.remove();
   },
   methods: {
     open(card, name, clickable) {
@@ -298,6 +339,7 @@ export default {
       this.name = name;
       this.clickable = clickable;
       this.newImagePreview = null;
+      this.newBadgePreview = null;
       this.card = this.$cardsGridStyle.toEditedCard(card);
       this.$refs.drawer.open();
     },
@@ -319,6 +361,25 @@ export default {
         this.card.image = {uploadId: data.uploadId, altText: data.altText || null};
         this.newImagePreview = data.src || data.data || null;
       }
+    },
+    chooseBadgeIcon(icon) {
+      this.card.badgeIcon = icon || null;
+      if (icon) {
+        this.card.badgeImage = null;
+        this.newBadgePreview = null;
+      }
+    },
+    updateBadgeImage(data) {
+      if (data?.uploadId) {
+        this.card.badgeIcon = null;
+        this.card.badgeImage = {uploadId: data.uploadId};
+        this.newBadgePreview = data.src || data.data || null;
+      }
+    },
+    deleteBadge() {
+      this.card.badgeIcon = null;
+      this.card.badgeImage = null;
+      this.newBadgePreview = null;
     },
     deleteImage() {
       this.card.image = null;
