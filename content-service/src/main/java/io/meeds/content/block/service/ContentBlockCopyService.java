@@ -353,7 +353,12 @@ public class ContentBlockCopyService {
     return isTemplatePage(contentBlockService.getPageReference(name)) || contentBlockService.hasAccessPermission(name, reader);
   }
 
-  private boolean isTemplatePage(String pageReference) {
+  /**
+   * @param  pageReference the reference of a page
+   * @return               true when the page is one of a site template, whose
+   *                       blocks give their uploaded videos to their copies
+   */
+  public boolean isTemplatePage(String pageReference) {
     return pageReference != null
            && TEMPLATE_SITE_TYPES.contains(StringUtils.substringBefore(pageReference, "::").toLowerCase());
   }
