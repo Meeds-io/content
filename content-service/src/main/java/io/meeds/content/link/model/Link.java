@@ -49,7 +49,7 @@ public class Link implements Serializable, Cloneable {
 
   private long                iconFileId;
 
-  /** #RRGGBB, null for none */
+  /** #RRGGBB or #RRGGBBAA, null for none */
   private String              color;
 
   public Link(long id, // NOSONAR

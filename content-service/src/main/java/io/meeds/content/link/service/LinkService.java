@@ -689,7 +689,7 @@ public class LinkService {
   }
 
   private void setLinkColors(List<Link> links) {
-    links.forEach(link -> link.setColor(LinkStyleUtils.getLinkColor(link.getColor())));
+    links.forEach(link -> link.setColor(LinkStyleUtils.getColor(link.getColor())));
   }
 
   private void checkStyle(LinkSetting linkSetting, List<Link> links) {
@@ -700,7 +700,7 @@ public class LinkService {
     } else if (links != null
                && links.stream()
                        .map(Link::getColor)
-                       .anyMatch(color -> StringUtils.isNotBlank(color) && LinkStyleUtils.getLinkColor(color) == null)) {
+                       .anyMatch(color -> StringUtils.isNotBlank(color) && LinkStyleUtils.getColor(color) == null)) {
       throw new IllegalArgumentException(LINK_COLOR_IS_INVALID);
     }
   }

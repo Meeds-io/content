@@ -444,7 +444,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     linkSetting.setColor("#11223344");
     linkSetting.setNamePosition(LinkNamePosition.BELOW);
     Link link = new Link(0, Map.of("en", "Link"), Map.of(), "/a", "fa-globe", true, 0, 0);
-    link.setColor("#7257FF");
+    link.setColor("#7257FF80");
     linkService.saveLinkSetting(linkSetting, List.of(link));
 
     LinkSetting saved = linkService.getLinkSettingByName(settingName);
@@ -456,14 +456,14 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     assertTrue(saved.isLinkColors());
     assertEquals("#11223344", saved.getColor());
     assertEquals(LinkNamePosition.BELOW, saved.getNamePosition());
-    assertEquals("#7257FF", linkService.getLinks(settingName).get(0).getColor());
+    assertEquals("#7257FF80", linkService.getLinks(settingName).get(0).getColor());
 
     LinkData data = linkService.getLinkDataByName(settingName);
-    assertEquals("#7257FF", linkService.toLinkCopies(data.getLinks()).get(0).getColor());
+    assertEquals("#7257FF80", linkService.toLinkCopies(data.getLinks()).get(0).getColor());
     initLinkSetting("linkStyleCopy", "testSaveLinkStyleCopy");
     linkService.saveLinkData("linkStyleCopy", JsonUtils.fromJsonString(JsonUtils.toJsonString(data), LinkData.class), null);
     assertEquals(LinkStylePreset.BUBBLES, linkService.getLinkSettingByName("linkStyleCopy").getStylePreset());
-    assertEquals("#7257FF", linkService.getLinks("linkStyleCopy").get(0).getColor());
+    assertEquals("#7257FF80", linkService.getLinks("linkStyleCopy").get(0).getColor());
 
     saved.setStylePreset(null);
     saved.setRadius("121");
@@ -474,7 +474,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     saved.setColor("red;background:url(x)");
     saved.setNamePosition(null);
     link = linkService.getLinks(settingName, null, true).get(0);
-    link.setColor("#7257FF80");
+    link.setColor("#7257F");
     linkService.saveLinkSetting(saved, List.of(link));
     assertDefaultStyle(linkService.getLinkSettingByName(settingName));
     assertNull(linkService.getLinks(settingName).get(0).getColor());
@@ -489,7 +489,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     Identity admin = registerAdministratorUser(USERNAME);
     assertStyleRefused(settingName, admin, "red", "8", "#7257FF", LinkService.LINK_SETTING_COLOR_IS_INVALID);
     assertStyleRefused(settingName, admin, "#7257FF", "121", "#7257FF", LinkService.LINK_SETTING_RADIUS_IS_INVALID);
-    assertStyleRefused(settingName, admin, "#7257FF", "8", "#7257FF80", LinkService.LINK_COLOR_IS_INVALID);
+    assertStyleRefused(settingName, admin, "#7257FF", "8", "#7257F", LinkService.LINK_COLOR_IS_INVALID);
 
     linkService.saveLinkSetting(styledSetting(settingName, "", ""), List.of(coloredLink("")), admin);
     assertDefaultStyle(linkService.getLinkSettingByName(settingName));
@@ -500,7 +500,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
                                 copyPage,
                                 SPACE_ID,
                                 styledSetting(settingName, "red", "121"),
-                                List.of(coloredLink("#7257FF80")),
+                                List.of(coloredLink("#7257F")),
                                 admin);
     assertDefaultStyle(linkService.getLinkSettingByName("linkStyleUserCopy"));
     assertNull(linkService.getLinks("linkStyleUserCopy").get(0).getColor());

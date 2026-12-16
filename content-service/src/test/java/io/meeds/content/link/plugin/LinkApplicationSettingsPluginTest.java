@@ -464,7 +464,7 @@ class LinkApplicationSettingsPluginTest {
     assertRefused(context, Map.of("radius", "8-8"), "value is not accepted for radius");
     assertRefused(context, Map.of("color", "red"), "value is not accepted for color");
     assertRefused(context, Map.of("name_position", "ABOVE"), "value is not accepted for name_position");
-    assertRefused(context, Map.of("links", List.of(Map.of("id", 7, "color", "#7257FF80"))), "value is not accepted for color");
+    assertRefused(context, Map.of("links", List.of(Map.of("id", 7, "color", "#7257F"))), "value is not accepted for color");
 
     plugin.apply(context,
                  Map.of("style_preset", "BUBBLES",
@@ -475,7 +475,7 @@ class LinkApplicationSettingsPluginTest {
                         "link_colors", true,
                         "color", "#11223344",
                         "name_position", "BELOW",
-                        "links", List.of(Map.of("id", 7, "color", "#7257FF"))));
+                        "links", List.of(Map.of("id", 7, "color", "#7257FF80"))));
 
     ArgumentCaptor<LinkSetting> setting = ArgumentCaptor.forClass(LinkSetting.class);
     @SuppressWarnings("unchecked")
@@ -489,7 +489,7 @@ class LinkApplicationSettingsPluginTest {
     assertTrue(setting.getValue().isLinkColors());
     assertEquals("#11223344", setting.getValue().getColor());
     assertEquals(LinkNamePosition.BELOW, setting.getValue().getNamePosition());
-    assertEquals("#7257FF", links.getValue().get(0).getColor());
+    assertEquals("#7257FF80", links.getValue().get(0).getColor());
   }
 
   @Test

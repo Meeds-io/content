@@ -45,7 +45,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.UnaryOperator;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -227,8 +226,8 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     link.put(LINK_URL, stringSchema("Target: an http(s) URL or a path of the platform; a stored target sent back unchanged is kept"));
     link.put(LINK_SAME_TAB, booleanSchema("Opens the link in the same tab"));
     link.put(LINK_COLOR,
-             stringSchema("Color of the link, #RRGGBB, shown when link_colors is on; an empty text removes it. An uploaded image is"
-                 + " never recolored"));
+             stringSchema("Color of the link, #RRGGBB or #RRGGBBAA, shown when link_colors is on; an empty text removes it. An"
+                 + " uploaded image is never recolored, and an icon never transparent: the transparency is the one of a fill"));
     Map<String, Object> properties = new LinkedHashMap<>();
     properties.put(TYPE, enumSchema(enumNames(LinkDisplayType.class), "Display type"));
     properties.put(HEADER, translationsSchema(MAX_TEXT_LENGTH, "Header per language tag, replacing every language; {} removes the header"));
@@ -468,7 +467,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
       setting.setLinkColors(toBoolean(settings.get(LINK_COLORS), LINK_COLORS));
     }
     if (settings.containsKey(COLOR)) {
-      setting.setColor(toColor(settings.get(COLOR), COLOR, LinkStyleUtils::getColor));
+      setting.setColor(toColor(settings.get(COLOR), COLOR));
     }
     if (settings.containsKey(NAME_POSITION)) {
       setting.setNamePosition(toEnum(settings.get(NAME_POSITION), NAME_POSITION, LinkNamePosition.class));
@@ -478,11 +477,11 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
   /**
    * @return the color, null for an empty text, which removes it
    */
-  private static String toColor(Object value, String option, UnaryOperator<String> reader) {
+  private static String toColor(Object value, String option) {
     if ("".equals(value)) {
       return null;
     }
-    String color = value instanceof String text ? reader.apply(text) : null;
+    String color = value instanceof String text ? LinkStyleUtils.getColor(text) : null;
     if (color == null) {
       throw notAccepted(option);
     }
@@ -544,7 +543,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
         link.setSameTab(toBoolean(values.get(LINK_SAME_TAB), LINK_SAME_TAB));
       }
       if (values.containsKey(LINK_COLOR)) {
-        link.setColor(toColor(values.get(LINK_COLOR), LINK_COLOR, LinkStyleUtils::getLinkColor));
+        link.setColor(toColor(values.get(LINK_COLOR), LINK_COLOR));
       }
       if (link.getName() == null || StringUtils.isBlank(link.getName().get(defaultLanguage))) {
         throw notAccepted(LINK_NAME);
