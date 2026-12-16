@@ -60,7 +60,7 @@ const DEFAULT_PRIMARY_COLOR = '#3F8487';
 
 // Read once: a theme change reloads the page
 let skinPrimaryColor = null;
-let skinIconColor = null;
+const skinIconColors = new WeakMap();
 
 // The Cards as first picked: the list's color is kept, unless fully transparent
 export function getCardsLook(settings) {
@@ -149,13 +149,13 @@ export function getSolidColor(color) {
 }
 
 // The color of a link's icon, null where the page's own stays. A light fill takes the skin's icon color while it shows enough
-export function getSymbolColor(settings, link) {
+export function getSymbolColor(settings, link, skinIconColor) {
   const fill = getItemColor(settings, link);
   if (!fill) {
     return getSolidColor(getLinkColor(settings, link));
   }
   const readableColor = getReadableColor(fill);
-  return readableColor === BLACK && getContrast(getSkinIconColor(), fill) >= MIN_ICON_CONTRAST ? getSkinIconColor() : readableColor;
+  return readableColor === BLACK && getContrast(skinIconColor, fill) >= MIN_ICON_CONTRAST ? skinIconColor : readableColor;
 }
 
 // The color of a name written over a fill, null elsewhere: never the link's
@@ -237,16 +237,19 @@ export function getSkinPrimaryColor() {
   return skinPrimaryColor;
 }
 
-// The color of the skin's icon-default-color class, which the theme may change
-function getSkinIconColor() {
-  skinIconColor = skinIconColor || readColor(probe => probe.className = 'icon-default-color');
-  return skinIconColor;
+// The color of the skin's icon-default-color class where the application is: its page and its own style may set it
+export function getSkinIconColor(appElement) {
+  const container = appElement?.parentElement || document.body;
+  if (!skinIconColors.has(container)) {
+    skinIconColors.set(container, readColor(probe => probe.className = 'icon-default-color', container));
+  }
+  return skinIconColors.get(container);
 }
 
-function readColor(setColor) {
+function readColor(setColor, container = document.body) {
   const probe = document.createElement('span');
   setColor(probe);
-  document.body.appendChild(probe);
+  container.appendChild(probe);
   const channels = window.getComputedStyle(probe).color.match(/^rgba?\((\d+), (\d+), (\d+)/);
   probe.remove();
   return channels
