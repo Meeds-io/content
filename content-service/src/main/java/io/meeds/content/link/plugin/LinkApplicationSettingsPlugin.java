@@ -250,7 +250,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     properties.put(RADIUS,
                    stringSchema("CARD type only: the corners in pixels, 0 to " + LinkStyleUtils.MAX_RADIUS
                        + ", one for all or four joined by '-', top left first then clockwise"));
-    properties.put(TRANSPARENT, booleanSchema("CARD type only: no fill and no border, only the icon and the name show"));
+    properties.put(TRANSPARENT, booleanSchema("CARD type only: no fill and no border, only the icon and the texts show"));
     properties.put(BORDER, booleanSchema("CARD type only: a light ring around each link"));
     properties.put(OUTLINED, booleanSchema("ROW type only: a border around each link; false fills each link with a color instead"));
     properties.put(LINK_COLORS,

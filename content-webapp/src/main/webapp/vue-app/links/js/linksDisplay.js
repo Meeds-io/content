@@ -234,6 +234,11 @@ function mixColor(rgba, channel, ratio) {
   return `rgba(${rgba.slice(0, 3).map(value => Math.round(value + (channel - value) * ratio)).join(', ')}, ${rgba[3]})`;
 }
 
+// color-picker offers no transparency from a #RRGGBB color
+export function withAlpha(color) {
+  return /^#[0-9a-f]{6}$/i.test(color || '') ? `${color}FF` : color;
+}
+
 // The skin's primary color as #RRGGBB, whatever the shape the stylesheet gives it in
 export function getSkinPrimaryColor() {
   if (!skinPrimaryColor) {
