@@ -167,9 +167,12 @@ export default {
       ])
         .then(([block, platformLanguages]) => {
           this.settings = this.$languageSwitcherStyle.toEditedSettings(block?.settings, platformLanguages);
-          // A block never saved offers the site's default language: saving it as shown is a change
-          this.originalSettings = JSON.stringify(block?.settings?.languages?.length
-            ? this.$languageSwitcherStyle.toStoredSettings(this.settings)
+          // A block never saved offers the site's default language: saving it as shown is a change.
+          // The languages are compared as stored, so that one the platform no longer offers,
+          // left out of the list shown, is a change to save
+          const storedLanguages = block?.settings?.languages;
+          this.originalSettings = JSON.stringify(storedLanguages?.length
+            ? {...this.$languageSwitcherStyle.toStoredSettings(this.settings), languages: storedLanguages}
             : {});
         })
         .catch(() => {

@@ -48,7 +48,7 @@
             :title="$t('contentBlock.languageSwitcher.editSettings')"
             :aria-label="$t('contentBlock.languageSwitcher.editSettings')"
             class="block-language-switcher-edit position-absolute t-0 r-0 z-index-one white"
-            x-small
+            small
             icon
             @click="editSettings">
             <v-icon size="14">fa-cog</v-icon>
