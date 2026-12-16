@@ -20,7 +20,7 @@
 -->
 <template>
   <div
-    :class="vertical ? 'block-tabs-left d-flex' : 'block-tabs-top'"
+    :class="vertical ? 'block-tabs-left d-flex pt-3' : 'block-tabs-top'"
     class="block-tabs">
     <!-- The pointer and the focus only stop the rotation: the pause button is its keyboard equivalent -->
     <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -->
@@ -87,6 +87,17 @@
         @click="togglePause">
         <v-icon size="14">{{ paused ? 'fa-play' : 'fa-pause' }}</v-icon>
       </v-btn>
+      <div
+        v-if="!vertical && $scopedSlots.actions"
+        class="block-tabs-actions flex-shrink-0 ms-2">
+        <slot name="actions"></slot>
+      </div>
+    </div>
+    <!-- Tabs on the left have no row on top: the actions stay in the application's corner, over the content -->
+    <div
+      v-if="vertical && $scopedSlots.actions"
+      class="block-tabs-actions position-absolute t-0 r-0 z-index-one">
+      <slot name="actions" :corner="true"></slot>
     </div>
     <div class="block-tabs-panels flex-grow-1">
       <div
