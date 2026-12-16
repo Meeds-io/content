@@ -234,7 +234,8 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     properties.put(HEADER, translationsSchema(MAX_TEXT_LENGTH, "Header per language tag, replacing every language; {} removes the header"));
     properties.put(SHOW_ICON, booleanSchema("Shows the link icons"));
     properties.put(ICON_SIZE,
-                   integerSchema("Icon size in pixels, from 12 to 60; a stored size sent back unchanged is kept"));
+                   integerSchema("Icon size in pixels, from 12 to 60, shown at most 40 with the BUBBLES style_preset; a stored size"
+                       + " sent back unchanged is kept"));
     properties.put(SHOW_NAME, booleanSchema("Shows the link names"));
     properties.put(SHOW_DESCRIPTION, booleanSchema("Shows the link descriptions, in the COLUMN and ROW types"));
     properties.put(SEE_MORE, stringSchema("See more target: an http(s) URL or a path of the platform; an empty text removes it"));
@@ -244,8 +245,8 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
                    enumSchema(enumNames(LinkStylePreset.class),
                               "CARD type only: TILES are square cards, BUBBLES 64 pixel items filled with a color. The drawer's pick"
                                   + " also sets, for BUBBLES, radius 32, icon_size 26, name_position BELOW and border true; for"
-                                  + " TILES, radius 8, icon_size 34, name_position INSIDE and border false; for both, transparent false"
-                                  + " and an empty color. Give them along"));
+                                  + " TILES, radius 8, icon_size 34, name_position INSIDE and border false; for both, transparent false."
+                                  + " Give them along"));
     properties.put(RADIUS,
                    stringSchema("CARD type only: the corners in pixels, 0 to " + LinkStyleUtils.MAX_RADIUS
                        + ", one for all or four joined by '-', top left first then clockwise"));

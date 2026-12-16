@@ -25,7 +25,10 @@ import java.util.stream.Collectors;
 /** Checks the colors and corners of the Links application, which its views print as inline styles */
 public class LinkStyleUtils {
 
-  public static final String   DEFAULT_RADIUS    = "8";
+  /** The corners a card had before they could be set */
+  public static final String   DEFAULT_RADIUS    = "4";
+
+  public static final String   NEW_LIST_RADIUS   = "8";
 
   public static final int      MAX_RADIUS        = 120;
 

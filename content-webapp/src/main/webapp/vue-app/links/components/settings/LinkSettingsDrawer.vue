@@ -488,7 +488,10 @@ export default {
           this.close();
           this.$root.$emit('alert-message', this.$t('links.label.savedSuccessfully'), 'success');
         })
-        .catch(() => this.$root.$emit('alert-message', this.$t('links.label.errorSaving'), 'error'))
+        .catch(error => {
+          const message = error?.message && this.$te(error.message) ? error.message : 'links.label.errorSaving';
+          this.$root.$emit('alert-message', this.$t(message), 'error');
+        })
         .finally(() => this.saving = false);
     },
     moveTop(index) {

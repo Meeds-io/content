@@ -31,40 +31,12 @@
         :hint="$t('links.label.outlined.hint')"
         :value="settings.outlined"
         @input="update('outlined', $event)" />
-      <template v-else>
-        <links-option :label="$t('links.label.stylePreset')">
-          <select
-            id="linksStylePreset"
-            :value="settings.stylePreset"
-            :aria-label="$t('links.label.stylePreset')"
-            class="width-auto ignore-vuetify-classes my-0"
-            @change="selectPreset($event.target.value)">
-            <option
-              v-for="preset in presets"
-              :key="preset"
-              :value="preset">
-              {{ $t(`links.label.stylePreset.${preset}`) }}
-            </option>
-          </select>
-        </links-option>
-        <links-radius-input
-          :key="`radius-${version}`"
-          :value="settings.radius"
-          :default-value="defaultRadius"
-          class="mb-4"
-          @input="update('radius', $event)" />
-        <links-option
-          :label="$t('links.label.transparent')"
-          :hint="$t('links.label.transparent.hint')"
-          :value="settings.transparent"
-          @input="update('transparent', $event)" />
-        <links-option
-          v-if="!settings.transparent"
-          :label="$t('links.label.border')"
-          :hint="$t('links.label.border.hint')"
-          :value="settings.border"
-          @input="update('border', $event)" />
-      </template>
+      <links-cards-options
+        v-else
+        :settings="settings"
+        :version="version"
+        @update="update"
+        @select-preset="selectPreset" />
     </template>
     <div class="text-color font-weight-bold mb-2">
       {{ $t('links.label.group.icon') }}
@@ -77,10 +49,12 @@
       <!-- number-input reads its value only when created: renewed when a preset changes it -->
       <number-input
         :key="`iconSize-${version}`"
-        :value="settings.iconSize"
+        :value="Math.min(settings.iconSize, maxIconSize)"
         :min="12"
-        :max="60"
+        :max="maxIconSize"
         :step="1"
+        :minus-title="$t('links.label.decrease', {0: $t('links.label.iconsSize')})"
+        :plus-title="$t('links.label.increase', {0: $t('links.label.iconsSize')})"
         class="my-n2"
         @input="update('iconSize', $event)" />
     </links-option>
@@ -130,52 +104,14 @@
       :label="$t('links.label.showDescription')"
       :value="settings.showDescription"
       @input="update('showDescription', $event)" />
-    <template v-if="!column">
-      <div class="text-color mb-2">
-        {{ $t('links.label.align') }}
-      </div>
-      <div class="d-flex mb-4">
-        <v-radio-group
-          v-for="axis in axes"
-          :key="axis.key"
-          :value="settings[axis.key]"
-          :aria-label="$t('links.label.align')"
-          class="col-6 mt-0 pa-0"
-          hide-details
-          @change="update(axis.key, $event)">
-          <v-radio
-            v-for="(label, alignment) in axis.labels"
-            :key="alignment"
-            :value="alignment"
-            class="ma-0 pa-0">
-            <template #label>
-              <span class="text-body">{{ $t(label) }}</span>
-            </template>
-          </v-radio>
-        </v-radio-group>
-      </div>
-    </template>
+    <links-alignment-options
+      v-if="!column"
+      :settings="settings"
+      @update="update" />
   </div>
 </template>
 <script>
-import {PRESETS, applyPreset, getPresetRadius, getSkinPrimaryColor, isBubbles, isCards, isCircle, isNameBelow} from '../../js/linksDisplay.js';
-
-const H_ALIGN = {
-  key: 'hAlign',
-  labels: {
-    START: 'links.label.left',
-    CENTER: 'links.label.center',
-    END: 'links.label.right',
-  },
-};
-const V_ALIGN = {
-  key: 'vAlign',
-  labels: {
-    START: 'links.label.top',
-    CENTER: 'links.label.middle',
-    END: 'links.label.bottom',
-  },
-};
+import {applyPreset, getMaxIconSize, getSkinPrimaryColor, isBubbles, isCards, isCircle, isNameBelow} from '../../js/linksDisplay.js';
 
 export default {
   props: {
@@ -185,7 +121,6 @@ export default {
     },
   },
   data: () => ({
-    presets: PRESETS,
     primaryColor: null,
     // Changes whenever a preset replaces the settings
     version: 0,
@@ -203,17 +138,14 @@ export default {
     colorLabel() {
       return this.filledBubbles && this.settings.linkColors ? this.$t('links.label.fallbackColor') : this.$t('links.label.cardColor');
     },
-    defaultRadius() {
-      return getPresetRadius(this.settings.stylePreset);
+    maxIconSize() {
+      return getMaxIconSize(this.settings);
     },
     circle() {
       return isCircle(this.settings);
     },
     nameBelow() {
       return isNameBelow(this.settings);
-    },
-    axes() {
-      return this.cards ? [H_ALIGN, V_ALIGN] : [H_ALIGN];
     },
   },
   created() {

@@ -58,14 +58,14 @@ public class LinkWithIconAttachment extends Link implements Cloneable {
   @Override
   public LinkWithIconAttachment clone() { // NOSONAR
     LinkWithIconAttachment link = new LinkWithIconAttachment(getId(),
-                                      getName(),
-                                      getDescription(),
-                                      getUrl(),
-                                      getIcon(),
-                                      isSameTab(),
-                                      getOrder(),
-                                      getIconFileId(),
-                                      uploadId);
+                                                             getName(),
+                                                             getDescription(),
+                                                             getUrl(),
+                                                             getIcon(),
+                                                             isSameTab(),
+                                                             getOrder(),
+                                                             getIconFileId(),
+                                                             uploadId);
     link.setColor(getColor());
     return link;
   }
