@@ -70,15 +70,14 @@
               resettable
               @input="settings.numberColor = $event || null" />
           </div>
-          <v-alert
-            v-if="lowContrast"
-            type="warning"
-            class="mt-2 mb-0 block-key-figures-contrast-warning"
-            dense
-            outlined
-            text>
-            {{ $t('contentBlock.warning.lowContrast') }}
-          </v-alert>
+          <!-- The region is always there: a screen reader announces what appears inside an existing one -->
+          <div role="status">
+            <div
+              v-if="lowContrast"
+              class="error-color text-font-small-size text-start mt-2 block-key-figures-contrast-warning">
+              {{ $t('contentBlock.warning.lowContrast') }}
+            </div>
+          </div>
 
           <div class="d-flex align-center mt-4">
             <div class="text-header text-start flex-grow-1">{{ $t('contentBlock.keyFigures.countUp') }}</div>
