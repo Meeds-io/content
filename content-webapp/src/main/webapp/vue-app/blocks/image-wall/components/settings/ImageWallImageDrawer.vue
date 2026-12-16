@@ -114,15 +114,14 @@
               @input="image.titleBackground = $event || null" />
           </div>
           <div class="text-subtitle mt-2">{{ $t('contentBlock.imageWall.image.titleBackground.help') }}</div>
-          <v-alert
-            v-if="lowContrast"
-            type="warning"
-            class="mt-2 mb-0 block-image-wall-image-contrast-warning"
-            dense
-            outlined
-            text>
-            {{ $t('contentBlock.warning.lowContrast') }}
-          </v-alert>
+          <!-- The region is always there: a screen reader announces what appears inside an existing one -->
+          <div role="status">
+            <div
+              v-if="lowContrast"
+              class="error-color text-font-small-size text-start mt-2 block-image-wall-image-contrast-warning">
+              {{ $t('contentBlock.warning.lowContrast') }}
+            </div>
+          </div>
 
           <div class="text-header mt-4 mb-2">{{ $t('contentBlock.imageWall.image.image') }}</div>
           <div class="d-flex align-center block-image-wall-image-file-input">
@@ -212,7 +211,8 @@ export default {
     image: null,
     isNew: false,
     name: null,
-    newImagePreview: null,
+    // The previews of the images uploaded in this editor, by upload id: an upload is not stored until the wall is saved
+    uploadPreviews: {},
   }),
   computed: {
     hasImage() {
@@ -220,13 +220,16 @@ export default {
     },
     imagePreview() {
       if (this.image?.image?.uploadId) {
-        return this.newImagePreview;
+        return this.uploadPreview;
       }
       return this.image?.image?.fileId ? this.$imageWallStyle.getImageUrl(this.name, this.image.image.fileId) : null;
     },
+    uploadPreview() {
+      return this.uploadPreviews[this.image?.image?.uploadId] || null;
+    },
     imageTooLarge() {
       return !!this.image?.image?.uploadId
-        && this.$imageWallStyle.isOverUploadLimit(this.newImagePreview, this.$root.imageUploadLimit);
+        && this.$imageWallStyle.isOverUploadLimit(this.uploadPreview, this.$root.imageUploadLimit);
     },
     // The image drawer takes a longer text than a block keeps: the block keeps the trimmed text
     altTextTooLong() {
@@ -265,12 +268,11 @@ export default {
     },
     previewTitleStyle() {
       return {
+        ...this.$imageWallStyle.TITLE_TYPOGRAPHY,
         'color': this.colors.color,
         'background-color': this.colors.background,
         'padding': '4px 8px',
         'border-radius': '6px',
-        'font-size': '16px',
-        'font-weight': 'bold',
         'line-height': 1,
         'max-width': '100%',
       };
@@ -293,7 +295,6 @@ export default {
     open(image, name) {
       this.isNew = !image;
       this.name = name;
-      this.newImagePreview = null;
       this.image = this.$imageWallStyle.toEditedImage(image);
       this.$refs.drawer.open();
     },
@@ -315,7 +316,7 @@ export default {
       // The image drawer uploads the image again whenever it is applied, its alternative text changed alone included
       if (data?.uploadId) {
         this.image.image = {uploadId: data.uploadId, altText: data.altText || null};
-        this.newImagePreview = data.src || data.data || null;
+        this.$set(this.uploadPreviews, data.uploadId, data.src || data.data || null);
       }
     },
     apply() {
