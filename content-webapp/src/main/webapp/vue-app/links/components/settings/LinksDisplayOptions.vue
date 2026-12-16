@@ -70,7 +70,7 @@
       v-if="filledRow || (cards && !settings.transparent)"
       :label="colorLabel">
       <color-picker
-        :value="settings.color"
+        :value="pickerColor"
         :placeholder="filledBubbles || filledRow ? primaryColor : null"
         :aria-label="colorLabel"
         swatch-size="28px"
@@ -110,7 +110,7 @@
   </div>
 </template>
 <script>
-import {applyPreset, getMaxIconSize, getSkinPrimaryColor, isBubbles, isCards, isCircle, isFilledRow, isNameBelow} from '../../js/linksDisplay.js';
+import {applyPreset, getMaxIconSize, getSkinPrimaryColor, isBubbles, isCards, isCircle, isFilledRow, isNameBelow, withAlpha} from '../../js/linksDisplay.js';
 
 export default {
   props: {
@@ -149,6 +149,9 @@ export default {
       }
       return this.filledRow ? this.$t('links.label.color') : this.$t('links.label.cardColor');
     },
+    pickerColor() {
+      return withAlpha(this.settings.color);
+    },
     iconSize() {
       return Math.min(this.settings.iconSize, this.maxIconSize);
     },
@@ -163,8 +166,7 @@ export default {
     },
   },
   created() {
-    // color-picker offers no transparency from a color without its own
-    this.primaryColor = `${getSkinPrimaryColor()}FF`;
+    this.primaryColor = withAlpha(getSkinPrimaryColor());
   },
   methods: {
     update(key, value) {

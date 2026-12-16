@@ -159,7 +159,7 @@ export default {
       return this.showName || this.showDescription;
     },
     itemWidth() {
-      return this.showText ? Math.max(114, this.size.width) : this.size.width;
+      return this.settings.showName || this.settings.showDescription ? Math.max(114, this.size.width) : this.size.width;
     },
     margin() {
       if (this.bordered) {
