@@ -49,16 +49,21 @@
         :color="iconColor" />
     </v-card>
     <div
-      v-if="showName"
+      v-if="showText"
       :class="bordered ? 'mt-4' : 'mt-2'"
-      class="full-width px-1 text-center text-truncate-2 text-body">
-      {{ name }}
-      <v-icon
-        v-if="!link.sameTab"
-        size="12"
-        class="icon-default-color">
-        fa-external-link-alt
-      </v-icon>
+      class="full-width px-1 text-center">
+      <div v-if="showName" class="text-truncate-2 text-body">
+        {{ name }}
+        <v-icon
+          v-if="!link.sameTab"
+          size="12"
+          class="icon-default-color">
+          fa-external-link-alt
+        </v-icon>
+      </div>
+      <div v-if="showDescription" class="text-truncate-2 text-subtitle">
+        {{ description }}
+      </div>
     </div>
   </a>
   <v-card
@@ -92,17 +97,29 @@
         :class="iconClass"
         class="justify-center" />
       <div
-        v-if="showName"
-        :class="nameClass"
-        class="px-1 full-width text-truncate-2 text-body">
-        <span :style="nameColor && {color: nameColor}">{{ name }}</span>
-        <v-icon
-          v-if="!link.sameTab"
-          :color="nameColor"
-          :class="!nameColor && 'icon-default-color'"
-          size="12">
-          fa-external-link-alt
-        </v-icon>
+        v-if="showText"
+        :class="textClass"
+        class="px-1 full-width">
+        <!-- One line with a description, which the item has no room for otherwise -->
+        <div
+          v-if="showName"
+          :class="showDescription ? 'text-truncate' : 'text-truncate-2'"
+          class="text-body">
+          <span :style="nameColor && {color: nameColor}">{{ name }}</span>
+          <v-icon
+            v-if="!link.sameTab"
+            :color="nameColor"
+            :class="!nameColor && 'icon-default-color'"
+            size="12">
+            fa-external-link-alt
+          </v-icon>
+        </div>
+        <div
+          v-if="showDescription"
+          :class="bubbles ? 'text-truncate' : 'text-truncate-2'"
+          class="text-subtitle">
+          <span :style="nameColor && {color: nameColor}">{{ description }}</span>
+        </div>
       </div>
     </v-card>
   </v-card>
@@ -138,8 +155,11 @@ export default {
     size() {
       return getItemSize(this.settings);
     },
+    showText() {
+      return this.showName || this.showDescription;
+    },
     itemWidth() {
-      return this.showName ? Math.max(114, this.size.width) : this.size.width;
+      return this.showText ? Math.max(114, this.size.width) : this.size.width;
     },
     margin() {
       if (this.bordered) {
@@ -148,12 +168,12 @@ export default {
       return this.nameBelow || this.bubbles ? 'ma-2' : 'mx-2 mt-2 mb-5';
     },
     iconClass() {
-      if (!this.showName) {
+      if (!this.showText) {
         return 'col-12 align-center';
       }
       return this.bubbles ? 'mt-auto' : 'pb-0 col-6 align-end';
     },
-    nameClass() {
+    textClass() {
       if (!this.settings.showIcon) {
         return 'pt-3 pb-3 my-auto';
       }

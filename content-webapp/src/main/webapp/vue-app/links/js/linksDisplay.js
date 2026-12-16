@@ -51,7 +51,7 @@ const TILE_SIZE = 168;
 const BUBBLE_SIZE = 64;
 // The room around the icon of a tile whose name is below it
 const TILE_ICON_SPACING = 56;
-// A bubble that holds its name
+// A bubble that holds its name or description
 const NAMED_BUBBLE_WIDTH = 130;
 const NAMED_BUBBLE_HEIGHT = 92;
 
@@ -124,7 +124,7 @@ export function getItemSize(settings) {
     const size = getShapeSize(settings);
     return {width: size, height: size};
   } else if (isBubbles(settings)) {
-    return settings.showName ? {width: NAMED_BUBBLE_WIDTH, height: NAMED_BUBBLE_HEIGHT} : {width: BUBBLE_SIZE, height: BUBBLE_SIZE};
+    return settings.showName || settings.showDescription ? {width: NAMED_BUBBLE_WIDTH, height: NAMED_BUBBLE_HEIGHT} : {width: BUBBLE_SIZE, height: BUBBLE_SIZE};
   }
   return {width: TILE_SIZE, height: TILE_SIZE};
 }

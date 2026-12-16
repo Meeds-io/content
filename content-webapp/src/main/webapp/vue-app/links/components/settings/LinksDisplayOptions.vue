@@ -85,13 +85,17 @@
       :value="settings.showName"
       @input="update('showName', $event)" />
     <links-option
+      :label="$t('links.label.showDescription')"
+      :value="settings.showDescription"
+      @input="update('showDescription', $event)" />
+    <links-option
       v-if="cards"
       :label="$t('links.label.namePosition')"
       :hint="circle ? $t('links.label.namePosition.circleHint') : null">
       <select
         id="linksNamePosition"
         :value="nameBelow ? 'BELOW' : 'INSIDE'"
-        :disabled="!settings.showName"
+        :disabled="!settings.showName && !settings.showDescription"
         :aria-label="$t('links.label.namePosition')"
         class="width-auto ignore-vuetify-classes my-0"
         @change="update('namePosition', $event.target.value)">
@@ -99,11 +103,6 @@
         <option value="BELOW">{{ $t('links.label.namePosition.BELOW') }}</option>
       </select>
     </links-option>
-    <links-option
-      v-else
-      :label="$t('links.label.showDescription')"
-      :value="settings.showDescription"
-      @input="update('showDescription', $event)" />
     <links-alignment-options
       v-if="!column"
       :settings="settings"
@@ -164,7 +163,8 @@ export default {
     },
   },
   created() {
-    this.primaryColor = getSkinPrimaryColor();
+    // color-picker offers no transparency from a color without its own
+    this.primaryColor = `${getSkinPrimaryColor()}FF`;
   },
   methods: {
     update(key, value) {
