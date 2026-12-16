@@ -140,12 +140,11 @@ export default {
     titleStyle() {
       const colors = this.$imageWallStyle.getTitleColors(this.image);
       return {
+        ...this.$imageWallStyle.TITLE_TYPOGRAPHY,
         'color': colors.color,
         'background-color': colors.background,
         'padding': '4px 8px',
         'border-radius': '6px',
-        'font-size': this.narrow ? '12px' : '16px',
-        'font-weight': 'bold',
         'line-height': 1,
         'max-width': '100%',
       };
