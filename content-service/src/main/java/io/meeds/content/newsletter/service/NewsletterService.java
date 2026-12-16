@@ -121,8 +121,9 @@ public class NewsletterService {
 
   /**
    * The newsletters of a status the user manages, the one changed last first:
-   * all of them for a platform administrator. For anyone else, each space
-   * that manages such a newsletter is checked once, then those whose every
+   * all of them for a platform administrator, none for one who administers no
+   * space. For anyone else, each space that manages such a newsletter is
+   * checked once, then those whose every
    * managing space passed are kept, never one with no managing space, with
    * the Public ones whose Public manager the user is while administering a
    * space. Each row's audience and counts are read once for the page, never
@@ -144,13 +145,15 @@ public class NewsletterService {
     List<Newsletter> newsletters;
     if (isPlatformAdministrator(username)) {
       newsletters = newsletterStorage.getNewsletters(status, skipped, size + 1);
+    } else if (!administersASpace(username)) {
+      // A user who administers no space manages no space of a newsletter and is no Public manager
+      return new NewsletterPage(List.of(), false);
     } else {
       List<Long> spaceIds = newsletterStorage.getManagingSpaceIds(status)
                                              .stream()
                                              .filter(spaceId -> canManageSpace(spaceId, username))
                                              .toList();
-      long publicManagerId = administersASpace(username) ? getIdentityId(username) : 0;
-      newsletters = newsletterStorage.getManagedNewsletters(status, spaceIds, publicManagerId, skipped, size + 1);
+      newsletters = newsletterStorage.getManagedNewsletters(status, spaceIds, getIdentityId(username), skipped, size + 1);
     }
     boolean hasMore = newsletters.size() > size;
     List<Newsletter> page = hasMore ? newsletters.subList(0, size) : newsletters;

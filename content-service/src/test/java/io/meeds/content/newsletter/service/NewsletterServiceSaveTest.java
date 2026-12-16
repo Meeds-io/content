@@ -501,17 +501,19 @@ class NewsletterServiceSaveTest {
     verify(newsletterStorage, never()).getNewsletters(any(), anyInt(), anyInt());
   }
 
+  /**
+   * A user who administers no space can manage none of the spaces of a
+   * newsletter and is no Public manager: the list answers empty without
+   * reading a managing space.
+   */
   @Test
-  void testAUserWhoAdministersNoSpaceIsNoPublicManagerAndAnAnonymousUserIsListedNothing() {
-    when(newsletterStorage.getManagingSpaceIds(NewsletterStatus.DRAFT)).thenReturn(List.of());
-    when(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, List.of(), 0, 0, 21)).thenReturn(List.of());
-
+  void testAUserWhoAdministersNoSpaceAndAnAnonymousUserAreListedNothing() {
     assertTrue(newsletterService.getManagedNewsletters(NewsletterStatus.DRAFT, 0, 20, USERNAME).newsletters().isEmpty());
-    verify(newsletterStorage).getManagedNewsletters(NewsletterStatus.DRAFT, List.of(), 0, 0, 21);
-
     assertTrue(newsletterService.getManagedNewsletters(NewsletterStatus.DRAFT, 0, 20, IdentityConstants.ANONIM).newsletters().isEmpty());
     assertTrue(newsletterService.getManagedNewsletters(null, 0, 20, USERNAME).newsletters().isEmpty());
-    verify(newsletterStorage, times(1)).getManagedNewsletters(any(), anyCollection(), anyLong(), anyInt(), anyInt());
+    verify(newsletterStorage, never()).getManagingSpaceIds(any(NewsletterStatus.class));
+    verify(newsletterStorage, never()).getManagedNewsletters(any(), anyCollection(), anyLong(), anyInt(), anyInt());
+    verify(newsletterStorage, never()).getNewsletters(any(), anyInt(), anyInt());
   }
 
   private void mockPlatformAdministrator() {

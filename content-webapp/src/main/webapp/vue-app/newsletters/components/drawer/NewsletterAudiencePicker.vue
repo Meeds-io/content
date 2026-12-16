@@ -20,7 +20,6 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
   <div>
     <exo-identity-suggester
       id="newsletterAudienceSuggester"
-      ref="suggester"
       v-model="selection"
       :labels="labels"
       :search-options="{filterType: type === 'GROUPS' && 'all' || 'editable'}"
@@ -83,7 +82,8 @@ export default {
       if (entry.reference && !this.value.some(row => row.kind === entry.kind && row.reference === entry.reference)) {
         this.$emit('input', [...this.value, entry]);
       }
-      // The field stays a search field: picked entries show below it
+      // The field stays a search field: picked entries show below it. The reset waits for the next
+      // tick, once the suggester has finished handling the pick it emitted
       this.$nextTick(() => this.selection = null);
     },
   },
