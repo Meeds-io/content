@@ -133,7 +133,7 @@
                       id="linkSettingDisplayType"
                       v-model="settings.type"
                       class="flex-grow-1 ignore-vuetify-classes py-2 mb-4 height-auto width-auto text-truncate"
-                      @change="resetTransparentColor">
+                      @change="updateTransparentColor">
                       <option
                         v-for="item in displayTypes"
                         :key="item.value"
@@ -275,6 +275,7 @@ export default {
     valid: false,
     maxHeaderLength: 50,
     settingsHeader: null,
+    transparentColor: null,
   }),
   computed: {
     displayTypes() {
@@ -454,6 +455,7 @@ export default {
     },
     reset() {
       this.settings = null;
+      this.transparentColor = null;
       this.originalSettings = null;
       this.links = null;
       this.loading = false;
@@ -467,10 +469,16 @@ export default {
     updateSettings(settings) {
       this.settings = {...this.settings, ...settings};
     },
-    // A Row upgraded with a fully transparent color would become cards with no visible fill
-    resetTransparentColor() {
-      if (isCards(this.settings) && getSolidColor(this.settings.color) === null) {
-        this.settings.color = null;
+    // A Row's fully transparent color would give cards no visible fill: it comes back with the Row
+    updateTransparentColor() {
+      if (isCards(this.settings)) {
+        if (this.settings.color && !getSolidColor(this.settings.color)) {
+          this.transparentColor = this.settings.color;
+          this.settings.color = null;
+        }
+      } else if (this.transparentColor && !this.settings.color) {
+        this.settings.color = this.transparentColor;
+        this.transparentColor = null;
       }
     },
     refreshValidation() {
