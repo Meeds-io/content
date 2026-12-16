@@ -67,16 +67,17 @@
               class="btn block-cards-grid-card-image-upload"
               text
               @click="openImageDrawer(false)">
-              <v-icon size="14" class="me-2">fa-upload</v-icon>
               {{ $t('contentBlock.cardsGrid.card.uploadImage') }}
             </v-btn>
             <v-btn
               v-if="card.image"
-              class="btn block-cards-grid-card-image-edit"
-              text
+              :title="$t('contentBlock.cardsGrid.card.editImage')"
+              :aria-label="$t('contentBlock.cardsGrid.card.editImage')"
+              class="block-cards-grid-card-image-edit"
+              icon
+              large
               @click="openImageDrawer(true)">
-              <v-icon size="14" class="me-2">fa-edit</v-icon>
-              {{ $t('contentBlock.cardsGrid.card.editImage') }}
+              <v-icon size="16" class="icon-default-color">fa-edit</v-icon>
             </v-btn>
             <v-btn
               v-if="card.image || card.imageIcon"
@@ -84,9 +85,9 @@
               :aria-label="$t('contentBlock.cardsGrid.card.deleteImage')"
               class="block-cards-grid-card-image-delete"
               icon
-              small
+              large
               @click="deleteImage">
-              <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
+              <v-icon size="16" class="error-color">fa-trash-alt</v-icon>
             </v-btn>
           </div>
           <v-alert
@@ -137,7 +138,6 @@
               class="btn block-cards-grid-card-badge-upload"
               text
               @click="$refs.badgeDrawer.open(null, true)">
-              <v-icon size="14" class="me-2">fa-upload</v-icon>
               {{ $t('contentBlock.cardsGrid.card.badgeIcon.upload') }}
             </v-btn>
             <v-btn
@@ -146,9 +146,9 @@
               :aria-label="$t('contentBlock.cardsGrid.card.badgeIcon.delete')"
               class="block-cards-grid-card-badge-delete"
               icon
-              small
+              large
               @click="deleteBadge">
-              <v-icon class="error-color" size="14">fa-trash-alt</v-icon>
+              <v-icon size="16" class="error-color">fa-trash-alt</v-icon>
             </v-btn>
           </div>
           <v-alert
@@ -169,15 +169,14 @@
             resettable
             @input="card.accentColor = $event || null" />
           <div class="caption text-sub-title">{{ $t('contentBlock.cardsGrid.card.accentColor.help') }}</div>
-          <v-alert
-            v-if="lowContrast"
-            type="warning"
-            class="mt-2 mb-0 block-cards-grid-card-contrast-warning"
-            dense
-            outlined
-            text>
-            {{ $t('contentBlock.warning.lowContrast') }}
-          </v-alert>
+          <!-- The region is always there: a screen reader announces what appears inside an existing one -->
+          <div role="status">
+            <div
+              v-if="lowContrast"
+              class="error-color text-font-small-size text-start mt-2 block-cards-grid-card-contrast-warning">
+              {{ $t('contentBlock.warning.lowContrast') }}
+            </div>
+          </div>
 
           <div class="text-header mt-4 mb-2">{{ $t('contentBlock.cardsGrid.card.topic') }}</div>
           <translation-text-field
@@ -214,6 +213,7 @@
             placeholder-key="contentBlock.cardsGrid.card.link.placeholder"
             same-tab-key="contentBlock.cardsGrid.card.sameTab"
             class-prefix="block-cards-grid-card"
+            same-tab-switch
             @update:url="card.url = $event"
             @update:same-tab="card.sameTab = $event" />
 
@@ -279,22 +279,23 @@ export default {
     isNew: false,
     name: null,
     clickable: null,
-    newImagePreview: null,
-    newBadgePreview: null,
+    // Previews of the images uploaded and not saved yet, by upload id: the card keeps the upload id alone
+    // None is dropped while the settings stay open: a cancelled edit leaves the card with an earlier upload
+    uploadPreviews: {},
   }),
   computed: {
     defaultAccentColor() {
       return this.card && this.$blockColors.getPrimaryColor();
     },
     imageTooLarge() {
-      return !!this.card?.image?.uploadId && this.$cardsGridStyle.isOverUploadLimit(this.newImagePreview, this.$root.imageUploadLimit);
+      return !!this.card?.image?.uploadId && this.$cardsGridStyle.isOverUploadLimit(this.uploadPreviews[this.card.image.uploadId], this.$root.imageUploadLimit);
     },
     badgeTooLarge() {
-      return !!this.card?.badgeImage?.uploadId && this.$cardsGridStyle.isOverUploadLimit(this.newBadgePreview, this.$root.imageUploadLimit);
+      return !!this.card?.badgeImage?.uploadId && this.$cardsGridStyle.isOverUploadLimit(this.uploadPreviews[this.card.badgeImage.uploadId], this.$root.imageUploadLimit);
     },
     badgePreview() {
       if (this.card?.badgeImage?.uploadId) {
-        return this.newBadgePreview;
+        return this.uploadPreviews[this.card.badgeImage.uploadId] || null;
       }
       return this.card?.badgeImage?.fileId && this.$cardsGridStyle.getImageUrl(this.name, this.card.badgeImage.fileId);
     },
@@ -322,7 +323,7 @@ export default {
     },
     imagePreview() {
       if (this.card?.image?.uploadId) {
-        return this.newImagePreview;
+        return this.uploadPreviews[this.card.image.uploadId] || null;
       }
       return this.card?.image?.fileId && this.$cardsGridStyle.getImageUrl(this.name, this.card.image.fileId);
     },
@@ -338,8 +339,6 @@ export default {
       this.isNew = !card;
       this.name = name;
       this.clickable = clickable;
-      this.newImagePreview = null;
-      this.newBadgePreview = null;
       this.card = this.$cardsGridStyle.toEditedCard(card);
       this.$refs.drawer.open();
     },
@@ -351,7 +350,6 @@ export default {
       this.card.imageIcon = icon || null;
       if (icon) {
         this.card.image = null;
-        this.newImagePreview = null;
       }
     },
     updateImage(data) {
@@ -359,32 +357,29 @@ export default {
       if (data?.uploadId) {
         this.card.imageIcon = null;
         this.card.image = {uploadId: data.uploadId, altText: data.altText || null};
-        this.newImagePreview = data.src || data.data || null;
+        this.$set(this.uploadPreviews, data.uploadId, data.src || data.data || null);
       }
     },
     chooseBadgeIcon(icon) {
       this.card.badgeIcon = icon || null;
       if (icon) {
         this.card.badgeImage = null;
-        this.newBadgePreview = null;
       }
     },
     updateBadgeImage(data) {
       if (data?.uploadId) {
         this.card.badgeIcon = null;
         this.card.badgeImage = {uploadId: data.uploadId};
-        this.newBadgePreview = data.src || data.data || null;
+        this.$set(this.uploadPreviews, data.uploadId, data.src || data.data || null);
       }
     },
     deleteBadge() {
       this.card.badgeIcon = null;
       this.card.badgeImage = null;
-      this.newBadgePreview = null;
     },
     deleteImage() {
       this.card.image = null;
       this.card.imageIcon = null;
-      this.newImagePreview = null;
     },
     apply() {
       this.$emit('apply', this.card);
