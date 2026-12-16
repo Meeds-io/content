@@ -24,10 +24,25 @@
     class="block-tabs-panel-content d-flex"
     style="gap: 16px;">
     <div
-      v-if="tab.content"
-      v-sanitized-document="tab.content"
-      class="block-tabs-text rich-editor-content flex-grow-1"
-      style="flex-basis: 0; min-width: 0;"></div>
+      v-if="tab.content || hasLink"
+      class="block-tabs-text-column flex-grow-1"
+      style="flex-basis: 0; min-width: 0;">
+      <div
+        v-if="tab.content"
+        v-sanitized-document="tab.content"
+        class="block-tabs-text rich-editor-content"></div>
+      <a
+        v-if="hasLink"
+        :href="tab.captionLinkUrl"
+        :target="target"
+        :rel="target === '_blank' ? 'noopener noreferrer' : null"
+        :title="tab.captionLinkLabel"
+        :class="tab.content && 'mt-4'"
+        :style="linkStyle"
+        class="btn block-tabs-link d-inline-block text-truncate align-top">
+        {{ tab.captionLinkLabel }}
+      </a>
+    </div>
     <figure
       v-if="hasImage || hasCaption"
       class="block-tabs-media flex-grow-1 ma-0"
@@ -50,16 +65,7 @@
         <span class="block-tabs-caption-name text-color font-weight-bold me-2">
           {{ tab.name }}
         </span>
-        <span v-if="tab.caption" class="block-tabs-caption-text text-sub-title me-2">{{ tab.caption }}</span>
-        <a
-          v-if="hasLink"
-          :href="tab.captionLinkUrl"
-          :target="target"
-          :rel="target === '_blank' ? 'noopener noreferrer' : null"
-          class="block-tabs-caption-link ms-auto text-no-wrap">
-          {{ tab.captionLinkLabel }}
-          <v-icon size="12" class="ms-1">{{ $vuetify.rtl ? 'fa-arrow-left' : 'fa-arrow-right' }}</v-icon>
-        </a>
+        <span class="block-tabs-caption-text text-sub-title">{{ tab.caption }}</span>
       </figcaption>
     </figure>
   </div>
@@ -91,13 +97,18 @@ export default {
       return !!this.tab.captionLinkUrl && !!this.tab.captionLinkLabel?.trim?.();
     },
     hasCaption() {
-      return !!this.tab.caption?.trim?.() || this.hasLink;
+      return !!this.tab.caption?.trim?.();
     },
     color() {
       return this.$tabsStyle.getActiveColor(this.tab);
     },
     target() {
       return this.$tabsStyle.getLinkTarget(this.tab);
+    },
+    linkStyle() {
+      // The skin's button is grey and its hover and focus color is important: the link takes the site's primary color
+      const primary = `var(--allPagesPrimaryColor, ${this.$blockColors.FALLBACK_PRIMARY_COLOR})`;
+      return {'border-color': primary, 'color': `${primary} !important`, 'max-width': '100%'};
     },
   },
 };
