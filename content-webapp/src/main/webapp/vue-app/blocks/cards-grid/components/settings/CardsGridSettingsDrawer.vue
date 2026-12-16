@@ -84,7 +84,7 @@
             <v-switch
               v-model="settings.shadow"
               :aria-label="$t('contentBlock.cardsGrid.shadow')"
-              class="my-0 ms-auto block-cards-grid-shadow"
+              class="my-0 ms-auto me-n2 block-cards-grid-shadow"
               hide-details />
           </div>
           <block-radius-input v-model="settings.radius" class-prefix="block-cards-grid" />
