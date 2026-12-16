@@ -22,10 +22,24 @@
   <v-app v-if="canView">
     <v-hover v-model="hover" :disabled="!canEdit">
       <div class="block-tabs-application position-relative">
-        <div v-if="$root.hasTabs" class="block-tabs-body border-box-sizing pa-5">
+        <div v-if="$root.hasTabs" class="block-tabs-body border-box-sizing px-5 pb-5 pt-2">
           <block-tabs-view
             :settings="$root.settings"
-            :name="$root.name" />
+            :name="$root.name">
+            <template v-if="canEdit" #actions="{corner}">
+              <!-- Hidden rather than removed, so that showing it moves no tab -->
+              <v-btn
+                :title="$t('contentBlock.tabs.editSettings')"
+                :aria-label="$t('contentBlock.tabs.editSettings')"
+                :style="hover ? null : 'visibility: hidden;'"
+                :class="corner && 'white'"
+                class="block-tabs-edit"
+                icon
+                @click="editSettings">
+                <v-icon size="18">fa-cog</v-icon>
+              </v-btn>
+            </template>
+          </block-tabs-view>
         </div>
         <div
           v-else-if="canEdit"
@@ -40,17 +54,6 @@
             {{ $t('contentBlock.tabs.setUp') }}
           </v-btn>
         </div>
-        <v-fab-transition hide-on-leave>
-          <v-btn
-            v-if="canEdit && hover && $root.hasTabs"
-            :title="$t('contentBlock.tabs.editSettings')"
-            :aria-label="$t('contentBlock.tabs.editSettings')"
-            class="block-tabs-edit position-absolute t-0 r-0 z-index-one white"
-            icon
-            @click="editSettings">
-            <v-icon size="18">fa-cog</v-icon>
-          </v-btn>
-        </v-fab-transition>
       </div>
     </v-hover>
     <block-tabs-settings-drawer
