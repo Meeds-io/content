@@ -158,6 +158,33 @@ public class ContentBlockImagesTest extends AbstractSpringConfigurationTest { //
   }
 
   @Test
+  public void testUploadedBadgeOfACardIsStoredBesideItsImage() throws Exception {
+    String name = initBlock("imagesBadgeBlock", "portal", true);
+    Map<String, Object> card = new HashMap<>(card(newImage(upload(WRITER, PNG, "image/png"), "A tree")));
+    card.put("badgeImage", newImage(upload(WRITER, PNG, "image/png"), null));
+    ContentBlockView view = contentBlockService.saveBlock(name, cards(card), ADMINISTRATOR);
+    restartTransaction();
+
+    Map<?, ?> savedCard = (Map<?, ?>) ((List<?>) view.settings().get("cards")).get(0);
+    Map<?, ?> badge = (Map<?, ?>) savedCard.get("badgeImage");
+    String badgeFileId = (String) badge.get(IMAGE_FILE_ID);
+    String imageFileId = (String) image(view.settings(), 0).get(IMAGE_FILE_ID);
+    assertNotNull(badgeFileId);
+    assertNull(badge.get(IMAGE_UPLOAD_ID));
+    assertFalse(badgeFileId.equals(imageFileId));
+    assertEquals(2, attachmentService.getAttachmentFileIds(ContentBlockService.CONTENT_TYPE, name).size());
+    assertNotNull(attachment(name, badgeFileId));
+
+    // A card saved again with its badge keeps the badge's file
+    Map<String, Object> kept = new HashMap<>(card(keptImage(imageFileId, "A tree")));
+    kept.put("badgeImage", keptImage(badgeFileId, null));
+    view = contentBlockService.saveBlock(name, cards(kept), ADMINISTRATOR);
+    assertEquals(badgeFileId,
+                 ((Map<?, ?>) ((Map<?, ?>) ((List<?>) view.settings().get("cards")).get(0)).get("badgeImage")).get(IMAGE_FILE_ID));
+    assertEquals(2, attachmentService.getAttachmentFileIds(ContentBlockService.CONTENT_TYPE, name).size());
+  }
+
+  @Test
   public void testRemovedCardRemovesItsImage() throws Exception {
     String name = initBlock("imagesRemovedBlock", "portal", true);
     saveOneImage(name);
