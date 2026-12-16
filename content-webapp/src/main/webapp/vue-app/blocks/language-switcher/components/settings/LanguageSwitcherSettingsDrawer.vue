@@ -80,7 +80,7 @@
           label-key="contentBlock.languageSwitcher.shape"
           class-prefix="block-language-switcher"
           name="shape" />
-        <div class="mt-4">
+        <div v-if="hasBackground" class="mt-4">
           <styling-color-picker
             :value="settings.backgroundColor"
             :placeholder="$languageSwitcherStyle.DEFAULT_BACKGROUND_COLOR"
@@ -97,6 +97,14 @@
             class="block-language-switcher-selected-color"
             resettable
             @input="settings.selectedColor = $event || null" />
+        </div>
+        <!-- The region is always there: a screen reader announces what appears inside an existing one -->
+        <div role="status">
+          <div
+            v-if="lowContrast"
+            class="error-color text-font-small-size text-start mt-2 block-language-switcher-contrast-warning">
+            {{ $t('contentBlock.warning.lowContrast') }}
+          </div>
         </div>
         <div class="block-language-switcher-hidden-note text-subtitle mt-4">
           {{ $t('contentBlock.languageSwitcher.hiddenWithOne') }}
@@ -142,6 +150,30 @@ export default {
     },
     primaryColor() {
       return this.$blockColors.getPrimaryColor();
+    },
+    circle() {
+      return this.settings?.display === 'inline' && this.settings?.shape === 'circle';
+    },
+    hasBackground() {
+      // The background color fills the dropdown's button and the circles: inline text has none
+      return this.settings?.display !== 'inline' || this.circle;
+    },
+    lowContrast() {
+      if (!this.settings) {
+        return false;
+      }
+      const selectedColor = this.settings.selectedColor || this.primaryColor;
+      const backgroundColor = this.settings.backgroundColor || this.$languageSwitcherStyle.DEFAULT_BACKGROUND_COLOR;
+      // Each text the switcher draws, on what it is drawn on: a circle's in the more readable of a light and a
+      // dark text on its fill, the dropdown's button label likewise on its background, the selected language of
+      // the dropdown's list and of the inline text in the selected color on a white surface
+      const pairs = this.circle
+        ? [[this.$blockColors.getReadableTextColor(selectedColor), selectedColor]]
+        : [[selectedColor, this.$blockColors.LIGHT_TEXT_COLOR]];
+      if (this.hasBackground) {
+        pairs.push([this.$blockColors.getReadableTextColor(backgroundColor), backgroundColor]);
+      }
+      return pairs.some(([text, background]) => this.$blockColors.hasLowContrast(text, [background]));
     },
     confirmCloseLabels() {
       return {

@@ -206,6 +206,27 @@ public class ContentBlockSiteServiceTest extends AbstractSpringConfigurationTest
   }
 
   @Test
+  public void testTheFirstSwitcherOfTheLayoutGivesTheSiteItsLanguages() throws Exception {
+    SiteKey siteKey = newSite("lsTwoSwitchersSite");
+    newSwitcher(siteKey, "lsFirstSwitcher");
+    newSwitcher(siteKey, "lsSecondSwitcher");
+    save("lsFirstSwitcher", List.of("en", "fr"));
+    // The same platform languages in another order: the site's first one
+    // tells which switcher gave them
+    save("lsSecondSwitcher", List.of("fr", "en"));
+
+    setLayout(siteKey, "lsFirstSwitcher", "lsSecondSwitcher");
+    updateSiteLanguages(siteKey);
+    assertEquals("en,fr", getSiteLanguages(siteKey));
+
+    // Each order is asserted, so a lookup that ignores the layout order fails
+    // one of them
+    setLayout(siteKey, "lsSecondSwitcher", "lsFirstSwitcher");
+    updateSiteLanguages(siteKey);
+    assertEquals("fr,en", getSiteLanguages(siteKey));
+  }
+
+  @Test
   public void testTheSwitcherIsWrittenInTheTransactionOfTheSiteLanguages() throws Exception {
     SiteKey siteKey = newSite("lsAtomicSite");
     newSwitcher(siteKey, "lsAtomicSwitcher");

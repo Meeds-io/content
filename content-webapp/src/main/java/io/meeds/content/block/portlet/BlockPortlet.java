@@ -29,6 +29,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.exoplatform.container.ExoContainerContext;
 import org.exoplatform.portal.application.PortalRequestContext;
 import org.exoplatform.portal.mop.SiteKey;
+import org.exoplatform.services.security.Identity;
 import org.exoplatform.social.rest.api.RestUtils;
 
 import io.meeds.content.block.service.ContentBlockCopyService;
@@ -74,8 +75,25 @@ public class BlockPortlet extends CMSPortlet {
     }
   }
 
+  /**
+   * The view's edit button follows the right the block's save is checked
+   * against: the site's edit right for a block of a site layout, the page
+   * content right otherwise. The render asks it before
+   * {@link #setViewRequestAttributes(String, RenderRequest, RenderResponse)},
+   * so the block is ensured first.
+   */
+  @Override
+  protected boolean canEdit(String name, Identity userAclIdentity) {
+    ensureBlock(name);
+    return getContentBlockService().hasEditPermission(name, userAclIdentity);
+  }
+
   @Override
   protected void setViewRequestAttributes(String name, RenderRequest request, RenderResponse response) {
+    ensureBlock(name);
+  }
+
+  private void ensureBlock(String name) {
     if (getContentBlockService().getBlock(name) == null) {
       // The window was bound to its page by a render that did not reach the
       // creation of its block

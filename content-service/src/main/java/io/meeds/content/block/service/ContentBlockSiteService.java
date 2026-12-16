@@ -24,18 +24,21 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import org.exoplatform.portal.config.UserACL;
+import org.exoplatform.portal.config.model.Application;
+import org.exoplatform.portal.config.model.Container;
+import org.exoplatform.portal.config.model.ModelObject;
 import org.exoplatform.portal.config.model.PortalConfig;
 import org.exoplatform.portal.localization.LocaleContextInfoUtils;
 import org.exoplatform.portal.mop.SiteKey;
 import org.exoplatform.portal.mop.SiteType;
 import org.exoplatform.portal.mop.service.LayoutService;
+import org.exoplatform.portal.pom.spi.portlet.Portlet;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 import org.exoplatform.services.resources.LocaleConfig;
@@ -181,16 +184,45 @@ public class ContentBlockSiteService {
   }
 
   private String getSwitcherLanguages(PortalConfig site) {
-    Set<String> names = PageContentBlockUtils.collectWidgetSettingNames(layoutService, site.getPortalLayout());
-    for (String name : names) {
-      ContentBlock block = contentBlockStorage.getBlock(name);
-      if (block != null && LanguageSwitcherBlockTypePlugin.TYPE.equals(block.type())) {
-        @SuppressWarnings("unchecked")
-        Map<String, Object> settings = JsonUtils.fromJsonString(block.settings(), Map.class);
-        return toSiteLanguages(settings);
+    ContentBlock block = findFirstSwitcher(site.getPortalLayout());
+    if (block == null) {
+      return null;
+    }
+    @SuppressWarnings("unchecked")
+    Map<String, Object> settings = JsonUtils.fromJsonString(block.settings(), Map.class);
+    return toSiteLanguages(settings);
+  }
+
+  /**
+   * @return the first Language Switcher met walking the layout top to bottom,
+   *         so that with two of them the site's languages do not depend on an
+   *         iteration order
+   */
+  private ContentBlock findFirstSwitcher(ModelObject node) {
+    if (node instanceof Application application) {
+      String name = readWidgetSettingName(application);
+      ContentBlock block = StringUtils.isBlank(name) ? null : contentBlockStorage.getBlock(name);
+      return block != null && LanguageSwitcherBlockTypePlugin.TYPE.equals(block.type()) ? block : null;
+    } else if (node instanceof Container container && container.getChildren() != null) {
+      for (ModelObject child : container.getChildren()) {
+        ContentBlock block = findFirstSwitcher(child);
+        if (block != null) {
+          return block;
+        }
       }
     }
     return null;
+  }
+
+  /** Reads the window's block name as social's PageContentBlockUtils does */
+  private String readWidgetSettingName(Application application) {
+    try {
+      Portlet preferences = layoutService.load(application.getState());
+      return preferences == null ? null : preferences.getValue(PageContentBlockUtils.WIDGET_SETTING_NAME_PREFERENCE);
+    } catch (Exception e) {
+      LOG.debug("Cannot load the preferences of application {}", application.getStorageId(), e);
+      return null;
+    }
   }
 
   private SiteKey getPublishedSwitcherSite(ContentBlock block) {

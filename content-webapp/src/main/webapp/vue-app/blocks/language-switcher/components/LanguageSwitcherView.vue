@@ -37,9 +37,19 @@
           text
           v-bind="attrs"
           v-on="on">
-          <v-icon size="16" class="icon-default-color me-2">fa-language</v-icon>
-          <span class="block-language-switcher-current text-body">{{ getLabel(current) }}</span>
-          <v-icon size="12" class="icon-default-color ms-2">fa-chevron-down</v-icon>
+          <v-icon
+            :style="buttonTextStyle"
+            size="16"
+            class="icon-default-color me-2">
+            fa-language
+          </v-icon>
+          <span :style="buttonTextStyle" class="block-language-switcher-current text-body">{{ getLabel(current) }}</span>
+          <v-icon
+            :style="buttonTextStyle"
+            size="12"
+            class="icon-default-color ms-2">
+            fa-chevron-down
+          </v-icon>
         </v-btn>
       </template>
       <v-list
@@ -59,7 +69,7 @@
           <v-list-item-title
             :style="language === current && selectedTextStyle || null"
             class="text-body">
-            {{ getLabel(language) }}
+            {{ getName(language) }}
           </v-list-item-title>
           <v-icon
             v-if="language === current"
@@ -138,9 +148,15 @@ export default {
     },
     buttonStyle() {
       return {
-        border: `1px solid ${this.backgroundColor}`,
+        backgroundColor: this.backgroundColor,
         borderRadius: '4px',
         padding: '0 10px',
+      };
+    },
+    buttonTextStyle() {
+      // The theme's text and icon classes set their color as important
+      return {
+        color: `${this.$blockColors.getReadableTextColor(this.backgroundColor)} !important`,
       };
     },
     menuStyle() {
