@@ -18,7 +18,7 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 */
 
-import {getSymbolColor} from './linksDisplay.js';
+import {getSkinIconColor, getSymbolColor} from './linksDisplay.js';
 
 // What the views of a link share, whatever the display type
 export default {
@@ -64,7 +64,7 @@ export default {
       return this.link?.icon;
     },
     iconColor() {
-      return getSymbolColor(this.settings, this.link);
+      return getSymbolColor(this.settings, this.link, getSkinIconColor(this.$root.$el));
     },
     showName() {
       return !!this.settings?.showName && !!this.name;
