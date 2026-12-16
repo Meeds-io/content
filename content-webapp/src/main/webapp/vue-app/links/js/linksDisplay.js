@@ -55,12 +55,12 @@ const WHITE = '#FFFFFF';
 const BLACK = '#000000';
 const MIN_ICON_CONTRAST = 3;
 
-// The skin's colors, with their defaults
-const PRIMARY_COLOR = ['--allPagesPrimaryColor', '#3F8487'];
-const ICON_COLOR = ['--allPagesGreyColorLighten1', '#707070'];
+// The skin's @primaryColorDefault
+const DEFAULT_PRIMARY_COLOR = '#3F8487';
 
 // Read once: a theme change reloads the page
-const skinColors = {};
+let skinPrimaryColor = null;
+let skinIconColor = null;
 
 // The Cards as first picked: the list's color is kept, unless fully transparent
 export function getCardsLook(settings) {
@@ -148,14 +148,14 @@ export function getSolidColor(color) {
   return parseColor(color)?.[3] ? color.substring(0, 7) : null;
 }
 
-// The color of a link's icon, null for the skin's icon color, which a light fill keeps while it shows enough
+// The color of a link's icon, null where the page's own stays. A light fill takes the skin's icon color while it shows enough
 export function getSymbolColor(settings, link) {
   const fill = getItemColor(settings, link);
   if (!fill) {
     return getSolidColor(getLinkColor(settings, link));
   }
-  const textColor = getReadableColor(fill);
-  return textColor === BLACK && getContrast(getSkinColor(ICON_COLOR), fill) >= MIN_ICON_CONTRAST ? null : textColor;
+  const readableColor = getReadableColor(fill);
+  return readableColor === BLACK && getContrast(getSkinIconColor(), fill) >= MIN_ICON_CONTRAST ? getSkinIconColor() : readableColor;
 }
 
 // The color of a name written over a fill, null elsewhere: never the link's
@@ -231,21 +231,25 @@ export function withAlpha(color) {
   return /^#[0-9a-f]{6}$/i.test(color || '') ? `${color}FF` : color;
 }
 
+// The skin's primary color as #RRGGBB, whatever the shape the stylesheet gives it in
 export function getSkinPrimaryColor() {
-  return getSkinColor(PRIMARY_COLOR);
+  skinPrimaryColor = skinPrimaryColor || readColor(probe => probe.style.color = `var(--allPagesPrimaryColor, ${DEFAULT_PRIMARY_COLOR})`);
+  return skinPrimaryColor;
 }
 
-// As #RRGGBB, whatever the shape the stylesheet gives the color in
-function getSkinColor([variable, defaultColor]) {
-  if (!skinColors[variable]) {
-    const probe = document.createElement('span');
-    probe.style.color = `var(${variable}, ${defaultColor})`;
-    document.body.appendChild(probe);
-    const channels = parseColor(window.getComputedStyle(probe).color);
-    probe.remove();
-    skinColors[variable] = channels
-      ? `#${channels.slice(0, 3).map(channel => channel.toString(16).padStart(2, '0')).join('').toUpperCase()}`
-      : defaultColor;
-  }
-  return skinColors[variable];
+// The color of the skin's icon-default-color class, which the theme may change
+function getSkinIconColor() {
+  skinIconColor = skinIconColor || readColor(probe => probe.className = 'icon-default-color');
+  return skinIconColor;
+}
+
+function readColor(setColor) {
+  const probe = document.createElement('span');
+  setColor(probe);
+  document.body.appendChild(probe);
+  const channels = window.getComputedStyle(probe).color.match(/^rgba?\((\d+), (\d+), (\d+)/);
+  probe.remove();
+  return channels
+    ? `#${channels.slice(1, 4).map(channel => Number(channel).toString(16).padStart(2, '0')).join('').toUpperCase()}`
+    : DEFAULT_PRIMARY_COLOR;
 }
