@@ -46,17 +46,17 @@
       :value="settings.showIcon"
       @input="update('showIcon', $event)" />
     <links-option v-if="settings.showIcon" :label="$t('links.label.iconsSize')">
-      <!-- number-input reads its value only when created: renewed when a preset changes it -->
+      <!-- number-input reads its value only when created: renewed when a preset or a limit changes it -->
       <number-input
-        :key="`iconSize-${version}`"
-        :value="Math.min(settings.iconSize, maxIconSize)"
+        :key="`iconSize-${version}-${maxIconSize}`"
+        :value="iconSize"
         :min="12"
         :max="maxIconSize"
         :step="1"
         :minus-title="$t('links.label.decrease', {0: $t('links.label.iconsSize')})"
         :plus-title="$t('links.label.increase', {0: $t('links.label.iconsSize')})"
         class="my-n2"
-        @input="update('iconSize', $event)" />
+        @input="setIconSize" />
     </links-option>
     <div class="text-color font-weight-bold mb-2">
       {{ $t('links.label.group.color') }}
@@ -138,6 +138,9 @@ export default {
     colorLabel() {
       return this.filledBubbles && this.settings.linkColors ? this.$t('links.label.fallbackColor') : this.$t('links.label.cardColor');
     },
+    iconSize() {
+      return Math.min(this.settings.iconSize, this.maxIconSize);
+    },
     maxIconSize() {
       return getMaxIconSize(this.settings);
     },
@@ -154,6 +157,12 @@ export default {
   methods: {
     update(key, value) {
       this.$emit('update', {[key]: value});
+    },
+    // number-input emits its value once created: a larger stored size is kept until edited
+    setIconSize(iconSize) {
+      if (iconSize !== this.iconSize) {
+        this.update('iconSize', iconSize);
+      }
     },
     selectPreset(stylePreset) {
       this.version++;

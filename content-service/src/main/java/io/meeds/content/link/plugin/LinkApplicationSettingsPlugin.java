@@ -560,9 +560,9 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
   /**
    * @return the size the Links views show the icons at, as LinksList.vue
    *         decides it when the icons are shown: the stored size, else the
-   *         legacy large icon flag's size; a
-   *         stored size the drawer would not set is returned as is, and kept
-   *         when sent back unchanged
+   *         legacy large icon flag's size; a stored size the drawer would not
+   *         set is returned as is, the BUBBLES limit of the views included, and
+   *         kept when sent back unchanged
    */
   @SuppressWarnings("deprecation")
   private static int getShownIconSize(LinkSetting setting) {
@@ -590,6 +590,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     setting.setVAlign(LinkAlignType.CENTER);
     setting.setShowIcon(true);
     setting.setIconSize(DEFAULT_ICON_SIZE);
+    setting.setRadius(LinkStyleUtils.NEW_LIST_RADIUS);
     setting.setHeader(Collections.emptyMap());
     return setting;
   }
