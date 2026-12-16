@@ -35,6 +35,7 @@ const config = {
     blockTabsSettings: './src/main/webapp/vue-app/blocks/tabs/settings.js',
     blockVideo: './src/main/webapp/vue-app/blocks/video/main.js',
     blockVideoSettings: './src/main/webapp/vue-app/blocks/video/settings.js',
+    blockTemplateNotices: './src/main/webapp/vue-app/blocks/template-notices/main.js',
     blockKeyFigures: './src/main/webapp/vue-app/blocks/key-figures/main.js',
     blockKeyFiguresSettings: './src/main/webapp/vue-app/blocks/key-figures/settings.js',
     blockImageWall: './src/main/webapp/vue-app/blocks/image-wall/main.js',
