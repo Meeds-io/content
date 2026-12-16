@@ -75,7 +75,6 @@ import io.meeds.content.AbstractSpringConfigurationTest;
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
 import io.meeds.content.link.constant.LinkNamePosition;
-import io.meeds.content.link.constant.LinkStylePreset;
 import io.meeds.content.link.model.LinkSetting;
 import io.meeds.content.link.rest.model.LinkRestEntity;
 import io.meeds.content.link.rest.model.LinkSettingRestEntity;
@@ -186,7 +185,7 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
     response.andExpect(status().isOk());
 
     LinkSettingRestEntity saved = getLinkSetting(getLink(false, true));
-    assertEquals(LinkStylePreset.BUBBLES, saved.getStylePreset());
+    assertTrue(saved.isCompact());
     assertEquals("32-0-8-120", saved.getRadius());
     assertTrue(saved.isTransparent());
     assertTrue(saved.isBorder());
@@ -515,7 +514,7 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
                                      links,
                                      false,
                                      false,
-                                     LinkStylePreset.BUBBLES,
+                                     true,
                                      "32-0-8-120",
                                      true,
                                      true,
@@ -597,7 +596,7 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
                                      links,
                                      false,
                                      false,
-                                     LinkStylePreset.BUBBLES,
+                                     true,
                                      "32-0-8-120",
                                      true,
                                      true,

@@ -133,7 +133,7 @@
                       id="linkSettingDisplayType"
                       v-model="settings.type"
                       class="flex-grow-1 ignore-vuetify-classes py-2 mb-4 height-auto width-auto text-truncate"
-                      @change="updateTransparentColor">
+                      @change="updateLook">
                       <option
                         v-for="item in displayTypes"
                         :key="item.value"
@@ -208,6 +208,7 @@
                     </div>
                     <links-display-options
                       :settings="settings"
+                      :version="displayVersion"
                       @update="updateSettings" />
                   </div>
                 </v-form>
@@ -258,7 +259,7 @@
   </exo-drawer>
 </template>
 <script>
-import {getSolidColor, isCards} from '../../js/linksDisplay.js';
+import {getCardsLook, getLook, isCards} from '../../js/linksDisplay.js';
 
 export default {
   data: () => ({
@@ -275,7 +276,11 @@ export default {
     valid: false,
     maxHeaderLength: 50,
     settingsHeader: null,
-    transparentColor: null,
+    // The look of the display the drawer left, the cards or not, which comes back with it
+    otherLook: null,
+    // Whether the look set is the one of the cards
+    cards: false,
+    displayVersion: 0,
   }),
   computed: {
     displayTypes() {
@@ -420,6 +425,7 @@ export default {
             settings.showIcon = true;
           }
           this.settings = settings;
+          this.cards = isCards(settings);
           this.links = settings?.links || [];
           this.links.forEach(link => {
             if (!link.name?.[this.$root.defaultLanguage]) {
@@ -455,7 +461,8 @@ export default {
     },
     reset() {
       this.settings = null;
-      this.transparentColor = null;
+      this.otherLook = null;
+      this.displayVersion++;
       this.originalSettings = null;
       this.links = null;
       this.loading = false;
@@ -469,17 +476,17 @@ export default {
     updateSettings(settings) {
       this.settings = {...this.settings, ...settings};
     },
-    // A Row's fully transparent color would give cards no visible fill: it comes back with the Row
-    updateTransparentColor() {
-      if (isCards(this.settings)) {
-        if (this.settings.color && !getSolidColor(this.settings.color)) {
-          this.transparentColor = this.settings.color;
-          this.settings.color = null;
-        }
-      } else if (this.transparentColor && !this.settings.color) {
-        this.settings.color = this.transparentColor;
-        this.transparentColor = null;
+    // Row and Column share their settings, the Cards have their own
+    updateLook() {
+      const cards = isCards(this.settings);
+      if (cards === this.cards) {
+        return;
       }
+      const look = getLook(this.settings);
+      this.updateSettings(this.otherLook || (cards ? getCardsLook(this.settings) : {}));
+      this.otherLook = look;
+      this.cards = cards;
+      this.displayVersion++;
     },
     refreshValidation() {
       this.$nextTick().then(() => {

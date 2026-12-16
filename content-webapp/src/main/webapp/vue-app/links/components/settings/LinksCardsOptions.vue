@@ -21,25 +21,9 @@
 <!-- The look of a link in the Cards display -->
 <template>
   <div>
-    <links-option :label="$t('links.label.stylePreset')">
-      <select
-        id="linksStylePreset"
-        :value="settings.stylePreset"
-        :aria-label="$t('links.label.stylePreset')"
-        class="width-auto ignore-vuetify-classes my-0"
-        @change="$emit('select-preset', $event.target.value)">
-        <option
-          v-for="preset in presets"
-          :key="preset"
-          :value="preset">
-          {{ $t(`links.label.stylePreset.${preset}`) }}
-        </option>
-      </select>
-    </links-option>
     <links-radius-input
       :key="`radius-${version}`"
       :value="settings.radius"
-      :default-value="defaultRadius"
       class="mb-4"
       @input="$emit('update', 'radius', $event)" />
     <links-option
@@ -56,26 +40,16 @@
   </div>
 </template>
 <script>
-import {PRESETS, getPresetRadius} from '../../js/linksDisplay.js';
-
 export default {
   props: {
     settings: {
       type: Object,
       default: null,
     },
-    // Changes whenever a preset replaces the settings
+    // Changes whenever the settings are replaced rather than edited
     version: {
       type: Number,
       default: 0,
-    },
-  },
-  data: () => ({
-    presets: PRESETS,
-  }),
-  computed: {
-    defaultRadius() {
-      return getPresetRadius(this.settings.stylePreset);
     },
   },
 };

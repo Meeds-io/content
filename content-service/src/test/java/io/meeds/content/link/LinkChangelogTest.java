@@ -74,7 +74,8 @@ public class LinkChangelogTest {
           boolean row = type == LinkDisplayType.ROW;
           assertTrue(setting.next());
           assertEquals(type.name(), setting.getString("NAME"));
-          assertEquals(0, setting.getInt("STYLE_PRESET"));
+          assertFalse(setting.getBoolean("COMPACT_CARDS"));
+          assertFalse(setting.wasNull());
           assertEquals("4", setting.getString("RADIUS"));
           assertFalse(setting.getBoolean("TRANSPARENT_ITEMS"));
           assertFalse(setting.getBoolean("ITEM_BORDER"));

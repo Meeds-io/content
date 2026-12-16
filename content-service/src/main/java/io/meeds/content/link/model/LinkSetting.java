@@ -24,7 +24,6 @@ import java.util.Map;
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
 import io.meeds.content.link.constant.LinkNamePosition;
-import io.meeds.content.link.constant.LinkStylePreset;
 import io.meeds.content.link.utils.LinkStyleUtils;
 
 import lombok.AllArgsConstructor;
@@ -78,7 +77,8 @@ public class LinkSetting implements Serializable, Cloneable {
    */
   private boolean             allowHide        = false;
 
-  private LinkStylePreset     stylePreset      = LinkStylePreset.TILES;
+  /** Whether the cards follow the size of their icon: false for a list that keeps the larger cards it was made with */
+  private boolean             compact          = false;
 
   /**
    * The corners of the cards in pixels: one radius, or the four joined by
@@ -121,7 +121,7 @@ public class LinkSetting implements Serializable, Cloneable {
                            seeMore,
                            lastModified,
                            allowHide,
-                           stylePreset,
+                           compact,
                            radius,
                            transparent,
                            border,

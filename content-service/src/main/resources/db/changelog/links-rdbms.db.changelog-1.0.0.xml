@@ -146,7 +146,7 @@
   </changeSet>
   <changeSet author="links" id="1.0.0-exo-97589-02">
     <addColumn tableName="SOC_LINK_SETTINGS">
-      <column name="STYLE_PRESET" type="TINYINT" defaultValueNumeric="0" />
+      <column name="COMPACT_CARDS" type="BOOLEAN" defaultValueBoolean="false" />
       <column name="RADIUS" type="NVARCHAR(15)" defaultValue="4" />
       <column name="TRANSPARENT_ITEMS" type="BOOLEAN" defaultValueBoolean="false" />
       <column name="ITEM_BORDER" type="BOOLEAN" defaultValueBoolean="false" />

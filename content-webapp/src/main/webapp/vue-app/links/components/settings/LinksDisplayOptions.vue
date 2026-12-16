@@ -35,8 +35,7 @@
         v-else
         :settings="settings"
         :version="version"
-        @update="update"
-        @select-preset="selectPreset" />
+        @update="update" />
     </template>
     <div class="text-color font-weight-bold mb-2">
       {{ $t('links.label.group.icon') }}
@@ -46,9 +45,9 @@
       :value="settings.showIcon"
       @input="update('showIcon', $event)" />
     <links-option v-if="settings.showIcon" :label="$t('links.label.iconsSize')">
-      <!-- number-input reads its value only when created: renewed when a preset or a limit changes it -->
+      <!-- number-input reads its value only when created: renewed when the settings are replaced -->
       <number-input
-        :key="`iconSize-${version}-${maxIconSize}`"
+        :key="`iconSize-${version}`"
         :value="iconSize"
         :min="12"
         :max="maxIconSize"
@@ -71,7 +70,7 @@
       :label="colorLabel">
       <color-picker
         :value="pickerColor"
-        :placeholder="filledBubbles || filledRow ? primaryColor : null"
+        :placeholder="colorPlaceholder"
         :aria-label="colorLabel"
         swatch-size="28px"
         resettable
@@ -110,7 +109,7 @@
   </div>
 </template>
 <script>
-import {applyPreset, getMaxIconSize, getSkinPrimaryColor, isBubbles, isCards, isCircle, isFilledRow, isNameBelow, withAlpha} from '../../js/linksDisplay.js';
+import {getMaxIconSize, getSkinPrimaryColor, isCards, isCircle, isFilledRow, isNameBelow, withAlpha} from '../../js/linksDisplay.js';
 
 export default {
   props: {
@@ -118,11 +117,14 @@ export default {
       type: Object,
       default: null,
     },
+    // Changes whenever the settings are replaced rather than edited
+    version: {
+      type: Number,
+      default: 0,
+    },
   },
   data: () => ({
     primaryColor: null,
-    // Changes whenever a preset replaces the settings
-    version: 0,
   }),
   computed: {
     cards() {
@@ -131,8 +133,8 @@ export default {
     column() {
       return this.settings.type === 'COLUMN';
     },
-    filledBubbles() {
-      return isBubbles(this.settings) && !this.settings.transparent;
+    filledCards() {
+      return this.cards && !this.settings.transparent;
     },
     filledRow() {
       return isFilledRow(this.settings);
@@ -141,13 +143,17 @@ export default {
       if (this.filledRow) {
         return this.$t('links.label.linkColors.rowHint');
       }
-      return this.filledBubbles ? this.$t('links.label.linkColors.bubblesHint') : this.$t('links.label.linkColors.hint');
+      return this.filledCards ? this.$t('links.label.linkColors.cardsHint') : this.$t('links.label.linkColors.hint');
     },
     colorLabel() {
-      if ((this.filledBubbles || this.filledRow) && this.settings.linkColors) {
+      if ((this.filledCards || this.filledRow) && this.settings.linkColors) {
         return this.$t('links.label.fallbackColor');
       }
       return this.filledRow ? this.$t('links.label.color') : this.$t('links.label.cardColor');
+    },
+    // The color the links take while none is set: none for a list that keeps its cards as they were made
+    colorPlaceholder() {
+      return this.filledRow || this.settings.compact || this.settings.linkColors ? this.primaryColor : null;
     },
     pickerColor() {
       return withAlpha(this.settings.color);
@@ -177,10 +183,6 @@ export default {
       if (iconSize !== this.iconSize) {
         this.update('iconSize', iconSize);
       }
-    },
-    selectPreset(stylePreset) {
-      this.version++;
-      this.$emit('update', applyPreset(this.settings, stylePreset));
     },
   },
 };
