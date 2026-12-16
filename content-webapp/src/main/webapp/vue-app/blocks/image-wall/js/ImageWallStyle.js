@@ -53,6 +53,13 @@ export const IMAGE_MAX_WIDTH = 1280;
 // The colors of a title until its editor sets them
 export const DEFAULT_TITLE_COLOR = '#000000';
 export const DEFAULT_TITLE_BACKGROUND = '#FFFFFF';
+// The typography of the layout's title text style. The title of an image takes it without the style's own color
+// and background, which its editor chooses per image.
+export const TITLE_TYPOGRAPHY = {
+  'font-size': 'var(--appTextTitleFontSize, var(--allPagesBaseTextTitleFontSize, 20px))',
+  'font-weight': 'var(--appTextTitleFontWeight, var(--allPagesBaseTextTitleFontWeight, bold))',
+  'font-style': 'var(--appTextTitleFontStyle, var(--allPagesBaseTextTitleFontStyle, normal))',
+};
 
 // The settings a new Image Wall shows until its editor changes them
 export const DEFAULTS = {
