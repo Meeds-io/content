@@ -22,10 +22,24 @@
   <v-app v-if="canView">
     <v-hover v-model="hover" :disabled="!canEdit">
       <div class="block-accordion-application position-relative">
-        <div v-if="$root.hasItems" class="block-accordion-body border-box-sizing pa-5">
+        <div v-if="$root.hasItems" class="block-accordion-body border-box-sizing px-5 pb-5 pt-2">
           <block-accordion-view
             :settings="$root.settings"
-            :name="$root.name" />
+            :name="$root.name">
+            <template v-if="canEdit" #actions>
+              <!-- Hidden rather than removed, so that showing it moves nothing -->
+              <v-btn
+                :title="$t('contentBlock.accordion.editSettings')"
+                :aria-label="$t('contentBlock.accordion.editSettings')"
+                :style="hover ? null : 'visibility: hidden;'"
+                class="block-accordion-edit"
+                small
+                icon
+                @click="editSettings">
+                <v-icon size="18">fa-cog</v-icon>
+              </v-btn>
+            </template>
+          </block-accordion-view>
         </div>
         <div
           v-else-if="canEdit"
@@ -40,18 +54,6 @@
             {{ $t('contentBlock.accordion.setUp') }}
           </v-btn>
         </div>
-        <v-fab-transition hide-on-leave>
-          <v-btn
-            v-if="canEdit && hover && $root.hasItems"
-            :title="$t('contentBlock.accordion.editSettings')"
-            :aria-label="$t('contentBlock.accordion.editSettings')"
-            class="block-accordion-edit position-absolute t-0 r-0 z-index-one white"
-            small
-            icon
-            @click="editSettings">
-            <v-icon size="18">fa-cog</v-icon>
-          </v-btn>
-        </v-fab-transition>
       </div>
     </v-hover>
     <block-accordion-settings-drawer
