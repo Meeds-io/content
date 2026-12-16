@@ -73,6 +73,7 @@ import io.meeds.content.link.model.LinkSetting;
 import io.meeds.content.link.model.LinkWithIconAttachment;
 import io.meeds.content.link.model.LinkWithImageContent;
 import io.meeds.content.link.service.LinkService;
+import io.meeds.content.link.utils.LinkStyleUtils;
 import io.meeds.layout.model.ApplicationSettingsContext;
 import io.meeds.layout.service.ApplicationSettingsService;
 import io.meeds.social.cms.service.CMSService;
@@ -360,7 +361,9 @@ class LinkApplicationSettingsPluginTest {
     verify(linkService).initLinkSetting(name.capture(), eq(LIVE_PAGE), eq(SPACE_ID));
     @SuppressWarnings("unchecked")
     ArgumentCaptor<List<Link>> links = ArgumentCaptor.forClass(List.class);
-    verify(linkService).saveLinkSetting(any(LinkSetting.class), links.capture(), eq(identity));
+    ArgumentCaptor<LinkSetting> setting = ArgumentCaptor.forClass(LinkSetting.class);
+    verify(linkService).saveLinkSetting(setting.capture(), links.capture(), eq(identity));
+    assertEquals(LinkStyleUtils.NEW_LIST_RADIUS, setting.getValue().getRadius());
     assertEquals("/docs", links.getValue().get(0).getUrl());
     verify(applicationSettingsService).markOwner(context, Map.of("name", name.getValue()));
   }
