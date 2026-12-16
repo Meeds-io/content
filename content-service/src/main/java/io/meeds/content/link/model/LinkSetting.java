@@ -98,7 +98,7 @@ public class LinkSetting implements Serializable, Cloneable {
   /** Whether the links' own colors are used */
   private boolean             linkColors       = false;
 
-  /** The cards' color, #RRGGBB or #RRGGBBAA, null for the default one */
+  /** The color of the cards, or of a Row not outlined, #RRGGBB or #RRGGBBAA, null for the default one */
   private String              color;
 
   private LinkNamePosition    namePosition     = LinkNamePosition.INSIDE;

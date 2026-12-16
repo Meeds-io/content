@@ -252,12 +252,13 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
                        + ", one for all or four joined by '-', top left first then clockwise"));
     properties.put(TRANSPARENT, booleanSchema("CARD type only: no fill and no border, only the icon and the name show"));
     properties.put(BORDER, booleanSchema("CARD type only: a light ring around each link"));
-    properties.put(OUTLINED, booleanSchema("ROW type only: a border around each link"));
+    properties.put(OUTLINED, booleanSchema("ROW type only: a border around each link; false fills each link with a color instead"));
     properties.put(LINK_COLORS,
-                   booleanSchema("Colors each icon with its link's color; with the BUBBLES style_preset, fills the bubble with it instead,"
-                       + " color being the one of a link without any"));
+                   booleanSchema("Colors each icon with its link's color; with the BUBBLES style_preset, or in a ROW not outlined, fills the"
+                       + " link with it instead, color being the one of a link without any"));
     properties.put(COLOR,
-                   stringSchema("CARD type only: color of the cards, #RRGGBB or #RRGGBBAA; an empty text restores the default one"));
+                   stringSchema("Color of the cards, or of the links of a ROW not outlined, #RRGGBB or #RRGGBBAA; an empty text restores"
+                       + " the default one"));
     properties.put(NAME_POSITION,
                    enumSchema(enumNames(LinkNamePosition.class),
                               "CARD type only: the name inside the card or below it; always below a circle"));

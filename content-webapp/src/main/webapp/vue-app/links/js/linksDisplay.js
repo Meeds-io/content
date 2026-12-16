@@ -87,6 +87,11 @@ export function isBubbles(settings) {
   return isCards(settings) && settings.stylePreset === 'BUBBLES';
 }
 
+// A pill of a Row not outlined is filled as a bubble is
+export function isFilledRow(settings) {
+  return settings?.type === 'ROW' && !settings.outlined;
+}
+
 // The corners, top left first then clockwise. The server's LinkStyleUtils.DEFAULT_RADIUS when none
 export function getCorners(radius) {
   const corners = String(radius || 4).split('-').map(Number);
@@ -133,20 +138,18 @@ function getLinkColor(settings, link) {
   return settings?.linkColors && link?.color || null;
 }
 
-// The color a card is filled with, null where the page's own card stays
+// The color a card or a pill is filled with, null where the page's own stays
 export function getItemColor(settings, link) {
-  if (!isCards(settings) || settings.transparent) {
-    return null;
-  } else if (isBubbles(settings)) {
+  if (isFilledRow(settings) || isBubbles(settings) && !settings.transparent) {
     return getLinkColor(settings, link) || settings.color || getSkinPrimaryColor();
   }
-  return settings.color || null;
+  return isCards(settings) && !settings.transparent && settings.color || null;
 }
 
 // The color of a link's icon, null where the page's own stays. cardColor is the one the page gives a card with no fill
 export function getSymbolColor(settings, link, cardColor) {
   const fill = getItemColor(settings, link);
-  if (fill && isBubbles(settings)) {
+  if (fill && (isBubbles(settings) || isFilledRow(settings))) {
     return getReadableColor(fill);
   }
   const linkColor = getLinkColor(settings, link);

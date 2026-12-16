@@ -22,7 +22,7 @@
     :title="description || name"
     :href="url"
     :target="target"
-    :style="[borderStyle, focusStyle]"
+    :style="[pillStyle, focusStyle]"
     class="links-row-item d-flex flex-shrink-0 align-center rounded-pill ma-1 px-4 py-2"
     flat
     @focus.native="onFocus"
@@ -38,31 +38,36 @@
       :class="settings.showIcon && 'ms-2'"
       class="text-start text-no-wrap">
       <div v-if="showName" class="text-body">
-        {{ name }}
+        <span :style="nameColor && {color: nameColor}">{{ name }}</span>
         <v-icon
           v-if="!link.sameTab"
-          size="12"
-          class="icon-default-color">
+          :color="nameColor"
+          :class="!nameColor && 'icon-default-color'"
+          size="12">
           fa-external-link-alt
         </v-icon>
       </div>
       <div v-if="showDescription" class="text-subtitle">
-        {{ description }}
+        <span :style="nameColor && {color: nameColor}">{{ description }}</span>
       </div>
     </div>
   </v-card>
 </template>
 <script>
 import linkItem from '../../js/linkItem.js';
+import {getItemColor, getNameColor} from '../../js/linksDisplay.js';
 
 export default {
   mixins: [linkItem],
   computed: {
+    nameColor() {
+      return getNameColor(this.settings, this.link);
+    },
     // Not outlined, the room of the border stays, so that toggling it moves nothing
-    borderStyle() {
+    pillStyle() {
       return {
         border: `thin solid ${this.settings.outlined ? 'var(--allPagesBorderColor, #E1E8EE)' : 'transparent'}`,
-        backgroundColor: 'transparent',
+        backgroundColor: getItemColor(this.settings, this.link) || 'transparent',
       };
     },
   },
