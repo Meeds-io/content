@@ -219,6 +219,12 @@ public class ContentBlockSiteServiceTest extends AbstractSpringConfigurationTest
     updateSiteLanguages(siteKey);
     assertEquals("en,fr", getSiteLanguages(siteKey));
 
+    // Saving the second switcher writes its block alone: the site keeps the
+    // languages of the first one
+    save("lsSecondSwitcher", List.of("fr", "en"));
+    assertEquals("en,fr", getSiteLanguages(siteKey));
+    assertEquals(List.of("fr", "en"), contentBlockService.getStoredSettings("lsSecondSwitcher").get("languages"));
+
     // Each order is asserted, so a lookup that ignores the layout order fails
     // one of them
     setLayout(siteKey, "lsSecondSwitcher", "lsFirstSwitcher");

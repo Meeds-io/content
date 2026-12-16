@@ -16,6 +16,8 @@
  * along with this program; if not, write to the Free Software Foundation,
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
+import {LIGHT_TEXT_COLOR, resolveColor} from '../../common/js/BlockColors.js';
+
 export const DISPLAYS = ['dropdown', 'inline'];
 export const LABELS = ['code', 'name'];
 export const SHAPES = ['text', 'circle'];
@@ -25,6 +27,16 @@ export const DEFAULT_SHAPE = 'text';
 export const DEFAULT_BACKGROUND_COLOR = '#F0F0F0';
 // A year, in seconds: how long a visitor's choice of language is kept for a site
 export const CHOICE_MAX_AGE = 31536000;
+// What the inline switcher is drawn on: the site's base background, then the top bar's background
+export const TOP_BAR_BACKDROP = ['var(--allPagesBaseBackground, #ffffff)', 'var(--allPagesTopBarBackgroundColor, var(--allPagesBaseBackground, #ffffff))'];
+
+/**
+ * @param {Element} element an element of the application, the page's root when none
+ * @returns {string} the color of the top bar the inline switcher is drawn on, as a hex color
+ */
+export function getTopBarColor(element) {
+  return resolveColor(TOP_BAR_BACKDROP, element) || LIGHT_TEXT_COLOR;
+}
 
 /**
  * @param {string} language a language as the platform names it, 'fr', 'pt_BR' or 'pt-BR'

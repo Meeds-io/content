@@ -137,15 +137,15 @@ public class ContentBlockSiteService {
   }
 
   /**
-   * Writes the settings of a Language Switcher of a site's published layout
-   * with the languages of the site, in one transaction: neither is written
-   * without the other.
+   * Writes the settings of the first Language Switcher of a site's published
+   * layout with the languages of the site, in one transaction: neither is
+   * written without the other.
    *
    * @param  block    a block
    * @param  settings the settings to store, as validated
-   * @return          the block written, null when the block is not a Language
-   *                  Switcher of a site's published layout: nothing is
-   *                  written then
+   * @return          the block written, null when the block is not the first
+   *                  Language Switcher of a site's published layout: nothing
+   *                  is written then
    */
   public ContentBlock writeWithSiteLanguages(ContentBlock block, Map<String, Object> settings) {
     SiteKey siteKey = getPublishedSwitcherSite(block);
@@ -230,12 +230,15 @@ public class ContentBlockSiteService {
       return null;
     }
     PortalConfig site = getSite(block);
-    // A switcher added to a draft only rules nothing until it is published
-    return site != null && site.getPortalLayout() != null
-           && PageContentBlockUtils.hasWidgetWithSettingName(layoutService, site.getPortalLayout(), block.name())
-                                                                                                                   ? new SiteKey(site.getType(),
-                                                                                                                                 site.getName())
-                                                                                                                   : null;
+    if (site == null || site.getPortalLayout() == null) {
+      return null;
+    }
+    // Only the first switcher of the published layout gives the site its
+    // languages: a switcher added to a draft rules nothing until it is
+    // published, and a second one leaves the first one's languages as they are
+    ContentBlock firstSwitcher = findFirstSwitcher(site.getPortalLayout());
+    return firstSwitcher != null && block.name().equals(firstSwitcher.name()) ? new SiteKey(site.getType(), site.getName())
+                                                                              : null;
   }
 
   /**
