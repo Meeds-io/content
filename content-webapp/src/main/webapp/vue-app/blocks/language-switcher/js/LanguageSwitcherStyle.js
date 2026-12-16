@@ -29,13 +29,16 @@ export const DEFAULT_BACKGROUND_COLOR = '#F0F0F0';
 export const CHOICE_MAX_AGE = 31536000;
 // What the inline switcher is drawn on: the site's base background, then the top bar's background
 export const TOP_BAR_BACKDROP = ['var(--allPagesBaseBackground, #ffffff)', 'var(--allPagesTopBarBackgroundColor, var(--allPagesBaseBackground, #ffffff))'];
+// The same top bar once the page is scrolled, the shared top bar being sticky: its scroll color, its color when none
+export const TOP_BAR_SCROLL_BACKDROP = ['var(--allPagesBaseBackground, #ffffff)', 'var(--allPagesTopBarBackgroundScrollColor, var(--allPagesTopBarBackgroundColor, var(--allPagesBaseBackground, #ffffff)))'];
 
 /**
  * @param {Element} element an element of the application, the page's root when none
- * @returns {string} the color of the top bar the inline switcher is drawn on, as a hex color
+ * @returns {string[]} the colors of the top bar the inline switcher is drawn on, before and after the page is
+ *   scrolled, as hex colors
  */
-export function getTopBarColor(element) {
-  return resolveColor(TOP_BAR_BACKDROP, element) || LIGHT_TEXT_COLOR;
+export function getTopBarColors(element) {
+  return [TOP_BAR_BACKDROP, TOP_BAR_SCROLL_BACKDROP].map(backdrop => resolveColor(backdrop, element) || LIGHT_TEXT_COLOR);
 }
 
 /**

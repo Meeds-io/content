@@ -134,7 +134,9 @@ export default {
       return this.$languageSwitcherStyle.getCurrentLanguage(this.languages);
     },
     backgroundColor() {
-      return this.settings?.backgroundColor || this.$languageSwitcherStyle.DEFAULT_BACKGROUND_COLOR;
+      // An inline text switcher has no background setting: the dropdown it becomes on mobile takes the default
+      const inlineText = this.settings?.display === 'inline' && !this.circle;
+      return (!inlineText && this.settings?.backgroundColor) || this.$languageSwitcherStyle.DEFAULT_BACKGROUND_COLOR;
     },
     selectedColor() {
       return this.settings?.selectedColor || this.$blockColors.getPrimaryColor();

@@ -167,13 +167,13 @@ export default {
       // Each text the switcher draws, on what it is drawn on: a circle's in the more readable of a light and a
       // dark text on its fill, the dropdown's button label likewise on its background, the selected language of
       // the dropdown's list in the selected color on the list's white surface, and of the inline text in the
-      // selected color on the top bar it is drawn on, and on the white list of the dropdown it becomes on mobile
+      // selected color on the top bar it is drawn on, scrolled or not, and on the white list of the dropdown it becomes on mobile
       let pairs;
       if (this.circle) {
         pairs = [[this.$blockColors.getReadableTextColor(selectedColor), selectedColor]];
       } else if (this.settings.display === 'inline') {
         pairs = [
-          [selectedColor, this.$languageSwitcherStyle.getTopBarColor(this.$root.$el)],
+          ...this.$languageSwitcherStyle.getTopBarColors(this.$root.$el).map(topBarColor => [selectedColor, topBarColor]),
           [selectedColor, this.$blockColors.LIGHT_TEXT_COLOR],
         ];
       } else {
