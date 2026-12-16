@@ -164,20 +164,16 @@ export default {
       }
       const selectedColor = this.settings.selectedColor || this.primaryColor;
       const backgroundColor = this.settings.backgroundColor || this.$languageSwitcherStyle.DEFAULT_BACKGROUND_COLOR;
-      // Each text the switcher draws, on what it is drawn on: a circle's in the more readable of a light and a
-      // dark text on its fill, the dropdown's button label likewise on its background, the selected language of
-      // the dropdown's list in the selected color on the list's white surface, and of the inline text in the
-      // selected color on the top bar it is drawn on, scrolled or not, and on the white list of the dropdown it becomes on mobile
-      let pairs;
+      // Each text the switcher draws, on what it is drawn on: the selected language of the dropdown's list in the
+      // selected color on the list's white surface, whatever the display, a switcher being a dropdown on mobile; a
+      // circle's text in the more readable of a light and a dark text on its fill; the inline text in the selected
+      // color on the top bar it is drawn on, scrolled or not; the dropdown's button label on its background
+      const pairs = [[selectedColor, this.$blockColors.LIGHT_TEXT_COLOR]];
       if (this.circle) {
-        pairs = [[this.$blockColors.getReadableTextColor(selectedColor), selectedColor]];
+        pairs.push([this.$blockColors.getReadableTextColor(selectedColor), selectedColor]);
       } else if (this.settings.display === 'inline') {
-        pairs = [
-          ...this.$languageSwitcherStyle.getTopBarColors(this.$root.$el).map(topBarColor => [selectedColor, topBarColor]),
-          [selectedColor, this.$blockColors.LIGHT_TEXT_COLOR],
-        ];
-      } else {
-        pairs = [[selectedColor, this.$blockColors.LIGHT_TEXT_COLOR]];
+        this.$languageSwitcherStyle.getTopBarColors(this.$root.$el)
+          .forEach(topBarColor => pairs.push([selectedColor, topBarColor]));
       }
       if (this.hasBackground) {
         pairs.push([this.$blockColors.getReadableTextColor(backgroundColor), backgroundColor]);
