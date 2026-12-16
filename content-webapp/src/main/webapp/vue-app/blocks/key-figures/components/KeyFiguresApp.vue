@@ -22,10 +22,11 @@
   <v-app v-if="canView">
     <v-hover v-model="hover" :disabled="!canEdit">
       <div class="block-key-figures-application position-relative">
-        <block-key-figures-view
-          v-if="$root.hasFigures"
-          :settings="$root.settings"
-          :name="$root.name" />
+        <div v-if="$root.hasFigures" class="block-key-figures-body border-box-sizing pa-5">
+          <block-key-figures-view
+            :settings="$root.settings"
+            :name="$root.name" />
+        </div>
         <div
           v-else-if="canEdit"
           class="block-key-figures-empty d-flex align-center justify-center pa-4">
