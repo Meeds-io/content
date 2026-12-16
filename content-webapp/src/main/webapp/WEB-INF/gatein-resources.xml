@@ -1029,6 +1029,51 @@
   </module>
 
   <module>
+    <name>ContentBlockLayoutEditorExtension</name>
+    <load-group>layout-editor-group</load-group>
+    <script>
+      <minify>false</minify>
+      <path>/js/blockTemplateNotices.bundle.js</path>
+    </script>
+    <depends>
+      <module>eXoVueI18n</module>
+    </depends>
+    <depends>
+      <module>extensionRegistry</module>
+    </depends>
+  </module>
+
+  <module>
+    <name>ContentBlockSiteManagementExtension</name>
+    <load-group>SiteManagementGRP</load-group>
+    <script>
+      <minify>false</minify>
+      <path>/js/blockTemplateNotices.bundle.js</path>
+    </script>
+    <depends>
+      <module>eXoVueI18n</module>
+    </depends>
+    <depends>
+      <module>extensionRegistry</module>
+    </depends>
+  </module>
+
+  <module>
+    <name>ContentBlockSiteTemplateManagementExtension</name>
+    <load-group>SiteTemplateManagementGRP</load-group>
+    <script>
+      <minify>false</minify>
+      <path>/js/blockTemplateNotices.bundle.js</path>
+    </script>
+    <depends>
+      <module>eXoVueI18n</module>
+    </depends>
+    <depends>
+      <module>extensionRegistry</module>
+    </depends>
+  </module>
+
+  <module>
     <name>NewsActivityStreamExtensions</name>
     <load-group>ActivityStreamGRP</load-group>
     <script>
