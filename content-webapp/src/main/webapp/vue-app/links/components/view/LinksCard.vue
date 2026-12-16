@@ -114,11 +114,13 @@
             fa-external-link-alt
           </v-icon>
         </div>
-        <div
-          v-if="showDescription"
-          :class="bubbles ? 'text-truncate' : 'text-truncate-2'"
-          class="text-subtitle">
-          <span :style="nameColor && {color: nameColor}">{{ description }}</span>
+        <div v-if="showDescription" class="text-subtitle">
+          <!-- Cut here, so that the ellipsis takes the color of the text -->
+          <span
+            :class="bubbles ? 'd-block text-truncate' : 'text-truncate-2'"
+            :style="nameColor && {color: nameColor}">
+            {{ description }}
+          </span>
         </div>
       </div>
     </v-card>
