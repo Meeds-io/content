@@ -64,7 +64,9 @@ public class CardsGridBlockTypePlugin implements ContentBlockTypePlugin {
                                                                                      MAX_CARDS,
                                                                                      image("image"),
                                                                                      icon("imageIcon"),
+                                                                                     // An icon of the library, or an uploaded image shown first
                                                                                      icon("badgeIcon"),
+                                                                                     image("badgeImage"),
                                                                                      color("accentColor"),
                                                                                      text("topic", 100),
                                                                                      text("name", 150),

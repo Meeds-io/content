@@ -26,6 +26,8 @@ export const CARDS_PER_ROW = [2, 3, 4];
 export const IMAGE_FITS = ['cover', 'contain'];
 export const CLICKABLE = ['card', 'button'];
 export const MAX_CARDS = 24;
+// The widest an uploaded badge is stored: four times the width it shows, for a high-density screen
+export const BADGE_IMAGE_MAX_WIDTH = 256;
 // The surface of a card: the platform's tinted card surface, on the application's color or the site's base background
 export const CARD_BACKGROUND = 'var(--tintedSurfaceBackgroundColor, var(--allPagesBaseBackground, #ffffff))';
 // The color of a whole-card link and of the icon shown in place of a card's image: the platform's text color
@@ -61,6 +63,8 @@ export function toEditedCard(card) {
   TEXTS.forEach(text => edited[text] = edited[text] || {});
   edited.image = edited.image || null;
   edited.imageIcon = edited.image ? null : (edited.imageIcon || null);
+  edited.badgeImage = edited.badgeImage || null;
+  edited.badgeIcon = edited.badgeImage ? null : (edited.badgeIcon || null);
   edited.sameTab = !!edited.sameTab;
   return edited;
 }
@@ -95,7 +99,11 @@ function toStoredCard(card) {
   }
   // A card's image is an uploaded image or an icon of the library, the uploaded one first
   stored.imageIcon = stored.image ? null : (card.imageIcon || null);
-  stored.badgeIcon = card.badgeIcon || null;
+  // A card's badge is an uploaded image or an icon of the library, the uploaded one first
+  if (card.badgeImage?.fileId || card.badgeImage?.uploadId) {
+    stored.badgeImage = card.badgeImage.uploadId ? {uploadId: card.badgeImage.uploadId} : {fileId: card.badgeImage.fileId};
+  }
+  stored.badgeIcon = stored.badgeImage ? null : (card.badgeIcon || null);
   stored.accentColor = card.accentColor || null;
   TEXTS.forEach(text => {
     const values = Object.fromEntries(Object.entries(card[text] || {}).filter(([, value]) => value?.trim()));
