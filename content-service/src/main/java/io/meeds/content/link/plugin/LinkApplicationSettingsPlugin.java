@@ -242,7 +242,8 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     properties.put(V_ALIGN, enumSchema(enumNames(LinkAlignType.class), "Vertical alignment"));
     properties.put(STYLE_PRESET,
                    enumSchema(enumNames(LinkStylePreset.class),
-                              "CARD type only: TILES are square cards, BUBBLES 64 pixel items filled with a color. The drawer's pick"
+                              "CARD type only: TILES are square cards, BUBBLES 64 pixel items, larger with the name"
+                                  + " inside, filled with a color. The drawer's pick"
                                   + " also sets, for BUBBLES, radius 32, icon_size 26, name_position BELOW and border true; for"
                                   + " TILES, radius 8, icon_size 34, name_position INSIDE and border false; for both, transparent false."
                                   + " Give them along"));

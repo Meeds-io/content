@@ -158,7 +158,8 @@ export function getSymbolColor(settings, link, cardColor) {
     return getReadableColor(fill);
   }
   const linkColor = getSolidColor(getLinkColor(settings, link));
-  const ground = fill || cardColor;
+  // A fully transparent card lets the page through, which is unknown here
+  const ground = parseColor(fill)?.[3] === 0 ? null : fill || cardColor;
   if (linkColor && (!parseColor(ground) || getContrast(linkColor, ground) >= MIN_LINK_COLOR_CONTRAST)) {
     return linkColor;
   }
