@@ -360,6 +360,39 @@ public class ContentBlockRestTest extends AbstractSpringConfigurationTest { // N
     return JsonUtils.fromJsonString(response.andReturn().getResponse().getContentAsString(), ContentBlockRestEntity.class);
   }
 
+  @Test
+  @SneakyThrows
+  public void testUploadedVideosOfAPageOrASiteAreToldToWhoMayEditIt() {
+    String name = initBlock("restUploadedVideosBlock", true);
+    String pageRef = contentBlockService.getPageReference(name);
+    String uploadedVideosPath = REST_PATH + "uploadedVideos";
+
+    registerAnonymousUser();
+    mockMvc.perform(get(uploadedVideosPath).param("pageRef", pageRef)).andExpect(status().isForbidden());
+
+    registerInternalUser();
+    mockMvc.perform(get(uploadedVideosPath).param("pageRef", pageRef).with(testSimpleUser()))
+           .andExpect(status().isNotFound())
+           .andExpect(header().string("Cache-Control", PRIVATE_NO_CACHE));
+
+    registerAdministratorUser();
+    mockMvc.perform(get(uploadedVideosPath).param("pageRef", pageRef).with(testAdminUser()))
+           .andExpect(status().isOk())
+           .andExpect(header().string("Cache-Control", PRIVATE_NO_CACHE))
+           .andExpect(content().string("false"));
+    mockMvc.perform(get(uploadedVideosPath).param("pageRef", pageRef).param("containerId", "0").with(testAdminUser()))
+           .andExpect(status().isNotFound())
+           .andExpect(header().string("Cache-Control", PRIVATE_NO_CACHE));
+    mockMvc.perform(get(uploadedVideosPath).param("siteId", "-1").with(testAdminUser()))
+           .andExpect(status().isNotFound())
+           .andExpect(header().string("Cache-Control", PRIVATE_NO_CACHE));
+    mockMvc.perform(get(uploadedVideosPath).with(testAdminUser()))
+           .andExpect(status().isBadRequest())
+           .andExpect(header().string("Cache-Control", PRIVATE_NO_CACHE));
+    // The address is no block's
+    assertNull(contentBlockService.getBlock("uploadedVideos"));
+  }
+
   private String initBlock(String name, boolean anonymous) {
     return initBlock(name, anonymous, ButtonBlockTypePlugin.TYPE);
   }
