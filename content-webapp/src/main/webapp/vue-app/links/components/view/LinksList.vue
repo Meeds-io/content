@@ -38,6 +38,8 @@
   </div>
 </template>
 <script>
+import {getMaxIconSize} from '../../js/linksDisplay.js';
+
 export default {
   props: {
     settings: {
@@ -63,7 +65,8 @@ export default {
       return this.iconSize > 40;
     },
     itemSettings() {
-      return {...this.settings, type: this.type, iconSize: this.iconSize};
+      const settings = {...this.settings, type: this.type};
+      return {...settings, iconSize: Math.min(this.iconSize, getMaxIconSize(settings))};
     },
     header() {
       return this.settings?.header?.[this.$root.language] || this.settings?.header?.[this.$root.defaultLanguage];

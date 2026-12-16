@@ -35,6 +35,7 @@ import io.meeds.content.link.entity.LinkSettingEntity;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkSetting;
 import io.meeds.content.link.storage.util.EntityMapper;
+import io.meeds.content.link.utils.LinkStyleUtils;
 
 public abstract class LinkStorage {
 
@@ -68,6 +69,7 @@ public abstract class LinkStorage {
       linkSettingEntity.setSpaceId(spaceId);
       linkSettingEntity.setShowIcon(true);
       linkSettingEntity.setIconSize(34);
+      linkSettingEntity.setRadius(LinkStyleUtils.NEW_LIST_RADIUS);
       linkSettingEntity.setType(LinkDisplayType.ROW);
       linkSettingEntity.setVAlign(LinkAlignType.CENTER);
       linkSettingEntity.setHAlign(LinkAlignType.CENTER);

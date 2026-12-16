@@ -80,6 +80,7 @@ import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
 import io.meeds.content.link.model.LinkSetting;
 import io.meeds.content.link.model.LinkWithIconAttachment;
+import io.meeds.content.link.utils.LinkStyleUtils;
 import io.meeds.social.hidden.model.HiddenApplication;
 import io.meeds.social.hidden.service.HiddenApplicationService;
 import io.meeds.social.util.JsonUtils;
@@ -431,8 +432,8 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
   public void testSaveLinkStyle() {
     String settingName = "linkStyleSetting";
     LinkSetting linkSetting = initLinkSetting(settingName, "testSaveLinkStyle");
-    assertDefaultStyle(linkSetting);
-    assertDefaultStyle(linkService.getLinkSettingByName(settingName));
+    assertDefaultStyle(linkSetting, LinkStyleUtils.NEW_LIST_RADIUS);
+    assertDefaultStyle(linkService.getLinkSettingByName(settingName), LinkStyleUtils.NEW_LIST_RADIUS);
 
     linkSetting.setStylePreset(LinkStylePreset.BUBBLES);
     linkSetting.setRadius("32-0-008-120");
@@ -510,7 +511,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     List<Link> links = List.of(coloredLink(linkColor));
     assertEquals(message,
                  assertThrows(IllegalArgumentException.class, () -> linkService.saveLinkSetting(setting, links, identity)).getMessage());
-    assertDefaultStyle(linkService.getLinkSettingByName(settingName));
+    assertDefaultStyle(linkService.getLinkSettingByName(settingName), LinkStyleUtils.NEW_LIST_RADIUS);
     assertTrue(linkService.getLinks(settingName).isEmpty());
   }
 
@@ -535,8 +536,12 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
   }
 
   private void assertDefaultStyle(LinkSetting linkSetting) {
+    assertDefaultStyle(linkSetting, "4");
+  }
+
+  private void assertDefaultStyle(LinkSetting linkSetting, String radius) {
     assertEquals(LinkStylePreset.TILES, linkSetting.getStylePreset());
-    assertEquals("8", linkSetting.getRadius());
+    assertEquals(radius, linkSetting.getRadius());
     assertFalse(linkSetting.isTransparent());
     assertFalse(linkSetting.isBorder());
     assertTrue(linkSetting.isOutlined());

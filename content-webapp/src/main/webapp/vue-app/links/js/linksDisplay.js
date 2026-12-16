@@ -23,14 +23,19 @@ export const PRESETS = ['BUBBLES', 'TILES'];
 // The server's LinkStyleUtils.MAX_RADIUS
 export const MAX_RADIUS = 120;
 
-// What picking a preset sets. No color is the preset's default one: the theme's primary for Bubbles, the page's card for Tiles
+// A larger icon touches the edge of a bubble
+const MAX_BUBBLE_ICON_SIZE = 40;
+
+// The server's LinkApplicationSettingsPlugin.MAX_ICON_SIZE
+const MAX_ICON_SIZE = 60;
+
+// What picking a preset sets: the list's color is kept
 const PRESET_SETTINGS = {
   BUBBLES: {
     radius: '32',
     iconSize: 26,
     border: true,
     transparent: false,
-    color: null,
     namePosition: 'BELOW',
   },
   TILES: {
@@ -38,7 +43,6 @@ const PRESET_SETTINGS = {
     iconSize: 34,
     border: false,
     transparent: false,
-    color: null,
     namePosition: 'INSIDE',
   },
 };
@@ -83,10 +87,14 @@ export function isBubbles(settings) {
   return isCards(settings) && settings.stylePreset === 'BUBBLES';
 }
 
-// The corners, top left first then clockwise
+// The corners, top left first then clockwise. The server's LinkStyleUtils.DEFAULT_RADIUS when none
 export function getCorners(radius) {
-  const corners = String(radius || 8).split('-').map(Number);
+  const corners = String(radius || 4).split('-').map(Number);
   return corners.length === 4 ? corners : Array(4).fill(corners[0]);
+}
+
+export function getMaxIconSize(settings) {
+  return isBubbles(settings) ? MAX_BUBBLE_ICON_SIZE : MAX_ICON_SIZE;
 }
 
 function getShapeSize(settings) {

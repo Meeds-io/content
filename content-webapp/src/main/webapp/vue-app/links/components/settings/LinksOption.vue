@@ -30,6 +30,7 @@
     </div>
     <v-switch
       v-else-if="value !== null"
+      ref="switch"
       :input-value="value"
       :aria-label="label"
       class="my-0 me-n2 pt-0 flex-grow-0 flex-shrink-0"
@@ -52,6 +53,17 @@ export default {
     value: {
       type: Boolean,
       default: null,
+    },
+  },
+  watch: {
+    // The browser restores the native state once the click is over, which a screen reader announces
+    value() {
+      window.setTimeout(() => {
+        const input = this.$refs.switch?.$el.querySelector('input');
+        if (input) {
+          input.checked = !!this.value;
+        }
+      });
     },
   },
 };

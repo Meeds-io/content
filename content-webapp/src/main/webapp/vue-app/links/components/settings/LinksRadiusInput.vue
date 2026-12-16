@@ -18,14 +18,14 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 -->
 <template>
-  <div>
+  <div
+    :aria-label="$t('links.label.radius.label')"
+    role="group">
     <links-option
       :label="$t('links.label.radius.label')"
       :hint="$t('links.label.radius.hint', {0: defaultValue})" />
     <v-radio-group
       :value="different"
-      :disabled="disabled"
-      :aria-label="$t('links.label.radius.label')"
       class="mt-n2 pa-0"
       hide-details
       mandatory
@@ -40,6 +40,8 @@
           v-if="!different"
           :value="corners[0]"
           :label="$t('links.label.radius.label')"
+          :minus-title="$t('links.label.decrease', {0: $t('links.label.radius.label')})"
+          :plus-title="$t('links.label.increase', {0: $t('links.label.radius.label')})"
           :max="maxRadius"
           :step="1"
           editable
@@ -60,6 +62,8 @@
         <number-input
           :value="corners[index]"
           :label="$t(`links.label.radius.${corner}`)"
+          :minus-title="$t('links.label.decrease', {0: $t(`links.label.radius.${corner}`)})"
+          :plus-title="$t('links.label.increase', {0: $t(`links.label.radius.${corner}`)})"
           :max="maxRadius"
           :step="1"
           editable
@@ -77,16 +81,12 @@ export default {
     // One radius, or the four corners joined by '-', top left first then clockwise
     value: {
       type: String,
-      default: '8',
+      default: '4',
     },
     // The corners of the style preset, named in the hint
     defaultValue: {
       type: String,
       default: '8',
-    },
-    disabled: {
-      type: Boolean,
-      default: false,
     },
   },
   data: () => ({
