@@ -63,15 +63,15 @@
     </div>
     <links-option
       :label="$t('links.label.linkColors')"
-      :hint="filledBubbles ? $t('links.label.linkColors.bubblesHint') : $t('links.label.linkColors.hint')"
+      :hint="linkColorsHint"
       :value="settings.linkColors"
       @input="update('linkColors', $event)" />
     <links-option
-      v-if="cards && !settings.transparent"
+      v-if="filledRow || (cards && !settings.transparent)"
       :label="colorLabel">
       <color-picker
         :value="settings.color"
-        :placeholder="filledBubbles ? primaryColor : null"
+        :placeholder="filledBubbles || filledRow ? primaryColor : null"
         :aria-label="colorLabel"
         swatch-size="28px"
         resettable
@@ -111,7 +111,7 @@
   </div>
 </template>
 <script>
-import {applyPreset, getMaxIconSize, getSkinPrimaryColor, isBubbles, isCards, isCircle, isNameBelow} from '../../js/linksDisplay.js';
+import {applyPreset, getMaxIconSize, getSkinPrimaryColor, isBubbles, isCards, isCircle, isFilledRow, isNameBelow} from '../../js/linksDisplay.js';
 
 export default {
   props: {
@@ -135,8 +135,20 @@ export default {
     filledBubbles() {
       return isBubbles(this.settings) && !this.settings.transparent;
     },
+    filledRow() {
+      return isFilledRow(this.settings);
+    },
+    linkColorsHint() {
+      if (this.filledRow) {
+        return this.$t('links.label.linkColors.rowHint');
+      }
+      return this.filledBubbles ? this.$t('links.label.linkColors.bubblesHint') : this.$t('links.label.linkColors.hint');
+    },
     colorLabel() {
-      return this.filledBubbles && this.settings.linkColors ? this.$t('links.label.fallbackColor') : this.$t('links.label.cardColor');
+      if ((this.filledBubbles || this.filledRow) && this.settings.linkColors) {
+        return this.$t('links.label.fallbackColor');
+      }
+      return this.filledRow ? this.$t('links.label.color') : this.$t('links.label.cardColor');
     },
     iconSize() {
       return Math.min(this.settings.iconSize, this.maxIconSize);
