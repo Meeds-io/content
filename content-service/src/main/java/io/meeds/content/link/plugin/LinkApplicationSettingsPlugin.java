@@ -116,6 +116,8 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
 
   public static final String  BORDER                 = "border";
 
+  public static final String  HOVER_ANIMATION        = "hover_animation";
+
   public static final String  OUTLINED               = "outlined";
 
   public static final String  LINK_COLORS            = "link_colors";
@@ -171,6 +173,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
                                                                      RADIUS,
                                                                      TRANSPARENT,
                                                                      BORDER,
+                                                                     HOVER_ANIMATION,
                                                                      OUTLINED,
                                                                      LINK_COLORS,
                                                                      COLOR,
@@ -232,7 +235,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
                    enumSchema(enumNames(LinkDisplayType.class),
                               "Display type. Changing it to CARD sets, for the options not given along, radius "
                                   + LinkStyleUtils.NEW_LIST_RADIUS + ", icon_size " + CARDS_ICON_SIZE
-                                  + ", transparent false, border true, link_colors true and name_position BELOW,"
+                                  + ", transparent false, border true, hover_animation true, link_colors true and name_position BELOW,"
                                   + " as the drawer's pick does"));
     properties.put(HEADER, translationsSchema(MAX_TEXT_LENGTH, "Header per language tag, replacing every language; {} removes the header"));
     properties.put(SHOW_ICON, booleanSchema("Shows the link icons"));
@@ -249,6 +252,8 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
                        + ", one for all or four joined by '-', top left first then clockwise"));
     properties.put(TRANSPARENT, booleanSchema("CARD type only: no fill and no border, only the icon and the texts show"));
     properties.put(BORDER, booleanSchema("CARD type only: a light ring around each link"));
+    properties.put(HOVER_ANIMATION,
+                   booleanSchema("CARD and ROW types: a link under the mouse or the keyboard focus rises slightly with a soft shadow"));
     properties.put(OUTLINED, booleanSchema("ROW type only: a border around each link; false fills each link with a color instead"));
     properties.put(LINK_COLORS,
                    booleanSchema("Colors each icon with its link's color; in a CARD, unless transparent, or in a ROW not outlined, fills the"
@@ -291,6 +296,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     settings.put(RADIUS, setting.getRadius());
     settings.put(TRANSPARENT, setting.isTransparent());
     settings.put(BORDER, setting.isBorder());
+    settings.put(HOVER_ANIMATION, setting.isHoverAnimation());
     settings.put(OUTLINED, setting.isOutlined());
     settings.put(LINK_COLORS, setting.isLinkColors());
     settings.put(COLOR, StringUtils.defaultString(setting.getColor()));
@@ -461,6 +467,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     setting.setIconSize(CARDS_ICON_SIZE);
     setting.setTransparent(false);
     setting.setBorder(true);
+    setting.setHoverAnimation(true);
     setting.setLinkColors(true);
     setting.setNamePosition(LinkNamePosition.BELOW);
     if (LinkStyleUtils.isFullyTransparent(setting.getColor())) {
@@ -481,6 +488,9 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     }
     if (settings.containsKey(BORDER)) {
       setting.setBorder(toBoolean(settings.get(BORDER), BORDER));
+    }
+    if (settings.containsKey(HOVER_ANIMATION)) {
+      setting.setHoverAnimation(toBoolean(settings.get(HOVER_ANIMATION), HOVER_ANIMATION));
     }
     if (settings.containsKey(OUTLINED)) {
       setting.setOutlined(toBoolean(settings.get(OUTLINED), OUTLINED));
@@ -613,6 +623,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     setting.setShowIcon(true);
     setting.setIconSize(DEFAULT_ICON_SIZE);
     setting.setRadius(LinkStyleUtils.NEW_LIST_RADIUS);
+    setting.setHoverAnimation(true);
     setting.setHeader(Collections.emptyMap());
     return setting;
   }

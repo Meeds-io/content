@@ -22,11 +22,18 @@
     :title="description || name"
     :href="url"
     :target="target"
-    :style="[pillStyle, focusStyle]"
+    :style="[pillStyle, focusStyle, hoverStyle]"
     class="links-row-item d-flex flex-shrink-0 align-center rounded-pill ma-1 px-4 py-2"
     flat
     @focus.native="onFocus"
-    @blur.native="focused = false">
+    @blur.native="focused = false"
+    @mouseenter.native="hover = true"
+    @mouseleave.native="hover = false">
+    <!-- Under the edge the raised link leaves, so that the pointer over it stays on the link -->
+    <div
+      v-if="raised"
+      class="position-absolute full-width"
+      style="top: 100%; left: 0; height: 4px;"></div>
     <links-icon
       v-if="settings.showIcon"
       :icon-size="settings.iconSize"

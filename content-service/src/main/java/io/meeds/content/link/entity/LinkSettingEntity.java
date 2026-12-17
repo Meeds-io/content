@@ -115,6 +115,9 @@ public class LinkSettingEntity implements Serializable {
   @Column(name = "ITEM_BORDER")
   private boolean           border       = false;
 
+  @Column(name = "HOVER_ANIMATION")
+  private boolean           hoverAnimation = false;
+
   @Column(name = "OUTLINED")
   private boolean           outlined     = true;
 

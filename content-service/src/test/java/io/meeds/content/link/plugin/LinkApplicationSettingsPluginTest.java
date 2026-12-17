@@ -403,7 +403,9 @@ class LinkApplicationSettingsPluginTest {
 
     ArgumentCaptor<String> name = ArgumentCaptor.forClass(String.class);
     verify(linkService).initLinkSetting(name.capture(), eq(SITE_HOME), eq(SPACE_ID));
-    verify(linkService).saveLinkSetting(any(LinkSetting.class), anyList(), eq(identity));
+    ArgumentCaptor<LinkSetting> setting = ArgumentCaptor.forClass(LinkSetting.class);
+    verify(linkService).saveLinkSetting(setting.capture(), anyList(), eq(identity));
+    assertTrue(setting.getValue().isHoverAnimation(), "A new list is animated");
     verify(applicationSettingsService).markOwner(context, Map.of("name", name.getValue()));
   }
 
@@ -490,6 +492,7 @@ class LinkApplicationSettingsPluginTest {
                  Map.of("radius", "32",
                         "transparent", true,
                         "border", true,
+                        "hover_animation", true,
                         "outlined", false,
                         "link_colors", true,
                         "color", "#11223344",
@@ -503,6 +506,7 @@ class LinkApplicationSettingsPluginTest {
     assertEquals("32", setting.getValue().getRadius());
     assertTrue(setting.getValue().isTransparent());
     assertTrue(setting.getValue().isBorder());
+    assertTrue(setting.getValue().isHoverAnimation());
     assertFalse(setting.getValue().isOutlined());
     assertTrue(setting.getValue().isLinkColors());
     assertEquals("#11223344", setting.getValue().getColor());
@@ -544,12 +548,14 @@ class LinkApplicationSettingsPluginTest {
     LinkSetting defaultCards = settings.getAllValues().get(1);
     assertEquals(26, defaultCards.getIconSize());
     assertTrue(defaultCards.isBorder());
+    assertTrue(defaultCards.isHoverAnimation());
     assertEquals("#11223344", defaultCards.getColor());
     LinkSetting keptCards = settings.getAllValues().get(2);
     assertFalse(keptCards.isCompact());
     assertEquals("4", keptCards.getRadius());
     assertEquals(34, keptCards.getIconSize());
     assertFalse(keptCards.isLinkColors());
+    assertFalse(keptCards.isHoverAnimation());
     assertEquals(LinkNamePosition.INSIDE, keptCards.getNamePosition());
   }
 
@@ -578,6 +584,7 @@ class LinkApplicationSettingsPluginTest {
     assertEquals("ROW", settings.get("type"));
     assertEquals(Map.of("en", "Header"), settings.get("header"));
     assertEquals("START", settings.get("h_align"));
+    assertEquals(false, settings.get("hover_animation"));
     List<?> links = (List<?>) settings.get("links");
     assertEquals(7L, ((Map<?, ?>) links.get(0)).get("id"));
     assertEquals("/a", ((Map<?, ?>) links.get(0)).get("url"));

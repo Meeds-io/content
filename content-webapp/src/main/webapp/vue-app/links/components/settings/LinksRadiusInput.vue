@@ -21,9 +21,7 @@
   <div
     :aria-label="$t('links.label.radius.label')"
     role="group">
-    <links-option
-      :label="$t('links.label.radius.label')"
-      :hint="$t('links.label.radius.hint', {0: defaultRadius})" />
+    <links-option :label="$t('links.label.radius.label')" />
     <v-radio-group
       :value="different"
       class="mt-n2 pa-0"
@@ -74,7 +72,7 @@
 </template>
 
 <script>
-import {MAX_RADIUS, NEW_LIST_RADIUS, getCorners} from '../../js/linksDisplay.js';
+import {MAX_RADIUS, getCorners} from '../../js/linksDisplay.js';
 import {syncRadios} from '../../js/syncRadios.js';
 
 export default {
@@ -87,7 +85,6 @@ export default {
   },
   data: () => ({
     maxRadius: MAX_RADIUS,
-    defaultRadius: NEW_LIST_RADIUS,
     cornerNames: ['topLeft', 'topRight', 'bottomRight', 'bottomLeft'],
   }),
   computed: {

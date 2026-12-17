@@ -28,13 +28,11 @@
       @input="$emit('update', 'radius', $event)" />
     <links-option
       :label="$t('links.label.transparent')"
-      :hint="$t('links.label.transparent.hint')"
       :value="settings.transparent"
       @input="$emit('update', 'transparent', $event)" />
     <links-option
       v-if="!settings.transparent"
       :label="$t('links.label.border')"
-      :hint="$t('links.label.border.hint')"
       :value="settings.border"
       @input="$emit('update', 'border', $event)" />
   </div>

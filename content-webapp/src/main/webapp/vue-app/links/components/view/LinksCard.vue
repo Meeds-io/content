@@ -36,8 +36,8 @@
       :outlined="outlined"
       :width="size.width"
       :height="size.height"
-      :class="raised && 'elevation-2'"
-      :style="[itemStyle, focusStyle]"
+      :class="elevated && 'elevation-2'"
+      :style="[itemStyle, focusStyle, hoverStyle]"
       class="links-card-shape d-flex flex-shrink-0 align-center justify-center border-box-sizing"
       flat>
       <links-icon
@@ -75,13 +75,20 @@
     :min-height="size.height"
     :height="size.height"
     :max-height="size.height"
-    :hover="!settings.transparent"
+    :hover="!settings.transparent && !animated"
     :outlined="outlined"
     :class="margin"
-    :style="[itemStyle, focusStyle]"
+    :style="[itemStyle, focusStyle, hoverStyle]"
     class="links-card-item links-card-shape"
     @focus.native="onFocus"
-    @blur.native="focused = false">
+    @blur.native="focused = false"
+    @mouseenter.native="hover = true"
+    @mouseleave.native="hover = false">
+    <!-- Under the edge the raised link leaves, so that the pointer over it stays on the link -->
+    <div
+      v-if="raised"
+      class="position-absolute full-width"
+      style="top: 100%; left: 0; height: 4px;"></div>
     <links-card-content
       :link="link"
       :settings="settings" />
@@ -89,13 +96,10 @@
 </template>
 <script>
 import linkItem from '../../js/linkItem.js';
-import {getItemSize, getItemStyle, isBordered, isCompact, isNameBelow} from '../../js/linksDisplay.js';
+import {getItemSize, getItemStyle, isAnimated, isBordered, isCompact, isNameBelow} from '../../js/linksDisplay.js';
 
 export default {
   mixins: [linkItem],
-  data: () => ({
-    hover: false,
-  }),
   computed: {
     nameBelow() {
       return isNameBelow(this.settings);
@@ -106,12 +110,15 @@ export default {
     bordered() {
       return isBordered(this.settings);
     },
+    animated() {
+      return isAnimated(this.settings);
+    },
     outlined() {
       return !this.compact && !this.settings.transparent;
     },
     // The border is a shadow, which an elevation would replace
-    raised() {
-      return this.hover && !this.bordered && !this.settings.transparent;
+    elevated() {
+      return this.hover && !this.animated && !this.bordered && !this.settings.transparent;
     },
     size() {
       return getItemSize(this.settings);

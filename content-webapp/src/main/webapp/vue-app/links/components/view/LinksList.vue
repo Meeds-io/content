@@ -25,7 +25,8 @@
       :is="isColumn && 'v-list' || 'card-carousel'"
       :class="isColumn && 'pa-0'"
       v-bind="{
-        dense: !isColumn || !largeIcon
+        dense: !isColumn || !largeIcon,
+        ...animated && {parentClass: {'py-1': true}},
       }">
       <component
         v-for="link in links"
@@ -38,7 +39,7 @@
   </div>
 </template>
 <script>
-import {getMaxIconSize, isCompact} from '../../js/linksDisplay.js';
+import {getMaxIconSize, isAnimated, isCompact} from '../../js/linksDisplay.js';
 
 export default {
   props: {
@@ -68,6 +69,10 @@ export default {
       const settings = {...this.settings, type: this.type};
       // Compact cards keep their size while their icon is hidden
       return {...settings, iconSize: isCompact(settings) ? Math.min(settings.iconSize, getMaxIconSize(settings)) : this.iconSize};
+    },
+    // The list clips what goes over its edges: a raised link needs room
+    animated() {
+      return isAnimated(this.itemSettings);
     },
     header() {
       return this.settings?.header?.[this.$root.language] || this.settings?.header?.[this.$root.defaultLanguage];

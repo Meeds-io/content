@@ -437,6 +437,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     linkSetting.setCompact(true);
     linkSetting.setRadius("32-0-008-120");
     linkSetting.setTransparent(true);
+    assertTrue("A new list is animated", linkSetting.isHoverAnimation());
     linkSetting.setBorder(true);
     linkSetting.setOutlined(false);
     linkSetting.setLinkColors(true);
@@ -451,6 +452,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     assertEquals("32-0-8-120", saved.getRadius());
     assertTrue(saved.isTransparent());
     assertTrue(saved.isBorder());
+    assertTrue(saved.isHoverAnimation());
     assertFalse(saved.isOutlined());
     assertTrue(saved.isLinkColors());
     assertEquals("#11223344", saved.getColor());
@@ -468,6 +470,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     saved.setRadius("121");
     saved.setTransparent(false);
     saved.setBorder(false);
+    saved.setHoverAnimation(false);
     saved.setOutlined(true);
     saved.setLinkColors(false);
     saved.setColor("red;background:url(x)");
@@ -476,6 +479,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     link.setColor("#7257F");
     linkService.saveLinkSetting(saved, List.of(link));
     assertDefaultStyle(linkService.getLinkSettingByName(settingName));
+    assertFalse(linkService.getLinkSettingByName(settingName).isHoverAnimation());
     assertNull(linkService.getLinks(settingName).get(0).getColor());
   }
 
@@ -530,8 +534,10 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
   /** A page or a template stored before the styles existed names none */
   @Test
   public void testDataStoredBeforeTheStylesKeepsTodaysLook() {
-    assertDefaultStyle(JsonUtils.fromJsonString("{\"linkSetting\":{\"type\":\"CARD\"},\"links\":[]}", LinkData.class)
-                                .getLinkSetting());
+    LinkSetting stored = JsonUtils.fromJsonString("{\"linkSetting\":{\"type\":\"CARD\"},\"links\":[]}", LinkData.class)
+                                  .getLinkSetting();
+    assertDefaultStyle(stored);
+    assertFalse(stored.isHoverAnimation());
   }
 
   private void assertDefaultStyle(LinkSetting linkSetting) {

@@ -22,7 +22,7 @@
 export const MAX_RADIUS = 120;
 
 // The server's LinkStyleUtils.NEW_LIST_RADIUS
-export const NEW_LIST_RADIUS = '8';
+const NEW_LIST_RADIUS = '8';
 
 // The server's LinkApplicationSettingsPlugin.MAX_ICON_SIZE
 const MAX_ICON_SIZE = 60;
@@ -35,6 +35,7 @@ const CARDS_LOOK = {
   iconSize: 26,
   transparent: false,
   border: true,
+  hoverAnimation: true,
   linkColors: true,
   namePosition: 'BELOW',
 };
@@ -111,6 +112,27 @@ export function isNameBelow(settings) {
 
 export function isBordered(settings) {
   return isCards(settings) && !!settings.border && !settings.transparent;
+}
+
+export function isAnimated(settings) {
+  return settings?.type !== 'COLUMN' && !!settings?.hoverAnimation;
+}
+
+// The style of an animated item, raised or at rest. The shadow fits in the item's margin and the list's padding.
+// A card's is a filter: a box shadow would replace its border
+export function getHoverStyle(settings, raised) {
+  if (!isAnimated(settings)) {
+    return null;
+  }
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const shadow = isCards(settings)
+    ? {filter: `${still ? '' : 'brightness(1.05) '}drop-shadow(0 3px 4px rgba(20, 32, 58, 0.3))`}
+    : {...!still && {filter: 'brightness(1.05)'}, boxShadow: '0 3px 6px -2px rgba(20, 32, 58, 0.35)'};
+  return {
+    transition: still ? 'none' : 'transform 0.2s ease, filter 0.2s ease, box-shadow 0.2s ease',
+    ...raised && shadow,
+    ...raised && !still && {transform: 'translateY(-3px)'},
+  };
 }
 
 export function getItemSize(settings) {
