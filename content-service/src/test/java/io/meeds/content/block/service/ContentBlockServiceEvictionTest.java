@@ -99,6 +99,10 @@ class ContentBlockServiceEvictionTest {
   @Mock
   private AttachmentService        attachmentService;
 
+  /** A block of a page: the site writes nothing, the block is written alone */
+  @Mock
+  private ContentBlockSiteService  contentBlockSiteService;
+
   @InjectMocks
   private ContentBlockService      contentBlockService;
 

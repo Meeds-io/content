@@ -163,6 +163,24 @@
       "system":true
     },
     {
+      "nameId":"LanguageSwitcher",
+      "categoryNameId":"website",
+      "portletName":"LanguageSwitcher",
+      "names":{
+        "en":"layout.portletInstance.LanguageSwitcher.name"
+      },
+      "descriptions":{
+        "en":"layout.portletInstance.LanguageSwitcher.description"
+      },
+      "illustrationPath":"war:/../images/portlets/language-switcher.webp",
+      "preferences":[
+      ],
+      "permissions":[
+        "*:/platform/users"
+      ],
+      "system":true
+    },
+    {
       "nameId":"NewsListView",
       "categoryNameId":"content",
       "portletName":"NewsListView",

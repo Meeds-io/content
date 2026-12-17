@@ -27,6 +27,11 @@ public enum ContentBlockFieldType {
   /** An HTML text per language, sanitized each time it is read */
   RICH_TEXT,
   ENUM,
+  /**
+   * An ordered list of distinct language names, each in its hyphenated form:
+   * fr, pt-BR
+   */
+  LANGUAGES,
   BOOLEAN,
   INTEGER,
   /** A CSS hexadecimal color of 3, 4, 6 or 8 digits */

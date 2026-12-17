@@ -44,6 +44,8 @@ const config = {
     blockComparisonTableSettings: './src/main/webapp/vue-app/blocks/comparison-table/settings.js',
     blockResourceList: './src/main/webapp/vue-app/blocks/resource-list/main.js',
     blockResourceListSettings: './src/main/webapp/vue-app/blocks/resource-list/settings.js',
+    blockLanguageSwitcher: './src/main/webapp/vue-app/blocks/language-switcher/main.js',
+    blockLanguageSwitcherSettings: './src/main/webapp/vue-app/blocks/language-switcher/settings.js',
   },
   output: {
     filename: 'js/[name].bundle.js',

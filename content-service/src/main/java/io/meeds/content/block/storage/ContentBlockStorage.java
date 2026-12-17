@@ -45,7 +45,27 @@ public class ContentBlockStorage {
 
   @CacheEvict(cacheNames = CACHE_NAME, key = "#p0")
   public ContentBlock createBlock(String name, String type, ContentBlockScope scope, String settings) {
-    ContentBlockEntity entity = new ContentBlockEntity(null, name, type, scope, null, null, settings, Instant.now());
+    return createBlock(name, type, scope, null, null, settings);
+  }
+
+  /**
+   * @param  name     the block name
+   * @param  type     the block type
+   * @param  scope    the block scope
+   * @param  siteType the type of the site a {@link ContentBlockScope#SITE}
+   *                    block belongs to, null otherwise
+   * @param  siteName the name of that site, null otherwise
+   * @param  settings the settings, null for none
+   * @return          the block created
+   */
+  @CacheEvict(cacheNames = CACHE_NAME, key = "#p0")
+  public ContentBlock createBlock(String name,
+                                  String type,
+                                  ContentBlockScope scope,
+                                  String siteType,
+                                  String siteName,
+                                  String settings) {
+    ContentBlockEntity entity = new ContentBlockEntity(null, name, type, scope, siteType, siteName, settings, Instant.now());
     return toModel(contentBlockDAO.save(entity));
   }
 

@@ -63,6 +63,7 @@
         <v-icon size="14">fa-arrow-down</v-icon>
       </v-btn>
       <v-btn
+        v-if="!noEdit"
         :title="$t('contentBlock.list.edit')"
         :aria-label="$t('contentBlock.list.edit')"
         class="block-item-edit"
@@ -72,6 +73,7 @@
         <v-icon class="icon-default-color" size="14">fa-edit</v-icon>
       </v-btn>
       <v-btn
+        v-if="!noDelete"
         :title="$t('contentBlock.list.delete')"
         :aria-label="$t('contentBlock.list.delete')"
         class="block-item-delete"
@@ -110,6 +112,15 @@ export default {
     },
     // The list of a part of the items, added from a button of its own
     noAdd: {
+      type: Boolean,
+      default: false,
+    },
+    // A list of fixed items, which are only put in order
+    noEdit: {
+      type: Boolean,
+      default: false,
+    },
+    noDelete: {
       type: Boolean,
       default: false,
     },

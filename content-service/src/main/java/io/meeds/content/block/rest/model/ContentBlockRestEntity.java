@@ -33,6 +33,9 @@ public class ContentBlockRestEntity {
 
   private String              type;
 
+  /** PAGE, SITE or TEMPLATE: a block of a site is the site's, whatever page shows it */
+  private String              scope;
+
   private Map<String, Object> settings;
 
   private boolean             canEdit;

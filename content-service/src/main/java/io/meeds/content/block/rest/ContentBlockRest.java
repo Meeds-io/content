@@ -171,7 +171,12 @@ public class ContentBlockRest {
   }
 
   private ContentBlockRestEntity toRestEntity(ContentBlockView block) {
-    return new ContentBlockRestEntity(block.name(), block.type(), block.settings(), block.canEdit(), block.lastModified());
+    return new ContentBlockRestEntity(block.name(),
+                                      block.type(),
+                                      block.scope() == null ? null : block.scope().name(),
+                                      block.settings(),
+                                      block.canEdit(),
+                                      block.lastModified());
   }
 
 }
