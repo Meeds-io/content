@@ -22,13 +22,23 @@ import java.util.Arrays;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/** Checks the colors and corners of the Links application, which its views print as inline styles */
+import io.meeds.content.link.constant.LinkAlignType;
+import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkHoverEffect;
+import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStyle;
+import io.meeds.content.link.model.LinkSetting;
+
+/** The looks of the Links application, and the checks of its colors and corners, which its views print as inline styles */
 public class LinkStyleUtils {
 
   /** The corners a card had before they could be set */
   public static final String   DEFAULT_RADIUS    = "4";
 
   public static final String   NEW_LIST_RADIUS   = "8";
+
+  /** Translated where the header is displayed */
+  public static final String   NEW_LIST_HEADER   = "links.label.newListHeader";
 
   public static final int      MAX_RADIUS        = 120;
 
@@ -42,6 +52,64 @@ public class LinkStyleUtils {
 
   private LinkStyleUtils() {
     // Utils class
+  }
+
+  /**
+   * @return what a list starts with
+   */
+  public static LinkSetting newLinkSetting() {
+    LinkSetting setting = new LinkSetting();
+    pickLayout(setting, LinkDisplayType.CARD);
+    return setting;
+  }
+
+  /**
+   * Gives a list the look it takes when its layout is picked, as the drawer
+   * does: ItemLook.js#pickLayout in social, with the links aligned left
+   */
+  public static void pickLayout(LinkSetting setting, LinkDisplayType type) {
+    if (!setting.isCompact()) {
+      setting.setCompact(true);
+      setting.setRadius(NEW_LIST_RADIUS);
+      setting.setBorder(true);
+      setting.setLinkColors(true);
+      setting.setListInRow(true);
+      setting.setHAlign(LinkAlignType.START);
+      setting.setVAlign(LinkAlignType.CENTER);
+      if (isFullyTransparent(setting.getColor())) {
+        setting.setColor(null);
+      }
+    }
+    boolean cards = type == LinkDisplayType.CARD;
+    setting.setType(type);
+    setting.setStyle(cards ? LinkStyle.FILLED : LinkStyle.NONE);
+    setting.setHoverEffect(cards ? LinkHoverEffect.SHINE : LinkHoverEffect.NONE);
+    setting.setShowIcon(true);
+    setting.setIconSize(getIconSize(type));
+    setting.setShowName(true);
+    setting.setShowDescription(false);
+    setting.setNamePosition(LinkNamePosition.BELOW);
+  }
+
+  /**
+   * @return the icon size a layout starts with
+   */
+  public static int getIconSize(LinkDisplayType type) {
+    return switch (type) {
+    case CARD -> 26;
+    case ROW -> 20;
+    case COLUMN -> 32;
+    };
+  }
+
+  /**
+   * Gives a list stored before the styles the one it had, as its upgrade does
+   */
+  public static void completeStyle(LinkSetting setting) {
+    if (setting.getStyle() == null) {
+      setting.setStyle(setting.getType() == LinkDisplayType.CARD ? LinkStyle.FILLED : LinkStyle.NONE);
+      setting.setLinkColors(setting.isLinkColors() || setting.getType() == LinkDisplayType.ROW);
+    }
   }
 
   /**

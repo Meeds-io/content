@@ -25,6 +25,7 @@ import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
 import io.meeds.content.link.constant.LinkHoverEffect;
 import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStyle;
 import io.meeds.content.link.utils.LinkStyleUtils;
 
 import lombok.AllArgsConstructor;
@@ -78,7 +79,7 @@ public class LinkSetting implements Serializable, Cloneable {
    */
   private boolean             allowHide        = false;
 
-  /** Whether the cards follow the size of their icon: false for a list that keeps the larger cards it was made with */
+  /** False for a list made before the looks: its cards keep their size, and its links with no color the page's own */
   private boolean             compact          = false;
 
   /**
@@ -87,28 +88,25 @@ public class LinkSetting implements Serializable, Cloneable {
    */
   private String              radius           = LinkStyleUtils.DEFAULT_RADIUS;
 
-  /** Cards with no fill and no border */
-  private boolean             transparent      = false;
+  /** How each card, each link of a row or each icon of a column is drawn, null in data stored before the styles */
+  private LinkStyle           style;
 
-  /** A light ring around each card */
+  /** A light ring around each filled card */
   private boolean             border           = false;
 
-  /** Whether a card or a link of a row moves under the mouse or the keyboard focus */
-  private boolean             hoverAnimation   = false;
-
-  /** How it moves, while hoverAnimation is on */
-  private LinkHoverEffect     hoverEffect      = LinkHoverEffect.LIFT;
-
-  /** A border around each link of a row */
-  private boolean             outlined         = true;
+  /** How a card or a link of a row moves under the mouse or the keyboard focus */
+  private LinkHoverEffect     hoverEffect      = LinkHoverEffect.NONE;
 
   /** Whether the links' own colors are used */
   private boolean             linkColors       = false;
 
-  /** The color of the cards, or of a Row not outlined, #RRGGBB or #RRGGBBAA, null for the default one */
+  /** The color of the links, or of those without their own, #RRGGBB or #RRGGBBAA, null for the branding's primary one */
   private String              color;
 
   private LinkNamePosition    namePosition     = LinkNamePosition.INSIDE;
+
+  /** Whether the cards or the links of a row stay on one line, which scrolls */
+  private boolean             listInRow        = true;
 
   @Override
   public LinkSetting clone() { // NOSONAR
@@ -130,14 +128,13 @@ public class LinkSetting implements Serializable, Cloneable {
                            allowHide,
                            compact,
                            radius,
-                           transparent,
+                           style,
                            border,
-                           hoverAnimation,
                            hoverEffect,
-                           outlined,
                            linkColors,
                            color,
-                           namePosition);
+                           namePosition,
+                           listInRow);
   }
 
 }

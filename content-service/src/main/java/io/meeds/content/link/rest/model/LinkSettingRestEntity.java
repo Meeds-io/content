@@ -26,6 +26,7 @@ import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
 import io.meeds.content.link.constant.LinkHoverEffect;
 import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStyle;
 import io.meeds.content.link.utils.LinkStyleUtils;
 
 import lombok.AllArgsConstructor;
@@ -77,21 +78,19 @@ public class LinkSettingRestEntity {
 
   private String               radius       = LinkStyleUtils.DEFAULT_RADIUS;
 
-  private boolean              transparent  = false;
+  private LinkStyle            style;
 
   private boolean              border       = false;
 
-  private boolean              hoverAnimation = false;
-
-  private LinkHoverEffect      hoverEffect  = LinkHoverEffect.LIFT;
-
-  private boolean              outlined     = true;
+  private LinkHoverEffect      hoverEffect  = LinkHoverEffect.NONE;
 
   private boolean              linkColors   = false;
 
   private String               color;
 
   private LinkNamePosition     namePosition = LinkNamePosition.INSIDE;
+
+  private boolean              listInRow    = true;
 
   @JsonProperty("vAlign")
   public LinkAlignType getVAlign() {

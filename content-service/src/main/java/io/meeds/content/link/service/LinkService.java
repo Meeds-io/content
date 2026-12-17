@@ -248,7 +248,11 @@ public class LinkService {
     if (StringUtils.isBlank(pageReference)) {
       throw new IllegalArgumentException(LINK_SETTING_PAGE_IS_MANDATORY);
     }
+    boolean created = !linkStorage.hasLinkSetting(name);
     LinkSetting linkSetting = linkStorage.initLinkSetting(name, pageReference, spaceId);
+    if (created) {
+      saveNewListHeader(linkSetting);
+    }
     broadcast(LINKS_CREATED_EVENT, null, linkSetting);
     return linkSetting;
   }
@@ -677,17 +681,29 @@ public class LinkService {
    * Sets the look of the links: a value that is not accepted, which a
    * template's data may carry, takes its default
    */
+  private void saveNewListHeader(LinkSetting linkSetting) {
+    String language = localeConfigService.getDefaultLocaleConfig().getLocale().toLanguageTag();
+    try {
+      saveLinkTranslationLabels(LinkSettingTranslationPlugin.LINK_SETTINGS_OBJECT_TYPE,
+                                linkSetting.getId(),
+                                Collections.singletonMap(language, LinkStyleUtils.NEW_LIST_HEADER),
+                                LINK_SETTINGS_HEADER_FIELD);
+    } catch (ObjectNotFoundException e) {
+      throw new IllegalStateException("Error setting the header of the newly created link setting " + linkSetting.getId(), e);
+    }
+  }
+
   private void setStyle(LinkSetting target, LinkSetting source) {
+    LinkStyleUtils.completeStyle(source);
     target.setCompact(source.isCompact());
     target.setNamePosition(source.getNamePosition() == null ? LinkNamePosition.INSIDE : source.getNamePosition());
     target.setRadius(StringUtils.defaultString(LinkStyleUtils.getRadius(source.getRadius()), LinkStyleUtils.DEFAULT_RADIUS));
     target.setColor(LinkStyleUtils.getColor(source.getColor()));
-    target.setTransparent(source.isTransparent());
+    target.setStyle(source.getStyle());
     target.setBorder(source.isBorder());
-    target.setHoverAnimation(source.isHoverAnimation());
-    target.setHoverEffect(source.getHoverEffect() == null ? LinkHoverEffect.LIFT : source.getHoverEffect());
-    target.setOutlined(source.isOutlined());
+    target.setHoverEffect(source.getHoverEffect() == null ? LinkHoverEffect.NONE : source.getHoverEffect());
     target.setLinkColors(source.isLinkColors());
+    target.setListInRow(source.isListInRow());
   }
 
   private void setLinkColors(List<Link> links) {

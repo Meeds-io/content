@@ -26,8 +26,6 @@ import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 
-import io.meeds.content.link.constant.LinkAlignType;
-import io.meeds.content.link.constant.LinkDisplayType;
 import io.meeds.content.link.dao.LinkDAO;
 import io.meeds.content.link.dao.LinkSettingDAO;
 import io.meeds.content.link.entity.LinkEntity;
@@ -63,19 +61,11 @@ public abstract class LinkStorage {
   public LinkSetting initLinkSetting(String name, String pageReference, long spaceId) {
     LinkSettingEntity linkSettingEntity = linkSettingDAO.findByName(name);
     if (linkSettingEntity == null) {
-      linkSettingEntity = new LinkSettingEntity();
-      linkSettingEntity.setName(name);
-      linkSettingEntity.setPageReference(pageReference);
-      linkSettingEntity.setSpaceId(spaceId);
-      linkSettingEntity.setShowIcon(true);
-      linkSettingEntity.setIconSize(34);
-      linkSettingEntity.setRadius(LinkStyleUtils.NEW_LIST_RADIUS);
-      linkSettingEntity.setHoverAnimation(true);
-      linkSettingEntity.setType(LinkDisplayType.ROW);
-      linkSettingEntity.setVAlign(LinkAlignType.CENTER);
-      linkSettingEntity.setHAlign(LinkAlignType.CENTER);
-      linkSettingEntity.setLastModified(Instant.now());
-      return toModel(linkSettingDAO.save(linkSettingEntity));
+      LinkSetting linkSetting = LinkStyleUtils.newLinkSetting();
+      linkSetting.setName(name);
+      linkSetting.setPageReference(pageReference);
+      linkSetting.setSpaceId(spaceId);
+      return toModel(linkSettingDAO.save(fromModel(linkSetting, null)));
     } else {
       linkSettingEntity.setPageReference(pageReference);
       return toModel(linkSettingDAO.save(linkSettingEntity));

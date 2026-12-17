@@ -60,6 +60,7 @@ import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
 import io.meeds.content.link.constant.LinkHoverEffect;
 import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStyle;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
 import io.meeds.content.link.model.LinkSetting;
@@ -113,21 +114,19 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
 
   public static final String  RADIUS                 = "radius";
 
-  public static final String  TRANSPARENT            = "transparent";
+  public static final String  STYLE                  = "style";
 
   public static final String  BORDER                 = "border";
 
-  public static final String  HOVER_ANIMATION        = "hover_animation";
-
   public static final String  HOVER_EFFECT           = "hover_effect";
-
-  public static final String  OUTLINED               = "outlined";
 
   public static final String  LINK_COLORS            = "link_colors";
 
   public static final String  COLOR                  = "color";
 
   public static final String  NAME_POSITION          = "name_position";
+
+  public static final String  DISPLAY_IN_ROW         = "display_in_row";
 
   public static final String  LINKS                  = "links";
 
@@ -151,16 +150,13 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
 
   public static final int     MIN_ICON_SIZE          = 12;
 
-  public static final int     MAX_ICON_SIZE          = 60;
+  public static final int     MAX_ICON_SIZE          = 80;
 
   /** The size the views show for a setting stored before the size existed */
   public static final int     DEFAULT_ICON_SIZE      = 34;
 
   /** The size the views show for such a setting marked with a large icon */
   public static final int     LARGE_ICON_SIZE        = 48;
-
-  /** The icon size the drawer gives the cards it sets */
-  private static final int    CARDS_ICON_SIZE        = 26;
 
   private static final String SETTING_NAME_PREFIX    = "Untitled";
 
@@ -174,14 +170,13 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
                                                                      H_ALIGN,
                                                                      V_ALIGN,
                                                                      RADIUS,
-                                                                     TRANSPARENT,
+                                                                     STYLE,
                                                                      BORDER,
-                                                                     HOVER_ANIMATION,
                                                                      HOVER_EFFECT,
-                                                                     OUTLINED,
                                                                      LINK_COLORS,
                                                                      COLOR,
                                                                      NAME_POSITION,
+                                                                     DISPLAY_IN_ROW,
                                                                      LINKS);
 
   private static final List<String> LINK_OPTIONS     = Arrays.asList(LINK_ID,
@@ -237,15 +232,19 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     Map<String, Object> properties = new LinkedHashMap<>();
     properties.put(TYPE,
                    enumSchema(enumNames(LinkDisplayType.class),
-                              "Display type. Changing it to CARD sets, for the options not given along, radius "
-                                  + LinkStyleUtils.NEW_LIST_RADIUS + ", icon_size " + CARDS_ICON_SIZE
-                                  + ", transparent false, border true, hover_animation true, link_colors true and name_position BELOW,"
-                                  + " as the drawer's pick does; changing it to ROW sets hover_animation true"));
+                              "Display type. Changing it sets, for the options not given along, as the drawer's pick does: show_icon and"
+                                  + " show_name true, show_description false, name_position BELOW, icon_size "
+                                  + LinkStyleUtils.getIconSize(LinkDisplayType.CARD) + " in CARD, "
+                                  + LinkStyleUtils.getIconSize(LinkDisplayType.ROW) + " in ROW and "
+                                  + LinkStyleUtils.getIconSize(LinkDisplayType.COLUMN) + " in COLUMN, style FILLED and hover_effect SHINE"
+                                  + " in CARD, NONE elsewhere. The first change of a list made before these options also sets radius "
+                                  + LinkStyleUtils.NEW_LIST_RADIUS + ", border, link_colors and display_in_row true, h_align START and"
+                                  + " v_align CENTER"));
     properties.put(HEADER, translationsSchema(MAX_TEXT_LENGTH, "Header per language tag, replacing every language; {} removes the header"));
     properties.put(SHOW_ICON, booleanSchema("Shows the link icons"));
     properties.put(ICON_SIZE,
-                   integerSchema("Icon size in pixels, from 12 to 60, shown at most 40 in a CARD list, unless it was made before"
-                       + " its cards followed their icon; a stored size sent back unchanged is kept"));
+                   integerSchema("Icon size in pixels, from " + MIN_ICON_SIZE + " to " + MAX_ICON_SIZE
+                       + ", which a card follows; a stored size sent back unchanged is kept"));
     properties.put(SHOW_NAME, booleanSchema("Shows the link names"));
     properties.put(SHOW_DESCRIPTION, booleanSchema("Shows the link descriptions"));
     properties.put(SEE_MORE, stringSchema("See more target: an http(s) URL or a path of the platform; an empty text removes it"));
@@ -254,24 +253,27 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     properties.put(RADIUS,
                    stringSchema("CARD type only: the corners in pixels, 0 to " + LinkStyleUtils.MAX_RADIUS
                        + ", one for all or four joined by '-', top left first then clockwise"));
-    properties.put(TRANSPARENT, booleanSchema("CARD type only: no fill and no border, only the icon and the texts show"));
-    properties.put(BORDER, booleanSchema("CARD type only: a light ring around each link"));
-    properties.put(HOVER_ANIMATION,
-                   booleanSchema("CARD and ROW types: a link moves under the mouse or the keyboard focus, as hover_effect says"));
+    properties.put(STYLE,
+                   enumSchema(enumNames(LinkStyle.class),
+                              "How each card, each link of a ROW or each icon of a COLUMN is drawn: NONE the colored icon alone, FILLED"
+                                  + " filled with the color, the icon turning white, grey or black, TINT a soft tint of the color, OUTLINE a"
+                                  + " border of the color"));
+    properties.put(BORDER, booleanSchema("CARD type with the FILLED style only: a light ring around each link"));
     properties.put(HOVER_EFFECT,
                    enumSchema(enumNames(LinkHoverEffect.class),
-                              "The animation while hover_animation is on: LIFT rises slightly, with a shadow under a card, POP grows"
-                                  + " slightly, SHINE passes a light over the link"));
-    properties.put(OUTLINED, booleanSchema("ROW type only: a border around each link; false fills each link with a color instead"));
+                              "CARD and ROW types only: the animation of a link under the mouse or the keyboard focus. LIFT rises"
+                                  + " slightly, with a shadow under a card, POP grows slightly, SHINE passes a light over the link"));
     properties.put(LINK_COLORS,
-                   booleanSchema("Colors each icon with its link's color; in a CARD, unless transparent, or in a ROW not outlined, fills the"
-                       + " link with it instead, color being the one of a link without any"));
+                   booleanSchema("true: each link takes its own color, color being the one of a link without any; false: every link takes"
+                       + " color"));
     properties.put(COLOR,
-                   stringSchema("Color of the cards, or of the links of a ROW not outlined, #RRGGBB or #RRGGBBAA; an empty text restores"
-                       + " the default one"));
+                   stringSchema("Color of the links, as link_colors says, #RRGGBB or #RRGGBBAA; an empty text restores the branding's"
+                       + " primary one"));
     properties.put(NAME_POSITION,
                    enumSchema(enumNames(LinkNamePosition.class),
                               "CARD type only: the name and the description inside the card or below it; always below a circle"));
+    properties.put(DISPLAY_IN_ROW,
+                   booleanSchema("CARD and ROW types only: true keeps the links on one line, which scrolls; false wraps them"));
     properties.put(LINKS, arraySchema(objectSchema(link), "The links, in order, replacing the stored list; [] removes them all"));
     return objectSchema(properties);
   }
@@ -302,14 +304,13 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     settings.put(H_ALIGN, setting.getHAlign() == null ? null : setting.getHAlign().name());
     settings.put(V_ALIGN, setting.getVAlign() == null ? null : setting.getVAlign().name());
     settings.put(RADIUS, setting.getRadius());
-    settings.put(TRANSPARENT, setting.isTransparent());
+    settings.put(STYLE, setting.getStyle() == null ? null : setting.getStyle().name());
     settings.put(BORDER, setting.isBorder());
-    settings.put(HOVER_ANIMATION, setting.isHoverAnimation());
     settings.put(HOVER_EFFECT, setting.getHoverEffect() == null ? null : setting.getHoverEffect().name());
-    settings.put(OUTLINED, setting.isOutlined());
     settings.put(LINK_COLORS, setting.isLinkColors());
     settings.put(COLOR, StringUtils.defaultString(setting.getColor()));
     settings.put(NAME_POSITION, setting.getNamePosition() == null ? null : setting.getNamePosition().name());
+    settings.put(DISPLAY_IN_ROW, setting.isListInRow());
     settings.put(LINKS, links.stream().map(this::toLinkSettings).toList());
     return settings;
   }
@@ -378,6 +379,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     // As the import does, so that a value the read returned is accepted when sent back
     linkSetting.setRadius(StringUtils.defaultString(LinkStyleUtils.getRadius(linkSetting.getRadius()), LinkStyleUtils.DEFAULT_RADIUS));
     linkSetting.setColor(LinkStyleUtils.getColor(linkSetting.getColor()));
+    LinkStyleUtils.completeStyle(linkSetting);
     return linkSetting;
   }
 
@@ -429,13 +431,9 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     Set<String> languages = getLanguages(localeConfigService);
     if (settings.containsKey(TYPE)) {
       LinkDisplayType type = toEnum(settings.get(TYPE), TYPE, LinkDisplayType.class);
-      if (type == LinkDisplayType.CARD && setting.getType() != LinkDisplayType.CARD) {
-        setCardsLook(setting);
-      } else if (type == LinkDisplayType.ROW && setting.getType() != LinkDisplayType.ROW) {
-        // Mirrors the drawer's pick, LinkSettingsDrawer.vue#updateLook
-        setting.setHoverAnimation(true);
+      if (type != setting.getType()) {
+        LinkStyleUtils.pickLayout(setting, type);
       }
-      setting.setType(type);
     }
     if (settings.containsKey(HEADER)) {
       setting.setHeader(toTranslations(settings.get(HEADER), HEADER, MAX_TEXT_LENGTH, languages));
@@ -444,7 +442,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
       setting.setShowIcon(toBoolean(settings.get(SHOW_ICON), SHOW_ICON));
     }
     if (settings.containsKey(ICON_SIZE) && !settings.get(ICON_SIZE).equals(getShownIconSize(setting))) {
-      // The size read before the change to cards is accepted back, even out of the range
+      // The size read before the change of type is accepted back, even out of the range
       boolean stored = settings.get(ICON_SIZE).equals(storedIconSize);
       setting.setIconSize(stored ? storedIconSize : toInt(settings.get(ICON_SIZE), ICON_SIZE, MIN_ICON_SIZE, MAX_ICON_SIZE));
     }
@@ -472,22 +470,10 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     return setting;
   }
 
-  /** Mirrors the drawer's pick, linksDisplay.js#getCardsLook */
-  private void setCardsLook(LinkSetting setting) {
-    setting.setCompact(true);
-    setting.setRadius(LinkStyleUtils.NEW_LIST_RADIUS);
-    setting.setIconSize(CARDS_ICON_SIZE);
-    setting.setTransparent(false);
-    setting.setBorder(true);
-    setting.setHoverAnimation(true);
-    setting.setLinkColors(true);
-    setting.setNamePosition(LinkNamePosition.BELOW);
-    if (LinkStyleUtils.isFullyTransparent(setting.getColor())) {
-      setting.setColor(null);
-    }
-  }
-
   private void mergeStyle(LinkSetting setting, Map<String, Object> settings) {
+    LinkStyle storedStyle = setting.getStyle();
+    boolean storedLinkColors = setting.isLinkColors();
+    String storedColor = setting.getColor();
     if (settings.containsKey(RADIUS)) {
       String radius = LinkStyleUtils.getRadius(String.valueOf(settings.get(RADIUS)));
       if (radius == null) {
@@ -495,20 +481,14 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
       }
       setting.setRadius(radius);
     }
-    if (settings.containsKey(TRANSPARENT)) {
-      setting.setTransparent(toBoolean(settings.get(TRANSPARENT), TRANSPARENT));
+    if (settings.containsKey(STYLE)) {
+      setting.setStyle(toEnum(settings.get(STYLE), STYLE, LinkStyle.class));
     }
     if (settings.containsKey(BORDER)) {
       setting.setBorder(toBoolean(settings.get(BORDER), BORDER));
     }
-    if (settings.containsKey(HOVER_ANIMATION)) {
-      setting.setHoverAnimation(toBoolean(settings.get(HOVER_ANIMATION), HOVER_ANIMATION));
-    }
     if (settings.containsKey(HOVER_EFFECT)) {
       setting.setHoverEffect(toEnum(settings.get(HOVER_EFFECT), HOVER_EFFECT, LinkHoverEffect.class));
-    }
-    if (settings.containsKey(OUTLINED)) {
-      setting.setOutlined(toBoolean(settings.get(OUTLINED), OUTLINED));
     }
     if (settings.containsKey(LINK_COLORS)) {
       setting.setLinkColors(toBoolean(settings.get(LINK_COLORS), LINK_COLORS));
@@ -516,8 +496,17 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     if (settings.containsKey(COLOR)) {
       setting.setColor(toColor(settings.get(COLOR), COLOR));
     }
+    if (setting.getType() != LinkDisplayType.CARD
+        && (setting.getStyle() != storedStyle || setting.isLinkColors() != storedLinkColors
+            || !StringUtils.equals(setting.getColor(), storedColor))) {
+      // As ItemLookOptions.vue#updateStyle: the links of an older list without a color take the branding's one
+      setting.setCompact(true);
+    }
     if (settings.containsKey(NAME_POSITION)) {
       setting.setNamePosition(toEnum(settings.get(NAME_POSITION), NAME_POSITION, LinkNamePosition.class));
+    }
+    if (settings.containsKey(DISPLAY_IN_ROW)) {
+      setting.setListInRow(toBoolean(settings.get(DISPLAY_IN_ROW), DISPLAY_IN_ROW));
     }
   }
 
@@ -631,15 +620,9 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
   }
 
   private LinkSetting newSetting() {
-    LinkSetting setting = new LinkSetting();
-    setting.setType(LinkDisplayType.ROW);
-    setting.setHAlign(LinkAlignType.CENTER);
-    setting.setVAlign(LinkAlignType.CENTER);
-    setting.setShowIcon(true);
-    setting.setIconSize(DEFAULT_ICON_SIZE);
-    setting.setRadius(LinkStyleUtils.NEW_LIST_RADIUS);
-    setting.setHoverAnimation(true);
-    setting.setHeader(Collections.emptyMap());
+    LinkSetting setting = LinkStyleUtils.newLinkSetting();
+    setting.setHeader(Collections.singletonMap(localeConfigService.getDefaultLocaleConfig().getLocale().toLanguageTag(),
+                                               LinkStyleUtils.NEW_LIST_HEADER));
     return setting;
   }
 
