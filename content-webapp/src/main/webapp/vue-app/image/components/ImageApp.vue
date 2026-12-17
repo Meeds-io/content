@@ -114,7 +114,9 @@ export default {
           altText: imageItem.altText,
           format: imageItem.format,
           linkUrl: imageItem.linkUrl,
-          linkTarget: imageItem.linkTarget
+          linkTarget: imageItem.linkTarget,
+          orientation: imageItem.orientation || null,
+          frame: imageItem.frame || null,
         }],
       })
         .then(() => this.refresh())

@@ -60,6 +60,7 @@ import org.exoplatform.services.security.Identity;
 import org.exoplatform.social.attachment.AttachmentService;
 import org.exoplatform.social.attachment.model.FileAttachmentObject;
 import org.exoplatform.social.attachment.model.FileAttachmentResourceList;
+import org.exoplatform.social.attachment.model.ImageFrame;
 import org.exoplatform.social.attachment.model.ObjectAttachmentDetail;
 import org.exoplatform.social.attachment.model.ObjectAttachmentList;
 import org.exoplatform.social.attachment.model.ObjectAttachmentOperationReport;
@@ -173,7 +174,22 @@ class ImageApplicationSettingsPluginTest {
     assertTrue(plugin.isConfigurableInSiteContainer());
     @SuppressWarnings("unchecked")
     Map<String, Object> properties = (Map<String, Object>) plugin.getSettingsSchema().get("properties");
-    assertEquals(List.of("image_upload_id", "image_url", "format", "alt_text", "link_url", "link_target"),
+    assertEquals(List.of("image_upload_id",
+                         "image_url",
+                         "format",
+                         "orientation",
+                         "frame_color",
+                         "frame_background_color",
+                         "frame_accent_color",
+                         "frame_accent_position",
+                         "frame_radius",
+                         "frame_margin_top",
+                         "frame_margin_right",
+                         "frame_margin_bottom",
+                         "frame_margin_left",
+                         "alt_text",
+                         "link_url",
+                         "link_target"),
                  new ArrayList<>(properties.keySet()));
   }
 
@@ -619,6 +635,161 @@ class ImageApplicationSettingsPluginTest {
   }
 
   @Test
+  void testReadReturnsTheStoredOrientationAndFrame() throws Exception {
+    storeLiveSetting();
+    storeImage(LIVE_NAME, "file-1", null, "phone", null, null);
+    attachments.get(LIVE_NAME).getFirst().setOrientation("vertical");
+    attachments.get(LIVE_NAME).getFirst().setFrame(new ImageFrame("dark", "#E3E8F5FF", "#6684C4", "bottom-left", 26, 28, 28, 0, 28));
+
+    Map<String, Object> settings = plugin.read(context(LIVE_NAME, false));
+
+    assertEquals("phone", settings.get("format"));
+    assertEquals("vertical", settings.get("orientation"));
+    assertEquals("dark", settings.get("frame_color"));
+    assertEquals("#E3E8F5FF", settings.get("frame_background_color"));
+    assertEquals("#6684C4", settings.get("frame_accent_color"));
+    assertEquals("bottom-left", settings.get("frame_accent_position"));
+    assertEquals(26, settings.get("frame_radius"));
+    assertEquals(28, settings.get("frame_margin_top"));
+    assertEquals(28, settings.get("frame_margin_right"));
+    assertEquals(0, settings.get("frame_margin_bottom"));
+    assertEquals(28, settings.get("frame_margin_left"));
+  }
+
+  @Test
+  void testReadReportsTheDefaultsOfAnImageWithoutFrame() throws Exception {
+    storeLiveSetting();
+    storeImage(LIVE_NAME, "file-1", null, "square", null, null);
+
+    Map<String, Object> settings = plugin.read(context(LIVE_NAME, false));
+
+    assertEquals("", settings.get("orientation"));
+    assertEquals("light", settings.get("frame_color"));
+    assertEquals("", settings.get("frame_background_color"));
+    assertEquals("", settings.get("frame_accent_color"));
+    assertEquals("none", settings.get("frame_accent_position"));
+    assertEquals(0, settings.get("frame_radius"));
+    assertEquals(0, settings.get("frame_margin_bottom"));
+  }
+
+  @Test
+  void testApplyKeepsTheStoredOrientationAndFrameWhenAnotherPropertyChanges() throws Exception {
+    storeLiveSetting();
+    storeImage(LIVE_NAME, "file-1", null, "tablet", null, null);
+    ImageFrame frame = new ImageFrame("light", "#E3E8F5FF", null, "none", 16, 28, 28, 28, 28);
+    attachments.get(LIVE_NAME).getFirst().setOrientation("vertical");
+    attachments.get(LIVE_NAME).getFirst().setFrame(frame.clone());
+    ApplicationSettingsContext context = context(LIVE_NAME, true);
+    when(applicationSettingsService.isOwner(context)).thenReturn(true);
+
+    plugin.apply(context, Map.of("alt_text", "Team"));
+
+    ArgumentCaptor<FileAttachmentResourceList> list = ArgumentCaptor.forClass(FileAttachmentResourceList.class);
+    verify(attachmentService).saveAttachments(list.capture(), eq(identity));
+    assertEquals(List.of(new FileAttachmentObject("file-1", null, "Team", "tablet", null, null, "vertical", frame)),
+                 list.getValue().getAttachedFiles());
+  }
+
+  @Test
+  void testApplyMergesTheGivenFrameSettingsWithTheStoredFrame() throws Exception {
+    storeLiveSetting();
+    storeImage(LIVE_NAME, "file-1", null, "landscape", null, null);
+    attachments.get(LIVE_NAME).getFirst().setFrame(new ImageFrame(null, "#E3E8F5FF", null, null, 16, null, null, null, null));
+    ApplicationSettingsContext context = context(LIVE_NAME, true);
+    when(applicationSettingsService.isOwner(context)).thenReturn(true);
+
+    plugin.apply(context,
+                 Map.of("frame_background_color",
+                        "",
+                        "frame_accent_color",
+                        "#6684C4FF",
+                        "frame_accent_position",
+                        "bottom-right",
+                        "frame_margin_bottom",
+                        0,
+                        "orientation",
+                        "vertical"));
+
+    ArgumentCaptor<FileAttachmentResourceList> list = ArgumentCaptor.forClass(FileAttachmentResourceList.class);
+    verify(attachmentService).saveAttachments(list.capture(), eq(identity));
+    FileAttachmentObject saved = list.getValue().getAttachedFiles().getFirst();
+    assertEquals(new ImageFrame(null, null, "#6684C4FF", "bottom-right", 16, null, null, 0, null), saved.getFrame());
+    assertNull(saved.getOrientation(), "An orientation is stored for a device format only");
+  }
+
+  @Test
+  void testApplyGivesADeviceFormatTheHorizontalOrientationByDefault() throws Exception {
+    storeLiveSetting();
+    storeImage(LIVE_NAME, "file-1", null, "square", null, null);
+    ApplicationSettingsContext context = context(LIVE_NAME, true);
+    when(applicationSettingsService.isOwner(context)).thenReturn(true);
+
+    plugin.apply(context, Map.of("format", "laptop"));
+
+    ArgumentCaptor<FileAttachmentResourceList> list = ArgumentCaptor.forClass(FileAttachmentResourceList.class);
+    verify(attachmentService).saveAttachments(list.capture(), eq(identity));
+    FileAttachmentObject saved = list.getValue().getAttachedFiles().getFirst();
+    assertEquals("laptop", saved.getFormat());
+    assertEquals("horizontal", saved.getOrientation());
+    assertNull(saved.getFrame());
+  }
+
+  @Test
+  void testApplyLeavesAnImageUnchangedWhenItsFrameIsSentBack() throws Exception {
+    storeLiveSetting();
+    storeImage(LIVE_NAME, "file-1", null, "phone", null, null);
+    attachments.get(LIVE_NAME).getFirst().setOrientation("horizontal");
+    attachments.get(LIVE_NAME).getFirst().setFrame(new ImageFrame("light", null, null, null, 16, null, null, null, null));
+    ApplicationSettingsContext context = context(LIVE_NAME, true);
+
+    plugin.apply(context, Map.of("frame_radius", 16, "orientation", "horizontal"));
+
+    verify(cmsService, never()).saveSettingName(any(), any(), any(), anyLong(), anyLong());
+    verify(attachmentService, never()).saveAttachments(any(), any());
+  }
+
+  @Test
+  void testApplyOfAFrameChangeOnAWindowItDoesNotOwnCopiesTheImage() throws Exception {
+    storeLiveSetting();
+    storeImage(LIVE_NAME, "file-1", null, "phone", null, null);
+    attachments.get(LIVE_NAME).getFirst().setOrientation("horizontal");
+    attachments.get(LIVE_NAME).getFirst().setFrame(new ImageFrame("light", null, null, null, 16, null, null, null, null));
+    doAnswer(invocation -> {
+      String copyName = invocation.getArgument(3);
+      attachments.put(copyName, new ArrayList<>(List.of(attachments.get(LIVE_NAME).getFirst().clone())));
+      return null;
+    }).when(attachmentService).copyAttachments(eq(OBJECT_TYPE), eq(LIVE_NAME), eq(OBJECT_TYPE), anyString(), eq(null), eq(IDENTITY_ID));
+    ApplicationSettingsContext context = context(LIVE_NAME, true);
+
+    plugin.apply(context, Map.of("frame_radius", 24));
+
+    verify(cmsService).saveSettingName(eq(OBJECT_TYPE), anyString(), eq(LIVE_PAGE), eq(0L), eq(IDENTITY_ID));
+    ArgumentCaptor<FileAttachmentResourceList> list = ArgumentCaptor.forClass(FileAttachmentResourceList.class);
+    verify(attachmentService).saveAttachments(list.capture(), eq(identity));
+    assertEquals(Integer.valueOf(24), list.getValue().getAttachedFiles().getFirst().getFrame().getRadius());
+    assertEquals(Integer.valueOf(16), attachments.get(LIVE_NAME).getFirst().getFrame().getRadius());
+  }
+
+  @Test
+  void testValidateRefusesAnInvalidFrameSetting() {
+    storeLiveSetting();
+    storeImage(LIVE_NAME, "file-1", null, "phone", null, null);
+    ApplicationSettingsContext context = context(LIVE_NAME, true);
+    for (Map<String, Object> settings : List.<Map<String, Object>> of(Map.of("orientation", "diagonal"),
+                                                                       Map.of("frame_color", "red"),
+                                                                       Map.of("frame_background_color", "red;display:none"),
+                                                                       Map.of("frame_accent_color", "#12345"),
+                                                                       Map.of("frame_accent_position", "top"),
+                                                                       Map.of("frame_radius", 201),
+                                                                       Map.of("frame_margin_top", -1),
+                                                                       Map.of("frame_margin_left", 1.5),
+                                                                       Map.of("frame_margin_right", "10"))) {
+      IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> plugin.validate(context, settings));
+      assertTrue(exception.getMessage().contains(settings.keySet().iterator().next()), exception.getMessage());
+    }
+  }
+
+  @Test
   void testValidateLeavesTheUploadUsable() throws Exception {
     ApplicationSettingsContext context = context(null, true);
 
@@ -668,6 +839,8 @@ class ImageApplicationSettingsPluginTest {
     detail.setFormat(file.getFormat());
     detail.setLinkUrl(file.getLinkUrl());
     detail.setLinkTarget(file.getLinkTarget());
+    detail.setOrientation(file.getOrientation());
+    detail.setFrame(file.getFrame());
     return detail;
   }
 
