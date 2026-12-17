@@ -20,9 +20,16 @@ package io.meeds.content.block.model;
 
 import java.util.Map;
 
+import io.meeds.content.block.constant.ContentBlockScope;
+
 /**
  * A block as one reader gets it: its settings resolved for a language, or
  * with every language when read for edition
  */
-public record ContentBlockView(String name, String type, Map<String, Object> settings, boolean canEdit, long lastModified) {
+public record ContentBlockView(String name,
+                               String type,
+                               ContentBlockScope scope,
+                               Map<String, Object> settings,
+                               boolean canEdit,
+                               long lastModified) {
 }

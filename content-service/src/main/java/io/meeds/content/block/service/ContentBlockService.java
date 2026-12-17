@@ -35,6 +35,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 
 import org.exoplatform.commons.exception.ObjectNotFoundException;
+import org.exoplatform.portal.mop.SiteKey;
 import org.exoplatform.services.listener.ListenerService;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
@@ -113,6 +114,9 @@ public class ContentBlockService {
   private CMSService               cmsService;
 
   @Autowired
+  private ContentBlockSiteService  contentBlockSiteService;
+
+  @Autowired
   private LocaleConfigService      localeConfigService;
 
   @Autowired
@@ -157,13 +161,35 @@ public class ContentBlockService {
    * @throws IllegalArgumentException when no application declares the type
    */
   public void initBlock(String name, String type) {
+    initBlock(name, type, null);
+  }
+
+  /**
+   * Creates the block of a window, with no settings, when it does not exist
+   * yet: a block of the site whose layout holds the window, else a block bound
+   * to the page recorded for its name by {@link CMSService#saveSettingName}.
+   *
+   * @param  name                     the block name: the window's setting
+   *                                    name
+   * @param  type                     the block type
+   * @param  site                     the live site whose layout holds the
+   *                                    window, null for a window of a page
+   * @throws IllegalArgumentException when no application declares the type
+   */
+  public void initBlock(String name, String type, SiteKey site) {
     if (StringUtils.isBlank(name)) {
       throw new IllegalArgumentException("name is mandatory");
     } else if (contentBlockTypeRegistry.getSchema(type) == null) {
       throw new IllegalArgumentException(UNKNOWN_TYPE);
     } else if (contentBlockStorage.getBlock(name) == null) {
       try {
-        ContentBlock block = contentBlockStorage.createBlock(name, type, ContentBlockScope.PAGE, null);
+        ContentBlock block = site == null ? contentBlockStorage.createBlock(name, type, ContentBlockScope.PAGE, null)
+                                          : contentBlockStorage.createBlock(name,
+                                                                            type,
+                                                                            ContentBlockScope.SITE,
+                                                                            site.getTypeName(),
+                                                                            site.getName(),
+                                                                            null);
         broadcast(BLOCK_CREATED_EVENT, null, block);
       } catch (DataAccessException e) {
         // Two first renders of the same window: when the other one created
@@ -192,7 +218,7 @@ public class ContentBlockService {
     ContentBlock block = getViewableBlock(name, identity);
     ContentBlockSchema schema = getSchema(block);
     Map<String, Object> settings = ContentBlockSettingsUtils.resolve(schema, parseSettings(block), getLanguages(language));
-    return new ContentBlockView(block.name(), block.type(), settings, hasEditPermission(block, identity), toMillis(block));
+    return new ContentBlockView(block.name(), block.type(), block.scope(), settings, hasEditPermission(block, identity), toMillis(block));
   }
 
   /**
@@ -209,7 +235,7 @@ public class ContentBlockService {
                                                                           IllegalAccessException {
     ContentBlock block = getEditableBlock(name, identity);
     Map<String, Object> settings = ContentBlockSettingsUtils.sanitize(getSchema(block), parseSettings(block));
-    return new ContentBlockView(block.name(), block.type(), settings, true, toMillis(block));
+    return new ContentBlockView(block.name(), block.type(), block.scope(), settings, true, toMillis(block));
   }
 
   /**
@@ -243,7 +269,12 @@ public class ContentBlockService {
     List<Map<String, Object>> videos = ContentBlockSettingsUtils.getVideos(schema, validSettings);
     ContentBlock savedBlock;
     if (images.isEmpty() && videos.isEmpty() && attachmentService.getAttachmentFileIds(CONTENT_TYPE, block.name()).isEmpty()) {
-      savedBlock = writeRow(block.name(), validSettings);
+      // A Language Switcher of a site's published layout is written with the
+      // languages it gives the site
+      savedBlock = contentBlockSiteService.writeWithSiteLanguages(block, validSettings);
+      if (savedBlock == null) {
+        savedBlock = writeRow(block.name(), validSettings);
+      }
     } else {
       savedBlock = writeWithFiles(block.name(), schema, validSettings, images, videos, identity);
     }
@@ -251,7 +282,7 @@ public class ContentBlockService {
       throw new ObjectNotFoundException(String.format(BLOCK_NOT_FOUND, name));
     }
     broadcast(BLOCK_UPDATED_EVENT, identity.getUserId(), savedBlock);
-    return new ContentBlockView(savedBlock.name(), savedBlock.type(), validSettings, true, toMillis(savedBlock));
+    return new ContentBlockView(savedBlock.name(), savedBlock.type(), savedBlock.scope(), validSettings, true, toMillis(savedBlock));
   }
 
   /**
@@ -582,10 +613,16 @@ public class ContentBlockService {
   }
 
   private boolean hasAccessPermission(ContentBlock block, Identity identity) {
+    if (block.scope() == ContentBlockScope.SITE) {
+      return contentBlockSiteService.hasAccessPermission(block, identity);
+    }
     return isBoundToPage(block) && cmsService.hasAccessPermission(identity, CONTENT_TYPE, block.name());
   }
 
   private boolean hasEditPermission(ContentBlock block, Identity identity) {
+    if (block.scope() == ContentBlockScope.SITE) {
+      return contentBlockSiteService.hasEditPermission(block, identity);
+    }
     return identity != null && isBoundToPage(block) && cmsService.hasEditPermission(identity, CONTENT_TYPE, block.name());
   }
 
