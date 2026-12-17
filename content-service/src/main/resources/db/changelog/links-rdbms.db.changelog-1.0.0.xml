@@ -148,33 +148,54 @@
     <addColumn tableName="SOC_LINK_SETTINGS">
       <column name="COMPACT_CARDS" type="BOOLEAN" defaultValueBoolean="false" />
       <column name="RADIUS" type="NVARCHAR(15)" defaultValue="4" />
-      <column name="TRANSPARENT_ITEMS" type="BOOLEAN" defaultValueBoolean="false" />
+      <column name="ITEM_STYLE" type="TINYINT" defaultValueNumeric="0" />
       <column name="ITEM_BORDER" type="BOOLEAN" defaultValueBoolean="false" />
-      <column name="OUTLINED" type="BOOLEAN" defaultValueBoolean="true" />
       <column name="LINK_COLORS" type="BOOLEAN" defaultValueBoolean="false" />
       <column name="COLOR" type="NVARCHAR(9)" />
       <column name="NAME_POSITION" type="TINYINT" defaultValueNumeric="0" />
+      <column name="HOVER_EFFECT" type="TINYINT" defaultValueNumeric="0" />
+      <column name="LIST_IN_ROW" type="BOOLEAN" defaultValueBoolean="true" />
     </addColumn>
   </changeSet>
-  <!-- The existing Row lists (TYPE 0) had no border and no fill: they keep that look. One with no link was never set up -->
+
+  <!-- The existing Cards (TYPE 1) keep their fill -->
   <changeSet author="links" id="1.0.0-exo-97589-03">
     <update tableName="SOC_LINK_SETTINGS">
-      <column name="OUTLINED" valueBoolean="false" />
+      <column name="ITEM_STYLE" valueNumeric="1" />
+      <where>TYPE = 1</where>
+    </update>
+    <rollback />
+  </changeSet>
+
+  <!-- The existing Row lists (TYPE 0) show the color a link is given -->
+  <changeSet author="links" id="1.0.0-exo-97589-04">
+    <update tableName="SOC_LINK_SETTINGS">
       <column name="LINK_COLORS" valueBoolean="true" />
-      <column name="COLOR" value="#FFFFFF00" />
       <where>TYPE = 0 AND LINK_SETTING_ID IN (SELECT LINK_SETTING_ID FROM SOC_LINKS)</where>
     </update>
     <rollback />
   </changeSet>
-  <changeSet author="links" id="1.0.0-exo-97589-04">
-    <addColumn tableName="SOC_LINK_SETTINGS">
-      <column name="HOVER_ANIMATION" type="BOOLEAN" defaultValueBoolean="false" />
-    </addColumn>
-  </changeSet>
+
+  <!-- A Row list with no link was never set up: it starts as a new list -->
   <changeSet author="links" id="1.0.0-exo-97589-05">
-    <addColumn tableName="SOC_LINK_SETTINGS">
-      <column name="HOVER_EFFECT" type="TINYINT" defaultValueNumeric="0" />
-    </addColumn>
+    <update tableName="SOC_LINK_SETTINGS">
+      <column name="TYPE" valueNumeric="1" />
+      <column name="COMPACT_CARDS" valueBoolean="true" />
+      <column name="RADIUS" value="8" />
+      <column name="ITEM_STYLE" valueNumeric="1" />
+      <column name="ITEM_BORDER" valueBoolean="true" />
+      <column name="LINK_COLORS" valueBoolean="true" />
+      <column name="NAME_POSITION" valueNumeric="1" />
+      <column name="HOVER_EFFECT" valueNumeric="3" />
+      <column name="ICON_SIZE" valueNumeric="26" />
+      <column name="SHOW_ICON" valueBoolean="true" />
+      <column name="SHOW_NAME" valueBoolean="true" />
+      <column name="SHOW_DESCRIPTION" valueBoolean="false" />
+      <column name="H_ALIGN" valueNumeric="1" />
+      <column name="V_ALIGN" valueNumeric="0" />
+      <where>TYPE = 0 AND LINK_SETTING_ID NOT IN (SELECT LINK_SETTING_ID FROM SOC_LINKS WHERE LINK_SETTING_ID IS NOT NULL)</where>
+    </update>
+    <rollback />
   </changeSet>
 
 </databaseChangeLog>

@@ -56,14 +56,13 @@ public class LinkEntityBuilder {
                                      false,
                                      linkSetting.isCompact(),
                                      linkSetting.getRadius(),
-                                     linkSetting.isTransparent(),
+                                     linkSetting.getStyle(),
                                      linkSetting.isBorder(),
-                                     linkSetting.isHoverAnimation(),
                                      linkSetting.getHoverEffect(),
-                                     linkSetting.isOutlined(),
                                      linkSetting.isLinkColors(),
                                      linkSetting.getColor(),
-                                     linkSetting.getNamePosition());
+                                     linkSetting.getNamePosition(),
+                                     linkSetting.isListInRow());
   }
 
   public static LinkRestEntity build(LinkSetting linkSetting, Link link) {
@@ -109,14 +108,13 @@ public class LinkEntityBuilder {
                            linkSettingEntity.isAllowHide(),
                            linkSettingEntity.isCompact(),
                            linkSettingEntity.getRadius(),
-                           linkSettingEntity.isTransparent(),
+                           linkSettingEntity.getStyle(),
                            linkSettingEntity.isBorder(),
-                           linkSettingEntity.isHoverAnimation(),
                            linkSettingEntity.getHoverEffect(),
-                           linkSettingEntity.isOutlined(),
                            linkSettingEntity.isLinkColors(),
                            linkSettingEntity.getColor(),
-                           linkSettingEntity.getNamePosition());
+                           linkSettingEntity.getNamePosition(),
+                           linkSettingEntity.isListInRow());
   }
 
   public static List<Link> toLinks(LinkSettingRestEntity linkSettingEntity) {

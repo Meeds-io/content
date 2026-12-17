@@ -55,14 +55,13 @@ public class EntityMapper {
                            linkSettingEntity.isAllowHide(),
                            linkSettingEntity.isCompact(),
                            linkSettingEntity.getRadius(),
-                           linkSettingEntity.isTransparent(),
+                           linkSettingEntity.getStyle(),
                            linkSettingEntity.isBorder(),
-                           linkSettingEntity.isHoverAnimation(),
                            linkSettingEntity.getHoverEffect(),
-                           linkSettingEntity.isOutlined(),
                            linkSettingEntity.isLinkColors(),
                            linkSettingEntity.getColor(),
-                           linkSettingEntity.getNamePosition());
+                           linkSettingEntity.getNamePosition(),
+                           linkSettingEntity.isListInRow());
   }
 
   public static LinkSettingEntity fromModel(LinkSetting linkSetting, LinkSettingEntity existingLinkSettingEntity) {
@@ -90,14 +89,13 @@ public class EntityMapper {
                                  linkSetting.isAllowHide(),
                                  linkSetting.isCompact(),
                                  linkSetting.getRadius(),
-                                 linkSetting.isTransparent(),
+                                 linkSetting.getStyle(),
                                  linkSetting.isBorder(),
-                                 linkSetting.isHoverAnimation(),
                                  linkSetting.getHoverEffect(),
-                                 linkSetting.isOutlined(),
                                  linkSetting.isLinkColors(),
                                  linkSetting.getColor(),
                                  linkSetting.getNamePosition(),
+                                 linkSetting.isListInRow(),
                                  null);
   }
 

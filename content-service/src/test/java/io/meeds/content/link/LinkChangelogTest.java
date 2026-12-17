@@ -32,6 +32,11 @@ import java.sql.Statement;
 import org.junit.Test;
 
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkHoverEffect;
+import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStyle;
+import io.meeds.content.link.model.LinkSetting;
+import io.meeds.content.link.utils.LinkStyleUtils;
 
 import liquibase.Liquibase;
 import liquibase.database.Database;
@@ -78,23 +83,36 @@ public class LinkChangelogTest {
           assertFalse(setting.getBoolean("COMPACT_CARDS"));
           assertFalse(setting.wasNull());
           assertEquals("4", setting.getString("RADIUS"));
-          assertFalse(setting.getBoolean("TRANSPARENT_ITEMS"));
+          assertEquals((type == LinkDisplayType.CARD ? LinkStyle.FILLED : LinkStyle.NONE).ordinal(), setting.getInt("ITEM_STYLE"));
+          assertFalse(setting.wasNull());
           assertFalse(setting.getBoolean("ITEM_BORDER"));
-          assertFalse(setting.getBoolean("HOVER_ANIMATION"));
+          assertEquals(LinkHoverEffect.NONE.ordinal(), setting.getInt("HOVER_EFFECT"));
           assertFalse(setting.wasNull());
-          assertEquals(0, setting.getInt("HOVER_EFFECT"));
-          assertFalse(setting.wasNull());
-          assertEquals(!row, setting.getBoolean("OUTLINED"));
           assertEquals(row, setting.getBoolean("LINK_COLORS"));
-          assertEquals(row ? "#FFFFFF00" : null, setting.getString("COLOR"));
-          assertEquals(0, setting.getInt("NAME_POSITION"));
+          assertNull(setting.getString("COLOR"));
+          assertEquals(LinkNamePosition.INSIDE.ordinal(), setting.getInt("NAME_POSITION"));
           assertFalse(setting.wasNull());
+          assertTrue(setting.getBoolean("LIST_IN_ROW"));
         }
         assertTrue(setting.next());
         assertEquals("never set up", setting.getString("NAME"));
-        assertTrue(setting.getBoolean("OUTLINED"));
-        assertFalse(setting.getBoolean("LINK_COLORS"));
-        assertNull(setting.getString("COLOR"));
+        LinkSetting newList = LinkStyleUtils.newLinkSetting();
+        assertEquals(newList.getType().ordinal(), setting.getInt("TYPE"));
+        assertEquals(newList.isCompact(), setting.getBoolean("COMPACT_CARDS"));
+        assertEquals(newList.getRadius(), setting.getString("RADIUS"));
+        assertEquals(newList.getStyle().ordinal(), setting.getInt("ITEM_STYLE"));
+        assertEquals(newList.isBorder(), setting.getBoolean("ITEM_BORDER"));
+        assertEquals(newList.isLinkColors(), setting.getBoolean("LINK_COLORS"));
+        assertEquals(newList.getColor(), setting.getString("COLOR"));
+        assertEquals(newList.getNamePosition().ordinal(), setting.getInt("NAME_POSITION"));
+        assertEquals(newList.getHoverEffect().ordinal(), setting.getInt("HOVER_EFFECT"));
+        assertEquals(newList.getIconSize(), setting.getInt("ICON_SIZE"));
+        assertEquals(newList.isShowIcon(), setting.getBoolean("SHOW_ICON"));
+        assertEquals(newList.isShowName(), setting.getBoolean("SHOW_NAME"));
+        assertEquals(newList.isShowDescription(), setting.getBoolean("SHOW_DESCRIPTION"));
+        assertEquals(newList.getHAlign().ordinal(), setting.getInt("H_ALIGN"));
+        assertEquals(newList.getVAlign().ordinal(), setting.getInt("V_ALIGN"));
+        assertEquals(newList.isListInRow(), setting.getBoolean("LIST_IN_ROW"));
       }
       try (Statement statement = connection.createStatement();
           ResultSet link = statement.executeQuery("SELECT COLOR FROM SOC_LINKS")) {

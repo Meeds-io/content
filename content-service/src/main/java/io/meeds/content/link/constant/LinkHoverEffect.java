@@ -20,5 +20,5 @@ package io.meeds.content.link.constant;
 
 /** Stored by ordinal: a new value goes last */
 public enum LinkHoverEffect {
-  LIFT, POP, SHINE;
+  NONE, LIFT, POP, SHINE;
 }

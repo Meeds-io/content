@@ -76,6 +76,7 @@ import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
 import io.meeds.content.link.constant.LinkHoverEffect;
 import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStyle;
 import io.meeds.content.link.model.LinkSetting;
 import io.meeds.content.link.rest.model.LinkRestEntity;
 import io.meeds.content.link.rest.model.LinkSettingRestEntity;
@@ -188,11 +189,10 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
     LinkSettingRestEntity saved = getLinkSetting(getLink(false, true));
     assertTrue(saved.isCompact());
     assertEquals("32-0-8-120", saved.getRadius());
-    assertTrue(saved.isTransparent());
+    assertEquals(LinkStyle.TINT, saved.getStyle());
     assertTrue(saved.isBorder());
-    assertTrue(saved.isHoverAnimation());
     assertEquals(LinkHoverEffect.POP, saved.getHoverEffect());
-    assertFalse(saved.isOutlined());
+    assertFalse(saved.isListInRow());
     assertTrue(saved.isLinkColors());
     assertEquals("#11223344", saved.getColor());
     assertEquals(LinkNamePosition.BELOW, saved.getNamePosition());
@@ -519,14 +519,13 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
                                      false,
                                      true,
                                      "32-0-8-120",
-                                     true,
-                                     true,
+                                     LinkStyle.TINT,
                                      true,
                                      LinkHoverEffect.POP,
-                                     false,
                                      true,
                                      "#11223344",
-                                     LinkNamePosition.BELOW);
+                                     LinkNamePosition.BELOW,
+                                     false);
   }
 
   @SneakyThrows
@@ -603,14 +602,13 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
                                      false,
                                      true,
                                      "32-0-8-120",
-                                     true,
-                                     true,
+                                     LinkStyle.TINT,
                                      true,
                                      LinkHoverEffect.POP,
-                                     false,
                                      true,
                                      "#11223344",
-                                     LinkNamePosition.BELOW);
+                                     LinkNamePosition.BELOW,
+                                     false);
   }
 
   private void registerAnonymousUser() {
