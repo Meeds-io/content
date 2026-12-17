@@ -19,9 +19,12 @@
 package io.meeds.content.block.portlet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -51,12 +54,15 @@ import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
 import org.exoplatform.container.ExoContainerContext;
+import org.exoplatform.portal.mop.SiteKey;
+import org.exoplatform.services.security.Identity;
 import org.exoplatform.social.rest.api.RestUtils;
 
 import io.meeds.content.block.constant.ContentBlockScope;
 import io.meeds.content.block.model.ContentBlock;
 import io.meeds.content.block.service.ContentBlockCopyService;
 import io.meeds.content.block.service.ContentBlockService;
+import io.meeds.social.cms.service.CMSService;
 import io.meeds.social.portlet.CMSPortlet;
 
 class BlockPortletTest {
@@ -66,6 +72,10 @@ class BlockPortletTest {
   private static final ContentBlockService         CONTENT_BLOCK_SERVICE = mock(ContentBlockService.class);
 
   private static final ContentBlockCopyService     CONTENT_BLOCK_COPY_SERVICE = mock(ContentBlockCopyService.class);
+
+  // The page content right, which denies everything here: the edit button
+  // must follow the block's right instead
+  private static final CMSService                  CMS_SERVICE         = mock(CMSService.class);
 
   private static MockedStatic<ExoContainerContext> containerContext;
 
@@ -77,6 +87,7 @@ class BlockPortletTest {
     containerContext.when(() -> ExoContainerContext.getService(ContentBlockService.class)).thenReturn(CONTENT_BLOCK_SERVICE);
     containerContext.when(() -> ExoContainerContext.getService(ContentBlockCopyService.class))
                     .thenReturn(CONTENT_BLOCK_COPY_SERVICE);
+    containerContext.when(() -> ExoContainerContext.getService(CMSService.class)).thenReturn(CMS_SERVICE);
   }
 
   @AfterAll
@@ -107,7 +118,7 @@ class BlockPortletTest {
   void testBindingRenderCreatesTheBlockOfItsType() {
     portlet.postSettingInit(null, NAME);
 
-    verify(CONTENT_BLOCK_SERVICE).initBlock(NAME, "button");
+    verify(CONTENT_BLOCK_SERVICE).initBlock(NAME, "button", null);
   }
 
   @Test
@@ -128,7 +139,7 @@ class BlockPortletTest {
 
       // The block exists before it receives its content, which the window then holds no more
       InOrder inOrder = Mockito.inOrder(CONTENT_BLOCK_SERVICE, CONTENT_BLOCK_COPY_SERVICE);
-      inOrder.verify(CONTENT_BLOCK_SERVICE).initBlock(eq(NAME), any());
+      inOrder.verify(CONTENT_BLOCK_SERVICE).initBlock(eq(NAME), any(), nullable(SiteKey.class));
       inOrder.verify(CONTENT_BLOCK_COPY_SERVICE).importBlock(NAME, "{\"type\":\"button\"}", 5L);
       assertEquals(List.of(CMSPortlet.DATA_INIT_PREFERENCE_NAME + "=null"), savedPreferences);
 
@@ -159,7 +170,7 @@ class BlockPortletTest {
     }
 
     // A block application with no plugin keeps the name of its block when its window is copied, and shares it
-    assertEquals(9, blockPortletNames.size());
+    assertEquals(10, blockPortletNames.size());
     assertEquals(new TreeSet<>(blockPortletNames), new TreeSet<>(ContentBlockCopyService.BLOCK_PORTLET_NAMES));
   }
 
@@ -169,7 +180,7 @@ class BlockPortletTest {
 
     portlet.setViewRequestAttributes(NAME, null, null);
 
-    verify(CONTENT_BLOCK_SERVICE).initBlock(NAME, "button");
+    verify(CONTENT_BLOCK_SERVICE).initBlock(NAME, "button", null);
   }
 
   @Test
@@ -185,7 +196,38 @@ class BlockPortletTest {
 
     portlet.setViewRequestAttributes(NAME, null, null);
 
-    verify(CONTENT_BLOCK_SERVICE, never()).initBlock(NAME, "button");
+    verify(CONTENT_BLOCK_SERVICE, never()).initBlock(eq(NAME), any(), nullable(SiteKey.class));
+  }
+
+  @Test
+  void testEditButtonFollowsTheBlockEditRight() {
+    Identity identity = new Identity("user");
+    when(CONTENT_BLOCK_SERVICE.getBlock(NAME)).thenReturn(existingBlock());
+
+    when(CONTENT_BLOCK_SERVICE.hasEditPermission(NAME, identity)).thenReturn(true);
+    assertTrue(portlet.canEdit(NAME, identity));
+
+    when(CONTENT_BLOCK_SERVICE.hasEditPermission(NAME, identity)).thenReturn(false);
+    assertFalse(portlet.canEdit(NAME, identity));
+  }
+
+  @Test
+  void testEditRightIsReadOnceTheMissingBlockIsCreated() {
+    Identity identity = new Identity("user");
+    when(CONTENT_BLOCK_SERVICE.getBlock(NAME)).thenReturn(null);
+    when(CONTENT_BLOCK_SERVICE.hasEditPermission(NAME, identity)).thenReturn(true);
+
+    assertTrue(portlet.canEdit(NAME, identity));
+
+    // The render asks the right before it ensures the block: the right of a
+    // block not created yet would be read on nothing
+    InOrder inOrder = Mockito.inOrder(CONTENT_BLOCK_SERVICE);
+    inOrder.verify(CONTENT_BLOCK_SERVICE).initBlock(NAME, "button", null);
+    inOrder.verify(CONTENT_BLOCK_SERVICE).hasEditPermission(NAME, identity);
+  }
+
+  private ContentBlock existingBlock() {
+    return new ContentBlock(1L, NAME, "button", ContentBlockScope.PAGE, null, null, null, Instant.now());
   }
 
 }
