@@ -28,7 +28,6 @@
       <links-option
         v-if="!cards"
         :label="$t('links.label.outlined')"
-        :hint="$t('links.label.outlined.hint')"
         :value="settings.outlined"
         @input="update('outlined', $event)" />
       <links-cards-options
@@ -36,6 +35,10 @@
         :settings="settings"
         :version="version"
         @update="update" />
+      <links-option
+        :label="$t('links.label.hoverAnimation')"
+        :value="settings.hoverAnimation"
+        @input="update('hoverAnimation', $event)" />
     </template>
     <div class="text-color font-weight-bold mb-2">
       {{ $t('links.label.group.icon') }}
@@ -62,7 +65,6 @@
     </div>
     <links-option
       :label="$t('links.label.linkColors')"
-      :hint="linkColorsHint"
       :value="settings.linkColors"
       @input="update('linkColors', $event)" />
     <links-option
@@ -89,8 +91,7 @@
       @input="update('showDescription', $event)" />
     <links-option
       v-if="cards"
-      :label="$t('links.label.namePosition')"
-      :hint="circle ? $t('links.label.namePosition.circleHint') : null">
+      :label="$t('links.label.namePosition')">
       <select
         id="linksNamePosition"
         :value="nameBelow ? 'BELOW' : 'INSIDE'"
@@ -138,12 +139,6 @@ export default {
     },
     filledRow() {
       return isFilledRow(this.settings);
-    },
-    linkColorsHint() {
-      if (this.filledRow) {
-        return this.$t('links.label.linkColors.rowHint');
-      }
-      return this.filledCards ? this.$t('links.label.linkColors.cardsHint') : this.$t('links.label.linkColors.hint');
     },
     colorLabel() {
       if ((this.filledCards || this.filledRow) && this.settings.linkColors) {

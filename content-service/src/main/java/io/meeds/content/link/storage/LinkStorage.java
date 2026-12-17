@@ -70,6 +70,7 @@ public abstract class LinkStorage {
       linkSettingEntity.setShowIcon(true);
       linkSettingEntity.setIconSize(34);
       linkSettingEntity.setRadius(LinkStyleUtils.NEW_LIST_RADIUS);
+      linkSettingEntity.setHoverAnimation(true);
       linkSettingEntity.setType(LinkDisplayType.ROW);
       linkSettingEntity.setVAlign(LinkAlignType.CENTER);
       linkSettingEntity.setHAlign(LinkAlignType.CENTER);

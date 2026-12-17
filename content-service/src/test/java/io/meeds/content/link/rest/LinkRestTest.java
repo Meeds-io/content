@@ -189,6 +189,7 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
     assertEquals("32-0-8-120", saved.getRadius());
     assertTrue(saved.isTransparent());
     assertTrue(saved.isBorder());
+    assertTrue(saved.isHoverAnimation());
     assertFalse(saved.isOutlined());
     assertTrue(saved.isLinkColors());
     assertEquals("#11223344", saved.getColor());
@@ -518,6 +519,7 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
                                      "32-0-8-120",
                                      true,
                                      true,
+                                     true,
                                      false,
                                      true,
                                      "#11223344",
@@ -598,6 +600,7 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
                                      false,
                                      true,
                                      "32-0-8-120",
+                                     true,
                                      true,
                                      true,
                                      false,

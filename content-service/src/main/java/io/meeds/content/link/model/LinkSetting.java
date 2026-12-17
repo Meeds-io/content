@@ -92,6 +92,9 @@ public class LinkSetting implements Serializable, Cloneable {
   /** A light ring around each card */
   private boolean             border           = false;
 
+  /** Whether a card or a link of a row rises under the mouse or the keyboard focus */
+  private boolean             hoverAnimation   = false;
+
   /** A border around each link of a row */
   private boolean             outlined         = true;
 
@@ -125,6 +128,7 @@ public class LinkSetting implements Serializable, Cloneable {
                            radius,
                            transparent,
                            border,
+                           hoverAnimation,
                            outlined,
                            linkColors,
                            color,

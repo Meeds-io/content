@@ -683,6 +683,7 @@ public class LinkService {
     target.setColor(LinkStyleUtils.getColor(source.getColor()));
     target.setTransparent(source.isTransparent());
     target.setBorder(source.isBorder());
+    target.setHoverAnimation(source.isHoverAnimation());
     target.setOutlined(source.isOutlined());
     target.setLinkColors(source.isLinkColors());
   }

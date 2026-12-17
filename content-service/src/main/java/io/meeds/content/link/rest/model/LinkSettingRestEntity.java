@@ -80,6 +80,8 @@ public class LinkSettingRestEntity {
 
   private boolean              border       = false;
 
+  private boolean              hoverAnimation = false;
+
   private boolean              outlined     = true;
 
   private boolean              linkColors   = false;
