@@ -771,6 +771,25 @@ class ImageApplicationSettingsPluginTest {
   }
 
   @Test
+  void testReadValuesSentBackWriteNothingWhateverTheStoredOrientation() throws Exception {
+    storeLiveSetting();
+    lenient().doAnswer(invocation -> {
+      attachments.put(invocation.getArgument(3), new ArrayList<>(List.of(attachments.get(LIVE_NAME).getFirst().clone())));
+      return null;
+    }).when(attachmentService).copyAttachments(eq(OBJECT_TYPE), eq(LIVE_NAME), eq(OBJECT_TYPE), anyString(), eq(null), eq(IDENTITY_ID));
+    ApplicationSettingsContext context = context(LIVE_NAME, true);
+    for (String[] stored : new String[][] { { "phone", null }, { "square", "vertical" }, { "tablet", "vertical" } }) {
+      storeImage(LIVE_NAME, "file-1", "alt", stored[0], null, null);
+      attachments.get(LIVE_NAME).getFirst().setOrientation(stored[1]);
+
+      plugin.apply(context, new HashMap<>(plugin.read(context)));
+    }
+
+    verify(cmsService, never()).saveSettingName(any(), any(), any(), anyLong(), anyLong());
+    verify(attachmentService, never()).saveAttachments(any(), any());
+  }
+
+  @Test
   void testValidateRefusesAnInvalidFrameSetting() {
     storeLiveSetting();
     storeImage(LIVE_NAME, "file-1", null, "phone", null, null);

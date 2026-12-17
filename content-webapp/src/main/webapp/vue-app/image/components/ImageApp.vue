@@ -120,6 +120,10 @@ export default {
         }],
       })
         .then(() => this.refresh())
+        .catch(error => document.dispatchEvent(new CustomEvent('alert-message', {detail: {
+          alertType: 'error',
+          alertMessage: this.$t(error?.code || 'attachment.errorAttachingFiles.label'),
+        }})))
         .finally(() => this.loading = false);
     },
     refresh() {

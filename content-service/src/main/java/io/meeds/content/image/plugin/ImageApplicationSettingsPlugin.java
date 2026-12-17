@@ -37,7 +37,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.regex.Pattern;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -56,6 +55,7 @@ import org.exoplatform.social.attachment.model.ImageFrame;
 import org.exoplatform.social.attachment.model.ObjectAttachmentDetail;
 import org.exoplatform.social.attachment.model.ObjectAttachmentList;
 import org.exoplatform.social.attachment.model.ObjectAttachmentOperationReport;
+import org.exoplatform.social.core.attachment.util.AttachmentImagePropertiesUtils;
 import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.upload.UploadService;
 
@@ -136,8 +136,7 @@ public class ImageApplicationSettingsPlugin implements ApplicationSettingsPlugin
 
   public static final int           MAX_ALT_TEXT_LENGTH = 1000;
 
-  /** The largest frame radius and margin, in px, as the attachment service accepts them */
-  public static final int           MAX_FRAME_SIZE      = 200;
+  public static final int           MAX_FRAME_SIZE      = AttachmentImagePropertiesUtils.MAX_FRAME_SIZE;
 
   public static final String        HORIZONTAL          = "horizontal";
 
@@ -154,11 +153,11 @@ public class ImageApplicationSettingsPlugin implements ApplicationSettingsPlugin
                                                                         "laptop",
                                                                         "browser");
 
-  public static final List<String>  ORIENTATIONS        = Arrays.asList(HORIZONTAL, "vertical");
+  public static final List<String>  ORIENTATIONS        = AttachmentImagePropertiesUtils.ORIENTATIONS;
 
-  public static final List<String>  FRAME_COLORS        = Arrays.asList("light", "dark");
+  public static final List<String>  FRAME_COLORS        = AttachmentImagePropertiesUtils.FRAME_COLORS;
 
-  public static final List<String>  ACCENT_POSITIONS    = Arrays.asList("bottom-right", "bottom-left", "none");
+  public static final List<String>  ACCENT_POSITIONS    = AttachmentImagePropertiesUtils.ACCENT_POSITIONS;
 
   public static final List<String>  LINK_TARGETS        = Arrays.asList(NEW_TAB, SAME_TAB);
 
@@ -193,8 +192,6 @@ public class ImageApplicationSettingsPlugin implements ApplicationSettingsPlugin
                                                                         FRAME_MARGIN_RIGHT,
                                                                         FRAME_MARGIN_BOTTOM,
                                                                         FRAME_MARGIN_LEFT);
-
-  private static final Pattern      COLOR_PATTERN       = Pattern.compile("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$");
 
   @Autowired
   private CMSService                 cmsService;
@@ -463,8 +460,7 @@ public class ImageApplicationSettingsPlugin implements ApplicationSettingsPlugin
            && StringUtils.equals(StringUtils.defaultString(image.getLinkUrl()), StringUtils.defaultString(merged.getLinkUrl()))
            && StringUtils.equals(StringUtils.defaultString(image.getLinkTarget()),
                                  StringUtils.defaultString(merged.getLinkTarget()))
-           && StringUtils.equals(StringUtils.defaultString(image.getOrientation()),
-                                 StringUtils.defaultString(merged.getOrientation()))
+           && StringUtils.equals(effectiveOrientation(image), merged.getOrientation())
            && Objects.equals(withoutDefaults(image.getFrame()), withoutDefaults(merged.getFrame()));
   }
 
@@ -491,6 +487,18 @@ public class ImageApplicationSettingsPlugin implements ApplicationSettingsPlugin
     normalized.setMarginBottom(withoutZero(normalized.getMarginBottom()));
     normalized.setMarginLeft(withoutZero(normalized.getMarginLeft()));
     return new ImageFrame().equals(normalized) ? null : normalized;
+  }
+
+  /**
+   * @return the orientation the image is shown in, as the merge stores it:
+   *         horizontal for a device format without one, none for another
+   *         format
+   */
+  private String effectiveOrientation(ObjectAttachmentDetail image) {
+    return DEVICE_FORMATS.contains(StringUtils.defaultIfBlank(image.getFormat(), DEFAULT_FORMAT)) ?
+                                                                                                   StringUtils.defaultIfBlank(image.getOrientation(),
+                                                                                                                              HORIZONTAL) :
+                                                                                                   null;
   }
 
   private Integer withoutZero(Integer size) {
@@ -537,7 +545,7 @@ public class ImageApplicationSettingsPlugin implements ApplicationSettingsPlugin
     if ("".equals(value)) {
       return null;
     }
-    if (value instanceof String color && COLOR_PATTERN.matcher(color).matches()) {
+    if (value instanceof String color && AttachmentImagePropertiesUtils.isColor(color)) {
       return color;
     }
     throw notAccepted(option);
