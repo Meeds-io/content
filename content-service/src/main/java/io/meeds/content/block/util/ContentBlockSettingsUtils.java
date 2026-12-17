@@ -21,6 +21,7 @@ package io.meeds.content.block.util;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -283,6 +284,7 @@ public class ContentBlockSettingsUtils {
       Map<String, Object> object = validateObject(field.fields(), (Map<?, ?>) value);
       yield object.isEmpty() ? null : object;
     }
+    case LANGUAGES -> validateLanguages(field, value);
     case LIST -> validateList(field, value);
     case IMAGE -> validateImage(field, value);
     case VIDEO -> validateVideo(field, value);
@@ -290,6 +292,18 @@ public class ContentBlockSettingsUtils {
     case ANCHOR -> validateIdentifier(field, value, ANCHOR_PATTERN, INVALID_ANCHOR);
     case REFERENCE -> validateIdentifier(field, value, ITEM_ID_PATTERN, INVALID_VALUE);
     };
+  }
+
+  private static Object validateLanguages(ContentBlockField field, Object value) {
+    check(value instanceof List, field, INVALID_VALUE, value);
+    List<?> values = (List<?>) value;
+    check(values.size() <= field.max(), field, TOO_MANY_ITEMS, values.size());
+    Set<String> languages = new LinkedHashSet<>();
+    for (Object language : values) {
+      check(language instanceof String text && LANGUAGE_PATTERN.matcher(text).matches(), field, INVALID_VALUE, language);
+      languages.add(((String) language).replace('_', '-'));
+    }
+    return languages.isEmpty() ? null : new ArrayList<>(languages);
   }
 
   private static Object validateList(ContentBlockField field, Object value) {
