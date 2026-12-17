@@ -268,7 +268,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
                        + " color"));
     properties.put(COLOR,
                    stringSchema("Color of the links, as link_colors says, #RRGGBB or #RRGGBBAA; an empty text restores the branding's"
-                       + " primary one"));
+                       + " icon color"));
     properties.put(NAME_POSITION,
                    enumSchema(enumNames(LinkNamePosition.class),
                               "CARD type only: the name and the description inside the card or below it; always below a circle"));
@@ -499,7 +499,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     if (setting.getType() != LinkDisplayType.CARD
         && (setting.getStyle() != storedStyle || setting.isLinkColors() != storedLinkColors
             || !StringUtils.equals(setting.getColor(), storedColor))) {
-      // As ItemLookOptions.vue#updateStyle: the links of an older list without a color take the branding's one
+      // As ItemLookOptions.vue#updateStyle: the links of an older list without a color take the icon color of the branding
       setting.setCompact(true);
     }
     if (settings.containsKey(NAME_POSITION)) {

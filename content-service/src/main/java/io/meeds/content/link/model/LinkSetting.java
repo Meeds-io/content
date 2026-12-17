@@ -100,7 +100,7 @@ public class LinkSetting implements Serializable, Cloneable {
   /** Whether the links' own colors are used */
   private boolean             linkColors       = false;
 
-  /** The color of the links, or of those without their own, #RRGGBB or #RRGGBBAA, null for the branding's primary one */
+  /** The color of the links, or of those without their own, #RRGGBB or #RRGGBBAA, null for the branding's icon color */
   private String              color;
 
   private LinkNamePosition    namePosition     = LinkNamePosition.INSIDE;
