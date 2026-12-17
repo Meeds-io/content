@@ -564,6 +564,32 @@ class LinkApplicationSettingsPluginTest {
     assertEquals(LinkNamePosition.INSIDE, keptCards.getNamePosition());
   }
 
+  /**
+   * A list that becomes ROW is animated, as the drawer does, unless told
+   * otherwise; one that is ROW already keeps its own choice
+   */
+  @Test
+  void testChangingTheTypeToRowAnimatesTheList() throws Exception {
+    when(applicationSettingsService.isOwner(any())).thenReturn(true);
+    ApplicationSettingsContext context = context(false, Map.of("name", LIVE_SETTING));
+    LinkSetting list = liveSetting(LIVE_PAGE);
+    when(linkService.hasLinkSetting(LIVE_SETTING)).thenReturn(true);
+    when(linkService.hasAccessPermission(LIVE_SETTING, identity)).thenReturn(true);
+    when(linkService.getLinkSettingByName(LIVE_SETTING, null, true)).thenReturn(list);
+
+    list.setType(LinkDisplayType.COLUMN);
+    plugin.apply(context, Map.of("type", "ROW"));
+    plugin.apply(context, Map.of("type", "ROW", "hover_animation", false));
+    list.setType(LinkDisplayType.ROW);
+    plugin.apply(context, Map.of("type", "ROW", "show_name", false));
+
+    ArgumentCaptor<LinkSetting> settings = ArgumentCaptor.forClass(LinkSetting.class);
+    verify(linkService, times(3)).saveLinkSetting(settings.capture(), any(), eq(identity));
+    assertTrue(settings.getAllValues().get(0).isHoverAnimation());
+    assertFalse(settings.getAllValues().get(1).isHoverAnimation());
+    assertFalse(settings.getAllValues().get(2).isHoverAnimation());
+  }
+
   @Test
   void testEmptyHeaderAndSeeMoreClearThem() throws Exception {
     mockSource(LIVE_PAGE);

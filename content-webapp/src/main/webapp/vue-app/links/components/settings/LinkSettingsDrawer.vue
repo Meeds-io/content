@@ -476,17 +476,19 @@ export default {
     updateSettings(settings) {
       this.settings = {...this.settings, ...settings};
     },
-    // Row and Column share their settings, the Cards have their own
+    // Row and Column share their settings, the Cards have their own. Every pick of the Row animates it
     updateLook() {
       const cards = isCards(this.settings);
-      if (cards === this.cards) {
-        return;
+      if (cards !== this.cards) {
+        const look = getLook(this.settings);
+        this.updateSettings(this.otherLook || (cards ? getCardsLook(this.settings) : {}));
+        this.otherLook = look;
+        this.cards = cards;
+        this.displayVersion++;
       }
-      const look = getLook(this.settings);
-      this.updateSettings(this.otherLook || (cards ? getCardsLook(this.settings) : {}));
-      this.otherLook = look;
-      this.cards = cards;
-      this.displayVersion++;
+      if (this.settings.type === 'ROW') {
+        this.updateSettings({hoverAnimation: true});
+      }
     },
     refreshValidation() {
       this.$nextTick().then(() => {
