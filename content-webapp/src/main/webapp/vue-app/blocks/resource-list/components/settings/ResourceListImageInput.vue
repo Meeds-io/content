@@ -58,7 +58,7 @@
         icon
         large
         @click="deleteImage">
-        <v-icon size="16" class="error-color">fa-trash-alt</v-icon>
+        <v-icon size="16" class="error-color">fa-trash</v-icon>
       </v-btn>
     </div>
     <v-alert
