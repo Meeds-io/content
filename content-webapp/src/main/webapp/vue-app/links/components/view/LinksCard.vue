@@ -19,37 +19,29 @@
 
 -->
 <template>
-  <!-- The name is below the card, which alone is filled, rounded and focused -->
+  <!-- The name is below the card, which alone is drawn and moves -->
   <a
     v-if="nameBelow"
     :href="url"
     :target="target"
     :title="description || name"
-    :style="{width: `${itemWidth}px`, outline: 'none'}"
+    :style="{width: `${itemWidth}px`}"
     :class="margin"
-    class="links-card-item d-flex flex-column flex-shrink-0 align-center text-decoration-none"
-    @focus="onFocus"
-    @blur="focused = false"
-    @mouseenter="hover = true"
-    @mouseleave="hover = false">
+    class="links-card-item hover-host d-flex flex-column flex-shrink-0 align-center text-decoration-none">
     <v-card
-      :outlined="outlined"
-      :width="size.width"
-      :height="size.height"
-      :class="elevated && 'elevation-2'"
-      :style="[itemStyle, focusStyle, hoverStyle]"
+      :outlined="older"
+      :width="size"
+      :height="size"
+      :class="[shape.classes, hoverClass]"
+      :style="shape.style"
       class="links-card-shape d-flex flex-shrink-0 align-center justify-center border-box-sizing"
       flat>
       <links-icon
-        v-if="settings.showIcon"
-        :icon-size="settings.iconSize"
+        v-if="look.showIcon"
+        :icon-size="look.iconSize"
         :icon-url="iconUrl"
         :icon="icon"
         :color="iconColor" />
-      <div
-        v-if="shineStyle"
-        :style="shineStyle"
-        class="position-absolute"></div>
     </v-card>
     <div
       v-if="showText"
@@ -73,78 +65,57 @@
     v-else
     :href="url"
     :target="target"
-    :min-width="size.width"
-    :width="size.width"
-    :max-width="size.width"
-    :min-height="size.height"
-    :height="size.height"
-    :max-height="size.height"
-    :hover="!settings.transparent && !animated"
-    :outlined="outlined"
-    :class="margin"
-    :style="[itemStyle, focusStyle, hoverStyle]"
-    class="links-card-item links-card-shape"
-    @focus.native="onFocus"
-    @blur.native="focused = false"
-    @mouseenter.native="hover = true"
-    @mouseleave.native="hover = false">
-    <!-- Under the edge the raised link leaves, so that the pointer over it stays on the link -->
-    <div
-      v-if="raised"
-      class="position-absolute full-width"
-      style="top: 100%; left: 0; height: 4px;"></div>
+    :min-width="width"
+    :width="width"
+    :max-width="width"
+    :min-height="height"
+    :height="height"
+    :max-height="height"
+    :hover="older && !hoverClass"
+    :outlined="older"
+    :flat="!older"
+    :class="[margin, shape.classes, hoverClass]"
+    :style="shape.style"
+    class="links-card-item links-card-shape flex-shrink-0">
     <links-card-content
       :link="link"
-      :settings="settings" />
-    <div
-      v-if="shineStyle"
-      :style="shineStyle"
-      class="position-absolute"></div>
+      :look="look" />
   </v-card>
 </template>
 <script>
 import linkItem from '../../js/linkItem.js';
-import {getItemSize, getItemStyle, isAnimated, isBordered, isCompact, isNameBelow} from '../../js/linksDisplay.js';
+import {getCardSize, getNamedCardSize} from '../../js/linksLook.js';
 
 export default {
   mixins: [linkItem],
   computed: {
-    nameBelow() {
-      return isNameBelow(this.settings);
+    size() {
+      return getCardSize(this.look, this.$itemLook);
     },
-    compact() {
-      return isCompact(this.settings);
+    nameBelow() {
+      return this.$itemLook.isNameBelow(this.look, this.size);
     },
     bordered() {
-      return isBordered(this.settings);
+      return this.$itemLook.isBordered(this.look);
     },
-    animated() {
-      return isAnimated(this.settings);
+    // Drawn as before the looks, until another style is picked
+    older() {
+      return !this.look.compact && this.look.style === 'FILLED';
     },
-    outlined() {
-      return !this.compact && !this.settings.transparent;
+    width() {
+      return getNamedCardSize(this.look, this.$itemLook)[0];
     },
-    // The border is a shadow, which an elevation would replace
-    elevated() {
-      return this.hover && !this.animated && !this.bordered && !this.settings.transparent;
-    },
-    size() {
-      return getItemSize(this.settings);
-    },
-    showText() {
-      return this.showName || this.showDescription;
+    height() {
+      return getNamedCardSize(this.look, this.$itemLook)[1];
     },
     itemWidth() {
-      return this.settings.showName || this.settings.showDescription ? Math.max(114, this.size.width) : this.size.width;
+      return this.look.showName || this.look.showDescription ? Math.max(114, this.size) : this.size;
     },
     margin() {
       if (this.bordered) {
         return 'ma-4';
       }
-      return this.nameBelow || this.compact ? 'ma-2' : 'mx-2 mt-2 mb-5';
-    },
-    itemStyle() {
-      return getItemStyle(this.settings, this.link);
+      return this.nameBelow || this.look.compact ? 'ma-2' : 'mx-2 mt-2 mb-5';
     },
   },
 };

@@ -18,25 +18,19 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 */
 
-import {getHoverStyle, getShineStyle, getSkinIconColor, getSymbolColor, isAnimated} from './linksDisplay.js';
-
-// What the views of a link share, whatever the display type
+// What the views of a link share, whatever the layout
 export default {
   props: {
     link: {
       type: Object,
       default: null,
     },
-    // The list's settings, with the icon size to show
-    settings: {
+    // The list's look, with the icon size to show
+    look: {
       type: Object,
       default: null,
     },
   },
-  data: () => ({
-    focused: false,
-    hover: false,
-  }),
   computed: {
     name() {
       return this.$t(this.link?.name?.[this.$root.language] || this.link?.name?.[this.$root.defaultLanguage]);
@@ -65,32 +59,25 @@ export default {
       return this.link?.icon;
     },
     iconColor() {
-      return getSymbolColor(this.settings, this.link, getSkinIconColor(this.$root.$el));
+      return this.$itemLook.getIconColor(this.look, this.link?.color, this.$itemLook.getSkinIconColor(this.$root.$el));
+    },
+    nameColor() {
+      return this.$itemLook.getNameColor(this.look, this.link?.color);
+    },
+    shape() {
+      return this.$itemLook.getShape(this.look, this.link?.color);
+    },
+    hoverClass() {
+      return this.$itemLook.getHoverClass(this.look);
     },
     showName() {
-      return !!this.settings?.showName && !!this.name;
+      return !!this.look?.showName && !!this.name;
     },
     showDescription() {
-      return !!this.settings?.showDescription && !!this.description;
+      return !!this.look?.showDescription && !!this.description;
     },
-    raised() {
-      return isAnimated(this.settings) && (this.hover || this.focused);
-    },
-    hoverStyle() {
-      return getHoverStyle(this.settings, this.raised);
-    },
-    shineStyle() {
-      return getShineStyle(this.settings, this.raised);
-    },
-    // An outline follows the corners
-    focusStyle() {
-      return this.focused ? {outline: '2px solid var(--allPagesPrimaryColor, #3F8487)', outlineOffset: '2px'} : {outline: 'none'};
-    },
-  },
-  methods: {
-    onFocus(event) {
-      // Not shown for a click
-      this.focused = event.target.matches(':focus-visible');
+    showText() {
+      return this.showName || this.showDescription;
     },
   },
 };

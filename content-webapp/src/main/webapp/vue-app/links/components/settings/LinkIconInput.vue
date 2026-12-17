@@ -63,8 +63,6 @@
   </div>
 </template>
 <script>
-import {getSolidColor} from '../../js/linksDisplay.js';
-
 export default {
   props: {
     link: {
@@ -81,7 +79,7 @@ export default {
   }),
   computed: {
     iconColor() {
-      return getSolidColor(this.link?.color);
+      return this.$itemLook.getSolidColor(this.link?.color);
     },
     iconUrl() {
       if (this.link?.iconSrc) {

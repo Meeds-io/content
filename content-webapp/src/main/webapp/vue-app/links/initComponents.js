@@ -24,12 +24,6 @@ import LinkFormDrawer from './components/settings/LinkFormDrawer.vue';
 import LinkDisplayPreview from './components/settings/LinkDisplayPreview.vue';
 import LinkInput from './components/settings/LinkInput.vue';
 import LinkIconInput from './components/settings/LinkIconInput.vue';
-import LinkColorInput from './components/settings/LinkColorInput.vue';
-import LinksOption from './components/settings/LinksOption.vue';
-import LinksRadiusInput from './components/settings/LinksRadiusInput.vue';
-import LinksCardsOptions from './components/settings/LinksCardsOptions.vue';
-import LinksAlignmentOptions from './components/settings/LinksAlignmentOptions.vue';
-import LinksDisplayOptions from './components/settings/LinksDisplayOptions.vue';
 
 import LinksList from './components/view/LinksList.vue';
 import LinksHeader from './components/view/LinksHeader.vue';
@@ -46,12 +40,6 @@ const components = {
   'links-display-preview': LinkDisplayPreview,
   'links-input': LinkInput,
   'links-icon-input': LinkIconInput,
-  'links-color-input': LinkColorInput,
-  'links-option': LinksOption,
-  'links-radius-input': LinksRadiusInput,
-  'links-cards-options': LinksCardsOptions,
-  'links-alignment-options': LinksAlignmentOptions,
-  'links-display-options': LinksDisplayOptions,
 
   'links-list': LinksList,
   'links-header': LinksHeader,

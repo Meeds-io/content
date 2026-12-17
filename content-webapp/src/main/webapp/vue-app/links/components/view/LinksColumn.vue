@@ -26,15 +26,26 @@
     :dense="!largeIcon"
     class="px-0"
     flat>
+    <div
+      v-if="look.showIcon && look.style !== 'NONE'"
+      :class="shape.classes"
+      :style="{...shape.style, width: `${tileSize}px`, height: `${tileSize}px`}"
+      class="d-flex flex-shrink-0 align-center justify-center border-box-sizing my-1 me-3">
+      <links-icon
+        :icon-size="look.iconSize"
+        :icon-url="iconUrl"
+        :icon="icon"
+        :color="iconColor" />
+    </div>
     <links-icon
-      v-if="settings.showIcon"
-      :icon-size="settings.iconSize"
+      v-else-if="look.showIcon"
+      :icon-size="look.iconSize"
       :icon-url="iconUrl"
       :icon="icon"
       :color="iconColor"
       class="me-2"
       list />
-    <v-list-item-content v-if="showName || showDescription">
+    <v-list-item-content v-if="showText">
       <v-list-item-title
         v-if="showName"
         class="text-color text-start text-wrap"
@@ -65,6 +76,11 @@ export default {
     largeIcon: {
       type: Boolean,
       default: false,
+    },
+  },
+  computed: {
+    tileSize() {
+      return this.$itemLook.getItemSize(this.look);
     },
   },
 };
