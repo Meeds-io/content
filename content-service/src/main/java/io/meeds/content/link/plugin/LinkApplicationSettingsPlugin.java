@@ -240,7 +240,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
                               "Display type. Changing it to CARD sets, for the options not given along, radius "
                                   + LinkStyleUtils.NEW_LIST_RADIUS + ", icon_size " + CARDS_ICON_SIZE
                                   + ", transparent false, border true, hover_animation true, link_colors true and name_position BELOW,"
-                                  + " as the drawer's pick does"));
+                                  + " as the drawer's pick does; changing it to ROW sets hover_animation true"));
     properties.put(HEADER, translationsSchema(MAX_TEXT_LENGTH, "Header per language tag, replacing every language; {} removes the header"));
     properties.put(SHOW_ICON, booleanSchema("Shows the link icons"));
     properties.put(ICON_SIZE,
@@ -431,6 +431,9 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
       LinkDisplayType type = toEnum(settings.get(TYPE), TYPE, LinkDisplayType.class);
       if (type == LinkDisplayType.CARD && setting.getType() != LinkDisplayType.CARD) {
         setCardsLook(setting);
+      } else if (type == LinkDisplayType.ROW && setting.getType() != LinkDisplayType.ROW) {
+        // Mirrors the drawer's pick, LinkSettingsDrawer.vue#updateLook
+        setting.setHoverAnimation(true);
       }
       setting.setType(type);
     }
