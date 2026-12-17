@@ -67,6 +67,7 @@ import org.exoplatform.services.security.Identity;
 
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkHoverEffect;
 import io.meeds.content.link.constant.LinkNamePosition;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
@@ -406,6 +407,7 @@ class LinkApplicationSettingsPluginTest {
     ArgumentCaptor<LinkSetting> setting = ArgumentCaptor.forClass(LinkSetting.class);
     verify(linkService).saveLinkSetting(setting.capture(), anyList(), eq(identity));
     assertTrue(setting.getValue().isHoverAnimation(), "A new list is animated");
+    assertEquals(LinkHoverEffect.LIFT, setting.getValue().getHoverEffect());
     verify(applicationSettingsService).markOwner(context, Map.of("name", name.getValue()));
   }
 
@@ -486,6 +488,7 @@ class LinkApplicationSettingsPluginTest {
     assertRefused(context, Map.of("radius", "8-8"), "value is not accepted for radius");
     assertRefused(context, Map.of("color", "red"), "value is not accepted for color");
     assertRefused(context, Map.of("name_position", "ABOVE"), "value is not accepted for name_position");
+    assertRefused(context, Map.of("hover_effect", "lift"), "value is not accepted for hover_effect");
     assertRefused(context, Map.of("links", List.of(Map.of("id", 7, "color", "#7257F"))), "value is not accepted for color");
 
     plugin.apply(context,
@@ -493,6 +496,7 @@ class LinkApplicationSettingsPluginTest {
                         "transparent", true,
                         "border", true,
                         "hover_animation", true,
+                        "hover_effect", "SHINE",
                         "outlined", false,
                         "link_colors", true,
                         "color", "#11223344",
@@ -507,6 +511,7 @@ class LinkApplicationSettingsPluginTest {
     assertTrue(setting.getValue().isTransparent());
     assertTrue(setting.getValue().isBorder());
     assertTrue(setting.getValue().isHoverAnimation());
+    assertEquals(LinkHoverEffect.SHINE, setting.getValue().getHoverEffect());
     assertFalse(setting.getValue().isOutlined());
     assertTrue(setting.getValue().isLinkColors());
     assertEquals("#11223344", setting.getValue().getColor());
@@ -585,6 +590,7 @@ class LinkApplicationSettingsPluginTest {
     assertEquals(Map.of("en", "Header"), settings.get("header"));
     assertEquals("START", settings.get("h_align"));
     assertEquals(false, settings.get("hover_animation"));
+    assertEquals("LIFT", settings.get("hover_effect"));
     List<?> links = (List<?>) settings.get("links");
     assertEquals(7L, ((Map<?, ?>) links.get(0)).get("id"));
     assertEquals("/a", ((Map<?, ?>) links.get(0)).get("url"));

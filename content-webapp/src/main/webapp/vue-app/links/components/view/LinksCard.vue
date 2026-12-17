@@ -46,6 +46,10 @@
         :icon-url="iconUrl"
         :icon="icon"
         :color="iconColor" />
+      <div
+        v-if="shineStyle"
+        :style="shineStyle"
+        class="position-absolute"></div>
     </v-card>
     <div
       v-if="showText"
@@ -92,6 +96,10 @@
     <links-card-content
       :link="link"
       :settings="settings" />
+    <div
+      v-if="shineStyle"
+      :style="shineStyle"
+      class="position-absolute"></div>
   </v-card>
 </template>
 <script>

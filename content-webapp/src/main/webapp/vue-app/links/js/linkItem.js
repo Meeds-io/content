@@ -18,7 +18,7 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 */
 
-import {getHoverStyle, getSkinIconColor, getSymbolColor, isAnimated} from './linksDisplay.js';
+import {getHoverStyle, getShineStyle, getSkinIconColor, getSymbolColor, isAnimated} from './linksDisplay.js';
 
 // What the views of a link share, whatever the display type
 export default {
@@ -78,6 +78,9 @@ export default {
     },
     hoverStyle() {
       return getHoverStyle(this.settings, this.raised);
+    },
+    shineStyle() {
+      return getShineStyle(this.settings, this.raised);
     },
     // An outline follows the corners
     focusStyle() {

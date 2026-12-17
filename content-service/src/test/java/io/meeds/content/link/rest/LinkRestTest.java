@@ -74,6 +74,7 @@ import org.exoplatform.upload.UploadService;
 import io.meeds.content.AbstractSpringConfigurationTest;
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkHoverEffect;
 import io.meeds.content.link.constant.LinkNamePosition;
 import io.meeds.content.link.model.LinkSetting;
 import io.meeds.content.link.rest.model.LinkRestEntity;
@@ -190,6 +191,7 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
     assertTrue(saved.isTransparent());
     assertTrue(saved.isBorder());
     assertTrue(saved.isHoverAnimation());
+    assertEquals(LinkHoverEffect.POP, saved.getHoverEffect());
     assertFalse(saved.isOutlined());
     assertTrue(saved.isLinkColors());
     assertEquals("#11223344", saved.getColor());
@@ -520,6 +522,7 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
                                      true,
                                      true,
                                      true,
+                                     LinkHoverEffect.POP,
                                      false,
                                      true,
                                      "#11223344",
@@ -603,6 +606,7 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
                                      true,
                                      true,
                                      true,
+                                     LinkHoverEffect.POP,
                                      false,
                                      true,
                                      "#11223344",

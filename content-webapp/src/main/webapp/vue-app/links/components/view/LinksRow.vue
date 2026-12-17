@@ -58,6 +58,10 @@
         <span :style="nameColor && {color: nameColor}">{{ description }}</span>
       </div>
     </div>
+    <div
+      v-if="shineStyle"
+      :style="shineStyle"
+      class="position-absolute"></div>
   </v-card>
 </template>
 <script>

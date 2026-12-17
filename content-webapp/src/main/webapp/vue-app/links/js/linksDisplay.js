@@ -18,6 +18,9 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 */
 
+// The server's LinkHoverEffect
+export const HOVER_EFFECTS = ['LIFT', 'POP', 'SHINE'];
+
 // The server's LinkStyleUtils.MAX_RADIUS
 export const MAX_RADIUS = 120;
 
@@ -119,20 +122,50 @@ export function isAnimated(settings) {
 }
 
 // The style of an animated item, raised or at rest. The shadow fits in the item's margin and the list's padding.
-// A card's is a filter: a box shadow would replace its border
+// It is a filter: a box shadow would replace a card's border
 export function getHoverStyle(settings, raised) {
   if (!isAnimated(settings)) {
     return null;
   }
-  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const shadow = isCards(settings)
-    ? {filter: `${still ? '' : 'brightness(1.05) '}drop-shadow(0 3px 4px rgba(20, 32, 58, 0.3))`}
-    : {...!still && {filter: 'brightness(1.05)'}, boxShadow: '0 3px 6px -2px rgba(20, 32, 58, 0.35)'};
+  const still = isMotionReduced();
+  if (settings.hoverEffect === 'POP' || settings.hoverEffect === 'SHINE') {
+    return settings.hoverEffect === 'POP' && !still
+      ? {transition: 'transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1)', ...raised && {transform: 'scale(1.07)'}}
+      : null;
+  }
   return {
-    transition: still ? 'none' : 'transform 0.2s ease, filter 0.2s ease, box-shadow 0.2s ease',
-    ...raised && shadow,
+    transition: still ? 'none' : 'transform 0.28s cubic-bezier(0.25, 0.8, 0.5, 1), filter 0.28s cubic-bezier(0.25, 0.8, 0.5, 1)',
+    ...raised && isCards(settings) && {filter: 'drop-shadow(0 3px 3px rgba(0, 0, 0, 0.2)) drop-shadow(0 5px 6px rgba(0, 0, 0, 0.14))'},
     ...raised && !still && {transform: 'translateY(-3px)'},
   };
+}
+
+// The light that passes once over a raised item with the Shine effect, null with another
+export function getShineStyle(settings, raised) {
+  if (!isAnimated(settings) || settings.hoverEffect !== 'SHINE' || isMotionReduced()) {
+    return null;
+  }
+  return {
+    inset: 0,
+    borderRadius: 'inherit',
+    pointerEvents: 'none',
+    background: 'linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%) no-repeat',
+    backgroundSize: '250% 100%',
+    backgroundPosition: raised ? '-50% 0' : '150% 0',
+    transition: raised ? 'background-position 0.7s ease-out' : 'none',
+  };
+}
+
+// The room an animated item needs in its list, which clips what goes over its edges. A popped pill widens more than its margin
+export function getHoverRoom(settings) {
+  if (!isAnimated(settings)) {
+    return '';
+  }
+  return settings.hoverEffect === 'POP' && !isCards(settings) ? 'py-1 px-2' : 'py-1';
+}
+
+function isMotionReduced() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 export function getItemSize(settings) {

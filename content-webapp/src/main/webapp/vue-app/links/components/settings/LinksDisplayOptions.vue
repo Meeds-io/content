@@ -39,6 +39,23 @@
         :label="$t('links.label.hoverAnimation')"
         :value="settings.hoverAnimation"
         @input="update('hoverAnimation', $event)" />
+      <links-option
+        v-if="settings.hoverAnimation"
+        :label="$t('links.label.hoverEffect')">
+        <select
+          id="linksHoverEffect"
+          :value="settings.hoverEffect || 'LIFT'"
+          :aria-label="$t('links.label.hoverEffect')"
+          class="width-auto ignore-vuetify-classes my-0"
+          @change="update('hoverEffect', $event.target.value)">
+          <option
+            v-for="effect in hoverEffects"
+            :key="effect"
+            :value="effect">
+            {{ $t(`links.label.hoverEffect.${effect}`) }}
+          </option>
+        </select>
+      </links-option>
     </template>
     <div class="text-color font-weight-bold mb-2">
       {{ $t('links.label.group.icon') }}
@@ -110,7 +127,7 @@
   </div>
 </template>
 <script>
-import {getMaxIconSize, getSkinPrimaryColor, isCards, isCircle, isFilledRow, isNameBelow, withAlpha} from '../../js/linksDisplay.js';
+import {HOVER_EFFECTS, getMaxIconSize, getSkinPrimaryColor, isCards, isCircle, isFilledRow, isNameBelow, withAlpha} from '../../js/linksDisplay.js';
 
 export default {
   props: {
@@ -125,6 +142,7 @@ export default {
     },
   },
   data: () => ({
+    hoverEffects: HOVER_EFFECTS,
     primaryColor: null,
   }),
   computed: {
