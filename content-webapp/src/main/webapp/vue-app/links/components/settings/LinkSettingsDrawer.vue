@@ -129,87 +129,69 @@
                   autocomplete="off"
                   @submit.prevent.stop="0">
                   <div class="d-flex flex-column">
-                    <select
-                      id="linkSettingDisplayType"
-                      v-model="settings.type"
-                      class="flex-grow-1 ignore-vuetify-classes py-2 mb-4 height-auto width-auto text-truncate"
-                      @change="updateLook">
-                      <option
-                        v-for="item in displayTypes"
-                        :key="item.value"
-                        :value="item.value">
-                        {{ item.label }}
-                      </option>
-                    </select>
+                    <layout-choice
+                      :value="look.layout"
+                      :layouts="layouts"
+                      class="mb-4"
+                      @input="pickLayout" />
                     <links-display-preview
                       :settings="settings"
                       :links="links"
                       class="pa-4 mb-4" />
-                    <div class="mb-2">
-                      <div class="d-flex mb-2">
-                        <div class="d-flex align-center flex-grow-1 flex-shrink-1 text-truncate text-color">
-                          {{ $t('links.label.addHeader') }}
-                        </div>
-                        <v-switch
-                          v-model="showHeader"
-                          class="my-0 me-n2"
-                          hide-details />
-                      </div>
-                      <div v-if="showHeader && settings?.header" class="d-flex mb-2">
-                        <translation-text-field
-                          ref="linksHeader"
-                          id="linksHeader"
-                          v-model="header"
-                          :rules="rules.header"
-                          :placeholder="$t('links.label.headerPlaceHolder')"
-                          :maxlength="maxHeaderLength"
-                          drawer-title="links.label.headerTranslation"
-                          class="width-auto flex-grow-1"
-                          no-expand-icon
-                          autofocus
-                          back-icon
-                          required />
-                      </div>
-                    </div>
-                    <div class="mb-2">
-                      <div class="d-flex mb-2">
-                        <div class="d-flex align-center flex-grow-1 flex-shrink-1 text-truncate text-color">
-                          {{ $t('links.label.addSeeMore') }}
-                        </div>
-                        <v-switch
-                          v-model="seeMore"
-                          class="my-0 me-n2"
-                          hide-details />
-                      </div>
-                      <div v-if="seeMore" class="mb-2">
-                        <v-text-field
-                          id="seeMoreInput"
-                          name="seeMoreInput"
-                          ref="seeMoreInput"
-                          v-model="settings.seeMore"
-                          :placeholder="$t('links.label.enterUrl')"
-                          :rules="rules.seeMore"
-                          class="border-box-sizing width-auto pt-0"
-                          type="text"
-                          outlined
-                          dense />
-                      </div>
-                    </div>
-                    <div class="d-flex mb-4">
-                      <div class="d-flex align-center flex-grow-1 flex-shrink-1 text-truncate text-color">
-                        {{ $t('links.label.allowHide') }}
-                      </div>
-                      <v-switch
-                        id="linksAllowHideSwitch"
-                        v-model="settings.allowHide"
-                        :aria-label="$t('links.label.allowHide')"
-                        class="my-0 me-n2"
-                        hide-details />
-                    </div>
-                    <links-display-options
-                      :settings="settings"
-                      :version="displayVersion"
-                      @update="updateSettings" />
+                    <item-look-options
+                      :look="look"
+                      :own-colors-label="$t('links.label.linkColors')"
+                      :version="lookVersion"
+                      descriptions
+                      @update="updateLook" />
+                    <setting-group
+                      :label="$t('itemLook.group.list')"
+                      collapsible>
+                      <setting-option
+                        :label="$t('links.label.addHeader')"
+                        :value="showHeader"
+                        @input="showHeader = $event" />
+                      <translation-text-field
+                        v-if="showHeader && settings?.header"
+                        ref="linksHeader"
+                        id="linksHeader"
+                        v-model="header"
+                        :rules="rules.header"
+                        :placeholder="$t('links.label.headerPlaceHolder')"
+                        :maxlength="maxHeaderLength"
+                        drawer-title="links.label.headerTranslation"
+                        class="width-auto flex-grow-1 mb-4"
+                        no-expand-icon
+                        back-icon
+                        required />
+                      <setting-option
+                        :label="$t('links.label.addSeeMore')"
+                        :value="seeMore"
+                        @input="seeMore = $event" />
+                      <v-text-field
+                        v-if="seeMore"
+                        id="seeMoreInput"
+                        name="seeMoreInput"
+                        ref="seeMoreInput"
+                        v-model="settings.seeMore"
+                        :placeholder="$t('links.label.enterUrl')"
+                        :rules="rules.seeMore"
+                        class="border-box-sizing width-auto pt-0 mb-4"
+                        type="text"
+                        outlined
+                        dense />
+                      <setting-option
+                        :label="$t('links.label.allowHide')"
+                        :value="settings.allowHide"
+                        class="links-allow-hide"
+                        @input="settings.allowHide = $event" />
+                      <setting-option
+                        v-if="look.layout !== 'COLUMN'"
+                        :label="$t('itemLook.listInRow')"
+                        :value="look.listInRow"
+                        class="links-list-in-row"
+                        @input="updateLook({listInRow: $event})" />
+                    </setting-group>
                   </div>
                 </v-form>
               </div>
@@ -259,7 +241,7 @@
   </exo-drawer>
 </template>
 <script>
-import {getCardsLook, getLook, isCards} from '../../js/linksDisplay.js';
+import {LOOK_DEFAULTS, toLook, toSettings} from '../../js/linksLook.js';
 
 export default {
   data: () => ({
@@ -276,24 +258,14 @@ export default {
     valid: false,
     maxHeaderLength: 50,
     settingsHeader: null,
-    // The look of the display the drawer left, the cards or not, which comes back with it
-    otherLook: null,
-    // Whether the look set is the one of the cards
-    cards: false,
-    displayVersion: 0,
+    layouts: ['COLUMN', 'ROW', 'CARDS'],
+    // The looks left since the drawer is opened, by layout
+    visitedLooks: {},
+    lookVersion: 0,
   }),
   computed: {
-    displayTypes() {
-      return [{
-        value: 'ROW',
-        label: this.$t('links.label.configureDisplay.row'),
-      }, {
-        value: 'COLUMN',
-        label: this.$t('links.label.configureDisplay.column'),
-      }, {
-        value: 'CARD',
-        label: this.$t('links.label.configureDisplay.cards'),
-      }];
+    look() {
+      return toLook(this.settings);
     },
     hasLinks() {
       return this.links?.length;
@@ -342,9 +314,6 @@ export default {
         ],
       };
     },
-    showIcon() {
-      return this.settings?.showIcon || false;
-    },
     header: {
       get () {
         return this.settings?.header || '';
@@ -389,11 +358,6 @@ export default {
         this.refreshValidation();
       },
     },
-    showIcon() {
-      if (this.settings && !this.settings.iconSize) {
-        this.settings.iconSize = 34;
-      }
-    },
     expanded() {
       if (this.expanded) {
         this.stepper = 2;
@@ -418,14 +382,9 @@ export default {
       this.$nextTick().then(() => this.$refs?.drawer?.open?.());
       this.$linkService.getSettings(this.$root.name)
         .then(settings => {
-          if (settings.showIcon !== false) {
-            settings.showIcon = true;
-          }
-          if (settings.showIcon !== false) {
-            settings.showIcon = true;
-          }
+          settings.showIcon = settings.showIcon !== false;
+          settings.iconSize = settings.iconSize || (settings.largeIcon ? 48 : 34);
           this.settings = settings;
-          this.cards = isCards(settings);
           this.links = settings?.links || [];
           this.links.forEach(link => {
             if (!link.name?.[this.$root.defaultLanguage]) {
@@ -461,8 +420,8 @@ export default {
     },
     reset() {
       this.settings = null;
-      this.otherLook = null;
-      this.displayVersion++;
+      this.visitedLooks = {};
+      this.lookVersion++;
       this.originalSettings = null;
       this.links = null;
       this.loading = false;
@@ -473,22 +432,14 @@ export default {
       this.originalSettings = null;
       return this.$nextTick().then(() => this.$refs.drawer.close());
     },
-    updateSettings(settings) {
-      this.settings = {...this.settings, ...settings};
+    updateLook(values) {
+      this.settings = {...this.settings, ...toSettings(values)};
     },
-    // Row and Column share their settings, the Cards have their own. Every pick of the Row animates it
-    updateLook() {
-      const cards = isCards(this.settings);
-      if (cards !== this.cards) {
-        const look = getLook(this.settings);
-        this.updateSettings(this.otherLook || (cards ? getCardsLook(this.settings) : {}));
-        this.otherLook = look;
-        this.cards = cards;
-        this.displayVersion++;
-      }
-      if (this.settings.type === 'ROW') {
-        this.updateSettings({hoverAnimation: true});
-      }
+    pickLayout(layout) {
+      const look = this.look;
+      this.updateLook(this.$itemLook.pickLayout(look, layout, this.visitedLooks, LOOK_DEFAULTS));
+      this.visitedLooks[look.layout] = look;
+      this.lookVersion++;
     },
     refreshValidation() {
       this.$nextTick().then(() => {

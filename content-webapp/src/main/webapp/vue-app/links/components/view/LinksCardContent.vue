@@ -25,8 +25,8 @@
     class="d-flex flex-column full-height full-width transparent border-box-sizing align-center justify-start overflow-hidden text-none"
     flat>
     <links-icon
-      v-if="settings.showIcon"
-      :icon-size="settings.iconSize"
+      v-if="look.showIcon"
+      :icon-size="look.iconSize"
       :icon-url="iconUrl"
       :icon="icon"
       :color="iconColor"
@@ -54,7 +54,7 @@
       </div>
       <div v-if="showDescription" class="text-subtitle">
         <span
-          :class="compact ? 'd-block text-truncate' : 'text-truncate-2'"
+          :class="look.compact ? 'd-block text-truncate' : 'text-truncate-2'"
           :style="nameColor && {color: nameColor}">
           {{ description }}
         </span>
@@ -64,31 +64,21 @@
 </template>
 <script>
 import linkItem from '../../js/linkItem.js';
-import {getNameColor, isCompact} from '../../js/linksDisplay.js';
 
 export default {
   mixins: [linkItem],
   computed: {
-    compact() {
-      return isCompact(this.settings);
-    },
-    showText() {
-      return this.showName || this.showDescription;
-    },
     iconClass() {
       if (!this.showText) {
         return 'col-12 align-center';
       }
-      return this.compact ? 'mt-auto' : 'pb-0 col-6 align-end';
+      return this.look.compact ? 'mt-auto' : 'pb-0 col-6 align-end';
     },
     textClass() {
-      if (!this.settings.showIcon) {
+      if (!this.look.showIcon) {
         return 'pt-3 pb-3 my-auto';
       }
-      return this.compact ? 'pt-1 mb-auto' : 'pt-3';
-    },
-    nameColor() {
-      return getNameColor(this.settings, this.link);
+      return this.look.compact ? 'pt-1 mb-auto' : 'pt-3';
     },
   },
 };

@@ -20,26 +20,36 @@
 -->
 <template>
   <div class="max-width-fit overflow-hidden" :class="[vAlignClass, hAlignClass]">
+    <v-list
+      v-if="links?.length && isColumn"
+      :dense="!largeIcon"
+      class="pa-0">
+      <links-column
+        v-for="link in links"
+        :key="link.id"
+        :link="link"
+        :look="look"
+        :large-icon="largeIcon" />
+    </v-list>
     <component
-      v-if="links?.length"
-      :is="isColumn && 'v-list' || 'card-carousel'"
-      :class="isColumn && 'pa-0'"
-      v-bind="{
-        dense: !isColumn || !largeIcon,
+      v-else-if="links?.length"
+      :is="look.listInRow ? 'card-carousel' : 'div'"
+      v-bind="look.listInRow && {
+        dense: true,
         ...hoverRoom && {parentClass: hoverRoom},
-      }">
+      }"
+      :class="!look.listInRow && ['d-flex flex-wrap', justifyClass, hoverRoom]">
       <component
         v-for="link in links"
         :key="link.id"
-        :is="componentName"
+        :is="look.layout === 'ROW' ? 'links-row' : 'links-card'"
         :link="link"
-        v-bind="isColumn && {largeIcon}"
-        :settings="itemSettings" />
+        :look="look" />
     </component>
   </div>
 </template>
 <script>
-import {getHoverRoom, getMaxIconSize, isCompact} from '../../js/linksDisplay.js';
+import {LOOK_DEFAULTS, toLook} from '../../js/linksLook.js';
 
 export default {
   props: {
@@ -53,65 +63,37 @@ export default {
     },
   },
   computed: {
-    type() {
-      return this.settings?.type || 'CARD';
+    look() {
+      const look = toLook(this.settings || {});
+      return {...look, iconSize: look.compact ? look.iconSize : this.olderIconSize};
     },
-    showIcon() {
-      return this.settings?.showIcon || false;
-    },
-    iconSize() {
-      return this.showIcon && this.settings?.iconSize || (this.settings?.largeIcon && 48 || 34) || 0;
+    olderIconSize() {
+      return this.settings?.showIcon && this.settings?.iconSize || (this.settings?.largeIcon && 48 || 34);
     },
     largeIcon() {
-      return this.iconSize > 40;
-    },
-    itemSettings() {
-      const settings = {...this.settings, type: this.type};
-      // Compact cards keep their size while their icon is hidden
-      return {...settings, iconSize: isCompact(settings) ? Math.min(settings.iconSize, getMaxIconSize(settings)) : this.iconSize};
+      return this.look.iconSize > 40;
     },
     hoverRoom() {
-      return getHoverRoom(this.itemSettings);
-    },
-    header() {
-      return this.settings?.header?.[this.$root.language] || this.settings?.header?.[this.$root.defaultLanguage];
-    },
-    seeMoreUrl() {
-      return this.$utils.toLinkUrl(this.settings?.seeMore, {
-        urls: true,
-        email: true,
-        phone: true,
-      });
+      return this.$itemLook.getHoverRoom(this.look);
     },
     isColumn() {
-      return this.type === 'COLUMN';
+      return this.look.layout === 'COLUMN';
     },
-    componentName() {
-      return {COLUMN: 'links-column', ROW: 'links-row'}[this.type] || 'links-card';
-    },
+    // The drawer offers no alignment for a column: only an older list keeps the one it had
     hAlign() {
-      return this.settings?.hAlign || 'CENTER';
+      return this.isColumn && this.look.compact ? LOOK_DEFAULTS.hAlign : this.look.hAlign || 'CENTER';
     },
     vAlign() {
-      return this.settings?.vAlign || 'MIDDLE';
+      return this.isColumn && this.look.compact ? 'START' : this.look.vAlign || 'CENTER';
     },
     vAlignClass() {
-      if (this.vAlign === 'START') {
-        return 'mb-auto';
-      } else if (this.vAlign === 'END') {
-        return 'mt-auto';
-      } else {
-        return 'my-auto';
-      }
+      return {START: 'mb-auto', END: 'mt-auto'}[this.vAlign] || 'my-auto';
     },
     hAlignClass() {
-      if (this.hAlign === 'START') {
-        return 'me-auto';
-      } else if (this.hAlign === 'END') {
-        return 'ms-auto';
-      } else {
-        return 'mx-auto';
-      }
+      return {START: 'me-auto', END: 'ms-auto'}[this.hAlign] || 'mx-auto';
+    },
+    justifyClass() {
+      return {START: 'justify-start', END: 'justify-end'}[this.hAlign] || 'justify-center';
     },
   },
 };

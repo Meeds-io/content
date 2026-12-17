@@ -22,27 +22,19 @@
     :title="description || name"
     :href="url"
     :target="target"
-    :style="[pillStyle, focusStyle, hoverStyle]"
+    :class="[shape.classes, hoverClass]"
+    :style="shape.style"
     class="links-row-item d-flex flex-shrink-0 align-center rounded-pill ma-1 px-4 py-2"
-    flat
-    @focus.native="onFocus"
-    @blur.native="focused = false"
-    @mouseenter.native="hover = true"
-    @mouseleave.native="hover = false">
-    <!-- Under the edge the raised link leaves, so that the pointer over it stays on the link -->
-    <div
-      v-if="raised"
-      class="position-absolute full-width"
-      style="top: 100%; left: 0; height: 4px;"></div>
+    flat>
     <links-icon
-      v-if="settings.showIcon"
-      :icon-size="settings.iconSize"
+      v-if="look.showIcon"
+      :icon-size="look.iconSize"
       :icon-url="iconUrl"
       :icon="icon"
       :color="iconColor" />
     <div
-      v-if="showName || showDescription"
-      :class="settings.showIcon && 'ms-2'"
+      v-if="showText"
+      :class="look.showIcon && 'ms-2'"
       class="text-start text-no-wrap">
       <div v-if="showName" class="text-body">
         <span :style="nameColor && {color: nameColor}">{{ name }}</span>
@@ -58,29 +50,12 @@
         <span :style="nameColor && {color: nameColor}">{{ description }}</span>
       </div>
     </div>
-    <div
-      v-if="shineStyle"
-      :style="shineStyle"
-      class="position-absolute"></div>
   </v-card>
 </template>
 <script>
 import linkItem from '../../js/linkItem.js';
-import {getItemColor, getNameColor} from '../../js/linksDisplay.js';
 
 export default {
   mixins: [linkItem],
-  computed: {
-    nameColor() {
-      return getNameColor(this.settings, this.link);
-    },
-    // Not outlined, the room of the border stays, so that toggling it moves nothing
-    pillStyle() {
-      return {
-        border: `thin solid ${this.settings.outlined ? 'var(--allPagesBorderColor, #E1E8EE)' : 'transparent'}`,
-        backgroundColor: getItemColor(this.settings, this.link) || 'transparent',
-      };
-    },
-  },
 };
 </script>
