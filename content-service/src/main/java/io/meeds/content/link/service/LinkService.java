@@ -65,6 +65,7 @@ import org.exoplatform.services.security.IdentityConstants;
 import org.exoplatform.upload.UploadResource;
 import org.exoplatform.upload.UploadService;
 
+import io.meeds.content.link.constant.LinkHoverEffect;
 import io.meeds.content.link.constant.LinkNamePosition;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
@@ -684,6 +685,7 @@ public class LinkService {
     target.setTransparent(source.isTransparent());
     target.setBorder(source.isBorder());
     target.setHoverAnimation(source.isHoverAnimation());
+    target.setHoverEffect(source.getHoverEffect() == null ? LinkHoverEffect.LIFT : source.getHoverEffect());
     target.setOutlined(source.isOutlined());
     target.setLinkColors(source.isLinkColors());
   }

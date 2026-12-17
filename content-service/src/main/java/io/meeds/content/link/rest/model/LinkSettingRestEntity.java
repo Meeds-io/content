@@ -24,6 +24,7 @@ import java.util.Map;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkHoverEffect;
 import io.meeds.content.link.constant.LinkNamePosition;
 import io.meeds.content.link.utils.LinkStyleUtils;
 
@@ -81,6 +82,8 @@ public class LinkSettingRestEntity {
   private boolean              border       = false;
 
   private boolean              hoverAnimation = false;
+
+  private LinkHoverEffect      hoverEffect  = LinkHoverEffect.LIFT;
 
   private boolean              outlined     = true;
 

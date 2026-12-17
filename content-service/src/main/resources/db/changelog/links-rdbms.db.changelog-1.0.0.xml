@@ -171,5 +171,10 @@
       <column name="HOVER_ANIMATION" type="BOOLEAN" defaultValueBoolean="false" />
     </addColumn>
   </changeSet>
+  <changeSet author="links" id="1.0.0-exo-97589-05">
+    <addColumn tableName="SOC_LINK_SETTINGS">
+      <column name="HOVER_EFFECT" type="TINYINT" defaultValueNumeric="0" />
+    </addColumn>
+  </changeSet>
 
 </databaseChangeLog>

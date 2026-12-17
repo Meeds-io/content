@@ -74,6 +74,7 @@ import org.exoplatform.upload.UploadService;
 import io.meeds.content.AbstractSpringConfigurationTest;
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkHoverEffect;
 import io.meeds.content.link.constant.LinkNamePosition;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
@@ -438,6 +439,8 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     linkSetting.setRadius("32-0-008-120");
     linkSetting.setTransparent(true);
     assertTrue("A new list is animated", linkSetting.isHoverAnimation());
+    assertEquals(LinkHoverEffect.LIFT, linkSetting.getHoverEffect());
+    linkSetting.setHoverEffect(LinkHoverEffect.SHINE);
     linkSetting.setBorder(true);
     linkSetting.setOutlined(false);
     linkSetting.setLinkColors(true);
@@ -453,6 +456,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     assertTrue(saved.isTransparent());
     assertTrue(saved.isBorder());
     assertTrue(saved.isHoverAnimation());
+    assertEquals(LinkHoverEffect.SHINE, saved.getHoverEffect());
     assertFalse(saved.isOutlined());
     assertTrue(saved.isLinkColors());
     assertEquals("#11223344", saved.getColor());
@@ -464,6 +468,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     initLinkSetting("linkStyleCopy", "testSaveLinkStyleCopy");
     linkService.saveLinkData("linkStyleCopy", JsonUtils.fromJsonString(JsonUtils.toJsonString(data), LinkData.class), null);
     assertTrue(linkService.getLinkSettingByName("linkStyleCopy").isCompact());
+    assertEquals(LinkHoverEffect.SHINE, linkService.getLinkSettingByName("linkStyleCopy").getHoverEffect());
     assertEquals("#7257FF80", linkService.getLinks("linkStyleCopy").get(0).getColor());
 
     saved.setCompact(false);
@@ -471,6 +476,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     saved.setTransparent(false);
     saved.setBorder(false);
     saved.setHoverAnimation(false);
+    saved.setHoverEffect(null);
     saved.setOutlined(true);
     saved.setLinkColors(false);
     saved.setColor("red;background:url(x)");
@@ -480,6 +486,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     linkService.saveLinkSetting(saved, List.of(link));
     assertDefaultStyle(linkService.getLinkSettingByName(settingName));
     assertFalse(linkService.getLinkSettingByName(settingName).isHoverAnimation());
+    assertEquals(LinkHoverEffect.LIFT, linkService.getLinkSettingByName(settingName).getHoverEffect());
     assertNull(linkService.getLinks(settingName).get(0).getColor());
   }
 
@@ -538,6 +545,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
                                   .getLinkSetting();
     assertDefaultStyle(stored);
     assertFalse(stored.isHoverAnimation());
+    assertEquals(LinkHoverEffect.LIFT, stored.getHoverEffect());
   }
 
   private void assertDefaultStyle(LinkSetting linkSetting) {

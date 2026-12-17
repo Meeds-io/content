@@ -24,6 +24,7 @@ import java.util.Set;
 
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkHoverEffect;
 import io.meeds.content.link.constant.LinkNamePosition;
 import io.meeds.content.link.utils.LinkStyleUtils;
 
@@ -117,6 +118,10 @@ public class LinkSettingEntity implements Serializable {
 
   @Column(name = "HOVER_ANIMATION")
   private boolean           hoverAnimation = false;
+
+  @Enumerated(EnumType.ORDINAL)
+  @Column(name = "HOVER_EFFECT")
+  private LinkHoverEffect   hoverEffect  = LinkHoverEffect.LIFT;
 
   @Column(name = "OUTLINED")
   private boolean           outlined     = true;

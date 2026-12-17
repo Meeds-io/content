@@ -58,6 +58,7 @@ import org.exoplatform.services.security.Identity;
 
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkHoverEffect;
 import io.meeds.content.link.constant.LinkNamePosition;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
@@ -118,6 +119,8 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
 
   public static final String  HOVER_ANIMATION        = "hover_animation";
 
+  public static final String  HOVER_EFFECT           = "hover_effect";
+
   public static final String  OUTLINED               = "outlined";
 
   public static final String  LINK_COLORS            = "link_colors";
@@ -174,6 +177,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
                                                                      TRANSPARENT,
                                                                      BORDER,
                                                                      HOVER_ANIMATION,
+                                                                     HOVER_EFFECT,
                                                                      OUTLINED,
                                                                      LINK_COLORS,
                                                                      COLOR,
@@ -253,7 +257,11 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     properties.put(TRANSPARENT, booleanSchema("CARD type only: no fill and no border, only the icon and the texts show"));
     properties.put(BORDER, booleanSchema("CARD type only: a light ring around each link"));
     properties.put(HOVER_ANIMATION,
-                   booleanSchema("CARD and ROW types: a link under the mouse or the keyboard focus rises slightly with a soft shadow"));
+                   booleanSchema("CARD and ROW types: a link moves under the mouse or the keyboard focus, as hover_effect says"));
+    properties.put(HOVER_EFFECT,
+                   enumSchema(enumNames(LinkHoverEffect.class),
+                              "The animation while hover_animation is on: LIFT rises slightly, with a shadow under a card, POP grows"
+                                  + " slightly, SHINE passes a light over the link"));
     properties.put(OUTLINED, booleanSchema("ROW type only: a border around each link; false fills each link with a color instead"));
     properties.put(LINK_COLORS,
                    booleanSchema("Colors each icon with its link's color; in a CARD, unless transparent, or in a ROW not outlined, fills the"
@@ -297,6 +305,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     settings.put(TRANSPARENT, setting.isTransparent());
     settings.put(BORDER, setting.isBorder());
     settings.put(HOVER_ANIMATION, setting.isHoverAnimation());
+    settings.put(HOVER_EFFECT, setting.getHoverEffect() == null ? null : setting.getHoverEffect().name());
     settings.put(OUTLINED, setting.isOutlined());
     settings.put(LINK_COLORS, setting.isLinkColors());
     settings.put(COLOR, StringUtils.defaultString(setting.getColor()));
@@ -491,6 +500,9 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     }
     if (settings.containsKey(HOVER_ANIMATION)) {
       setting.setHoverAnimation(toBoolean(settings.get(HOVER_ANIMATION), HOVER_ANIMATION));
+    }
+    if (settings.containsKey(HOVER_EFFECT)) {
+      setting.setHoverEffect(toEnum(settings.get(HOVER_EFFECT), HOVER_EFFECT, LinkHoverEffect.class));
     }
     if (settings.containsKey(OUTLINED)) {
       setting.setOutlined(toBoolean(settings.get(OUTLINED), OUTLINED));

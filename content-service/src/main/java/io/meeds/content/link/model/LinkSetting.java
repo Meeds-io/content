@@ -23,6 +23,7 @@ import java.util.Map;
 
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkHoverEffect;
 import io.meeds.content.link.constant.LinkNamePosition;
 import io.meeds.content.link.utils.LinkStyleUtils;
 
@@ -92,8 +93,11 @@ public class LinkSetting implements Serializable, Cloneable {
   /** A light ring around each card */
   private boolean             border           = false;
 
-  /** Whether a card or a link of a row rises under the mouse or the keyboard focus */
+  /** Whether a card or a link of a row moves under the mouse or the keyboard focus */
   private boolean             hoverAnimation   = false;
+
+  /** How it moves, while hoverAnimation is on */
+  private LinkHoverEffect     hoverEffect      = LinkHoverEffect.LIFT;
 
   /** A border around each link of a row */
   private boolean             outlined         = true;
@@ -129,6 +133,7 @@ public class LinkSetting implements Serializable, Cloneable {
                            transparent,
                            border,
                            hoverAnimation,
+                           hoverEffect,
                            outlined,
                            linkColors,
                            color,
