@@ -60,7 +60,9 @@ public class LinkChangelogTest {
       liquibase.update((String) null);
       liquibase.rollback(5, (String) null);
       assertFalse(columnExists(connection, "SOC_LINK_SETTINGS", "RADIUS"));
-      assertFalse(columnExists(connection, "SOC_LINK_SETTINGS", "HOVER_ANIMATION"));
+      assertFalse(columnExists(connection, "SOC_LINK_SETTINGS", "ITEM_STYLE"));
+      assertFalse(columnExists(connection, "SOC_LINK_SETTINGS", "HOVER_EFFECT"));
+      assertFalse(columnExists(connection, "SOC_LINK_SETTINGS", "LIST_IN_ROW"));
       assertFalse(columnExists(connection, "SOC_LINKS", "COLOR"));
       try (Statement statement = connection.createStatement()) {
         for (LinkDisplayType type : LinkDisplayType.values()) {
