@@ -27,10 +27,14 @@ import javax.portlet.RenderResponse;
 import org.apache.commons.lang3.StringUtils;
 
 import org.exoplatform.container.ExoContainerContext;
+import org.exoplatform.portal.application.PortalRequestContext;
+import org.exoplatform.portal.mop.SiteKey;
+import org.exoplatform.services.security.Identity;
 import org.exoplatform.social.rest.api.RestUtils;
 
 import io.meeds.content.block.service.ContentBlockCopyService;
 import io.meeds.content.block.service.ContentBlockService;
+import io.meeds.content.block.service.ContentBlockSiteService;
 import io.meeds.social.portlet.CMSPortlet;
 
 /**
@@ -48,6 +52,8 @@ public class BlockPortlet extends CMSPortlet {
 
   private static ContentBlockCopyService contentBlockCopyService;
 
+  private static ContentBlockSiteService contentBlockSiteService;
+
   private String                     blockType;
 
   @Override
@@ -59,7 +65,7 @@ public class BlockPortlet extends CMSPortlet {
 
   @Override
   protected void postSettingInit(PortletPreferences preferences, String name) {
-    getContentBlockService().initBlock(name, blockType);
+    getContentBlockService().initBlock(name, blockType, getLayoutSite(name));
     // A copied window holds the content of the block it was copied from: its
     // own block is created from it, once
     String data = preferences == null ? null : preferences.getValue(DATA_INIT_PREFERENCE_NAME, null);
@@ -69,13 +75,49 @@ public class BlockPortlet extends CMSPortlet {
     }
   }
 
+  /**
+   * The view's edit button follows the right the block's save is checked
+   * against: the site's edit right for a block of a site layout, the page
+   * content right otherwise. The render asks it before
+   * {@link #setViewRequestAttributes(String, RenderRequest, RenderResponse)},
+   * so the block is ensured first.
+   */
+  @Override
+  protected boolean canEdit(String name, Identity userAclIdentity) {
+    ensureBlock(name);
+    return getContentBlockService().hasEditPermission(name, userAclIdentity);
+  }
+
   @Override
   protected void setViewRequestAttributes(String name, RenderRequest request, RenderResponse response) {
+    ensureBlock(name);
+  }
+
+  private void ensureBlock(String name) {
     if (getContentBlockService().getBlock(name) == null) {
       // The window was bound to its page by a render that did not reach the
       // creation of its block
-      getContentBlockService().initBlock(name, blockType);
+      getContentBlockService().initBlock(name, blockType, getLayoutSite(name));
     }
+  }
+
+  /**
+   * @return the live site whose layout holds the window, such as its top bar,
+   *         null for a window of a page
+   */
+  private SiteKey getLayoutSite(String name) {
+    PortalRequestContext requestContext = PortalRequestContext.getCurrentInstance();
+    return requestContext == null ? null
+                                  : getContentBlockSiteService().getLayoutSite(name,
+                                                                               requestContext.getSiteKey(),
+                                                                               requestContext.getRemoteUser());
+  }
+
+  private static ContentBlockSiteService getContentBlockSiteService() {
+    if (contentBlockSiteService == null) {
+      contentBlockSiteService = ExoContainerContext.getService(ContentBlockSiteService.class);
+    }
+    return contentBlockSiteService;
   }
 
   private static ContentBlockCopyService getContentBlockCopyService() {

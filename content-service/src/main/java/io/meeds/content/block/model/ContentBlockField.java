@@ -46,6 +46,15 @@ public record ContentBlockField(String name,
     return new ContentBlockField(name, ContentBlockFieldType.ENUM, List.of(values), 0, 0, List.of());
   }
 
+  /**
+   * @param  name     the key
+   * @param  maxItems the most languages the list holds
+   * @return          the field of an ordered list of distinct language names
+   */
+  public static ContentBlockField languages(String name, int maxItems) {
+    return new ContentBlockField(name, ContentBlockFieldType.LANGUAGES, List.of(), 0, maxItems, List.of());
+  }
+
   public static ContentBlockField bool(String name) {
     return new ContentBlockField(name, ContentBlockFieldType.BOOLEAN, List.of(), 0, 0, List.of());
   }
