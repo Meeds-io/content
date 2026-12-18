@@ -58,7 +58,7 @@ public class LinkChangelogTest {
       Database database = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(new JdbcConnection(connection));
       Liquibase liquibase = new Liquibase(CHANGELOG, new ClassLoaderResourceAccessor(), database);
       liquibase.update((String) null);
-      liquibase.rollback(5, (String) null);
+      liquibase.rollback(6, (String) null);
       assertFalse(columnExists(connection, "SOC_LINK_SETTINGS", "RADIUS"));
       assertFalse(columnExists(connection, "SOC_LINK_SETTINGS", "ITEM_STYLE"));
       assertFalse(columnExists(connection, "SOC_LINK_SETTINGS", "HOVER_EFFECT"));
@@ -88,7 +88,7 @@ public class LinkChangelogTest {
           assertEquals((type == LinkDisplayType.CARD ? LinkStyle.FILLED : LinkStyle.NONE).ordinal(), setting.getInt("ITEM_STYLE"));
           assertFalse(setting.wasNull());
           assertFalse(setting.getBoolean("ITEM_BORDER"));
-          assertEquals(LinkHoverEffect.NONE.ordinal(), setting.getInt("HOVER_EFFECT"));
+          assertEquals((type == LinkDisplayType.CARD ? LinkHoverEffect.LIFT : LinkHoverEffect.NONE).ordinal(), setting.getInt("HOVER_EFFECT"));
           assertFalse(setting.wasNull());
           assertEquals(row, setting.getBoolean("LINK_COLORS"));
           assertNull(setting.getString("COLOR"));

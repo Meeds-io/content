@@ -437,7 +437,7 @@ export default {
     },
     pickLayout(layout) {
       const look = this.look;
-      this.updateLook(this.$itemLook.pickLayout(look, layout, this.visitedLooks, LOOK_DEFAULTS));
+      this.updateLook(this.$itemLook.pickLayout(look, layout, this.visitedLooks, layout === 'CARDS' ? {} : LOOK_DEFAULTS));
       this.visitedLooks[look.layout] = look;
       this.lookVersion++;
     },

@@ -186,14 +186,22 @@
       <column name="ITEM_BORDER" valueBoolean="true" />
       <column name="LINK_COLORS" valueBoolean="true" />
       <column name="NAME_POSITION" valueNumeric="1" />
-      <column name="HOVER_EFFECT" valueNumeric="3" />
       <column name="ICON_SIZE" valueNumeric="26" />
       <column name="SHOW_ICON" valueBoolean="true" />
       <column name="SHOW_NAME" valueBoolean="true" />
       <column name="SHOW_DESCRIPTION" valueBoolean="false" />
-      <column name="H_ALIGN" valueNumeric="1" />
+      <column name="H_ALIGN" valueNumeric="0" />
       <column name="V_ALIGN" valueNumeric="0" />
       <where>TYPE = 0 AND LINK_SETTING_ID NOT IN (SELECT LINK_SETTING_ID FROM SOC_LINKS WHERE LINK_SETTING_ID IS NOT NULL)</where>
+    </update>
+    <rollback />
+  </changeSet>
+
+  <!-- The existing Cards (TYPE 1, the column's default radius) keep their raise on hover -->
+  <changeSet author="links" id="1.0.0-exo-97589-06">
+    <update tableName="SOC_LINK_SETTINGS">
+      <column name="HOVER_EFFECT" valueNumeric="1" />
+      <where>TYPE = 1 AND RADIUS = '4'</where>
     </update>
     <rollback />
   </changeSet>

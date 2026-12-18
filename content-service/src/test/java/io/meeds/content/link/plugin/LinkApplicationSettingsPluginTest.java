@@ -274,7 +274,7 @@ class LinkApplicationSettingsPluginTest {
     verify(linkService).saveLinkSetting(setting.capture(), links.capture(), eq(identity));
     assertEquals(name.getValue(), setting.getValue().getName());
     assertEquals(LinkDisplayType.CARD, setting.getValue().getType());
-    assertEquals(LinkAlignType.START, setting.getValue().getHAlign());
+    assertEquals(LinkAlignType.CENTER, setting.getValue().getHAlign());
     assertEquals(1, links.getValue().size());
     Link copy = links.getValue().get(0);
     assertEquals(0, copy.getId());
@@ -409,7 +409,7 @@ class LinkApplicationSettingsPluginTest {
     verify(linkService).saveLinkSetting(setting.capture(), anyList(), eq(identity));
     assertEquals(LinkDisplayType.CARD, setting.getValue().getType());
     assertEquals(LinkStyle.FILLED, setting.getValue().getStyle());
-    assertEquals(LinkHoverEffect.SHINE, setting.getValue().getHoverEffect());
+    assertEquals(LinkHoverEffect.NONE, setting.getValue().getHoverEffect());
     assertEquals(Map.of("en", LinkStyleUtils.NEW_LIST_HEADER), setting.getValue().getHeader());
     verify(applicationSettingsService).markOwner(context, Map.of("name", name.getValue()));
   }
@@ -557,8 +557,8 @@ class LinkApplicationSettingsPluginTest {
     assertEquals(26, defaultCards.getIconSize());
     assertTrue(defaultCards.isBorder());
     assertEquals(LinkStyle.FILLED, defaultCards.getStyle());
-    assertEquals(LinkHoverEffect.SHINE, defaultCards.getHoverEffect());
-    assertEquals(LinkAlignType.START, defaultCards.getHAlign());
+    assertEquals(LinkHoverEffect.NONE, defaultCards.getHoverEffect());
+    assertEquals(LinkAlignType.CENTER, defaultCards.getHAlign());
     assertTrue(defaultCards.isShowName());
     assertEquals("#11223344", defaultCards.getColor());
     LinkSetting keptCards = settings.getAllValues().get(2);
@@ -608,7 +608,7 @@ class LinkApplicationSettingsPluginTest {
     assertEquals(LinkStyle.TINT, column.getStyle());
     assertEquals(32, column.getIconSize());
     LinkSetting cards = settings.getAllValues().get(2);
-    assertEquals(LinkHoverEffect.SHINE, cards.getHoverEffect());
+    assertEquals(LinkHoverEffect.NONE, cards.getHoverEffect());
     assertTrue(cards.isShowDescription());
     assertFalse(cards.isShowName());
   }
