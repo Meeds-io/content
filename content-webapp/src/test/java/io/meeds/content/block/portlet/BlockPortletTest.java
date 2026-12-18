@@ -170,7 +170,7 @@ class BlockPortletTest {
     }
 
     // A block application with no plugin keeps the name of its block when its window is copied, and shares it
-    assertEquals(10, blockPortletNames.size());
+    assertEquals(11, blockPortletNames.size());
     assertEquals(new TreeSet<>(blockPortletNames), new TreeSet<>(ContentBlockCopyService.BLOCK_PORTLET_NAMES));
   }
 

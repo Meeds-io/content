@@ -46,6 +46,8 @@ const config = {
     blockResourceListSettings: './src/main/webapp/vue-app/blocks/resource-list/settings.js',
     blockLanguageSwitcher: './src/main/webapp/vue-app/blocks/language-switcher/main.js',
     blockLanguageSwitcherSettings: './src/main/webapp/vue-app/blocks/language-switcher/settings.js',
+    blockImageSlideshow: './src/main/webapp/vue-app/blocks/image-slideshow/main.js',
+    blockImageSlideshowSettings: './src/main/webapp/vue-app/blocks/image-slideshow/settings.js',
   },
   output: {
     filename: 'js/[name].bundle.js',
