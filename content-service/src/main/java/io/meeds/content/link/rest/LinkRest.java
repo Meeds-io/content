@@ -124,6 +124,7 @@ public class LinkRest {
     try {
       LinkSetting linkSetting = LinkEntityBuilder.toLinkSetting(linkSettingEntity);
       List<Link> linksToSave = LinkEntityBuilder.toLinks(linkSettingEntity);
+      linkService.keepUnstatedLook(linkSetting);
       linkSetting = linkService.saveLinkSetting(linkSetting, linksToSave, RestUtils.getCurrentUserAclIdentity());
       return getLinkSettingEntity(linkSetting, null);
     } catch (IllegalArgumentException e) {

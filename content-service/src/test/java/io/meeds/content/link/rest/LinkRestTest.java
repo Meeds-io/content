@@ -186,14 +186,13 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
     response = saveLink(false, true);
     response.andExpect(status().isOk());
 
-    LinkSettingRestEntity saved = getLinkSetting(getLink(false, true));
-    assertTrue(saved.isCompact());
+    LinkSettingRestEntity saved = getLinkSetting(getLink(false, true));
     assertEquals("32-0-8-120", saved.getRadius());
     assertEquals(LinkStyle.TINT, saved.getStyle());
-    assertTrue(saved.isBorder());
+    assertTrue(saved.getBorder());
     assertEquals(LinkHoverEffect.POP, saved.getHoverEffect());
-    assertFalse(saved.isListInRow());
-    assertTrue(saved.isLinkColors());
+    assertFalse(saved.getListInRow());
+    assertTrue(saved.getLinkColors());
     assertEquals("#11223344", saved.getColor());
     assertEquals(LinkNamePosition.BELOW, saved.getNamePosition());
     assertEquals(Arrays.asList(null, "#7257FF"), saved.getLinks().stream().map(LinkRestEntity::getColor).toList());
@@ -517,7 +516,6 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
                                      links,
                                      false,
                                      false,
-                                     true,
                                      "32-0-8-120",
                                      LinkStyle.TINT,
                                      true,
@@ -600,7 +598,6 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
                                      links,
                                      false,
                                      false,
-                                     true,
                                      "32-0-8-120",
                                      LinkStyle.TINT,
                                      true,

@@ -54,15 +54,14 @@ public class LinkEntityBuilder {
                                                                     links.stream().map(l -> build(linkSetting, l)).toList(),
                                      linkSetting.isAllowHide(),
                                      false,
-                                     linkSetting.isCompact(),
                                      linkSetting.getRadius(),
                                      linkSetting.getStyle(),
-                                     linkSetting.isBorder(),
+                                     linkSetting.getBorder(),
                                      linkSetting.getHoverEffect(),
-                                     linkSetting.isLinkColors(),
+                                     linkSetting.getLinkColors(),
                                      linkSetting.getColor(),
                                      linkSetting.getNamePosition(),
-                                     linkSetting.isListInRow());
+                                     linkSetting.getListInRow());
   }
 
   public static LinkRestEntity build(LinkSetting linkSetting, Link link) {
@@ -106,15 +105,14 @@ public class LinkEntityBuilder {
                            linkSettingEntity.getSeeMore(),
                            0,
                            linkSettingEntity.isAllowHide(),
-                           linkSettingEntity.isCompact(),
                            linkSettingEntity.getRadius(),
                            linkSettingEntity.getStyle(),
-                           linkSettingEntity.isBorder(),
+                           linkSettingEntity.getBorder(),
                            linkSettingEntity.getHoverEffect(),
-                           linkSettingEntity.isLinkColors(),
+                           linkSettingEntity.getLinkColors(),
                            linkSettingEntity.getColor(),
                            linkSettingEntity.getNamePosition(),
-                           linkSettingEntity.isListInRow());
+                           linkSettingEntity.getListInRow());
   }
 
   public static List<Link> toLinks(LinkSettingRestEntity linkSettingEntity) {
