@@ -580,11 +580,11 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     return linkService.getLinkSettingByName(settingName);
   }
 
-  /** The links of a Row made before the styles had their icons in their own color, and the cards rose on hover */
+  /** The links of a Row made before the styles had their icons in their own color, and the cards rose on hover in a faint outline */
   private void assertOlderListStyle(LinkSetting linkSetting, LinkStyle style) {
     assertEquals(LinkStyleUtils.DEFAULT_RADIUS, linkSetting.getRadius());
     assertEquals(style, linkSetting.getStyle());
-    assertFalse(linkSetting.getBorder());
+    assertEquals(linkSetting.getType() == LinkDisplayType.CARD, linkSetting.getBorder());
     assertEquals(linkSetting.getType() == LinkDisplayType.CARD ? LinkHoverEffect.LIFT : LinkHoverEffect.NONE,
                  linkSetting.getHoverEffect());
     assertEquals(linkSetting.getType() == LinkDisplayType.ROW, linkSetting.getLinkColors());

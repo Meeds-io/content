@@ -42,7 +42,7 @@ public class LinkStyleUtilsTest {
     assertEquals(LinkStyle.FILLED, setting.getStyle());
     assertEquals(LinkStyleUtils.NO_FILL_COLOR, setting.getColor());
     assertFalse(setting.getLinkColors());
-    assertFalse(setting.getBorder());
+    assertTrue(setting.getBorder());
     assertEquals(LinkStyleUtils.DEFAULT_RADIUS, setting.getRadius());
     assertEquals(LinkNamePosition.INSIDE, setting.getNamePosition());
     assertEquals(LinkHoverEffect.LIFT, setting.getHoverEffect());
@@ -57,6 +57,7 @@ public class LinkStyleUtilsTest {
     assertEquals(LinkStyle.FILLED, setting.getStyle());
     assertEquals(LinkStyleUtils.NO_FILL_COLOR, setting.getColor());
     assertFalse(setting.getLinkColors());
+    assertFalse(setting.getBorder());
     assertEquals(LinkHoverEffect.NONE, setting.getHoverEffect());
   }
 
@@ -123,11 +124,11 @@ public class LinkStyleUtilsTest {
   }
 
   @Test
-  public void shouldAlignAColumnToTheStartAsTheDrawerDoes() {
+  public void shouldAlignAColumnToTheStartCenteredAsTheDrawerDoes() {
     LinkSetting setting = LinkStyleUtils.newLinkSetting();
     LinkStyleUtils.pickLayout(setting, LinkDisplayType.COLUMN);
     assertEquals(LinkAlignType.START, setting.getHAlign());
-    assertEquals(LinkAlignType.START, setting.getVAlign());
+    assertEquals(LinkAlignType.CENTER, setting.getVAlign());
     LinkStyleUtils.pickLayout(setting, LinkDisplayType.ROW);
     assertEquals(LinkAlignType.START, setting.getHAlign());
   }

@@ -110,6 +110,8 @@ export default {
     margin() {
       if (this.look.mobile) {
         return 'ma-6px';
+      } else if (this.look.olderCards) {
+        return 'mx-2 mt-2 mb-5';
       } else if (this.bordered) {
         return 'ma-4';
       }
