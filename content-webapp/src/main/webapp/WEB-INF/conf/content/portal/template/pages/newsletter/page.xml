@@ -20,8 +20,9 @@
 <!--
   The default Newsletter template, in the order the eXIP 8.0.0.64 specification
   lists its apps: image, AI introduction, Activity List, block of content. The
-  AI introduction (eXo editions) joins it with its app, before the Activity
-  List.
+  AI introduction is an app of the ai add-on (eXo editions): its section is
+  bound to the ai-agent profile, so a page made from the template where that
+  profile is not active is saved without it.
 -->
 <container
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -36,6 +37,17 @@
             <portlet-ref>Image</portlet-ref>
           </portlet>
           <title>Image</title>
+        </portlet-application>
+      </column>
+    </section-columns>
+    <section-columns profiles="ai-agent">
+      <column col-span="12">
+        <portlet-application>
+          <portlet>
+            <application-ref>ai-agent</application-ref>
+            <portlet-ref>AiIntroduction</portlet-ref>
+          </portlet>
+          <title>AI introduction</title>
         </portlet-application>
       </column>
     </section-columns>
