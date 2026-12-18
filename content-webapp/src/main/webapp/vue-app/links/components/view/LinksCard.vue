@@ -29,7 +29,6 @@
     :class="margin"
     class="links-card-item hover-host d-flex flex-column flex-shrink-0 align-center text-decoration-none">
     <v-card
-      :outlined="older"
       :width="size"
       :height="size"
       :class="[shape.classes, hoverClass]"
@@ -74,9 +73,7 @@
     :min-height="height"
     :height="height"
     :max-height="height"
-    :hover="older && !hoverClass"
-    :outlined="older"
-    :flat="!older"
+    flat
     :class="[margin, shape.classes, hoverClass]"
     :style="shape.style"
     class="links-card-item links-card-shape flex-shrink-0">
@@ -101,10 +98,6 @@ export default {
     bordered() {
       return this.$itemLook.isBordered(this.look);
     },
-    // Drawn as before the looks, until another style is picked
-    older() {
-      return !this.look.compact && this.look.style === 'FILLED';
-    },
     width() {
       return getNamedCardSize(this.look, this.$itemLook)[0];
     },
@@ -120,7 +113,7 @@ export default {
       } else if (this.bordered) {
         return 'ma-4';
       }
-      return this.nameBelow || this.look.compact ? 'ma-2' : 'mx-2 mt-2 mb-5';
+      return 'ma-2';
     },
   },
 };
