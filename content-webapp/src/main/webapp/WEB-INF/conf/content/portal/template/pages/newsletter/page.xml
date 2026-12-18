@@ -20,7 +20,8 @@
 <!--
   The default Newsletter template, in the order the eXIP 8.0.0.64 specification
   lists its apps: image, AI introduction, Activity List, block of content. The
-  AI introduction (eXo editions) and the Activity List join it with their apps.
+  AI introduction (eXo editions) joins it with its app, before the Activity
+  List.
 -->
 <container
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -35,6 +36,17 @@
             <portlet-ref>Image</portlet-ref>
           </portlet>
           <title>Image</title>
+        </portlet-application>
+      </column>
+    </section-columns>
+    <section-columns>
+      <column col-span="12">
+        <portlet-application>
+          <portlet>
+            <application-ref>content</application-ref>
+            <portlet-ref>ActivityList</portlet-ref>
+          </portlet>
+          <title>Activity List</title>
         </portlet-application>
       </column>
     </section-columns>

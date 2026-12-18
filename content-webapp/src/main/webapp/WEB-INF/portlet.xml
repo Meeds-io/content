@@ -135,6 +135,38 @@
   </portlet>
 
   <portlet>
+    <description>Lists activities, posts or articles of chosen spaces and news targets, or selected activities, as links.</description>
+    <portlet-name>ActivityList</portlet-name>
+    <display-name>Activity List</display-name>
+    <portlet-class>io.meeds.content.portlet.ActivityListPortlet</portlet-class>
+    <init-param>
+      <name>portlet-view-dispatched-file-path</name>
+      <value>/WEB-INF/jsp/activityList.jsp</value>
+    </init-param>
+    <init-param>
+      <name>preload.resource.bundles</name>
+      <value>locale.portlet.content.Content</value>
+    </init-param>
+    <init-param>
+      <name>layout-content-editable</name>
+      <value>true</value>
+    </init-param>
+    <init-param>
+      <name>layout-css-class</name>
+      <value>no-layout-style</value>
+    </init-param>
+    <supports>
+      <mime-type>text/html</mime-type>
+      <portlet-mode>view</portlet-mode>
+    </supports>
+    <supported-locale>en</supported-locale>
+    <portlet-info>
+      <title>Activity List</title>
+      <keywords>Activity List</keywords>
+    </portlet-info>
+  </portlet>
+
+  <portlet>
     <portlet-name>newsPublishTargetsManagement</portlet-name>
     <display-name xml:lang="EN">Manage news publication targets</display-name>
     <portlet-class>org.exoplatform.commons.api.portlet.GenericDispatchedViewPortlet</portlet-class>
