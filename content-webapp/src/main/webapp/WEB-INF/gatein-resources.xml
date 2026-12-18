@@ -585,6 +585,31 @@
   </portlet>
 
   <portlet>
+    <name>ImageSlideshow</name>
+    <module>
+      <script>
+        <minify>false</minify>
+        <path>/js/blockImageSlideshow.bundle.js</path>
+      </script>
+      <depends>
+        <module>commonVueComponents</module>
+      </depends>
+      <depends>
+        <module>vue</module>
+      </depends>
+      <depends>
+        <module>vuetify</module>
+      </depends>
+      <depends>
+        <module>eXoVueI18n</module>
+      </depends>
+      <depends>
+        <module>extensionRegistry</module>
+      </depends>
+    </module>
+  </portlet>
+
+  <portlet>
     <name>Links</name>
     <module>
       <script>
@@ -920,6 +945,29 @@
     </depends>
     <depends>
       <module>stylingInputs</module>
+    </depends>
+    <depends>
+      <module>vue</module>
+    </depends>
+    <depends>
+      <module>vuetify</module>
+    </depends>
+    <depends>
+      <module>eXoVueI18n</module>
+    </depends>
+  </module>
+
+  <module>
+    <name>blockImageSlideshowSettings</name>
+    <script>
+      <minify>false</minify>
+      <path>/js/blockImageSlideshowSettings.bundle.js</path>
+    </script>
+    <depends>
+      <module>commonVueComponents</module>
+    </depends>
+    <depends>
+      <module>attachImage</module>
     </depends>
     <depends>
       <module>vue</module>
