@@ -115,6 +115,17 @@ public class LinkStyleUtilsTest {
   }
 
   @Test
+  public void shouldPickALayoutWithoutTheFillOfAListSavedBeforeTheLooks() {
+    LinkSetting setting = savedBefore(LinkDisplayType.ROW);
+    LinkStyleUtils.resolveLook(setting, true);
+    LinkStyleUtils.pickLayout(setting, LinkDisplayType.CARD);
+    assertNull(setting.getColor());
+    setting.setColor("#FF000080");
+    LinkStyleUtils.pickLayout(setting, LinkDisplayType.COLUMN);
+    assertEquals("#FF000080", setting.getColor());
+  }
+
+  @Test
   public void shouldAcceptTheIconSizeOfAListSavedBeforeItCouldBeSet() {
     assertTrue(LinkStyleUtils.isIconSize(0));
     assertTrue(LinkStyleUtils.isIconSize(12));

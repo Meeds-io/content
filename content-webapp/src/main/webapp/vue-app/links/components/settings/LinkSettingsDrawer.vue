@@ -241,7 +241,7 @@
   </exo-drawer>
 </template>
 <script>
-import {COLUMN_ALIGNMENT, toLook, toSettings} from '../../js/linksLook.js';
+import {COLUMN_ALIGNMENT, toLook, toSettings, withoutOlderFill} from '../../js/linksLook.js';
 
 export default {
   data: () => ({
@@ -437,7 +437,7 @@ export default {
     },
     pickLayout(layout) {
       const look = this.look;
-      const picked = this.$itemLook.pickLayout(look, layout, this.visitedLooks);
+      const picked = withoutOlderFill(this.$itemLook.pickLayout(look, layout, this.visitedLooks));
       this.updateLook(layout === 'COLUMN' ? {...picked, ...COLUMN_ALIGNMENT} : picked);
       this.visitedLooks[look.layout] = look;
       this.lookVersion++;
