@@ -91,7 +91,8 @@ public class ContentBlockCopyService {
                                                                  "ImageWall",
                                                                  "ComparisonTable",
                                                                  "ResourceList",
-                                                                 "LanguageSwitcher");
+                                                                 "LanguageSwitcher",
+                                                                 "ImageSlideshow");
 
   /** The key of the type of the copied block */
   public static final String       TYPE          = "type";
