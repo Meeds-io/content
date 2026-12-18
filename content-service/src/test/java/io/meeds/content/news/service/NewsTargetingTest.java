@@ -393,6 +393,30 @@ public class NewsTargetingTest {
 
   }
 
+  /**
+   * The period overload forwards each bound and the paging to the metadata
+   * query in its own place
+   */
+  @Test
+  public void testGetNewsTargetItemsByTargetNameInPeriod() throws Exception {
+    MetadataItem metadataItem = new MetadataItem();
+    metadataItem.setId(1);
+    metadataItem.setObjectId("123456");
+    when(metadataService.getMetadataItemsByMetadataNameAndTypeAndObjectAndMetadataItemProperty("newsTargets",
+                                                                                               NewsTargetingService.METADATA_TYPE.getName(),
+                                                                                               "news",
+                                                                                               "displayed",
+                                                                                               String.valueOf(true),
+                                                                                               1000L,
+                                                                                               2000L,
+                                                                                               3L,
+                                                                                               4L)).thenReturn(List.of(metadataItem));
+
+    List<MetadataItem> newsTargetsItems = newsTargetingService.getNewsTargetItemsByTargetName("newsTargets", 1000L, 2000L, 3L, 4L);
+
+    assertEquals(List.of(metadataItem), newsTargetsItems);
+  }
+
   @Test
   public void testGetNewsTargetItemsByTargetName() throws Exception {
 
