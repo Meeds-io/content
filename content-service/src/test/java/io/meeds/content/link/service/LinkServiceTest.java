@@ -65,6 +65,7 @@ import org.exoplatform.portal.mop.service.LayoutService;
 import org.exoplatform.portal.pom.spi.portlet.Portlet;
 import org.exoplatform.portal.pom.spi.portlet.Preference;
 import org.exoplatform.services.resources.LocaleConfigService;
+import org.exoplatform.services.security.Identity;
 import org.exoplatform.services.security.IdentityRegistry;
 import org.exoplatform.services.security.MembershipEntry;
 import org.exoplatform.social.core.mock.MockUploadService;
@@ -73,12 +74,17 @@ import org.exoplatform.upload.UploadService;
 import io.meeds.content.AbstractSpringConfigurationTest;
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkHoverEffect;
+import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStyle;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
 import io.meeds.content.link.model.LinkSetting;
 import io.meeds.content.link.model.LinkWithIconAttachment;
+import io.meeds.content.link.utils.LinkStyleUtils;
 import io.meeds.social.hidden.model.HiddenApplication;
 import io.meeds.social.hidden.service.HiddenApplicationService;
+import io.meeds.social.util.JsonUtils;
 
 import lombok.SneakyThrows;
 
@@ -420,6 +426,188 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
 
     file = fileService.getFile(savedLink2.getIconFileId());
     assertTrue(file == null || file.getFileInfo().isDeleted());
+  }
+
+  @Test
+  @SneakyThrows
+  public void testSaveLinkStyle() {
+    String settingName = "linkStyleSetting";
+    LinkSetting linkSetting = initLinkSetting(settingName, "testSaveLinkStyle");
+    assertNewListStyle(linkSetting, LinkStyleUtils.NEW_LIST_RADIUS);
+    assertNewListStyle(linkService.getLinkSettingByName(settingName), LinkStyleUtils.NEW_LIST_RADIUS);
+    assertEquals(List.of(LinkStyleUtils.NEW_LIST_HEADER),
+                 List.copyOf(linkService.getLinkSettingByName(settingName, null, true).getHeader().values()));
+
+    linkSetting.setRadius("32-0-008-120");
+    linkSetting.setStyle(LinkStyle.TINT);
+    linkSetting.setHoverEffect(LinkHoverEffect.POP);
+    linkSetting.setColor("#11223344");
+    linkSetting.setListInRow(false);
+    Link link = new Link(0, Map.of("en", "Link"), Map.of(), "/a", "fa-globe", true, 0, 0);
+    link.setColor("#7257FF80");
+    linkService.saveLinkSetting(linkSetting, List.of(link));
+
+    LinkSetting saved = linkService.getLinkSettingByName(settingName);
+    assertEquals("32-0-8-120", saved.getRadius());
+    assertEquals(LinkStyle.TINT, saved.getStyle());
+    assertTrue(saved.getBorder());
+    assertEquals(LinkHoverEffect.POP, saved.getHoverEffect());
+    assertFalse(saved.getListInRow());
+    assertTrue(saved.getLinkColors());
+    assertEquals("#11223344", saved.getColor());
+    assertEquals(LinkNamePosition.BELOW, saved.getNamePosition());
+    assertEquals("#7257FF80", linkService.getLinks(settingName).get(0).getColor());
+
+    LinkData data = linkService.getLinkDataByName(settingName);
+    assertEquals("#7257FF80", linkService.toLinkCopies(data.getLinks()).get(0).getColor());
+    initLinkSetting("linkStyleCopy", "testSaveLinkStyleCopy");
+    linkService.saveLinkData("linkStyleCopy", JsonUtils.fromJsonString(JsonUtils.toJsonString(data), LinkData.class), null);
+    assertEquals(LinkStyle.TINT, linkService.getLinkSettingByName("linkStyleCopy").getStyle());
+    assertEquals(LinkHoverEffect.POP, linkService.getLinkSettingByName("linkStyleCopy").getHoverEffect());
+    assertFalse(linkService.getLinkSettingByName("linkStyleCopy").getListInRow());
+    assertEquals("#7257FF80", linkService.getLinks("linkStyleCopy").get(0).getColor());
+
+    LinkSetting invalid = saved.clone();
+    invalid.setColor("red;background:url(x)");
+    assertThrows(IllegalArgumentException.class, () -> linkService.saveLinkSetting(invalid, List.of()));
+    invalid.setColor(null);
+    invalid.setIconSize(81);
+    assertEquals(LinkService.LINK_SETTING_ICON_SIZE_IS_INVALID,
+                 assertThrows(IllegalArgumentException.class, () -> linkService.saveLinkSetting(invalid, List.of())).getMessage());
+    assertEquals(LinkStyle.TINT, linkService.getLinkSettingByName(settingName).getStyle());
+
+    // Stored unset, as a copy of data saved before the looks is, a list reads with its look of then
+    saved.setRadius(null);
+    saved.setStyle(null);
+    saved.setBorder(null);
+    saved.setHoverEffect(null);
+    saved.setListInRow(null);
+    saved.setLinkColors(null);
+    saved.setColor(null);
+    saved.setNamePosition(null);
+    link = linkService.getLinks(settingName, null, true).get(0);
+    link.setColor(null);
+    linkService.saveLinkSetting(saved, List.of(link));
+    assertOlderListStyle(linkService.getLinkSettingByName(settingName), LinkStyle.FILLED);
+    assertNull(linkService.getLinks(settingName).get(0).getColor());
+  }
+
+  /** Saved by a user, a value that is not accepted is refused and nothing is written; copied from a template, it takes its default */
+  @Test
+  @SneakyThrows
+  public void testSaveLinkStyleOfUser() {
+    String settingName = "linkStyleUserSetting";
+    initLinkSetting(settingName, "testSaveLinkStyleOfUser");
+    Identity admin = registerAdministratorUser(USERNAME);
+    assertStyleRefused(settingName, admin, "red", "8", "#7257FF", LinkService.LINK_SETTING_COLOR_IS_INVALID);
+    assertStyleRefused(settingName, admin, "#7257FF", "121", "#7257FF", LinkService.LINK_SETTING_RADIUS_IS_INVALID);
+    assertStyleRefused(settingName, admin, "#7257FF", "8", "#7257F", LinkService.LINK_COLOR_IS_INVALID);
+
+    LinkSetting outOfRange = styledSetting(settingName, "#7257FF", "8");
+    outOfRange.setIconSize(11);
+    List<Link> noLink = List.of();
+    assertEquals(LinkService.LINK_SETTING_ICON_SIZE_IS_INVALID,
+                 assertThrows(IllegalArgumentException.class, () -> linkService.saveLinkSetting(outOfRange, noLink, admin)).getMessage());
+
+    // Corners the save does not state keep the stored ones; an empty color is the branding's
+    LinkSetting unstated = styledSetting(settingName, "", "");
+    linkService.keepUnstatedLook(unstated);
+    linkService.saveLinkSetting(unstated, List.of(coloredLink("")), admin);
+    assertNewListStyle(linkService.getLinkSettingByName(settingName), LinkStyleUtils.NEW_LIST_RADIUS);
+    assertNull(linkService.getLinks(settingName).get(0).getColor());
+
+    String copyPage = createPage("testSaveLinkStyleOfUserCopy", UserACL.EVERYONE, ADMINISTRATORS_GROUP);
+    linkService.copyLinkSetting("linkStyleUserCopy",
+                                copyPage,
+                                SPACE_ID,
+                                styledSetting(settingName, "red", "121"),
+                                List.of(coloredLink("#7257F")),
+                                admin);
+    assertNewListStyle(linkService.getLinkSettingByName("linkStyleUserCopy"), LinkStyleUtils.DEFAULT_RADIUS);
+    assertNull(linkService.getLinks("linkStyleUserCopy").get(0).getColor());
+  }
+
+  private void assertStyleRefused(String settingName, Identity identity, String color, String radius, String linkColor, String message) {
+    LinkSetting setting = styledSetting(settingName, color, radius);
+    List<Link> links = List.of(coloredLink(linkColor));
+    assertEquals(message,
+                 assertThrows(IllegalArgumentException.class, () -> linkService.saveLinkSetting(setting, links, identity)).getMessage());
+    assertNewListStyle(linkService.getLinkSettingByName(settingName), LinkStyleUtils.NEW_LIST_RADIUS);
+    assertTrue(linkService.getLinks(settingName).isEmpty());
+  }
+
+  private LinkSetting styledSetting(String settingName, String color, String radius) {
+    LinkSetting setting = linkService.getLinkSettingByName(settingName).clone();
+    setting.setColor(color);
+    setting.setRadius(radius);
+    return setting;
+  }
+
+  private Link coloredLink(String color) {
+    Link link = new Link(0, Map.of("en", "Link"), Map.of(), "/a", "fa-globe", true, 0, 0);
+    link.setColor(color);
+    return link;
+  }
+
+  /** A page or a template stored before the styles existed names none */
+  @Test
+  @SneakyThrows
+  public void testDataStoredBeforeTheStylesKeepsTodaysLook() {
+    assertOlderListStyle(saveStoredList(LinkDisplayType.CARD), LinkStyle.FILLED);
+    assertOlderListStyle(saveStoredList(LinkDisplayType.ROW), LinkStyle.NONE);
+    assertOlderListStyle(saveStoredList(LinkDisplayType.COLUMN), LinkStyle.FILLED);
+  }
+
+  /** A list saved before the looks with no link was never set up: it opens as a new list */
+  @Test
+  @SneakyThrows
+  public void testDataStoredBeforeTheStylesWithNoLinkOpensAsANewList() {
+    initLinkSetting("linkStoredEmpty", "testStoredEmpty");
+    LinkData stored = JsonUtils.fromJsonString("{\"linkSetting\":{\"type\":\"ROW\",\"iconSize\":34},\"links\":[]}", LinkData.class);
+    linkService.saveLinkData("linkStoredEmpty", stored, null);
+    assertNewListStyle(linkService.getLinkSettingByName("linkStoredEmpty"), LinkStyleUtils.NEW_LIST_RADIUS);
+  }
+
+  @SneakyThrows
+  private LinkSetting saveStoredList(LinkDisplayType type) {
+    String settingName = "linkStoredSetting" + type;
+    initLinkSetting(settingName, "testStoredList" + type);
+    LinkData stored = JsonUtils.fromJsonString("{\"linkSetting\":{\"type\":\"" + type + "\"},\"links\":[{\"url\":\"/a\",\"name\":{},\"description\":{}}]}",
+                                               LinkData.class);
+    linkService.saveLinkData(settingName, stored, null);
+    Map<String, String> header = linkService.getLinkSettingByName(settingName, null, true).getHeader();
+    assertTrue("A stored list without a header gets none", header.values().stream().allMatch(String::isEmpty));
+    return linkService.getLinkSettingByName(settingName);
+  }
+
+  /** The links of a Row made before the styles had their icons in their own color, and the cards rose on hover in a faint outline */
+  private void assertOlderListStyle(LinkSetting linkSetting, LinkStyle style) {
+    assertEquals(LinkStyleUtils.DEFAULT_RADIUS, linkSetting.getRadius());
+    assertEquals(style, linkSetting.getStyle());
+    assertEquals(linkSetting.getType() == LinkDisplayType.CARD, linkSetting.getBorder());
+    assertEquals(linkSetting.getType() == LinkDisplayType.CARD ? LinkHoverEffect.LIFT : LinkHoverEffect.NONE,
+                 linkSetting.getHoverEffect());
+    assertEquals(linkSetting.getType() == LinkDisplayType.ROW, linkSetting.getLinkColors());
+    assertEquals(LinkStyleUtils.NO_FILL_COLOR, linkSetting.getColor());
+    assertEquals(LinkNamePosition.INSIDE, linkSetting.getNamePosition());
+    assertTrue(linkSetting.getListInRow());
+  }
+
+  private void assertNewListStyle(LinkSetting linkSetting, String radius) {
+    assertEquals(LinkDisplayType.CARD, linkSetting.getType());
+    assertEquals(LinkAlignType.CENTER, linkSetting.getHAlign());
+    assertEquals(LinkAlignType.CENTER, linkSetting.getVAlign());
+    assertEquals(26, linkSetting.getIconSize());
+    assertTrue(linkSetting.isShowName());
+    assertFalse(linkSetting.isShowDescription());
+    assertEquals(radius, linkSetting.getRadius());
+    assertEquals(LinkStyle.FILLED, linkSetting.getStyle());
+    assertTrue(linkSetting.getBorder());
+    assertEquals(LinkHoverEffect.NONE, linkSetting.getHoverEffect());
+    assertTrue(linkSetting.getLinkColors());
+    assertNull(linkSetting.getColor());
+    assertEquals(LinkNamePosition.BELOW, linkSetting.getNamePosition());
+    assertTrue(linkSetting.getListInRow());
   }
 
   @Test

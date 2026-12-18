@@ -24,6 +24,9 @@ import java.util.Map;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkHoverEffect;
+import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStyle;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -69,6 +72,22 @@ public class LinkSettingRestEntity {
    * allowHide is on. Computed on read, never saved through this entity.
    */
   private boolean              hidden;
+
+  private String               radius;
+
+  private LinkStyle            style;
+
+  private Boolean              border;
+
+  private LinkHoverEffect      hoverEffect;
+
+  private Boolean              linkColors;
+
+  private String               color;
+
+  private LinkNamePosition     namePosition;
+
+  private Boolean              listInRow;
 
   @JsonProperty("vAlign")
   public LinkAlignType getVAlign() {

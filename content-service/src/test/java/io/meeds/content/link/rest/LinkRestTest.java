@@ -74,6 +74,9 @@ import org.exoplatform.upload.UploadService;
 import io.meeds.content.AbstractSpringConfigurationTest;
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkHoverEffect;
+import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStyle;
 import io.meeds.content.link.model.LinkSetting;
 import io.meeds.content.link.rest.model.LinkRestEntity;
 import io.meeds.content.link.rest.model.LinkSettingRestEntity;
@@ -182,6 +185,17 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
     registerAdministratorUser(USERNAME);
     response = saveLink(false, true);
     response.andExpect(status().isOk());
+
+    LinkSettingRestEntity saved = getLinkSetting(getLink(false, true));
+    assertEquals("32-0-8-120", saved.getRadius());
+    assertEquals(LinkStyle.TINT, saved.getStyle());
+    assertTrue(saved.getBorder());
+    assertEquals(LinkHoverEffect.POP, saved.getHoverEffect());
+    assertFalse(saved.getListInRow());
+    assertTrue(saved.getLinkColors());
+    assertEquals("#11223344", saved.getColor());
+    assertEquals(LinkNamePosition.BELOW, saved.getNamePosition());
+    assertEquals(Arrays.asList(null, "#7257FF"), saved.getLinks().stream().map(LinkRestEntity::getColor).toList());
   }
 
   @Test
@@ -392,9 +406,22 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
     return REST_PATH + "/" + LINK_SETTING_NAME;
   }
 
+  @Test
   @SneakyThrows
-  private ResultActions saveLink(boolean user, boolean admin) {
+  public void testSaveLinkWithInvalidColor() {
+    initLinkSetting(LINK_SETTING_NAME, "testSaveLinkWithInvalidColor", true);
+    registerAdministratorUser(USERNAME);
     LinkSettingRestEntity linkSettingEntity = newLinkSettingRestEntity();
+    linkSettingEntity.setColor("red");
+    saveLink(linkSettingEntity, false, true).andExpect(status().isBadRequest());
+  }
+
+  private ResultActions saveLink(boolean user, boolean admin) {
+    return saveLink(newLinkSettingRestEntity(), user, admin);
+  }
+
+  @SneakyThrows
+  private ResultActions saveLink(LinkSettingRestEntity linkSettingEntity, boolean user, boolean admin) {
     MockHttpServletRequestBuilder responseBuilder = put(getUrl()).content(toJsonString(linkSettingEntity))
                                                                  .contentType(MediaType.APPLICATION_JSON);
     if (admin) {
@@ -467,6 +494,7 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
 
     List<LinkRestEntity> links = new ArrayList<>();
     links.add(new LinkRestEntity(0, linkNames, linkDescriptions, "url1", "icon1", true, 2, null, 0, UPLOAD_ID));
+    links.get(0).setColor("#7257FF");
     uploadResource();
     links.add(new LinkRestEntity(0, linkNames, linkDescriptions, "/portal/test/missingNode", "icon2", false, 1, null, 0, null));
 
@@ -487,6 +515,14 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
                                      "#SeeMore",
                                      links,
                                      false,
+                                     false,
+                                     "32-0-8-120",
+                                     LinkStyle.TINT,
+                                     true,
+                                     LinkHoverEffect.POP,
+                                     true,
+                                     "#11223344",
+                                     LinkNamePosition.BELOW,
                                      false);
   }
 
@@ -561,6 +597,14 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
                                      "#SeeMore",
                                      links,
                                      false,
+                                     false,
+                                     "32-0-8-120",
+                                     LinkStyle.TINT,
+                                     true,
+                                     LinkHoverEffect.POP,
+                                     true,
+                                     "#11223344",
+                                     LinkNamePosition.BELOW,
                                      false);
   }
 

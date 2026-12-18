@@ -55,7 +55,7 @@ export default {
       return this.settings?.type === 'COLUMN';
     },
     linksToDisplay() {
-      return this.links?.slice?.(0, 6) || [];
+      return this.links?.slice?.(0, 3) || [];
     },
   },
 };

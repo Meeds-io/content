@@ -19,45 +19,38 @@
 
 -->
 <template>
-  <component
-    v-bind="isCard && {
-      hover: true,
-      outlined: true,
-      class: 'mt-2 mb-5'
-    } || {
-      text: true,
-      class: 'transparent',
-    }"
-    :is="isCard && 'v-card' || 'v-btn'"
+  <!-- The name is below the card, which alone is drawn and moves -->
+  <a
+    v-if="nameBelow"
     :href="url"
     :target="target"
-    :min-width="itemWidth"
-    :width="itemWidth"
-    :max-width="itemWidth"
-    :min-height="itemHeight"
-    :height="displayDescription && 'auto' || itemHeight"
-    :max-height="!displayDescription && itemHeight || null"
-    class="mx-2">
+    :title="description || name"
+    :style="{width: `${itemWidth}px`}"
+    :class="margin"
+    class="links-card-item hover-host d-flex flex-column flex-shrink-0 align-center text-decoration-none">
     <v-card
-      :title="description || name"
-      :min-width="itemWidth"
-      :max-width="itemWidth"
-      :min-height="itemHeight"
-      :max-height="!displayDescription && itemHeight || null"
-      class="d-flex flex-column full-height full-width transparent border-box-sizing align-center justify-start overflow-hidden text-none"
+      :width="size"
+      :height="size"
+      :class="[shape.classes, hoverClass]"
+      :style="shape.style"
+      class="links-card-shape d-flex flex-shrink-0 align-center justify-center border-box-sizing"
       flat>
       <links-icon
-        v-if="showIcon"
-        :icon-size="iconSize"
+        v-if="look.showIcon"
+        :icon-size="look.iconSize"
         :icon-url="iconUrl"
         :icon="icon"
-        :class="(showName || displayDescription) && 'pb-0 col-6 align-end' || 'col-12 align-center'"
-        class="justify-center" />
+        :color="iconColor" />
+    </v-card>
+    <div
+      v-if="showText"
+      :class="bordered && !look.mobile ? 'mt-4' : 'mt-2'"
+      class="full-width px-1 text-center">
       <div
-        v-if="showName && name"
-        :class="!showIcon && !displayDescription && 'pb-3 my-auto'"
-        class="pt-3 px-1 full-width text-truncate-2 text-body">
-        {{ showName && name || '' }}
+        v-if="showName"
+        :class="look.mobile ? 'caption' : 'text-body'"
+        class="text-truncate-2">
+        {{ name }}
         <v-icon
           v-if="!link.sameTab"
           size="12"
@@ -65,94 +58,64 @@
           fa-external-link-alt
         </v-icon>
       </div>
-      <div
-        v-if="displayDescription"
-        :class="showName && name && 'pt-1' || 'pt-3'"
-        class="pb-3 px-1 full-width text-wrap text-truncate-3 text-subtitle">
+      <div v-if="showDescription" class="text-truncate-2 text-subtitle">
         {{ description }}
       </div>
-    </v-card>
-  </component>
+    </div>
+  </a>
+  <v-card
+    v-else
+    :href="url"
+    :target="target"
+    :min-width="width"
+    :width="width"
+    :max-width="width"
+    :min-height="height"
+    :height="height"
+    :max-height="height"
+    flat
+    :class="[margin, shape.classes, hoverClass]"
+    :style="shape.style"
+    class="links-card-item links-card-shape flex-shrink-0">
+    <links-card-content
+      :link="link"
+      :look="look" />
+  </v-card>
 </template>
 <script>
+import linkItem from '../../js/linkItem.js';
+import {getCardSize, getNamedCardSize} from '../../js/linksLook.js';
+
 export default {
-  props: {
-    link: {
-      type: Object,
-      default: null,
-    },
-    type: {
-      type: String,
-      default: null,
-    },
-    showName: {
-      type: Boolean,
-      default: false,
-    },
-    showDescription: {
-      type: Boolean,
-      default: false,
-    },
-    showIcon: {
-      type: Boolean,
-      default: false,
-    },
-    largeIcon: {
-      type: Boolean,
-      default: false,
-    },
-    iconSize: {
-      type: Number,
-      default: () => 0,
-    },
-  },
+  mixins: [linkItem],
   computed: {
-    name() {
-      return this.$t(this.link?.name?.[this.$root.language] || this.link?.name?.[this.$root.defaultLanguage]);
+    size() {
+      return getCardSize(this.look, this.$itemLook);
     },
-    description() {
-      return this.$t(this.link?.description?.[this.$root.language] || this.link?.description?.[this.$root.defaultLanguage]);
+    nameBelow() {
+      return this.$itemLook.isNameBelow(this.look, this.size);
     },
-    url() {
-      return this.$utils.toLinkUrl(this.link?.url, {
-        urls: true,
-        email: true,
-        phone: true,
-      });
+    bordered() {
+      return this.$itemLook.isBordered(this.look);
     },
-    target() {
-      return this.link?.sameTab && '_self' || '_blank';
+    width() {
+      return getNamedCardSize(this.look, this.$itemLook)[0];
     },
-    iconUrl() {
-      if (this.link?.iconSrc) {
-        return this.$utils.convertImageDataAsSrc(this.link.iconSrc);
-      } else {
-        return this.link?.iconUrl;
-      }
-    },
-    icon() {
-      return this.link?.icon;
-    },
-    itemSize() {
-      return this.iconSize >= 20 ? this.iconSize * 5 : (this.iconSize < 20 && this.iconSize > 15 ? this.iconSize * 7 : this.iconSize * 8);
+    height() {
+      return getNamedCardSize(this.look, this.$itemLook)[1];
     },
     itemWidth() {
-      return this.isColumn ? (this.showName && this.itemSize || parseInt(this.itemSize / 2)) : 168;
+      return this.look.showName || this.look.showDescription ? Math.max(114, this.size) : this.size;
     },
-    itemHeight() {
-      return this.isColumn ? (this.showName && this.itemSize || parseInt(this.itemSize / 2)) : 168;
-    },
-    isCard() {
-      return this.type === 'CARD';
-    },
-    isColumn() {
-      return this.type === 'COLUMN';
-    },
-    isRow() {
-      return this.type === 'ROW';
-    },
-    displayDescription() {
-      return this.isRow && this.showDescription && !!this.description;
+    margin() {
+      if (this.look.mobile) {
+        return 'ma-6px';
+      } else if (this.look.olderCards) {
+        return 'mx-2 mt-2 mb-5';
+      } else if (this.bordered) {
+        return 'ma-4';
+      }
+      return 'ma-2';
     },
   },
 };

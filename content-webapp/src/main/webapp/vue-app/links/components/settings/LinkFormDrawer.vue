@@ -108,6 +108,19 @@
             @icon="link.icon = $event"
             @src="link.iconSrc = $event" />
         </div>
+        <div class="text-body mb-2">
+          {{ $t('links.label.linkColor') }}
+        </div>
+        <color-picker
+          :value="$itemLook.withAlpha(link.color)"
+          :label="$t('links.label.linkColor')"
+          :swatches="$itemLook.SUGGESTED_SWATCHES"
+          class="text-start"
+          resettable
+          @input="link.color = $event || null" />
+        <div class="text-subtitle mt-2">
+          {{ colorHint }}
+        </div>
       </v-form>
     </template>
     <template #footer>
@@ -149,6 +162,9 @@ export default {
     },
     modified() {
       return this.originalLink && JSON.stringify(this.originalLink) !== JSON.stringify(this.link || {});
+    },
+    colorHint() {
+      return this.$t('links.label.linkColor.imageHint');
     },
     confirmCloseLabels() {
       return {
@@ -239,6 +255,9 @@ export default {
       }
       if (!link.icon) {
         link.icon = null;
+      }
+      if (!link.color) {
+        link.color = null;
       }
       if (link.icon && link.iconUrl) {
         link.icon = null;

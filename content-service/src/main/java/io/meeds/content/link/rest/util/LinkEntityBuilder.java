@@ -53,20 +53,30 @@ public class LinkEntityBuilder {
                                      CollectionUtils.isEmpty(links) ? Collections.emptyList() :
                                                                     links.stream().map(l -> build(linkSetting, l)).toList(),
                                      linkSetting.isAllowHide(),
-                                     false);
+                                     false,
+                                     linkSetting.getRadius(),
+                                     linkSetting.getStyle(),
+                                     linkSetting.getBorder(),
+                                     linkSetting.getHoverEffect(),
+                                     linkSetting.getLinkColors(),
+                                     linkSetting.getColor(),
+                                     linkSetting.getNamePosition(),
+                                     linkSetting.getListInRow());
   }
 
   public static LinkRestEntity build(LinkSetting linkSetting, Link link) {
-    return new LinkRestEntity(link.getId(),
-                              link.getName(),
-                              link.getDescription(),
-                              link.getUrl(),
-                              link.getIcon(),
-                              link.isSameTab(),
-                              link.getOrder(),
-                              buildLinkIconUrl(linkSetting, link),
-                              link.getIconFileId(),
-                              null);
+    LinkRestEntity linkEntity = new LinkRestEntity(link.getId(),
+                                                   link.getName(),
+                                                   link.getDescription(),
+                                                   link.getUrl(),
+                                                   link.getIcon(),
+                                                   link.isSameTab(),
+                                                   link.getOrder(),
+                                                   buildLinkIconUrl(linkSetting, link),
+                                                   link.getIconFileId(),
+                                                   null);
+    linkEntity.setColor(link.getColor());
+    return linkEntity;
   }
 
   public static String buildLinkIconUrl(LinkSetting linkSetting, Link link) {
@@ -94,7 +104,15 @@ public class LinkEntityBuilder {
                            linkSettingEntity.isShowDescription(),
                            linkSettingEntity.getSeeMore(),
                            0,
-                           linkSettingEntity.isAllowHide());
+                           linkSettingEntity.isAllowHide(),
+                           linkSettingEntity.getRadius(),
+                           linkSettingEntity.getStyle(),
+                           linkSettingEntity.getBorder(),
+                           linkSettingEntity.getHoverEffect(),
+                           linkSettingEntity.getLinkColors(),
+                           linkSettingEntity.getColor(),
+                           linkSettingEntity.getNamePosition(),
+                           linkSettingEntity.getListInRow());
   }
 
   public static List<Link> toLinks(LinkSettingRestEntity linkSettingEntity) {
@@ -111,17 +129,20 @@ public class LinkEntityBuilder {
                       linkEntity.getIcon(),
                       linkEntity.isSameTab(),
                       linkEntity.getOrder(),
-                      linkEntity.getIconFileId());
+                      linkEntity.getIconFileId(),
+                      linkEntity.getColor());
     } else {
-      return new LinkWithIconAttachment(linkEntity.getId(),
-                                        linkEntity.getName(),
-                                        linkEntity.getDescription(),
-                                        linkEntity.getUrl(),
-                                        linkEntity.getIcon(),
-                                        linkEntity.isSameTab(),
-                                        linkEntity.getOrder(),
-                                        linkEntity.getIconFileId(),
-                                        linkEntity.getIconUploadId());
+      LinkWithIconAttachment link = new LinkWithIconAttachment(linkEntity.getId(),
+                                                             linkEntity.getName(),
+                                                             linkEntity.getDescription(),
+                                                             linkEntity.getUrl(),
+                                                             linkEntity.getIcon(),
+                                                             linkEntity.isSameTab(),
+                                                             linkEntity.getOrder(),
+                                                             linkEntity.getIconFileId(),
+                                                             linkEntity.getIconUploadId());
+      link.setColor(linkEntity.getColor());
+      return link;
     }
   }
 

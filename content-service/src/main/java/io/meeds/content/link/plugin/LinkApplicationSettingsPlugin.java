@@ -46,6 +46,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
@@ -58,10 +59,14 @@ import org.exoplatform.services.security.Identity;
 
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkHoverEffect;
+import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStyle;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
 import io.meeds.content.link.model.LinkSetting;
 import io.meeds.content.link.service.LinkService;
+import io.meeds.content.link.utils.LinkStyleUtils;
 import io.meeds.layout.model.ApplicationSettingsContext;
 import io.meeds.layout.plugin.ApplicationSettingsPlugin;
 import io.meeds.layout.service.ApplicationSettingsService;
@@ -108,6 +113,22 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
 
   public static final String  V_ALIGN                = "v_align";
 
+  public static final String  RADIUS                 = "radius";
+
+  public static final String  STYLE                  = "style";
+
+  public static final String  BORDER                 = "border";
+
+  public static final String  HOVER_EFFECT           = "hover_effect";
+
+  public static final String  LINK_COLORS            = "link_colors";
+
+  public static final String  COLOR                  = "color";
+
+  public static final String  NAME_POSITION          = "name_position";
+
+  public static final String  DISPLAY_IN_ROW         = "display_in_row";
+
   public static final String  LINKS                  = "links";
 
   public static final String  LINK_ID                = "id";
@@ -120,6 +141,8 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
 
   public static final String  LINK_SAME_TAB          = "same_tab";
 
+  public static final String  LINK_COLOR             = "color";
+
   public static final String  LINK_NOT_FOUND         = "does not exist: link";
 
   public static final int     MAX_TEXT_LENGTH        = 50;
@@ -128,7 +151,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
 
   public static final int     MIN_ICON_SIZE          = 12;
 
-  public static final int     MAX_ICON_SIZE          = 60;
+  public static final int     MAX_ICON_SIZE          = 80;
 
   /** The size the views show for a setting stored before the size existed */
   public static final int     DEFAULT_ICON_SIZE      = 34;
@@ -147,13 +170,22 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
                                                                      SEE_MORE,
                                                                      H_ALIGN,
                                                                      V_ALIGN,
+                                                                     RADIUS,
+                                                                     STYLE,
+                                                                     BORDER,
+                                                                     HOVER_EFFECT,
+                                                                     LINK_COLORS,
+                                                                     COLOR,
+                                                                     NAME_POSITION,
+                                                                     DISPLAY_IN_ROW,
                                                                      LINKS);
 
   private static final List<String> LINK_OPTIONS     = Arrays.asList(LINK_ID,
                                                                      LINK_NAME,
                                                                      LINK_DESCRIPTION,
                                                                      LINK_URL,
-                                                                     LINK_SAME_TAB);
+                                                                     LINK_SAME_TAB,
+                                                                     LINK_COLOR);
 
   @Autowired
   private LinkService                linkService;
@@ -192,20 +224,57 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     Map<String, Object> link = new LinkedHashMap<>();
     link.put(LINK_ID, integerSchema(1, Integer.MAX_VALUE, "Id of a link the read returned, to keep it and its icon; omitted for a new link"));
     link.put(LINK_NAME, translationsSchema(MAX_NAME_LENGTH, "Name per language tag, required in the default language"));
-    link.put(LINK_DESCRIPTION, translationsSchema(MAX_TEXT_LENGTH, "Description per language tag, shown in the COLUMN and ROW types"));
+    link.put(LINK_DESCRIPTION, translationsSchema(MAX_TEXT_LENGTH, "Description per language tag, shown when show_description is on"));
     link.put(LINK_URL, stringSchema("Target: an http(s) URL or a path of the platform; a stored target sent back unchanged is kept"));
     link.put(LINK_SAME_TAB, booleanSchema("Opens the link in the same tab"));
+    link.put(LINK_COLOR,
+             stringSchema("Color of the link, #RRGGBB or #RRGGBBAA, shown when link_colors is on; an empty text removes it. An"
+                 + " uploaded image is never recolored, and an icon never transparent: the transparency is the one of a fill"));
     Map<String, Object> properties = new LinkedHashMap<>();
-    properties.put(TYPE, enumSchema(enumNames(LinkDisplayType.class), "Display type"));
+    properties.put(TYPE,
+                   enumSchema(enumNames(LinkDisplayType.class),
+                              "Display type. Changing it sets, for the options not given along, as the drawer's pick does: show_icon and"
+                                  + " show_name true, show_description false, name_position BELOW, icon_size "
+                                  + LinkStyleUtils.getIconSize(LinkDisplayType.CARD) + " in CARD, "
+                                  + LinkStyleUtils.getIconSize(LinkDisplayType.ROW) + " in ROW and "
+                                  + LinkStyleUtils.getIconSize(LinkDisplayType.COLUMN) + " in COLUMN, hover_effect NONE, style FILLED"
+                                  + " in CARD and NONE elsewhere. The first change of a list made before these options also sets radius "
+                                  + LinkStyleUtils.NEW_LIST_RADIUS + ", border, link_colors and display_in_row true, h_align CENTER in CARD and START elsewhere, and"
+                                  + " v_align CENTER"));
     properties.put(HEADER, translationsSchema(MAX_TEXT_LENGTH, "Header per language tag, replacing every language; {} removes the header"));
     properties.put(SHOW_ICON, booleanSchema("Shows the link icons"));
     properties.put(ICON_SIZE,
-                   integerSchema("Icon size in pixels, from 12 to 60; a stored size sent back unchanged is kept"));
+                   integerSchema("Icon size in pixels, from " + MIN_ICON_SIZE + " to " + MAX_ICON_SIZE
+                       + ", which a card follows; a stored size sent back unchanged is kept"));
     properties.put(SHOW_NAME, booleanSchema("Shows the link names"));
-    properties.put(SHOW_DESCRIPTION, booleanSchema("Shows the link descriptions, in the COLUMN and ROW types"));
+    properties.put(SHOW_DESCRIPTION, booleanSchema("Shows the link descriptions"));
     properties.put(SEE_MORE, stringSchema("See more target: an http(s) URL or a path of the platform; an empty text removes it"));
     properties.put(H_ALIGN, enumSchema(enumNames(LinkAlignType.class), "Horizontal alignment"));
     properties.put(V_ALIGN, enumSchema(enumNames(LinkAlignType.class), "Vertical alignment"));
+    properties.put(RADIUS,
+                   stringSchema("CARD type only: the corners in pixels, 0 to " + LinkStyleUtils.MAX_RADIUS
+                       + ", one for all or four joined by '-', top left first then clockwise"));
+    properties.put(STYLE,
+                   enumSchema(enumNames(LinkStyle.class),
+                              "How each card, each link of a ROW or each icon of a COLUMN is drawn: NONE the colored icon alone, FILLED"
+                                  + " filled with the color, the icon turning white, grey or black, TINT a soft tint of the color, OUTLINE a"
+                                  + " border of the color"));
+    properties.put(BORDER, booleanSchema("CARD type with the FILLED style only: a light ring around each link"));
+    properties.put(HOVER_EFFECT,
+                   enumSchema(enumNames(LinkHoverEffect.class),
+                              "CARD and ROW types only: the animation of a link under the mouse or the keyboard focus. LIFT rises"
+                                  + " slightly, with a shadow under a card, POP grows slightly, SHINE passes a light over the link"));
+    properties.put(LINK_COLORS,
+                   booleanSchema("true: each link takes its own color, color being the one of a link without any; false: every link takes"
+                       + " color"));
+    properties.put(COLOR,
+                   stringSchema("Color of the links, as link_colors says, #RRGGBB or #RRGGBBAA; an empty text restores the branding's"
+                       + " icon color"));
+    properties.put(NAME_POSITION,
+                   enumSchema(enumNames(LinkNamePosition.class),
+                              "CARD type only: the name and the description inside the card or below it; always below a circle"));
+    properties.put(DISPLAY_IN_ROW,
+                   booleanSchema("CARD and ROW types only: true keeps the links on one line, which scrolls; false wraps them"));
     properties.put(LINKS, arraySchema(objectSchema(link), "The links, in order, replacing the stored list; [] removes them all"));
     return objectSchema(properties);
   }
@@ -235,6 +304,14 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     settings.put(SEE_MORE, StringUtils.defaultString(setting.getSeeMore()));
     settings.put(H_ALIGN, setting.getHAlign() == null ? null : setting.getHAlign().name());
     settings.put(V_ALIGN, setting.getVAlign() == null ? null : setting.getVAlign().name());
+    settings.put(RADIUS, setting.getRadius());
+    settings.put(STYLE, setting.getStyle() == null ? null : setting.getStyle().name());
+    settings.put(BORDER, setting.getBorder());
+    settings.put(HOVER_EFFECT, setting.getHoverEffect() == null ? null : setting.getHoverEffect().name());
+    settings.put(LINK_COLORS, setting.getLinkColors());
+    settings.put(COLOR, StringUtils.defaultString(setting.getColor()));
+    settings.put(NAME_POSITION, setting.getNamePosition() == null ? null : setting.getNamePosition().name());
+    settings.put(DISPLAY_IN_ROW, setting.getListInRow());
     settings.put(LINKS, links.stream().map(this::toLinkSettings).toList());
     return settings;
   }
@@ -300,11 +377,17 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     }
     LinkSetting linkSetting = initial.getLinkSetting().clone();
     linkSetting.setName(initial.getSourceName());
+    // As the Service read does, so that a value the read returned is accepted when sent back
+    LinkStyleUtils.resolveLook(linkSetting, CollectionUtils.isNotEmpty(initial.getLinks()));
     return linkSetting;
   }
 
   private List<Link> initialLinks(LinkData initial) {
-    return initial == null || initial.getLinks() == null ? Collections.emptyList() : new ArrayList<>(initial.getLinks());
+    if (initial == null || initial.getLinks() == null) {
+      return Collections.emptyList();
+    }
+    initial.getLinks().forEach(link -> link.setColor(LinkStyleUtils.getColor(link.getColor())));
+    return new ArrayList<>(initial.getLinks());
   }
 
   private Identity requireEditor(ApplicationSettingsContext context) throws IllegalAccessException {
@@ -343,9 +426,13 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
   private LinkSetting mergeSetting(LinkSetting source, Map<String, Object> settings) {
     requireKnownOptions(settings, OPTIONS);
     LinkSetting setting = source == null ? newSetting() : source.clone();
+    int storedIconSize = getShownIconSize(setting);
     Set<String> languages = getLanguages(localeConfigService);
     if (settings.containsKey(TYPE)) {
-      setting.setType(toEnum(settings.get(TYPE), TYPE, LinkDisplayType.class));
+      LinkDisplayType type = toEnum(settings.get(TYPE), TYPE, LinkDisplayType.class);
+      if (type != setting.getType()) {
+        LinkStyleUtils.pickLayout(setting, type);
+      }
     }
     if (settings.containsKey(HEADER)) {
       setting.setHeader(toTranslations(settings.get(HEADER), HEADER, MAX_TEXT_LENGTH, languages));
@@ -354,7 +441,9 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
       setting.setShowIcon(toBoolean(settings.get(SHOW_ICON), SHOW_ICON));
     }
     if (settings.containsKey(ICON_SIZE) && !settings.get(ICON_SIZE).equals(getShownIconSize(setting))) {
-      setting.setIconSize(toInt(settings.get(ICON_SIZE), ICON_SIZE, MIN_ICON_SIZE, MAX_ICON_SIZE));
+      // The size read before the change of type is accepted back, even out of the range
+      boolean stored = settings.get(ICON_SIZE).equals(storedIconSize);
+      setting.setIconSize(stored ? storedIconSize : toInt(settings.get(ICON_SIZE), ICON_SIZE, MIN_ICON_SIZE, MAX_ICON_SIZE));
     }
     if (settings.containsKey(SHOW_NAME)) {
       setting.setShowName(toBoolean(settings.get(SHOW_NAME), SHOW_NAME));
@@ -376,7 +465,53 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     if (settings.containsKey(V_ALIGN)) {
       setting.setVAlign(toEnum(settings.get(V_ALIGN), V_ALIGN, LinkAlignType.class));
     }
+    mergeStyle(setting, settings);
     return setting;
+  }
+
+  private void mergeStyle(LinkSetting setting, Map<String, Object> settings) {
+    if (settings.containsKey(RADIUS)) {
+      String radius = LinkStyleUtils.getRadius(String.valueOf(settings.get(RADIUS)));
+      if (radius == null) {
+        throw notAccepted(RADIUS);
+      }
+      setting.setRadius(radius);
+    }
+    if (settings.containsKey(STYLE)) {
+      setting.setStyle(toEnum(settings.get(STYLE), STYLE, LinkStyle.class));
+    }
+    if (settings.containsKey(BORDER)) {
+      setting.setBorder(toBoolean(settings.get(BORDER), BORDER));
+    }
+    if (settings.containsKey(HOVER_EFFECT)) {
+      setting.setHoverEffect(toEnum(settings.get(HOVER_EFFECT), HOVER_EFFECT, LinkHoverEffect.class));
+    }
+    if (settings.containsKey(LINK_COLORS)) {
+      setting.setLinkColors(toBoolean(settings.get(LINK_COLORS), LINK_COLORS));
+    }
+    if (settings.containsKey(COLOR)) {
+      setting.setColor(toColor(settings.get(COLOR), COLOR));
+    }
+    if (settings.containsKey(NAME_POSITION)) {
+      setting.setNamePosition(toEnum(settings.get(NAME_POSITION), NAME_POSITION, LinkNamePosition.class));
+    }
+    if (settings.containsKey(DISPLAY_IN_ROW)) {
+      setting.setListInRow(toBoolean(settings.get(DISPLAY_IN_ROW), DISPLAY_IN_ROW));
+    }
+  }
+
+  /**
+   * @return the color, null for an empty text, which removes it
+   */
+  private static String toColor(Object value, String option) {
+    if ("".equals(value)) {
+      return null;
+    }
+    String color = value instanceof String text ? LinkStyleUtils.getColor(text) : null;
+    if (color == null) {
+      throw notAccepted(option);
+    }
+    return color;
   }
 
   /**
@@ -433,6 +568,9 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
       if (values.containsKey(LINK_SAME_TAB)) {
         link.setSameTab(toBoolean(values.get(LINK_SAME_TAB), LINK_SAME_TAB));
       }
+      if (values.containsKey(LINK_COLOR)) {
+        link.setColor(toColor(values.get(LINK_COLOR), LINK_COLOR));
+      }
       if (link.getName() == null || StringUtils.isBlank(link.getName().get(defaultLanguage))) {
         throw notAccepted(LINK_NAME);
       }
@@ -448,9 +586,9 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
   /**
    * @return the size the Links views show the icons at, as LinksList.vue
    *         decides it when the icons are shown: the stored size, else the
-   *         legacy large icon flag's size; a
-   *         stored size the drawer would not set is returned as is, and kept
-   *         when sent back unchanged
+   *         legacy large icon flag's size; a stored size the drawer would not
+   *         set is returned as is, the limit of the cards included, and
+   *         kept when sent back unchanged
    */
   @SuppressWarnings("deprecation")
   private static int getShownIconSize(LinkSetting setting) {
@@ -467,17 +605,14 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     settings.put(LINK_DESCRIPTION, withoutBlankTexts(link.getDescription()));
     settings.put(LINK_URL, link.getUrl());
     settings.put(LINK_SAME_TAB, link.isSameTab());
+    settings.put(LINK_COLOR, StringUtils.defaultString(link.getColor()));
     return settings;
   }
 
   private LinkSetting newSetting() {
-    LinkSetting setting = new LinkSetting();
-    setting.setType(LinkDisplayType.ROW);
-    setting.setHAlign(LinkAlignType.CENTER);
-    setting.setVAlign(LinkAlignType.CENTER);
-    setting.setShowIcon(true);
-    setting.setIconSize(DEFAULT_ICON_SIZE);
-    setting.setHeader(Collections.emptyMap());
+    LinkSetting setting = LinkStyleUtils.newLinkSetting();
+    setting.setHeader(Collections.singletonMap(localeConfigService.getDefaultLocaleConfig().getLocale().toLanguageTag(),
+                                               LinkStyleUtils.NEW_LIST_HEADER));
     return setting;
   }
 

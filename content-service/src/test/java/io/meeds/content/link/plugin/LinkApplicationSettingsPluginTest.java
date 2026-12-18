@@ -19,9 +19,11 @@
 package io.meeds.content.link.plugin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -34,6 +36,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -64,12 +67,16 @@ import org.exoplatform.services.security.Identity;
 
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkHoverEffect;
+import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStyle;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
 import io.meeds.content.link.model.LinkSetting;
 import io.meeds.content.link.model.LinkWithIconAttachment;
 import io.meeds.content.link.model.LinkWithImageContent;
 import io.meeds.content.link.service.LinkService;
+import io.meeds.content.link.utils.LinkStyleUtils;
 import io.meeds.layout.model.ApplicationSettingsContext;
 import io.meeds.layout.service.ApplicationSettingsService;
 import io.meeds.social.cms.service.CMSService;
@@ -157,7 +164,7 @@ class LinkApplicationSettingsPluginTest {
     ApplicationSettingsContext context = context(false, Collections.emptyMap());
     assertRefused(context, Map.of("type", "GRID"), "value is not accepted for type");
     assertRefused(context, Map.of("icon_size", 11), "value is not accepted for icon_size");
-    assertRefused(context, Map.of("icon_size", 61), "value is not accepted for icon_size");
+    assertRefused(context, Map.of("icon_size", 81), "value is not accepted for icon_size");
     assertRefused(context, Map.of("icon_size", 20.5), "value is not accepted for icon_size");
     assertRefused(context, Map.of("show_icon", "yes"), "value is not accepted for show_icon");
     assertRefused(context, Map.of("h_align", "LEFT"), "value is not accepted for h_align");
@@ -188,7 +195,7 @@ class LinkApplicationSettingsPluginTest {
   void testValidateAcceptsTheDrawerBounds() throws Exception {
     ApplicationSettingsContext context = context(false, Collections.emptyMap());
     Map<String, Object> settings = new HashMap<>();
-    settings.put("icon_size", 60);
+    settings.put("icon_size", 80);
     settings.put("header", Map.of("en", "x".repeat(50), "fr", ""));
     settings.put("see_more", "");
     settings.put("links",
@@ -311,6 +318,26 @@ class LinkApplicationSettingsPluginTest {
   }
 
   @Test
+  void testInvalidStyleOfATemplateIsReadAsImportedAndAcceptedBack() throws Exception {
+    LinkData data = JsonUtils.fromJsonString(initialData(), LinkData.class);
+    data.getLinkSetting().setColor("red");
+    data.getLinkSetting().setRadius("08");
+    data.getLinks().get(0).setColor("blue");
+    ApplicationSettingsContext context = context(true, Map.of("data.init", JsonUtils.toJsonString(data)));
+
+    Map<String, Object> settings = plugin.read(context);
+    assertEquals("", settings.get("color"));
+    assertEquals("8", settings.get("radius"));
+    assertEquals("", ((Map<?, ?>) ((List<?>) settings.get("links")).get(0)).get("color"));
+
+    plugin.validate(context, settings);
+    plugin.apply(context, settings);
+
+    verify(linkService, never()).initLinkSetting(anyString(), anyString(), anyLong());
+    verify(applicationSettingsService, never()).markOwner(any(), anyMap());
+  }
+
+  @Test
   void testOwnedWindowIsWrittenInPlace() throws Exception {
     mockSource(LIVE_PAGE, storedLink(7, 99));
     when(applicationSettingsService.isOwner(any())).thenReturn(true);
@@ -357,7 +384,9 @@ class LinkApplicationSettingsPluginTest {
     verify(linkService).initLinkSetting(name.capture(), eq(LIVE_PAGE), eq(SPACE_ID));
     @SuppressWarnings("unchecked")
     ArgumentCaptor<List<Link>> links = ArgumentCaptor.forClass(List.class);
-    verify(linkService).saveLinkSetting(any(LinkSetting.class), links.capture(), eq(identity));
+    ArgumentCaptor<LinkSetting> setting = ArgumentCaptor.forClass(LinkSetting.class);
+    verify(linkService).saveLinkSetting(setting.capture(), links.capture(), eq(identity));
+    assertEquals(LinkStyleUtils.NEW_LIST_RADIUS, setting.getValue().getRadius());
     assertEquals("/docs", links.getValue().get(0).getUrl());
     verify(applicationSettingsService).markOwner(context, Map.of("name", name.getValue()));
   }
@@ -376,7 +405,12 @@ class LinkApplicationSettingsPluginTest {
 
     ArgumentCaptor<String> name = ArgumentCaptor.forClass(String.class);
     verify(linkService).initLinkSetting(name.capture(), eq(SITE_HOME), eq(SPACE_ID));
-    verify(linkService).saveLinkSetting(any(LinkSetting.class), anyList(), eq(identity));
+    ArgumentCaptor<LinkSetting> setting = ArgumentCaptor.forClass(LinkSetting.class);
+    verify(linkService).saveLinkSetting(setting.capture(), anyList(), eq(identity));
+    assertEquals(LinkDisplayType.CARD, setting.getValue().getType());
+    assertEquals(LinkStyle.FILLED, setting.getValue().getStyle());
+    assertEquals(LinkHoverEffect.NONE, setting.getValue().getHoverEffect());
+    assertEquals(Map.of("en", LinkStyleUtils.NEW_LIST_HEADER), setting.getValue().getHeader());
     verify(applicationSettingsService).markOwner(context, Map.of("name", name.getValue()));
   }
 
@@ -403,7 +437,7 @@ class LinkApplicationSettingsPluginTest {
   void testFirstWriteOnAnUnkeyedWindowImportsItsInitialData() throws Exception {
     ApplicationSettingsContext context = context(true, Map.of("data.init", initialData()));
 
-    assertEquals(List.of(Map.of("id", 7L, "name", Map.of("en", "Link"), "description", Map.of(), "url", "/a", "same_tab", false)),
+    assertEquals(List.of(Map.of("id", 7L, "name", Map.of("en", "Link"), "description", Map.of(), "url", "/a", "same_tab", false, "color", "")),
                  plugin.read(context).get("links"));
     assertEquals("CARD", plugin.read(context).get("type"));
     plugin.validate(context, Map.of("links", List.of(link(7L, "en", "Renamed", "/a"), link(null, "en", "New", "/new"))));
@@ -449,6 +483,133 @@ class LinkApplicationSettingsPluginTest {
   }
 
   @Test
+  void testStyleOptionsAreCheckedAndSaved() throws Exception {
+    mockSource(LIVE_PAGE, storedLink(7, 0));
+    when(applicationSettingsService.isOwner(any())).thenReturn(true);
+    ApplicationSettingsContext context = context(false, Map.of("name", LIVE_SETTING));
+    assertRefused(context, Map.of("radius", "121"), "value is not accepted for radius");
+    assertRefused(context, Map.of("radius", "8-8"), "value is not accepted for radius");
+    assertRefused(context, Map.of("color", "red"), "value is not accepted for color");
+    assertRefused(context, Map.of("name_position", "ABOVE"), "value is not accepted for name_position");
+    assertRefused(context, Map.of("hover_effect", "lift"), "value is not accepted for hover_effect");
+    assertRefused(context, Map.of("style", "PLAIN"), "value is not accepted for style");
+    assertRefused(context, Map.of("display_in_row", "no"), "value is not accepted for display_in_row");
+    assertRefused(context, Map.of("links", List.of(Map.of("id", 7, "color", "#7257F"))), "value is not accepted for color");
+
+    plugin.apply(context,
+                 Map.of("radius", "32",
+                        "style", "TINT",
+                        "border", true,
+                        "hover_effect", "POP",
+                        "display_in_row", false,
+                        "link_colors", true,
+                        "color", "#11223344",
+                        "name_position", "BELOW",
+                        "links", List.of(Map.of("id", 7, "color", "#7257FF80"))));
+
+    ArgumentCaptor<LinkSetting> setting = ArgumentCaptor.forClass(LinkSetting.class);
+    @SuppressWarnings("unchecked")
+    ArgumentCaptor<List<Link>> links = ArgumentCaptor.forClass(List.class);
+    verify(linkService).saveLinkSetting(setting.capture(), links.capture(), eq(identity));
+    assertEquals("32", setting.getValue().getRadius());
+    assertEquals(LinkStyle.TINT, setting.getValue().getStyle());
+    assertTrue(setting.getValue().getBorder());
+    assertEquals(LinkHoverEffect.POP, setting.getValue().getHoverEffect());
+    assertFalse(setting.getValue().getListInRow());
+    assertTrue(setting.getValue().getLinkColors());
+    assertEquals("#11223344", setting.getValue().getColor());
+    assertEquals(LinkNamePosition.BELOW, setting.getValue().getNamePosition());
+    assertEquals("#7257FF80", links.getValue().get(0).getColor());
+  }
+
+  /**
+   * A list that becomes CARD takes the layout's icon size, names, style and
+   * hover, but the options given along, and keeps its corners, ring and
+   * colors; one that is CARD already keeps its own
+   */
+  @Test
+  void testChangingTheTypeToCardSetsTheCardsLook() throws Exception {
+    when(applicationSettingsService.isOwner(any())).thenReturn(true);
+    ApplicationSettingsContext context = context(false, Map.of("name", LIVE_SETTING));
+    LinkSetting row = liveSetting(LIVE_PAGE);
+    row.setStyle(null);
+    row.setIconSize(34);
+    LinkStyleUtils.resolveLook(row, true);
+    when(linkService.hasLinkSetting(LIVE_SETTING)).thenReturn(true);
+    when(linkService.hasAccessPermission(LIVE_SETTING, identity)).thenReturn(true);
+    when(linkService.getLinkSettingByName(LIVE_SETTING, null, true)).thenReturn(row);
+
+    plugin.apply(context, Map.of("type", "CARD", "icon_size", 30, "border", true));
+    plugin.apply(context, Map.of("type", "CARD"));
+    row.setType(LinkDisplayType.CARD);
+    plugin.apply(context, Map.of("type", "CARD", "show_name", true));
+
+    ArgumentCaptor<LinkSetting> settings = ArgumentCaptor.forClass(LinkSetting.class);
+    verify(linkService, times(3)).saveLinkSetting(settings.capture(), any(), eq(identity));
+    LinkSetting cards = settings.getAllValues().get(0);
+    assertEquals(LinkStyleUtils.DEFAULT_RADIUS, cards.getRadius());
+    assertEquals(30, cards.getIconSize());
+    assertTrue(cards.getBorder());
+    assertTrue(cards.getLinkColors());
+    assertEquals(LinkNamePosition.BELOW, cards.getNamePosition());
+    assertNull(cards.getColor(), "New Cards take the branding's color, not the former no-fill");
+    LinkSetting defaultCards = settings.getAllValues().get(1);
+    assertEquals(26, defaultCards.getIconSize());
+    assertFalse(defaultCards.getBorder());
+    assertEquals(LinkStyle.FILLED, defaultCards.getStyle());
+    assertEquals(LinkHoverEffect.NONE, defaultCards.getHoverEffect());
+    assertEquals(LinkAlignType.START, defaultCards.getHAlign());
+    assertTrue(defaultCards.isShowName());
+    LinkSetting keptCards = settings.getAllValues().get(2);
+    assertEquals(34, keptCards.getIconSize());
+    assertEquals(LinkStyle.NONE, keptCards.getStyle());
+    assertEquals(LinkNamePosition.INSIDE, keptCards.getNamePosition());
+  }
+
+  /**
+   * A list that changes of type takes the icon size, the names, the style and
+   * the hover effect of its new one, unless told otherwise, and keeps its
+   * corners, colors and alignment; one that has the type already keeps its own
+   */
+  @Test
+  void testChangingTheTypeSetsTheLookOfTheLayout() throws Exception {
+    when(applicationSettingsService.isOwner(any())).thenReturn(true);
+    ApplicationSettingsContext context = context(false, Map.of("name", LIVE_SETTING));
+    LinkSetting list = LinkStyleUtils.newLinkSetting();
+    list.setName(LIVE_SETTING);
+    list.setPageReference(LIVE_PAGE);
+    list.setRadius("32");
+    list.setColor("#11223300");
+    list.setHAlign(LinkAlignType.END);
+    list.setShowDescription(true);
+    when(linkService.hasLinkSetting(LIVE_SETTING)).thenReturn(true);
+    when(linkService.hasAccessPermission(LIVE_SETTING, identity)).thenReturn(true);
+    when(linkService.getLinkSettingByName(LIVE_SETTING, null, true)).thenReturn(list);
+
+    plugin.apply(context, Map.of("type", "ROW"));
+    plugin.apply(context, Map.of("type", "COLUMN", "style", "TINT"));
+    plugin.apply(context, Map.of("type", "CARD", "show_name", false));
+
+    ArgumentCaptor<LinkSetting> settings = ArgumentCaptor.forClass(LinkSetting.class);
+    verify(linkService, times(3)).saveLinkSetting(settings.capture(), any(), eq(identity));
+    LinkSetting row = settings.getAllValues().get(0);
+    assertEquals(LinkStyle.NONE, row.getStyle());
+    assertEquals(LinkHoverEffect.NONE, row.getHoverEffect());
+    assertEquals(20, row.getIconSize());
+    assertFalse(row.isShowDescription());
+    assertEquals("32", row.getRadius());
+    assertEquals("#11223300", row.getColor());
+    assertEquals(LinkAlignType.END, row.getHAlign());
+    LinkSetting column = settings.getAllValues().get(1);
+    assertEquals(LinkStyle.TINT, column.getStyle());
+    assertEquals(32, column.getIconSize());
+    LinkSetting cards = settings.getAllValues().get(2);
+    assertEquals(LinkHoverEffect.NONE, cards.getHoverEffect());
+    assertTrue(cards.isShowDescription());
+    assertFalse(cards.isShowName());
+  }
+
+  @Test
   void testEmptyHeaderAndSeeMoreClearThem() throws Exception {
     mockSource(LIVE_PAGE);
     when(applicationSettingsService.isOwner(any())).thenReturn(true);
@@ -473,6 +634,8 @@ class LinkApplicationSettingsPluginTest {
     assertEquals("ROW", settings.get("type"));
     assertEquals(Map.of("en", "Header"), settings.get("header"));
     assertEquals("START", settings.get("h_align"));
+    assertEquals("NONE", settings.get("hover_effect"));
+    assertEquals(true, settings.get("display_in_row"));
     List<?> links = (List<?>) settings.get("links");
     assertEquals(7L, ((Map<?, ?>) links.get(0)).get("id"));
     assertEquals("/a", ((Map<?, ?>) links.get(0)).get("url"));
@@ -515,6 +678,25 @@ class LinkApplicationSettingsPluginTest {
     assertRefused(context, Map.of("icon_size", 9), "value is not accepted for icon_size");
     tiny.setIconSize(-5);
     plugin.validate(context, Map.of("icon_size", -5));
+  }
+
+  @Test
+  void testStoredIconSizeSentBackWithTheTypeCardIsKept() throws Exception {
+    LinkSetting stored = liveSetting(LIVE_PAGE);
+    stored.setType(LinkDisplayType.ROW);
+    stored.setIconSize(8);
+    mockSource(LIVE_PAGE);
+    when(linkService.getLinkSettingByName(LIVE_SETTING, null, true)).thenReturn(stored);
+    when(applicationSettingsService.isOwner(any())).thenReturn(true);
+    ApplicationSettingsContext context = context(true, Map.of("name", LIVE_SETTING));
+
+    plugin.apply(context, Map.of("type", "CARD", "icon_size", 8));
+
+    ArgumentCaptor<LinkSetting> setting = ArgumentCaptor.forClass(LinkSetting.class);
+    verify(linkService).saveLinkSetting(setting.capture(), any(), eq(identity));
+    assertEquals(LinkDisplayType.CARD, setting.getValue().getType());
+    assertEquals(8, setting.getValue().getIconSize());
+    assertRefused(context, Map.of("type", "CARD", "icon_size", 9), "value is not accepted for icon_size");
   }
 
   @Test
@@ -575,9 +757,12 @@ class LinkApplicationSettingsPluginTest {
     setting.setName(LIVE_SETTING);
     setting.setPageReference(pageReference);
     setting.setType(LinkDisplayType.ROW);
+    setting.setStyle(LinkStyle.NONE);
     setting.setHAlign(LinkAlignType.START);
     setting.setVAlign(LinkAlignType.CENTER);
     setting.setHeader(new HashMap<>(Map.of("en", "Header")));
+    // As the Service reads it
+    LinkStyleUtils.resolveLook(setting, true);
     return setting;
   }
 

@@ -56,6 +56,8 @@ public class LinkRestEntity {
    */
   private boolean             unavailable;
 
+  private String              color;
+
   public LinkRestEntity(long id, // NOSONAR
                         Map<String, String> name,
                         Map<String, String> description,
@@ -66,7 +68,7 @@ public class LinkRestEntity {
                         String iconUrl,
                         long iconFileId,
                         String iconUploadId) {
-    this(id, name, description, url, icon, sameTab, order, iconUrl, iconFileId, iconUploadId, false);
+    this(id, name, description, url, icon, sameTab, order, iconUrl, iconFileId, iconUploadId, false, null);
   }
 
 }
