@@ -18,9 +18,73 @@
  */
 package io.meeds.content.newsletter.dao;
 
-import org.springframework.data.jpa.repository.JpaRepository;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import io.meeds.content.newsletter.constant.NewsletterAudienceType;
+import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.entity.NewsletterEntity;
 
 public interface NewsletterDAO extends JpaRepository<NewsletterEntity, Long> {
+
+  /**
+   * @param  address an address
+   * @return         whether a newsletter holds it, a deleted one included: an
+   *                 address is never reused
+   */
+  boolean existsByAddress(String address);
+
+  List<NewsletterEntity> findByStatusAndDeletedFalse(NewsletterStatus status, Pageable pageable);
+
+  /**
+   * The newsletters of a status one user manages without being a platform
+   * administrator: those whose every managing space is among the given ones,
+   * never one with no managing space, and those of the given audience type
+   * whose Public manager is the given identity.
+   *
+   * @param  status          the status
+   * @param  spaceIds        the spaces the user can manage, one at least
+   * @param  publicType      the Public audience type
+   * @param  publicManagerId the user's identity id, 0 when the user
+   *                           administers no space
+   * @param  pageable        the page and its order
+   * @return                 the newsletters, none deleted
+   */
+  @Query("""
+      SELECT n FROM Newsletter n
+      WHERE n.deleted = false
+        AND n.status = :status
+        AND ((EXISTS (SELECT m.id FROM NewsletterManagingSpace m WHERE m.newsletterId = n.id)
+              AND NOT EXISTS (SELECT o.id FROM NewsletterManagingSpace o
+                              WHERE o.newsletterId = n.id AND o.spaceId NOT IN :spaceIds))
+             OR (n.audienceType = :publicType AND n.publicManagerId = :publicManagerId))
+      """)
+  List<NewsletterEntity> findManaged(@Param("status") NewsletterStatus status,
+                                     @Param("spaceIds") Collection<Long> spaceIds,
+                                     @Param("publicType") NewsletterAudienceType publicType,
+                                     @Param("publicManagerId") Long publicManagerId,
+                                     Pageable pageable);
+
+  List<NewsletterEntity> findByStatusAndDeletedFalseAndAudienceTypeAndPublicManagerId(NewsletterStatus status,
+                                                                                      NewsletterAudienceType audienceType,
+                                                                                      Long publicManagerId,
+                                                                                      Pageable pageable);
+
+  /**
+   * @param  newsletterId the newsletter
+   * @param  now          the date of the deletion
+   * @return              1 when the newsletter was marked deleted, 0 when it
+   *                      does not exist or was deleted already
+   */
+  @Modifying
+  @Query("UPDATE Newsletter n SET n.deleted = true, n.updatedDate = :now WHERE n.id = :newsletterId AND n.deleted = false")
+  int markDeleted(@Param("newsletterId") Long newsletterId, @Param("now") Instant now);
+
 }
