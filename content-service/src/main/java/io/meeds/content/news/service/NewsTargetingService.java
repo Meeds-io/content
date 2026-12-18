@@ -252,6 +252,33 @@ public class NewsTargetingService {
   }
 
   /**
+   * @param  targetName  the news target's name
+   * @param  createdFrom the start of the period the target listed its
+   *                       articles in, included, in milliseconds since the
+   *                       epoch
+   * @param  createdTo   the end of that period, excluded
+   * @param  offset      the offset of the items
+   * @param  limit       the most items to return
+   * @return             the target's displayed items listed in the period,
+   *                     newest first
+   */
+  public List<MetadataItem> getNewsTargetItemsByTargetName(String targetName,
+                                                           long createdFrom,
+                                                           long createdTo,
+                                                           long offset,
+                                                           long limit) {
+    return metadataService.getMetadataItemsByMetadataNameAndTypeAndObjectAndMetadataItemProperty(targetName,
+                                                                                                 METADATA_TYPE.getName(),
+                                                                                                 NewsUtils.NEWS_METADATA_OBJECT_TYPE,
+                                                                                                 NewsUtils.DISPLAYED_STATUS,
+                                                                                                 String.valueOf(true),
+                                                                                                 createdFrom,
+                                                                                                 createdTo,
+                                                                                                 offset,
+                                                                                                 limit);
+  }
+
+  /**
    * Delete the {@link List} of {@link News} targets linked to a given
    * {@link News} id
    * 
