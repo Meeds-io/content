@@ -46,11 +46,16 @@ const OLDER_ICON_SPACING = 56;
 const NAMED_CARD_WIDTH = 130;
 const NAME_HEIGHT = 28;
 
-// The fill LinkStyleUtils.resolveLook gives the cards of a list saved before the looks, which the drawer never sets
+// The fill LinkStyleUtils.resolveLook gives a list saved before the looks, which picking a layout clears
 const NO_FILL_COLOR = '#00000000';
 
 export function isOlderCards(look) {
   return look.layout === 'CARDS' && look.style === 'FILLED' && look.color?.toUpperCase() === NO_FILL_COLOR;
+}
+
+// A picked layout starts from the branding's color, not from the fill of a list saved before the looks
+export function withoutOlderFill(look) {
+  return look.color?.toUpperCase() === NO_FILL_COLOR ? {...look, color: null} : look;
 }
 
 export function toLook(settings) {

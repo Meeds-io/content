@@ -552,7 +552,7 @@ class LinkApplicationSettingsPluginTest {
     assertTrue(cards.getBorder());
     assertTrue(cards.getLinkColors());
     assertEquals(LinkNamePosition.BELOW, cards.getNamePosition());
-    assertEquals(LinkStyleUtils.NO_FILL_COLOR, cards.getColor());
+    assertNull(cards.getColor(), "New Cards take the branding's color, not the former no-fill");
     LinkSetting defaultCards = settings.getAllValues().get(1);
     assertEquals(26, defaultCards.getIconSize());
     assertFalse(defaultCards.getBorder());

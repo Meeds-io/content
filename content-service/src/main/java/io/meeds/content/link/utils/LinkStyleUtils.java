@@ -89,6 +89,10 @@ public class LinkStyleUtils {
   public static void pickLayout(LinkSetting setting, LinkDisplayType type) {
     boolean cards = type == LinkDisplayType.CARD;
     setting.setType(type);
+    if (NO_FILL_COLOR.equalsIgnoreCase(setting.getColor())) {
+      // The no-fill of a list saved before the looks would draw new Cards as former ones
+      setting.setColor(null);
+    }
     if (type == LinkDisplayType.COLUMN) {
       // The drawer offers no alignment for a column
       setting.setHAlign(LinkAlignType.START);
