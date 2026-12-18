@@ -218,6 +218,26 @@
       "system":true
     },
     {
+      "nameId":"ActivityList",
+      "categoryNameId":"content",
+      "portletName":"ActivityList",
+      "names":{
+        "en":"layout.portletInstance.ActivityList.name"
+      },
+      "descriptions":{
+        "en":"layout.portletInstance.ActivityList.description"
+      },
+      "illustrationPath":"war:/../images/portlets/NewsList.webp",
+      "preferences":[
+
+      ],
+      "permissions":[
+        "*:/platform/users"
+      ],
+      "system":true,
+      "newsletter":true
+    },
+    {
       "nameId":"ContentListView",
       "categoryNameId":"tools",
       "portletName":"ContentListView",

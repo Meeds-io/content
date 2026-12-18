@@ -75,6 +75,13 @@
       <scope>provided</scope>
     </dependency>
 
+    <!-- The Activity List portlet reaches layout's services, installed with
+         content but not passed on by content-service's provided scope -->
+    <dependency>
+      <groupId>io.meeds.layout</groupId>
+      <artifactId>layout-service</artifactId>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
