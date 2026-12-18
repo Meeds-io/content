@@ -37,7 +37,9 @@
       :class="textClass"
       class="px-1 full-width">
       <!-- The texts are cut in their spans, so that the ellipsis takes their color -->
-      <div v-if="showName" class="text-body">
+      <div
+        v-if="showName"
+        :class="look.mobile ? 'caption' : 'text-body'">
         <!-- One line with a description, which the item has no room for otherwise -->
         <span
           :class="showDescription ? 'd-block text-truncate' : 'text-truncate-2'"
