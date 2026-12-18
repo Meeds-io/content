@@ -92,7 +92,7 @@ public class LinkStyleUtils {
     if (type == LinkDisplayType.COLUMN) {
       // The drawer offers no alignment for a column
       setting.setHAlign(LinkAlignType.START);
-      setting.setVAlign(LinkAlignType.START);
+      setting.setVAlign(LinkAlignType.CENTER);
     }
     setting.setStyle(cards ? LinkStyle.FILLED : LinkStyle.NONE);
     setting.setHoverEffect(LinkHoverEffect.NONE);
@@ -136,7 +136,8 @@ public class LinkStyleUtils {
       setting.setColor(StringUtils.defaultIfBlank(setting.getColor(), NO_FILL_COLOR));
     }
     setting.setLinkColors(setting.getLinkColors() == null ? type == LinkDisplayType.ROW : setting.getLinkColors());
-    setting.setBorder(setting.getBorder() != null && setting.getBorder());
+    // The cards of then had a faint outline
+    setting.setBorder(setting.getBorder() == null ? savedBefore && type == LinkDisplayType.CARD : setting.getBorder());
     setting.setRadius(StringUtils.defaultIfBlank(setting.getRadius(), DEFAULT_RADIUS));
     setting.setNamePosition(setting.getNamePosition() == null ? LinkNamePosition.INSIDE : setting.getNamePosition());
     if (setting.getHoverEffect() == null) {

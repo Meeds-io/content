@@ -36,11 +36,22 @@ const LOOK_SETTINGS = [
 ];
 
 // What a list takes when it becomes a Column, whose alignment the drawer does not offer
-export const COLUMN_ALIGNMENT = {hAlign: 'START', vAlign: 'START'};
+export const COLUMN_ALIGNMENT = {hAlign: 'START', vAlign: 'CENTER'};
+
+// The cards of a list of Cards saved before the looks
+const OLDER_CARD_SIZE = 168;
+const OLDER_ICON_SPACING = 56;
 
 // What a name or a description inside adds to a card
 const NAMED_CARD_WIDTH = 130;
 const NAME_HEIGHT = 28;
+
+// The fill LinkStyleUtils.resolveLook gives the cards of a list saved before the looks, which the drawer never sets
+const NO_FILL_COLOR = '#00000000';
+
+export function isOlderCards(look) {
+  return look.layout === 'CARDS' && look.style === 'FILLED' && look.color?.toUpperCase() === NO_FILL_COLOR;
+}
 
 export function toLook(settings) {
   return {
@@ -61,11 +72,14 @@ export function toSettings({layout, ownColors, ...values}) {
 
 // The size in pixels of a card whose name is below it, or that has none
 export function getCardSize(look, itemLook) {
-  return itemLook.getItemSize(look);
+  return look.olderCards ? look.iconSize + OLDER_ICON_SPACING : itemLook.getItemSize(look);
 }
 
 // The width and the height in pixels of a card that holds its name
 export function getNamedCardSize(look, itemLook) {
+  if (look.olderCards) {
+    return [OLDER_CARD_SIZE, OLDER_CARD_SIZE];
+  }
   const size = getCardSize(look, itemLook);
   return look.showName || look.showDescription ? [Math.max(size, NAMED_CARD_WIDTH), size + NAME_HEIGHT] : [size, size];
 }
