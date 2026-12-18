@@ -27,7 +27,6 @@ import io.meeds.content.link.constant.LinkDisplayType;
 import io.meeds.content.link.constant.LinkHoverEffect;
 import io.meeds.content.link.constant.LinkNamePosition;
 import io.meeds.content.link.constant.LinkStyle;
-import io.meeds.content.link.utils.LinkStyleUtils;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -105,35 +104,33 @@ public class LinkSettingEntity implements Serializable {
   @Column(name = "ALLOW_HIDE")
   private boolean           allowHide;
 
-  @Column(name = "COMPACT_CARDS")
-  private boolean           compact      = false;
 
   @Column(name = "RADIUS")
-  private String            radius       = LinkStyleUtils.DEFAULT_RADIUS;
+  private String            radius;
 
   @Enumerated(EnumType.ORDINAL)
   @Column(name = "ITEM_STYLE")
-  private LinkStyle         style        = LinkStyle.NONE;
+  private LinkStyle         style;
 
   @Column(name = "ITEM_BORDER")
-  private boolean           border       = false;
+  private Boolean           border;
 
   @Enumerated(EnumType.ORDINAL)
   @Column(name = "HOVER_EFFECT")
-  private LinkHoverEffect   hoverEffect  = LinkHoverEffect.NONE;
+  private LinkHoverEffect   hoverEffect;
 
   @Column(name = "LINK_COLORS")
-  private boolean           linkColors   = false;
+  private Boolean           linkColors;
 
   @Column(name = "COLOR")
   private String            color;
 
   @Enumerated(EnumType.ORDINAL)
   @Column(name = "NAME_POSITION")
-  private LinkNamePosition  namePosition = LinkNamePosition.INSIDE;
+  private LinkNamePosition  namePosition;
 
   @Column(name = "LIST_IN_ROW")
-  private boolean           listInRow    = true;
+  private Boolean           listInRow;
 
   @lombok.EqualsAndHashCode.Exclude
   @lombok.ToString.Exclude

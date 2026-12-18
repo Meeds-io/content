@@ -53,15 +53,14 @@ public class EntityMapper {
                            linkSettingEntity.getSeeMore(),
                            linkSettingEntity.getLastModified().toEpochMilli(),
                            linkSettingEntity.isAllowHide(),
-                           linkSettingEntity.isCompact(),
                            linkSettingEntity.getRadius(),
                            linkSettingEntity.getStyle(),
-                           linkSettingEntity.isBorder(),
+                           linkSettingEntity.getBorder(),
                            linkSettingEntity.getHoverEffect(),
-                           linkSettingEntity.isLinkColors(),
+                           linkSettingEntity.getLinkColors(),
                            linkSettingEntity.getColor(),
                            linkSettingEntity.getNamePosition(),
-                           linkSettingEntity.isListInRow());
+                           linkSettingEntity.getListInRow());
   }
 
   public static LinkSettingEntity fromModel(LinkSetting linkSetting, LinkSettingEntity existingLinkSettingEntity) {
@@ -87,15 +86,14 @@ public class EntityMapper {
                                  linkSetting.getSeeMore(),
                                  Instant.now(),
                                  linkSetting.isAllowHide(),
-                                 linkSetting.isCompact(),
                                  linkSetting.getRadius(),
                                  linkSetting.getStyle(),
-                                 linkSetting.isBorder(),
+                                 linkSetting.getBorder(),
                                  linkSetting.getHoverEffect(),
-                                 linkSetting.isLinkColors(),
+                                 linkSetting.getLinkColors(),
                                  linkSetting.getColor(),
                                  linkSetting.getNamePosition(),
-                                 linkSetting.isListInRow(),
+                                 linkSetting.getListInRow(),
                                  null);
   }
 

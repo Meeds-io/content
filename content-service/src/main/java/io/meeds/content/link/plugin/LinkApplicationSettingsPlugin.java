@@ -46,6 +46,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
@@ -305,12 +306,12 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     settings.put(V_ALIGN, setting.getVAlign() == null ? null : setting.getVAlign().name());
     settings.put(RADIUS, setting.getRadius());
     settings.put(STYLE, setting.getStyle() == null ? null : setting.getStyle().name());
-    settings.put(BORDER, setting.isBorder());
+    settings.put(BORDER, setting.getBorder());
     settings.put(HOVER_EFFECT, setting.getHoverEffect() == null ? null : setting.getHoverEffect().name());
-    settings.put(LINK_COLORS, setting.isLinkColors());
+    settings.put(LINK_COLORS, setting.getLinkColors());
     settings.put(COLOR, StringUtils.defaultString(setting.getColor()));
     settings.put(NAME_POSITION, setting.getNamePosition() == null ? null : setting.getNamePosition().name());
-    settings.put(DISPLAY_IN_ROW, setting.isListInRow());
+    settings.put(DISPLAY_IN_ROW, setting.getListInRow());
     settings.put(LINKS, links.stream().map(this::toLinkSettings).toList());
     return settings;
   }
@@ -376,10 +377,8 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     }
     LinkSetting linkSetting = initial.getLinkSetting().clone();
     linkSetting.setName(initial.getSourceName());
-    // As the import does, so that a value the read returned is accepted when sent back
-    linkSetting.setRadius(StringUtils.defaultString(LinkStyleUtils.getRadius(linkSetting.getRadius()), LinkStyleUtils.DEFAULT_RADIUS));
-    linkSetting.setColor(LinkStyleUtils.getColor(linkSetting.getColor()));
-    LinkStyleUtils.completeStyle(linkSetting);
+    // As the Service read does, so that a value the read returned is accepted when sent back
+    LinkStyleUtils.resolveLook(linkSetting, CollectionUtils.isNotEmpty(initial.getLinks()));
     return linkSetting;
   }
 
@@ -471,9 +470,6 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
   }
 
   private void mergeStyle(LinkSetting setting, Map<String, Object> settings) {
-    LinkStyle storedStyle = setting.getStyle();
-    boolean storedLinkColors = setting.isLinkColors();
-    String storedColor = setting.getColor();
     if (settings.containsKey(RADIUS)) {
       String radius = LinkStyleUtils.getRadius(String.valueOf(settings.get(RADIUS)));
       if (radius == null) {
@@ -495,12 +491,6 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     }
     if (settings.containsKey(COLOR)) {
       setting.setColor(toColor(settings.get(COLOR), COLOR));
-    }
-    if (setting.getType() != LinkDisplayType.CARD
-        && (setting.getStyle() != storedStyle || setting.isLinkColors() != storedLinkColors
-            || !StringUtils.equals(setting.getColor(), storedColor))) {
-      // As ItemLookOptions.vue#updateStyle: the links of an older list without a color take the icon color of the branding
-      setting.setCompact(true);
     }
     if (settings.containsKey(NAME_POSITION)) {
       setting.setNamePosition(toEnum(settings.get(NAME_POSITION), NAME_POSITION, LinkNamePosition.class));

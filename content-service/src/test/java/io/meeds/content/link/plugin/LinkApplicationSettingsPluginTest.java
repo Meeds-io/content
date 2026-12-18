@@ -274,7 +274,7 @@ class LinkApplicationSettingsPluginTest {
     verify(linkService).saveLinkSetting(setting.capture(), links.capture(), eq(identity));
     assertEquals(name.getValue(), setting.getValue().getName());
     assertEquals(LinkDisplayType.CARD, setting.getValue().getType());
-    assertEquals(LinkAlignType.CENTER, setting.getValue().getHAlign());
+    assertEquals(LinkAlignType.START, setting.getValue().getHAlign());
     assertEquals(1, links.getValue().size());
     Link copy = links.getValue().get(0);
     assertEquals(0, copy.getId());
@@ -513,32 +513,33 @@ class LinkApplicationSettingsPluginTest {
     verify(linkService).saveLinkSetting(setting.capture(), links.capture(), eq(identity));
     assertEquals("32", setting.getValue().getRadius());
     assertEquals(LinkStyle.TINT, setting.getValue().getStyle());
-    assertTrue(setting.getValue().isBorder());
+    assertTrue(setting.getValue().getBorder());
     assertEquals(LinkHoverEffect.POP, setting.getValue().getHoverEffect());
-    assertFalse(setting.getValue().isListInRow());
-    assertTrue(setting.getValue().isLinkColors());
+    assertFalse(setting.getValue().getListInRow());
+    assertTrue(setting.getValue().getLinkColors());
     assertEquals("#11223344", setting.getValue().getColor());
     assertEquals(LinkNamePosition.BELOW, setting.getValue().getNamePosition());
     assertEquals("#7257FF80", links.getValue().get(0).getColor());
   }
 
   /**
-   * A list that becomes CARD takes the look the drawer gives it, but the
-   * options given along; one that is CARD already keeps its own
+   * A list that becomes CARD takes the layout's icon size, names, style and
+   * hover, but the options given along, and keeps its corners, ring and
+   * colors; one that is CARD already keeps its own
    */
   @Test
   void testChangingTheTypeToCardSetsTheCardsLook() throws Exception {
     when(applicationSettingsService.isOwner(any())).thenReturn(true);
     ApplicationSettingsContext context = context(false, Map.of("name", LIVE_SETTING));
     LinkSetting row = liveSetting(LIVE_PAGE);
+    row.setStyle(null);
     row.setIconSize(34);
-    row.setColor("#FFFFFF00");
+    LinkStyleUtils.resolveLook(row, true);
     when(linkService.hasLinkSetting(LIVE_SETTING)).thenReturn(true);
     when(linkService.hasAccessPermission(LIVE_SETTING, identity)).thenReturn(true);
     when(linkService.getLinkSettingByName(LIVE_SETTING, null, true)).thenReturn(row);
 
-    plugin.apply(context, Map.of("type", "CARD", "icon_size", 30, "border", false));
-    row.setColor("#11223344");
+    plugin.apply(context, Map.of("type", "CARD", "icon_size", 30, "border", true));
     plugin.apply(context, Map.of("type", "CARD"));
     row.setType(LinkDisplayType.CARD);
     plugin.apply(context, Map.of("type", "CARD", "show_name", true));
@@ -546,27 +547,22 @@ class LinkApplicationSettingsPluginTest {
     ArgumentCaptor<LinkSetting> settings = ArgumentCaptor.forClass(LinkSetting.class);
     verify(linkService, times(3)).saveLinkSetting(settings.capture(), any(), eq(identity));
     LinkSetting cards = settings.getAllValues().get(0);
-    assertTrue(cards.isCompact());
-    assertEquals("8", cards.getRadius());
+    assertEquals(LinkStyleUtils.DEFAULT_RADIUS, cards.getRadius());
     assertEquals(30, cards.getIconSize());
-    assertFalse(cards.isBorder());
-    assertTrue(cards.isLinkColors());
+    assertTrue(cards.getBorder());
+    assertTrue(cards.getLinkColors());
     assertEquals(LinkNamePosition.BELOW, cards.getNamePosition());
-    assertNull(cards.getColor());
+    assertEquals(LinkStyleUtils.NO_FILL_COLOR, cards.getColor());
     LinkSetting defaultCards = settings.getAllValues().get(1);
     assertEquals(26, defaultCards.getIconSize());
-    assertTrue(defaultCards.isBorder());
+    assertFalse(defaultCards.getBorder());
     assertEquals(LinkStyle.FILLED, defaultCards.getStyle());
     assertEquals(LinkHoverEffect.NONE, defaultCards.getHoverEffect());
-    assertEquals(LinkAlignType.CENTER, defaultCards.getHAlign());
+    assertEquals(LinkAlignType.START, defaultCards.getHAlign());
     assertTrue(defaultCards.isShowName());
-    assertEquals("#11223344", defaultCards.getColor());
     LinkSetting keptCards = settings.getAllValues().get(2);
-    assertFalse(keptCards.isCompact());
-    assertEquals("4", keptCards.getRadius());
     assertEquals(34, keptCards.getIconSize());
-    assertFalse(keptCards.isLinkColors());
-    assertEquals(LinkHoverEffect.NONE, keptCards.getHoverEffect());
+    assertEquals(LinkStyle.NONE, keptCards.getStyle());
     assertEquals(LinkNamePosition.INSIDE, keptCards.getNamePosition());
   }
 
@@ -611,32 +607,6 @@ class LinkApplicationSettingsPluginTest {
     assertEquals(LinkHoverEffect.NONE, cards.getHoverEffect());
     assertTrue(cards.isShowDescription());
     assertFalse(cards.isShowName());
-  }
-
-  /**
-   * The links with no color of a list made before the styles stay the page's
-   * own until a style or a color is chosen; its cards keep their size
-   */
-  @Test
-  void testOlderListTakesTheNewColorsWithItsFirstStyle() throws Exception {
-    when(applicationSettingsService.isOwner(any())).thenReturn(true);
-    ApplicationSettingsContext context = context(false, Map.of("name", LIVE_SETTING));
-    LinkSetting list = liveSetting(LIVE_PAGE);
-    list.setStyle(LinkStyle.NONE);
-    when(linkService.hasLinkSetting(LIVE_SETTING)).thenReturn(true);
-    when(linkService.hasAccessPermission(LIVE_SETTING, identity)).thenReturn(true);
-    when(linkService.getLinkSettingByName(LIVE_SETTING, null, true)).thenReturn(list);
-
-    plugin.apply(context, Map.of("style", "NONE", "link_colors", false, "color", "", "show_name", true));
-    plugin.apply(context, Map.of("style", "OUTLINE"));
-    plugin.apply(context, Map.of("link_colors", true));
-    plugin.apply(context, Map.of("color", "#112233"));
-    list.setType(LinkDisplayType.CARD);
-    plugin.apply(context, Map.of("style", "OUTLINE"));
-
-    ArgumentCaptor<LinkSetting> settings = ArgumentCaptor.forClass(LinkSetting.class);
-    verify(linkService, times(5)).saveLinkSetting(settings.capture(), any(), eq(identity));
-    assertEquals(List.of(false, true, true, true, false), settings.getAllValues().stream().map(LinkSetting::isCompact).toList());
   }
 
   @Test
@@ -791,6 +761,8 @@ class LinkApplicationSettingsPluginTest {
     setting.setHAlign(LinkAlignType.START);
     setting.setVAlign(LinkAlignType.CENTER);
     setting.setHeader(new HashMap<>(Map.of("en", "Header")));
+    // As the Service reads it
+    LinkStyleUtils.resolveLook(setting, true);
     return setting;
   }
 

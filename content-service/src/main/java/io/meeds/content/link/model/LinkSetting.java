@@ -26,7 +26,6 @@ import io.meeds.content.link.constant.LinkDisplayType;
 import io.meeds.content.link.constant.LinkHoverEffect;
 import io.meeds.content.link.constant.LinkNamePosition;
 import io.meeds.content.link.constant.LinkStyle;
-import io.meeds.content.link.utils.LinkStyleUtils;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -79,34 +78,32 @@ public class LinkSetting implements Serializable, Cloneable {
    */
   private boolean             allowHide        = false;
 
-  /** False for a list made before the looks: its cards keep their size, and its links with no color the page's own */
-  private boolean             compact          = false;
 
   /**
    * The corners of the cards in pixels: one radius, or the four joined by
    * '-', top left first then clockwise
    */
-  private String              radius           = LinkStyleUtils.DEFAULT_RADIUS;
+  private String              radius;
 
   /** How each card, each link of a row or each icon of a column is drawn, null in data stored before the styles */
   private LinkStyle           style;
 
   /** A light ring around each filled card */
-  private boolean             border           = false;
+  private Boolean             border;
 
   /** How a card or a link of a row moves under the mouse or the keyboard focus */
-  private LinkHoverEffect     hoverEffect      = LinkHoverEffect.NONE;
+  private LinkHoverEffect     hoverEffect;
 
   /** Whether the links' own colors are used */
-  private boolean             linkColors       = false;
+  private Boolean             linkColors;
 
   /** The color of the links, or of those without their own, #RRGGBB or #RRGGBBAA, null for the branding's icon color */
   private String              color;
 
-  private LinkNamePosition    namePosition     = LinkNamePosition.INSIDE;
+  private LinkNamePosition    namePosition;
 
   /** Whether the cards or the links of a row stay on one line, which scrolls */
-  private boolean             listInRow        = true;
+  private Boolean             listInRow;
 
   @Override
   public LinkSetting clone() { // NOSONAR
@@ -126,7 +123,6 @@ public class LinkSetting implements Serializable, Cloneable {
                            seeMore,
                            lastModified,
                            allowHide,
-                           compact,
                            radius,
                            style,
                            border,

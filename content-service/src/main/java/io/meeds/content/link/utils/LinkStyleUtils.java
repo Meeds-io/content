@@ -22,6 +22,8 @@ import java.util.Arrays;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.apache.commons.lang3.StringUtils;
+
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
 import io.meeds.content.link.constant.LinkHoverEffect;
@@ -42,9 +44,12 @@ public class LinkStyleUtils {
 
   public static final int      MAX_RADIUS        = 120;
 
-  private static final String  TRANSPARENT_ALPHA = "00";
+  public static final int      MIN_ICON_SIZE     = 12;
 
-  private static final int     RGBA_LENGTH       = 9;
+  public static final int      MAX_ICON_SIZE     = 80;
+
+  /** A color that draws no fill, and leaves an icon the page's color */
+  public static final String   NO_FILL_COLOR     = "#00000000";
 
   private static final Pattern COLOR_VALUE       = Pattern.compile("^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$");
 
@@ -59,27 +64,29 @@ public class LinkStyleUtils {
    */
   public static LinkSetting newLinkSetting() {
     LinkSetting setting = new LinkSetting();
-    pickLayout(setting, LinkDisplayType.CARD);
+    setNewLook(setting);
     return setting;
   }
 
   /**
+   * Gives a list the look of a new list of Cards, keeping its links
+   */
+  public static void setNewLook(LinkSetting setting) {
+    setting.setRadius(NEW_LIST_RADIUS);
+    setting.setBorder(true);
+    setting.setLinkColors(true);
+    setting.setListInRow(true);
+    setting.setColor(null);
+    setting.setHAlign(LinkAlignType.CENTER);
+    setting.setVAlign(LinkAlignType.CENTER);
+    pickLayout(setting, LinkDisplayType.CARD);
+  }
+
+  /**
    * Gives a list the look it takes when its layout is picked, as the drawer
-   * does: ItemLook.js#pickLayout in social, with Row and Column links aligned left
+   * does: ItemLook.js#pickLayout in social
    */
   public static void pickLayout(LinkSetting setting, LinkDisplayType type) {
-    if (!setting.isCompact()) {
-      setting.setCompact(true);
-      setting.setRadius(NEW_LIST_RADIUS);
-      setting.setBorder(true);
-      setting.setLinkColors(true);
-      setting.setListInRow(true);
-      setting.setHAlign(type == LinkDisplayType.CARD ? LinkAlignType.CENTER : LinkAlignType.START);
-      setting.setVAlign(LinkAlignType.CENTER);
-      if (isFullyTransparent(setting.getColor())) {
-        setting.setColor(null);
-      }
-    }
     boolean cards = type == LinkDisplayType.CARD;
     setting.setType(type);
     setting.setStyle(cards ? LinkStyle.FILLED : LinkStyle.NONE);
@@ -103,13 +110,56 @@ public class LinkStyleUtils {
   }
 
   /**
-   * Gives a list stored before the styles the one it had, as its upgrade does
+   * Gives each look value a list does not store, or stores invalid, the one
+   * that draws the list as it was before the looks, per display. A list saved
+   * before them with no link yet opens as a new list of Cards.
+   *
+   * @param setting a list as stored
+   * @param hasLinks whether the list has links
    */
-  public static void completeStyle(LinkSetting setting) {
-    if (setting.getStyle() == null) {
-      setting.setStyle(setting.getType() == LinkDisplayType.CARD ? LinkStyle.FILLED : LinkStyle.NONE);
-      setting.setLinkColors(setting.isLinkColors() || setting.getType() == LinkDisplayType.ROW);
+  public static void resolveLook(LinkSetting setting, boolean hasLinks) {
+    sanitizeLook(setting);
+    if (setting.getStyle() == null && !hasLinks) {
+      setNewLook(setting);
+      return;
     }
+    LinkDisplayType type = setting.getType() == null ? LinkDisplayType.ROW : setting.getType();
+    boolean savedBefore = setting.getStyle() == null;
+    if (savedBefore) {
+      setting.setStyle(type == LinkDisplayType.ROW ? LinkStyle.NONE : LinkStyle.FILLED);
+      // The cards and lines had no fill: a null color is the branding's only on a list saved since
+      setting.setColor(StringUtils.defaultIfBlank(setting.getColor(), NO_FILL_COLOR));
+    }
+    setting.setLinkColors(setting.getLinkColors() == null ? type == LinkDisplayType.ROW : setting.getLinkColors());
+    setting.setBorder(setting.getBorder() != null && setting.getBorder());
+    setting.setRadius(StringUtils.defaultIfBlank(setting.getRadius(), DEFAULT_RADIUS));
+    setting.setNamePosition(setting.getNamePosition() == null ? LinkNamePosition.INSIDE : setting.getNamePosition());
+    if (setting.getHoverEffect() == null) {
+      // The cards of then rose on hover
+      setting.setHoverEffect(type == LinkDisplayType.CARD ? LinkHoverEffect.LIFT : LinkHoverEffect.NONE);
+    }
+    setting.setListInRow(setting.getListInRow() == null || setting.getListInRow());
+  }
+
+  /**
+   * Unsets a color or corners a list stores that are not accepted, and an icon
+   * size out of range: the import of a page's data stores them so rather than
+   * refusing it
+   */
+  public static void sanitizeLook(LinkSetting setting) {
+    setting.setColor(getColor(setting.getColor()));
+    setting.setRadius(getRadius(setting.getRadius()));
+    if (!isIconSize(setting.getIconSize())) {
+      setting.setIconSize(0);
+    }
+  }
+
+  /**
+   * @return whether an icon size is accepted: 0 is the size of a list saved
+   *         before it could be set
+   */
+  public static boolean isIconSize(int iconSize) {
+    return iconSize == 0 || (iconSize >= MIN_ICON_SIZE && iconSize <= MAX_ICON_SIZE);
   }
 
   /**
@@ -117,10 +167,6 @@ public class LinkStyleUtils {
    */
   public static String getColor(String color) {
     return color != null && COLOR_VALUE.matcher(color).matches() ? color : null;
-  }
-
-  public static boolean isFullyTransparent(String color) {
-    return getColor(color) != null && color.length() == RGBA_LENGTH && color.endsWith(TRANSPARENT_ALPHA);
   }
 
   /**
