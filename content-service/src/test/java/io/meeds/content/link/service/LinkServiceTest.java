@@ -568,7 +568,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
 
   private void assertNewListStyle(LinkSetting linkSetting, String radius) {
     assertEquals(LinkDisplayType.CARD, linkSetting.getType());
-    assertEquals(LinkAlignType.START, linkSetting.getHAlign());
+    assertEquals(LinkAlignType.CENTER, linkSetting.getHAlign());
     assertEquals(LinkAlignType.CENTER, linkSetting.getVAlign());
     assertEquals(26, linkSetting.getIconSize());
     assertTrue(linkSetting.isShowName());
@@ -577,7 +577,7 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     assertEquals(radius, linkSetting.getRadius());
     assertEquals(LinkStyle.FILLED, linkSetting.getStyle());
     assertTrue(linkSetting.isBorder());
-    assertEquals(LinkHoverEffect.SHINE, linkSetting.getHoverEffect());
+    assertEquals(LinkHoverEffect.NONE, linkSetting.getHoverEffect());
     assertTrue(linkSetting.isLinkColors());
     assertNull(linkSetting.getColor());
     assertEquals(LinkNamePosition.BELOW, linkSetting.getNamePosition());

@@ -36,7 +36,7 @@ const LOOK_SETTINGS = [
   'compact',
 ];
 
-// What a list of links starts with instead of the look's own
+// What a Row or Column list of links starts with instead of the look's own
 export const LOOK_DEFAULTS = {hAlign: 'START'};
 
 // The cards of a list made before the looks

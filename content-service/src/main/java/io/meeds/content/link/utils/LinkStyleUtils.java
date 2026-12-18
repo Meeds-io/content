@@ -65,7 +65,7 @@ public class LinkStyleUtils {
 
   /**
    * Gives a list the look it takes when its layout is picked, as the drawer
-   * does: ItemLook.js#pickLayout in social, with the links aligned left
+   * does: ItemLook.js#pickLayout in social, with Row and Column links aligned left
    */
   public static void pickLayout(LinkSetting setting, LinkDisplayType type) {
     if (!setting.isCompact()) {
@@ -74,7 +74,7 @@ public class LinkStyleUtils {
       setting.setBorder(true);
       setting.setLinkColors(true);
       setting.setListInRow(true);
-      setting.setHAlign(LinkAlignType.START);
+      setting.setHAlign(type == LinkDisplayType.CARD ? LinkAlignType.CENTER : LinkAlignType.START);
       setting.setVAlign(LinkAlignType.CENTER);
       if (isFullyTransparent(setting.getColor())) {
         setting.setColor(null);
@@ -83,7 +83,7 @@ public class LinkStyleUtils {
     boolean cards = type == LinkDisplayType.CARD;
     setting.setType(type);
     setting.setStyle(cards ? LinkStyle.FILLED : LinkStyle.NONE);
-    setting.setHoverEffect(cards ? LinkHoverEffect.SHINE : LinkHoverEffect.NONE);
+    setting.setHoverEffect(LinkHoverEffect.NONE);
     setting.setShowIcon(true);
     setting.setIconSize(getIconSize(type));
     setting.setShowName(true);

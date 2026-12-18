@@ -161,7 +161,7 @@ export default {
       return this.originalLink && JSON.stringify(this.originalLink) !== JSON.stringify(this.link || {});
     },
     colorHint() {
-      return this.link?.iconSrc || this.link?.iconUrl ? this.$t('links.label.linkColor.imageHint') : this.$t('links.label.linkColor.hint');
+      return this.$t('links.label.linkColor.imageHint');
     },
     confirmCloseLabels() {
       return {
