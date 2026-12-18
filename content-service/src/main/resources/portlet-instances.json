@@ -181,6 +181,24 @@
       "system":true
     },
     {
+      "nameId":"ImageSlideshow",
+      "categoryNameId":"website",
+      "portletName":"ImageSlideshow",
+      "names":{
+        "en":"layout.portletInstance.ImageSlideshow.name"
+      },
+      "descriptions":{
+        "en":"layout.portletInstance.ImageSlideshow.description"
+      },
+      "illustrationPath":"war:/../images/portlets/image-slideshow.webp",
+      "preferences":[
+      ],
+      "permissions":[
+        "*:/platform/users"
+      ],
+      "system":true
+    },
+    {
       "nameId":"NewsListView",
       "categoryNameId":"content",
       "portletName":"NewsListView",
