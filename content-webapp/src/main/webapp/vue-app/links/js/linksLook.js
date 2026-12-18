@@ -33,15 +33,10 @@ const LOOK_SETTINGS = [
   'hAlign',
   'vAlign',
   'listInRow',
-  'compact',
 ];
 
-// What a Row or Column list of links starts with instead of the look's own
-export const LOOK_DEFAULTS = {hAlign: 'START'};
-
-// The cards of a list made before the looks
-const OLDER_CARD_SIZE = 168;
-const OLDER_ICON_SPACING = 56;
+// What a list takes when it becomes a Column, whose alignment the drawer does not offer
+export const COLUMN_ALIGNMENT = {hAlign: 'START', vAlign: 'START'};
 
 // What a name or a description inside adds to a card
 const NAMED_CARD_WIDTH = 130;
@@ -66,14 +61,11 @@ export function toSettings({layout, ownColors, ...values}) {
 
 // The size in pixels of a card whose name is below it, or that has none
 export function getCardSize(look, itemLook) {
-  return look.compact ? itemLook.getItemSize(look) : look.iconSize + OLDER_ICON_SPACING;
+  return itemLook.getItemSize(look);
 }
 
 // The width and the height in pixels of a card that holds its name
 export function getNamedCardSize(look, itemLook) {
-  if (!look.compact) {
-    return [OLDER_CARD_SIZE, OLDER_CARD_SIZE];
-  }
   const size = getCardSize(look, itemLook);
   return look.showName || look.showDescription ? [Math.max(size, NAMED_CARD_WIDTH), size + NAME_HEIGHT] : [size, size];
 }

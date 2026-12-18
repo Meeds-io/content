@@ -25,6 +25,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
 import io.meeds.content.link.constant.LinkHoverEffect;
 import io.meeds.content.link.constant.LinkNamePosition;
@@ -119,6 +120,16 @@ public class LinkStyleUtilsTest {
     assertTrue(LinkStyleUtils.isIconSize(80));
     assertFalse(LinkStyleUtils.isIconSize(11));
     assertFalse(LinkStyleUtils.isIconSize(81));
+  }
+
+  @Test
+  public void shouldAlignAColumnToTheStartAsTheDrawerDoes() {
+    LinkSetting setting = LinkStyleUtils.newLinkSetting();
+    LinkStyleUtils.pickLayout(setting, LinkDisplayType.COLUMN);
+    assertEquals(LinkAlignType.START, setting.getHAlign());
+    assertEquals(LinkAlignType.START, setting.getVAlign());
+    LinkStyleUtils.pickLayout(setting, LinkDisplayType.ROW);
+    assertEquals(LinkAlignType.START, setting.getHAlign());
   }
 
   private LinkSetting savedBefore(LinkDisplayType type) {

@@ -56,7 +56,7 @@
       </div>
       <div v-if="showDescription" class="text-subtitle">
         <span
-          :class="look.compact ? 'd-block text-truncate' : 'text-truncate-2'"
+          class="d-block text-truncate"
           :style="nameColor && {color: nameColor}">
           {{ description }}
         </span>
@@ -74,13 +74,13 @@ export default {
       if (!this.showText) {
         return 'col-12 align-center';
       }
-      return this.look.compact ? 'mt-auto' : 'pb-0 col-6 align-end';
+      return 'mt-auto';
     },
     textClass() {
       if (!this.look.showIcon) {
         return 'pt-3 pb-3 my-auto';
       }
-      return this.look.compact ? 'pt-1 mb-auto' : 'pt-3';
+      return 'pt-1 mb-auto';
     },
   },
 };

@@ -22,7 +22,7 @@
     :title="description || name"
     :href="url"
     :target="target"
-    :class="[shape.classes, hoverClass, look.compact && 'rounded-pill']"
+    :class="[shape.classes, hoverClass]"
     :style="shape.style"
     class="links-row-item d-flex flex-shrink-0 align-center ma-1 px-4 py-2"
     flat>

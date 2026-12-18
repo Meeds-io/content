@@ -49,7 +49,7 @@
   </div>
 </template>
 <script>
-import {LOOK_DEFAULTS, toLook} from '../../js/linksLook.js';
+import {toLook} from '../../js/linksLook.js';
 
 export default {
   props: {
@@ -65,11 +65,12 @@ export default {
   computed: {
     look() {
       const look = toLook(this.settings || {});
-      const shown = {...look, iconSize: look.compact ? look.iconSize : this.olderIconSize, defaultColor: this.$itemLook.getSkinIconColor(this.$root.$el)};
+      const shown = {...look, iconSize: look.iconSize || this.olderIconSize, defaultColor: this.$itemLook.getSkinIconColor(this.$root.$el)};
       return this.$itemLook.toMobileLook(shown, this.$vuetify.breakpoint.smAndDown);
     },
+    // The size of a list saved before it could be set, which stores 0
     olderIconSize() {
-      return this.settings?.showIcon && this.settings?.iconSize || (this.settings?.largeIcon && 48 || 34);
+      return this.settings?.largeIcon && 48 || 34;
     },
     largeIcon() {
       return this.look.iconSize > 40;
@@ -80,12 +81,11 @@ export default {
     isColumn() {
       return this.look.layout === 'COLUMN';
     },
-    // The drawer offers no alignment for a column: only an older list keeps the one it had
     hAlign() {
-      return this.isColumn && this.look.compact ? LOOK_DEFAULTS.hAlign : this.look.hAlign || 'CENTER';
+      return this.look.hAlign || 'CENTER';
     },
     vAlign() {
-      return this.isColumn && this.look.compact ? 'START' : this.look.vAlign || 'CENTER';
+      return this.look.vAlign || 'CENTER';
     },
     vAlignClass() {
       return {START: 'mb-auto', END: 'mt-auto'}[this.vAlign] || 'my-auto';

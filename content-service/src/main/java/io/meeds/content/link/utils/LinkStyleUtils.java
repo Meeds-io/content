@@ -89,6 +89,11 @@ public class LinkStyleUtils {
   public static void pickLayout(LinkSetting setting, LinkDisplayType type) {
     boolean cards = type == LinkDisplayType.CARD;
     setting.setType(type);
+    if (type == LinkDisplayType.COLUMN) {
+      // The drawer offers no alignment for a column
+      setting.setHAlign(LinkAlignType.START);
+      setting.setVAlign(LinkAlignType.START);
+    }
     setting.setStyle(cards ? LinkStyle.FILLED : LinkStyle.NONE);
     setting.setHoverEffect(LinkHoverEffect.NONE);
     setting.setShowIcon(true);
