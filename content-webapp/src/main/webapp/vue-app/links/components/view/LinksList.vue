@@ -65,7 +65,8 @@ export default {
   computed: {
     look() {
       const look = toLook(this.settings || {});
-      return {...look, iconSize: look.compact ? look.iconSize : this.olderIconSize};
+      const shown = {...look, iconSize: look.compact ? look.iconSize : this.olderIconSize, defaultColor: this.$itemLook.getSkinIconColor(this.$root.$el)};
+      return this.$itemLook.toMobileLook(shown, this.$vuetify.breakpoint.smAndDown);
     },
     olderIconSize() {
       return this.settings?.showIcon && this.settings?.iconSize || (this.settings?.largeIcon && 48 || 34);

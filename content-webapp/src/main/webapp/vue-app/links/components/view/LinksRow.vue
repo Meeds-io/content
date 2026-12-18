@@ -22,9 +22,9 @@
     :title="description || name"
     :href="url"
     :target="target"
-    :class="[shape.classes, hoverClass]"
+    :class="[shape.classes, hoverClass, look.compact && 'rounded-pill']"
     :style="shape.style"
-    class="links-row-item d-flex flex-shrink-0 align-center rounded-pill ma-1 px-4 py-2"
+    class="links-row-item d-flex flex-shrink-0 align-center ma-1 px-4 py-2"
     flat>
     <links-icon
       v-if="look.showIcon"

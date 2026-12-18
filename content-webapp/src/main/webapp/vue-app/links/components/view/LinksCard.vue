@@ -45,9 +45,12 @@
     </v-card>
     <div
       v-if="showText"
-      :class="bordered ? 'mt-4' : 'mt-2'"
+      :class="bordered && !look.mobile ? 'mt-4' : 'mt-2'"
       class="full-width px-1 text-center">
-      <div v-if="showName" class="text-truncate-2 text-body">
+      <div
+        v-if="showName"
+        :class="look.mobile ? 'caption' : 'text-body'"
+        class="text-truncate-2">
         {{ name }}
         <v-icon
           v-if="!link.sameTab"
@@ -112,7 +115,9 @@ export default {
       return this.look.showName || this.look.showDescription ? Math.max(114, this.size) : this.size;
     },
     margin() {
-      if (this.bordered) {
+      if (this.look.mobile) {
+        return 'ma-6px';
+      } else if (this.bordered) {
         return 'ma-4';
       }
       return this.nameBelow || this.look.compact ? 'ma-2' : 'mx-2 mt-2 mb-5';
