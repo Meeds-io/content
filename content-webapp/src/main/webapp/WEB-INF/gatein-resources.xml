@@ -303,6 +303,35 @@
   </portlet>
 
   <portlet>
+    <name>ActivityList</name>
+    <module>
+      <load-group>contentGRP</load-group>
+      <script>
+        <minify>false</minify>
+        <path>/js/activityList.bundle.js</path>
+      </script>
+      <depends>
+        <module>vue</module>
+      </depends>
+      <depends>
+        <module>eXoVueI18n</module>
+      </depends>
+      <depends>
+        <module>vuetify</module>
+      </depends>
+      <depends>
+        <module>extensionRegistry</module>
+      </depends>
+      <depends>
+        <module>commonVueComponents</module>
+      </depends>
+      <depends>
+        <module>categoryVueComponents</module>
+      </depends>
+    </module>
+  </portlet>
+
+  <portlet>
     <name>newsPublishTargetsManagement</name>
     <module>
       <script>
