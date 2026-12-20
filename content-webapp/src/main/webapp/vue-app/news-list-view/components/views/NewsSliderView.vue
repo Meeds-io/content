@@ -57,7 +57,7 @@
               :href="articleUrl(item)"
               class="stretched-link">
               <span
-                :class="showArticleTitle && 'd-flex elevation-0 height-fit-content line-height-normal primary-background-opacity-8 mx-auto font-weight-bold application-border-radius pa-1 align-center width-fit-content' || 'd-sr-only'">
+                :class="showArticleTitle && 'd-flex elevation-0 height-fit-content line-height-normal news-slider-title mx-auto font-weight-bold application-border-radius pa-1 align-center width-fit-content' || 'd-sr-only'">
                 <span :class="showArticleTitle && 'text-title white--text text-truncate'">
                   {{ item.title }}
                 </span>
