@@ -25,7 +25,7 @@
         'flex-column': !isMobile && index === 0,
         'background-grey-primary': hover
       }"
-      class="articleLink"
+      class="articleLink application-border-radius"
       target="_self"
       :href="articleUrl">
       <v-sheet
