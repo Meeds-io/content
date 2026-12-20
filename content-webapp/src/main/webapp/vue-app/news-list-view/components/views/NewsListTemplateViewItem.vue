@@ -25,7 +25,7 @@
         'background-grey-primary': hover
       }"
       :href="articleUrl"
-      class="article-item-link"
+      class="article-item-link application-border-radius"
       target="_self">
       <div v-if="showArticleImage" class="article-item-image">
         <img
