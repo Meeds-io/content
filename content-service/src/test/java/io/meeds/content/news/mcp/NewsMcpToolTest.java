@@ -426,6 +426,26 @@ public class NewsMcpToolTest {
   }
 
   /**
+   * A listed article carries its summary and its full content, so that
+   * get_news_list's description may say a listed article needs no read with
+   * get_news_by_id (EXO-97909). Mutants: the summary or the content left out
+   * of the listed article.
+   */
+  @Test
+  public void aListedArticleCarriesItsSummaryAndItsContent() throws Exception { // NOSONAR
+    News news = mockNews();
+    when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(Collections.singletonList(news));
+    Space space = mockSpace();
+    when(spaceService.getSpaceById(SPACE_ID)).thenReturn(space);
+    when(spaceService.canViewSpace(space, USER)).thenReturn(true);
+
+    NewsModel model = runWithStaticMocks(() -> tool.getNewsList(SPACE_ID, null, null, null)).get(0);
+
+    assertEquals(SUMMARY, model.summary());
+    assertEquals("<p>Content</p>", model.content());
+  }
+
+  /**
    * An article posted in its space and published to no news target is no
    * draft: is_draft is false and publication_state is posted, while
    * published_to_news_targets stays false (EXO-95697); it is published in
