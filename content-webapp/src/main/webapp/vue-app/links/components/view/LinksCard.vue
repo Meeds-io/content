@@ -48,7 +48,7 @@
       class="full-width px-1 text-center">
       <div
         v-if="showName"
-        :class="look.mobile ? 'caption' : 'text-body'"
+        :class="look.mobile ? 'text-font-small-size' : 'text-body'"
         class="text-truncate-2">
         {{ name }}
         <v-icon

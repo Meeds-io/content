@@ -77,7 +77,7 @@ public class LinkStyleUtils {
     setting.setLinkColors(true);
     setting.setListInRow(true);
     setting.setColor(null);
-    setting.setHAlign(LinkAlignType.CENTER);
+    setting.setHAlign(LinkAlignType.START);
     setting.setVAlign(LinkAlignType.CENTER);
     pickLayout(setting, LinkDisplayType.CARD);
   }
@@ -99,7 +99,7 @@ public class LinkStyleUtils {
       setting.setVAlign(LinkAlignType.CENTER);
     }
     setting.setStyle(cards ? LinkStyle.FILLED : LinkStyle.NONE);
-    setting.setHoverEffect(LinkHoverEffect.NONE);
+    setting.setHoverEffect(cards ? LinkHoverEffect.SHINE : LinkHoverEffect.NONE);
     setting.setShowIcon(true);
     setting.setIconSize(getIconSize(type));
     setting.setShowName(true);

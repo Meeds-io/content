@@ -98,7 +98,7 @@ public class LinkStyleUtilsTest {
     LinkSetting setting = LinkStyleUtils.newLinkSetting();
     LinkStyleUtils.resolveLook(setting, false);
     assertNull(setting.getColor());
-    assertEquals(LinkHoverEffect.NONE, setting.getHoverEffect());
+    assertEquals(LinkHoverEffect.SHINE, setting.getHoverEffect());
     assertEquals(LinkStyleUtils.NEW_LIST_RADIUS, setting.getRadius());
   }
 
@@ -142,6 +142,24 @@ public class LinkStyleUtilsTest {
     assertEquals(LinkAlignType.CENTER, setting.getVAlign());
     LinkStyleUtils.pickLayout(setting, LinkDisplayType.ROW);
     assertEquals(LinkAlignType.START, setting.getHAlign());
+  }
+
+  @Test
+  public void shouldStartANewListLeftAndMiddle() {
+    LinkSetting setting = LinkStyleUtils.newLinkSetting();
+    assertEquals(LinkAlignType.START, setting.getHAlign());
+    assertEquals(LinkAlignType.CENTER, setting.getVAlign());
+  }
+
+  @Test
+  public void shouldPickTheHoverOfEachLayout() {
+    LinkSetting setting = LinkStyleUtils.newLinkSetting();
+    LinkStyleUtils.pickLayout(setting, LinkDisplayType.ROW);
+    assertEquals(LinkHoverEffect.NONE, setting.getHoverEffect());
+    LinkStyleUtils.pickLayout(setting, LinkDisplayType.COLUMN);
+    assertEquals(LinkHoverEffect.NONE, setting.getHoverEffect());
+    LinkStyleUtils.pickLayout(setting, LinkDisplayType.CARD);
+    assertEquals(LinkHoverEffect.SHINE, setting.getHoverEffect());
   }
 
   private LinkSetting savedBefore(LinkDisplayType type) {

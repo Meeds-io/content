@@ -237,9 +237,9 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
                                   + " show_name true, show_description false, name_position BELOW, icon_size "
                                   + LinkStyleUtils.getIconSize(LinkDisplayType.CARD) + " in CARD, "
                                   + LinkStyleUtils.getIconSize(LinkDisplayType.ROW) + " in ROW and "
-                                  + LinkStyleUtils.getIconSize(LinkDisplayType.COLUMN) + " in COLUMN, hover_effect NONE, style FILLED"
+                                  + LinkStyleUtils.getIconSize(LinkDisplayType.COLUMN) + " in COLUMN, hover_effect SHINE in CARD and NONE elsewhere, style FILLED"
                                   + " in CARD and NONE elsewhere. The first change of a list made before these options also sets radius "
-                                  + LinkStyleUtils.NEW_LIST_RADIUS + ", border, link_colors and display_in_row true, h_align CENTER in CARD and START elsewhere, and"
+                                  + LinkStyleUtils.NEW_LIST_RADIUS + ", border, link_colors and display_in_row true, h_align START and"
                                   + " v_align CENTER"));
     properties.put(HEADER, translationsSchema(MAX_TEXT_LENGTH, "Header per language tag, replacing every language; {} removes the header"));
     properties.put(SHOW_ICON, booleanSchema("Shows the link icons"));

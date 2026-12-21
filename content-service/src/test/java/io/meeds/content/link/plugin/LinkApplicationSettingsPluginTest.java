@@ -409,7 +409,7 @@ class LinkApplicationSettingsPluginTest {
     verify(linkService).saveLinkSetting(setting.capture(), anyList(), eq(identity));
     assertEquals(LinkDisplayType.CARD, setting.getValue().getType());
     assertEquals(LinkStyle.FILLED, setting.getValue().getStyle());
-    assertEquals(LinkHoverEffect.NONE, setting.getValue().getHoverEffect());
+    assertEquals(LinkHoverEffect.SHINE, setting.getValue().getHoverEffect());
     assertEquals(Map.of("en", LinkStyleUtils.NEW_LIST_HEADER), setting.getValue().getHeader());
     verify(applicationSettingsService).markOwner(context, Map.of("name", name.getValue()));
   }
@@ -557,7 +557,7 @@ class LinkApplicationSettingsPluginTest {
     assertEquals(26, defaultCards.getIconSize());
     assertFalse(defaultCards.getBorder());
     assertEquals(LinkStyle.FILLED, defaultCards.getStyle());
-    assertEquals(LinkHoverEffect.NONE, defaultCards.getHoverEffect());
+    assertEquals(LinkHoverEffect.SHINE, defaultCards.getHoverEffect());
     assertEquals(LinkAlignType.START, defaultCards.getHAlign());
     assertTrue(defaultCards.isShowName());
     LinkSetting keptCards = settings.getAllValues().get(2);
@@ -604,7 +604,7 @@ class LinkApplicationSettingsPluginTest {
     assertEquals(LinkStyle.TINT, column.getStyle());
     assertEquals(32, column.getIconSize());
     LinkSetting cards = settings.getAllValues().get(2);
-    assertEquals(LinkHoverEffect.NONE, cards.getHoverEffect());
+    assertEquals(LinkHoverEffect.SHINE, cards.getHoverEffect());
     assertTrue(cards.isShowDescription());
     assertFalse(cards.isShowName());
   }
