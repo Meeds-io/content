@@ -21,11 +21,34 @@ package io.meeds.content.newsletter.dao;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.entity.NewsletterManagingSpaceEntity;
 
 public interface NewsletterManagingSpaceDAO extends JpaRepository<NewsletterManagingSpaceEntity, Long> {
 
   List<NewsletterManagingSpaceEntity> findByNewsletterIdOrderBySpaceIdAsc(Long newsletterId);
+
+  /**
+   * Not paged: it holds one id per space that manages a newsletter of the
+   * status, each of which the caller checks once.
+   *
+   * @param  status a status
+   * @return        the spaces that manage a newsletter of that status, none
+   *                deleted
+   */
+  @Query("""
+      SELECT DISTINCT m.spaceId FROM NewsletterManagingSpace m, Newsletter n
+      WHERE n.id = m.newsletterId AND n.deleted = false AND n.status = :status
+      ORDER BY m.spaceId
+      """)
+  List<Long> findSpaceIdsByNewsletterStatus(@Param("status") NewsletterStatus status);
+
+  @Modifying
+  @Query("DELETE FROM NewsletterManagingSpace m WHERE m.newsletterId = :newsletterId")
+  int deleteOfNewsletter(@Param("newsletterId") Long newsletterId);
 
 }

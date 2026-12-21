@@ -515,4 +515,21 @@
     </portlet-info>
   </portlet>
 
+  <portlet>
+    <portlet-name>Newsletters</portlet-name>
+    <portlet-class>org.exoplatform.commons.api.portlet.GenericDispatchedViewPortlet</portlet-class>
+    <init-param>
+      <name>portlet-view-dispatched-file-path</name>
+      <value>/WEB-INF/jsp/newsletters.jsp</value>
+    </init-param>
+    <supports>
+      <mime-type>text/html</mime-type>
+    </supports>
+    <supported-locale>en</supported-locale>
+    <resource-bundle>locale.portlet.Newsletters</resource-bundle>
+    <portlet-info>
+      <title>Newsletters</title>
+    </portlet-info>
+  </portlet>
+
 </portlet-app>
