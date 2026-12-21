@@ -21,6 +21,8 @@ package io.meeds.content.newsletter.entity;
 import java.io.Serializable;
 import java.time.Instant;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 import io.meeds.common.persistence.PortableSequence;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
@@ -37,9 +39,13 @@ import lombok.NoArgsConstructor;
 
 /**
  * A newsletter: the publication set up once, whose campaigns are its sendings. A deleted one keeps its row, so its address is never reused.
+ * The row has several writers (the stepper's save, the deletion, later the
+ * design lock and the schedule): an update writes only the columns it changed,
+ * so that it never writes back what another writer committed since its read.
  */
 @Entity(name = "Newsletter")
 @Table(name = "NEWSLETTER_NEWSLETTERS")
+@DynamicUpdate
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

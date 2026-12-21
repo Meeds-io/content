@@ -18,9 +18,29 @@
  */
 package io.meeds.content.newsletter.dao;
 
+import java.util.Collection;
+import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import io.meeds.content.newsletter.entity.NewsletterEmailEntity;
 
 public interface NewsletterEmailDAO extends JpaRepository<NewsletterEmailEntity, Long> {
+
+  List<NewsletterEmailEntity> findByNewsletterIdOrderByIdAsc(Long newsletterId);
+
+  /**
+   * @param  newsletterIds newsletters, one at least
+   * @return               for each newsletter that has one, its id and the
+   *                       count of its addresses that did not unsubscribe
+   */
+  @Query("""
+      SELECT e.newsletterId, COUNT(e.id) FROM NewsletterEmail e
+      WHERE e.newsletterId IN :newsletterIds AND e.unsubscribed = false
+      GROUP BY e.newsletterId
+      """)
+  List<Object[]> countSubscribedByNewsletterIds(@Param("newsletterIds") Collection<Long> newsletterIds);
+
 }

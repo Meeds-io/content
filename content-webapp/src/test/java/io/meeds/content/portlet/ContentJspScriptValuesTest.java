@@ -39,6 +39,8 @@ class ContentJspScriptValuesTest {
   // every "<" and "/" the scriptlet escapes
   private static final Set<String> TYPED_VALUES   = Set.of("canEdit",
                                                            "administrator",
+                                                           "canCreate",
+                                                           "isAdministrator",
                                                            "hasEditPermission",
                                                            "canManageNewsPublishTargets",
                                                            "canCreateNewsPublishTarget",
@@ -53,7 +55,7 @@ class ContentJspScriptValuesTest {
   private static final Pattern     ESCAPED_STRING = Pattern.compile("(\\w+ == null \\? \"null\" : )?Utils\\.toScriptString\\([^()]*\\)");
 
   @ParameterizedTest
-  @ValueSource(strings = { "contentListView.jsp", "newsListView.jsp", "links.jsp", "image.jsp", "activityList.jsp" })
+  @ValueSource(strings = { "contentListView.jsp", "newsListView.jsp", "links.jsp", "image.jsp", "activityList.jsp", "newsletters.jsp" })
   void everyTextValueOfAnInlineScriptGoesThroughTheScriptStringEscaper(String jspName) throws Exception {
     String jsp = read(jspName);
     Matcher script = SCRIPT.matcher(jsp);
@@ -71,7 +73,7 @@ class ContentJspScriptValuesTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = { "contentListView.jsp", "newsListView.jsp", "links.jsp", "image.jsp", "activityList.jsp" })
+  @ValueSource(strings = { "contentListView.jsp", "newsListView.jsp", "links.jsp", "image.jsp", "activityList.jsp", "newsletters.jsp" })
   void noInlineScriptValueIsEscapedWithoutTheLessThanSign(String jspName) throws Exception {
     Matcher script = SCRIPT.matcher(read(jspName));
     while (script.find()) {

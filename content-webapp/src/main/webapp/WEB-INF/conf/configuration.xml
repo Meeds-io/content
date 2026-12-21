@@ -43,6 +43,7 @@
   </external-component-plugins>
 
   <import>war:/conf/news/news-configuration.xml</import>
+  <import>war:/conf/content/newsletter-portal-configuration.xml</import>
   <import>war:/conf/news/notification/configuration.xml</import>
   <import>war:/conf/news/search-configuration.xml</import>
   <import>war:/conf/news/metadata-plugins-configuration.xml</import>

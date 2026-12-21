@@ -18,9 +18,33 @@
  */
 package io.meeds.content.newsletter.dao;
 
-import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.Collection;
+import java.util.List;
 
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import io.meeds.content.newsletter.constant.CampaignKind;
+import io.meeds.content.newsletter.constant.CampaignStatus;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
 
 public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignEntity, Long> {
+
+  /**
+   * @param  newsletterIds newsletters, one at least
+   * @param  kind          a kind of campaign
+   * @param  status        a status
+   * @return               for each newsletter that has one, its id and the
+   *                       count of its campaigns of that kind and status
+   */
+  @Query("""
+      SELECT c.newsletterId, COUNT(c.id) FROM NewsletterCampaign c
+      WHERE c.newsletterId IN :newsletterIds AND c.kind = :kind AND c.status = :status
+      GROUP BY c.newsletterId
+      """)
+  List<Object[]> countByNewsletterIds(@Param("newsletterIds") Collection<Long> newsletterIds,
+                                      @Param("kind") CampaignKind kind,
+                                      @Param("status") CampaignStatus status);
+
 }

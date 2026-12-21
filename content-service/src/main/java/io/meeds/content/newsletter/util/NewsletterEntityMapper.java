@@ -21,10 +21,12 @@ package io.meeds.content.newsletter.util;
 import io.meeds.content.newsletter.entity.NewsletterAudienceEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignAudienceEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
+import io.meeds.content.newsletter.entity.NewsletterEmailEntity;
 import io.meeds.content.newsletter.entity.NewsletterEntity;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaign;
+import io.meeds.content.newsletter.model.NewsletterEmail;
 
 public class NewsletterEntityMapper {
 
@@ -54,6 +56,14 @@ public class NewsletterEntityMapper {
 
   public static NewsletterAudience fromEntity(NewsletterCampaignAudienceEntity entity) {
     return new NewsletterAudience(entity.getKind(), entity.getReference());
+  }
+
+  public static NewsletterEmail fromEntity(NewsletterEmailEntity entity) {
+    return new NewsletterEmail(entity.getId(), entity.getAddress(), entity.isUnsubscribed());
+  }
+
+  public static NewsletterAudienceEntity toEntity(long newsletterId, NewsletterAudience audience) {
+    return new NewsletterAudienceEntity(null, newsletterId, audience.kind(), audience.reference());
   }
 
   public static NewsletterCampaign fromEntity(NewsletterCampaignEntity entity) {
