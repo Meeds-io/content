@@ -29,6 +29,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -188,7 +189,8 @@ class NewsletterServiceSaveTest {
   void testAnEntryThatIsNoSpaceLeavesNoManagingSpace() throws Exception {
     mockPlatformAdministrator();
     mockSpace(5);
-    when(groupHandler.findGroupById("/platform/finance")).thenReturn(org.mockito.Mockito.mock(Group.class));
+    Group finance = mock(Group.class);
+    when(groupHandler.findGroupById("/platform/finance")).thenReturn(finance);
 
     NewsletterWrite write = create(save(NewsletterAudienceType.GROUPS,
                                         new NewsletterAudience(NewsletterAudienceKind.SPACE, "5"),
@@ -199,7 +201,7 @@ class NewsletterServiceSaveTest {
   }
 
   @Test
-  void testAnAudienceThatIsNotAcceptedIsRefusedWithItsCode() throws Exception {
+  void testAnAudienceThatIsNotAcceptedIsRefusedWithItsCode() {
     mockPlatformAdministrator();
     mockSpace(5);
     assertInvalid(NewsletterMessages.INVALID_AUDIENCE, new NewsletterSave("Name", "Subject", null, List.of(), List.of()));
@@ -225,8 +227,10 @@ class NewsletterServiceSaveTest {
     mockPlatformAdministrator();
     String longest = "/" + "g".repeat(NewsletterService.MAX_REFERENCE_LENGTH - 1);
     String tooLong = longest + "g";
-    when(groupHandler.findGroupById(longest)).thenReturn(org.mockito.Mockito.mock(Group.class));
-    lenient().when(groupHandler.findGroupById(tooLong)).thenReturn(org.mockito.Mockito.mock(Group.class));
+    Group longestGroup = mock(Group.class);
+    Group tooLongGroup = mock(Group.class);
+    when(groupHandler.findGroupById(longest)).thenReturn(longestGroup);
+    lenient().when(groupHandler.findGroupById(tooLong)).thenReturn(tooLongGroup);
 
     NewsletterWrite write = create(save(NewsletterAudienceType.GROUPS, new NewsletterAudience(NewsletterAudienceKind.GROUP, longest)));
     assertEquals(List.of(new NewsletterAudience(NewsletterAudienceKind.GROUP, longest)), write.audience());
@@ -369,7 +373,8 @@ class NewsletterServiceSaveTest {
 
     org.mockito.Mockito.reset(newsletterWriter);
     when(newsletterWriter.create(any())).thenThrow(new IllegalStateException("database down"));
-    assertThrows(IllegalStateException.class, () -> newsletterService.createNewsletter(save(NewsletterAudienceType.ALL_USERS), USERNAME));
+    NewsletterSave toSave = save(NewsletterAudienceType.ALL_USERS);
+    assertThrows(IllegalStateException.class, () -> newsletterService.createNewsletter(toSave, USERNAME));
     verify(newsletterWriter, times(1)).create(any());
   }
 

@@ -115,6 +115,21 @@ public class CachedLinkStorage extends LinkStorage {
     }
   }
 
+  @Override
+  public void deleteLinkSetting(String linkSettingName) {
+    // Read from the store: once deleted, the name no longer gives the id the
+    // cache also keys the setting by
+    LinkSetting linkSetting = super.getLinkSetting(linkSettingName);
+    try {
+      super.deleteLinkSetting(linkSettingName);
+    } finally {
+      futureCache.remove(linkSettingName);
+      if (linkSetting != null) {
+        futureCache.remove(linkSetting.getId());
+      }
+    }
+  }
+
   private void clearLinkSetting(String name) {
     LinkSetting linkSetting = futureCache.get(name);
     if (linkSetting != null) {

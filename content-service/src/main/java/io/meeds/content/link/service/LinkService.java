@@ -557,6 +557,33 @@ public class LinkService {
   }
 
   /**
+   * Deletes a Links setting with all it holds, for one who may edit it: each
+   * link's icon file and labels, the links, the setting's own labels, the
+   * choices of the users who hid it, then the setting.
+   *
+   * @param  linkSettingName         {@link LinkSetting} name
+   * @param  identity                User Acl {@link Identity} deleting it
+   * @throws ObjectNotFoundException when no setting has that name
+   * @throws IllegalAccessException  when the user may not edit the setting
+   */
+  public void deleteLinkSetting(String linkSettingName, Identity identity) throws ObjectNotFoundException, IllegalAccessException {
+    LinkSetting linkSetting = linkStorage.getLinkSetting(linkSettingName);
+    if (linkSetting == null) {
+      throw new ObjectNotFoundException(String.format("Link setting %s doesn't exist", linkSettingName));
+    } else if (!hasEditPermission(linkSettingName, identity)) {
+      throw new IllegalAccessException(String.format("Link setting %s isn't editable by the user", linkSettingName));
+    }
+    processDeletedLinks(linkSettingName, linkStorage.getLinks(linkSettingName), Collections.emptyList());
+    translationService.deleteTranslationLabels(LinkSettingTranslationPlugin.LINK_SETTINGS_OBJECT_TYPE, linkSetting.getId());
+    hiddenApplicationService.clearHiddenChoices(LINK_APPLICATION_TYPE, linkSettingName);
+    linkStorage.deleteLinkSetting(linkSettingName);
+  }
+
+  /**
+   * Asked with the setting's own type and name: where a page-rights plugin
+   * answers the page it is recorded under, the page alone does not tell this
+   * setting from another one recorded under it.
+   * 
    * @param linkSettingName {@link LinkSetting} name
    * @param identity User Acl {@link Identity} making the operation
    * @return true if has write access else false
@@ -566,7 +593,11 @@ public class LinkService {
     if (linkSetting == null || StringUtils.isBlank(linkSetting.getPageReference())) {
       return false;
     }
-    return cmsService.hasEditPermission(identity, linkSetting.getPageReference(), linkSetting.getSpaceId());
+    return cmsService.hasEditPermission(identity,
+                                        linkSetting.getPageReference(),
+                                        linkSetting.getSpaceId(),
+                                        LinkSettingTranslationPlugin.LINK_SETTINGS_OBJECT_TYPE,
+                                        linkSettingName);
   }
 
   /**

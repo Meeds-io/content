@@ -87,4 +87,39 @@ public interface NewsletterDAO extends JpaRepository<NewsletterEntity, Long> {
   @Query("UPDATE Newsletter n SET n.deleted = true, n.updatedDate = :now WHERE n.id = :newsletterId AND n.deleted = false")
   int markDeleted(@Param("newsletterId") Long newsletterId, @Param("now") Instant now);
 
+  /**
+   * A template pick's swap, its deciding statement: the newsletter takes the
+   * page only if it is not deleted, its design version and current page are
+   * those the pick read, and no design lock is in force
+   *
+   * @param  newsletterId the newsletter
+   * @param  pageName     the page the pick made
+   * @param  templateId   the template it was made from
+   * @param  version      the design version the pick read
+   * @param  readPageName the current page the pick read, empty for none
+   * @param  staleBefore  a lock taken before this date is no longer in force
+   * @param  now          the swap's date
+   * @return              1 when swapped, else 0
+   */
+  @Modifying
+  @Query("""
+      UPDATE Newsletter n SET n.pageName = :pageName, n.templateId = :templateId, n.updatedDate = :now
+      WHERE n.id = :newsletterId
+        AND n.deleted = false
+        AND n.designVersion = :version
+        AND COALESCE(n.pageName, '') = :readPageName
+        AND (n.designLockedBy IS NULL OR n.designLockedAt < :staleBefore)
+      """)
+  int swapPage(@Param("newsletterId") Long newsletterId, // NOSONAR
+               @Param("pageName") String pageName,
+               @Param("templateId") Long templateId,
+               @Param("version") int version,
+               @Param("readPageName") String readPageName,
+               @Param("staleBefore") Instant staleBefore,
+               @Param("now") Instant now);
+
+  @Modifying
+  @Query("UPDATE Newsletter n SET n.nodeId = :nodeId WHERE n.id = :newsletterId")
+  int setNodeId(@Param("newsletterId") Long newsletterId, @Param("nodeId") Long nodeId);
+
 }
