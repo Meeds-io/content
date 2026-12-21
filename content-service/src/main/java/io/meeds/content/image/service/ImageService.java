@@ -22,6 +22,7 @@ import static io.meeds.content.image.plugin.ImageAttachmentPlugin.OBJECT_TYPE;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URL;
 import java.nio.file.Files;
 import java.util.UUID;
 
@@ -31,8 +32,10 @@ import org.springframework.stereotype.Service;
 
 import org.exoplatform.commons.ObjectAlreadyExistsException;
 import org.exoplatform.commons.exception.ObjectNotFoundException;
+import org.exoplatform.container.configuration.ConfigurationManager;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
+import org.exoplatform.services.security.Identity;
 import org.exoplatform.social.attachment.AttachmentService;
 import org.exoplatform.social.attachment.model.UploadedAttachmentDetail;
 import org.exoplatform.upload.UploadResource;
@@ -59,6 +62,9 @@ public class ImageService {
   @Autowired
   private AttachmentService  attachmentService;
 
+  @Autowired
+  private ConfigurationManager configurationManager;
+
   /**
    * Creates the CMS setting of an Image window, under a name no setting has,
    * keyed on the given page and space
@@ -80,8 +86,44 @@ public class ImageService {
     do {
       name = SETTING_NAME_PREFIX + "-" + applicationId + "-" + UUID.randomUUID();
     } while (cmsService.isSettingNameExists(OBJECT_TYPE, name));
-    cmsService.saveSettingName(OBJECT_TYPE, name, pageReference, spaceId, identityId);
+    createImageSetting(name, pageReference, spaceId, identityId);
     return name;
+  }
+
+  /**
+   * Creates an image setting under a name its caller chose
+   *
+   * @param  settingName                  the setting's name
+   * @param  pageReference                the page the setting is keyed on
+   * @param  spaceId                      the space the setting is keyed on
+   * @param  identityId                   the social identity id of the user
+   *                                        creating it
+   * @throws ObjectAlreadyExistsException when a setting holds the name
+   */
+  public void createImageSetting(String settingName,
+                                 String pageReference,
+                                 long spaceId,
+                                 long identityId) throws ObjectAlreadyExistsException {
+    cmsService.saveSettingName(OBJECT_TYPE, settingName, pageReference, spaceId, identityId);
+  }
+
+  /**
+   * Deletes an image setting with its image, for one who may edit it: the
+   * attached files, then the setting.
+   *
+   * @param  settingName             the image setting's name
+   * @param  identity                the user deleting it
+   * @throws ObjectNotFoundException when no setting has that name
+   * @throws IllegalAccessException  when the user may not edit the setting
+   */
+  public void deleteImage(String settingName, Identity identity) throws ObjectNotFoundException, IllegalAccessException {
+    if (!cmsService.isSettingNameExists(OBJECT_TYPE, settingName)) {
+      throw new ObjectNotFoundException(String.format("Image setting %s doesn't exist", settingName));
+    } else if (!cmsService.hasEditPermission(identity, OBJECT_TYPE, settingName)) {
+      throw new IllegalAccessException(String.format("Image setting %s isn't editable by the user", settingName));
+    }
+    attachmentService.deleteAttachments(OBJECT_TYPE, settingName);
+    cmsService.deleteSetting(identity, OBJECT_TYPE, settingName);
   }
 
   /**
@@ -144,6 +186,35 @@ public class ImageService {
     uploadResource.setStatus(UploadResource.UPLOADED_STATUS);
     uploadResource.setStoreLocation(filePath);
     attachmentService.saveAttachment(new UploadedAttachmentDetail(uploadResource), OBJECT_TYPE, settingName, null, identityId);
+  }
+
+  /**
+   * Imports a packaged image, named by its configuration path (a
+   * {@code war:} or {@code classpath:} path), as the setting's image: the
+   * import of a window's {@code image-path} preference
+   *
+   * @param  settingName                  the image setting's name
+   * @param  imagePath                    the packaged image's configuration
+   *                                        path
+   * @param  identityId                   the importing identity
+   * @throws IllegalStateException        when the path names no resource
+   * @throws IOException                  when the file cannot be read
+   * @throws ObjectAlreadyExistsException when the attachment exists already
+   * @throws ObjectNotFoundException      when the setting does not exist
+   */
+  public void importPackagedImage(String settingName, String imagePath, long identityId) throws IOException,
+                                                                                         ObjectAlreadyExistsException,
+                                                                                         ObjectNotFoundException {
+    URL resource;
+    try {
+      resource = configurationManager.getResource(imagePath);
+    } catch (Exception e) {
+      throw new IllegalStateException(String.format("Packaged image %s can't be read", imagePath), e);
+    }
+    if (resource == null) {
+      throw new IllegalStateException(String.format("Packaged image %s doesn't exist", imagePath));
+    }
+    importImageFile(settingName, resource.getPath(), identityId);
   }
 
 }
