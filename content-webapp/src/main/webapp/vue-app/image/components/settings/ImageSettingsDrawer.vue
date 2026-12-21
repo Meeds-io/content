@@ -24,6 +24,8 @@
     :max-image-width="$root.imageMaxWidth"
     can-upload
     use-format
+    device-formats
+    use-frame
     back-icon
     embedded
     @update="$emit('update', $event)" />
