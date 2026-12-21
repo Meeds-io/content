@@ -34,7 +34,7 @@
     <div
       :style="frameStyle"
       :aria-live="running ? 'off' : 'polite'"
-      class="block-image-slideshow-frame position-relative overflow-hidden">
+      class="block-image-slideshow-frame position-relative overflow-hidden mx-auto">
       <transition
         v-if="devicesSettled || !hasDevice"
         :css="false"
