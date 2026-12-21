@@ -93,4 +93,28 @@ public class NewsletterEntity implements Serializable {
   @Column(name = "UPDATED_DATE", nullable = false)
   private Instant updatedDate;
 
+  /** The name of its current page, null before its first template pick */
+  @Column(name = "PAGE_NAME")
+  private String  pageName;
+
+  /** Its hidden node in the module's site, null before its first template pick */
+  @Column(name = "NODE_ID")
+  private Long    nodeId;
+
+  /** The template its design was last picked from, for display only */
+  @Column(name = "TEMPLATE_ID")
+  private Long    templateId;
+
+  /** Raised by each publication of its design, odd while one runs */
+  @Column(name = "DESIGN_VERSION", nullable = false)
+  private int     designVersion;
+
+  /** The identity holding its design lock, null when free */
+  @Column(name = "DESIGN_LOCKED_BY")
+  private Long    designLockedBy;
+
+  /** When its design lock was taken or last renewed */
+  @Column(name = "DESIGN_LOCKED_AT")
+  private Instant designLockedAt;
+
 }

@@ -7,3 +7,6 @@ io.meeds.content.newsletter.entity.NewsletterManagingSpaceEntity
 io.meeds.content.newsletter.entity.NewsletterEmailEntity
 io.meeds.content.newsletter.entity.NewsletterCampaignEntity
 io.meeds.content.newsletter.entity.NewsletterCampaignAudienceEntity
+io.meeds.content.newsletter.entity.NewsletterPageEntity
+io.meeds.content.newsletter.entity.NewsletterLiveSettingEntity
+io.meeds.content.newsletter.entity.NewsletterSiteEntity

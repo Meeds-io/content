@@ -30,12 +30,18 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.exoplatform.services.security.Identity;
+import org.exoplatform.commons.exception.ObjectNotFoundException;
+import org.mockito.InOrder;
 import java.io.File;
 import java.io.IOException;
+import java.net.URL;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -48,6 +54,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.exoplatform.container.configuration.ConfigurationManager;
 import org.exoplatform.social.attachment.AttachmentService;
 import org.exoplatform.social.attachment.model.UploadedAttachmentDetail;
 import org.exoplatform.upload.UploadResource;
@@ -67,6 +74,9 @@ class ImageServiceTest {
   @Mock
   private AttachmentService   attachmentService;
 
+  @Mock
+  private ConfigurationManager configurationManager;
+
   @InjectMocks
   private ImageService        imageService;
 
@@ -81,6 +91,31 @@ class ImageServiceTest {
     verify(cmsService, times(2)).isSettingNameExists(eq(OBJECT_TYPE), checked.capture());
     assertEquals(name, checked.getAllValues().get(1));
     verify(cmsService).saveSettingName(OBJECT_TYPE, name, PAGE, 3L, IDENTITY_ID);
+  }
+
+  /**
+   * An image is deleted by one who may edit its setting: its files, then the
+   * setting. A name no setting holds, or a user who may not edit it, deletes
+   * nothing.
+   */
+  @Test
+  void testDeleteImageDeletesItsFilesThenItsSettingForOneWhoMayEditIt() throws Exception {
+    Identity editor = new Identity("mary");
+    assertThrows(ObjectNotFoundException.class, () -> imageService.deleteImage("image", editor));
+
+    when(cmsService.isSettingNameExists(OBJECT_TYPE, "image")).thenReturn(true);
+
+    assertThrows(IllegalAccessException.class, () -> imageService.deleteImage("image", editor));
+    verify(attachmentService, never()).deleteAttachments(anyString(), anyString());
+    verify(cmsService, never()).deleteSetting(any(), anyString(), anyString());
+
+    when(cmsService.hasEditPermission(editor, OBJECT_TYPE, "image")).thenReturn(true);
+
+    imageService.deleteImage("image", editor);
+
+    InOrder order = inOrder(attachmentService, cmsService);
+    order.verify(attachmentService).deleteAttachments(OBJECT_TYPE, "image");
+    order.verify(cmsService).deleteSetting(editor, OBJECT_TYPE, "image");
   }
 
   @Test
@@ -133,6 +168,25 @@ class ImageServiceTest {
     assertEquals("/images/banner.png", resource.getStoreLocation());
     assertEquals("image/png", resource.getMimeType());
     assertEquals(UploadResource.UPLOADED_STATUS, resource.getStatus());
+  }
+
+  @Test
+  void testPackagedImageIsImportedFromTheFileItsConfigurationPathNames() throws Exception {
+    when(configurationManager.getResource("war:/images/banner.png")).thenReturn(new URL("file:/opt/webapps/content/images/banner.png"));
+
+    imageService.importPackagedImage("name", "war:/images/banner.png", IDENTITY_ID);
+
+    ArgumentCaptor<UploadedAttachmentDetail> detail = ArgumentCaptor.forClass(UploadedAttachmentDetail.class);
+    verify(attachmentService).saveAttachment(detail.capture(), eq(OBJECT_TYPE), eq("name"), eq(null), eq(IDENTITY_ID));
+    assertEquals("/opt/webapps/content/images/banner.png", detail.getValue().getUploadedResource().getStoreLocation());
+  }
+
+  @Test
+  void testPackagedImageThatDoesNotExistIsRefusedBeforeAnyAttachment() throws Exception {
+    when(configurationManager.getResource("war:/images/missing.png")).thenReturn(null);
+
+    assertThrows(IllegalStateException.class, () -> imageService.importPackagedImage("name", "war:/images/missing.png", IDENTITY_ID));
+    verify(attachmentService, never()).saveAttachment(any(), anyString(), anyString(), any(), anyLong());
   }
 
 }

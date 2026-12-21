@@ -21,6 +21,7 @@ package io.meeds.content.newsletter.rest.util;
 import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -34,6 +35,7 @@ import org.exoplatform.social.core.space.spi.SpaceService;
 import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAudience;
+import io.meeds.content.newsletter.model.NewsletterDesign;
 import io.meeds.content.newsletter.model.NewsletterDetails;
 import io.meeds.content.newsletter.model.NewsletterEmail;
 import io.meeds.content.newsletter.model.NewsletterPage;
@@ -44,6 +46,8 @@ import io.meeds.content.newsletter.rest.model.NewsletterEmailRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterListRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterSaveRestEntity;
+import io.meeds.content.newsletter.service.NewsletterDesignService;
+import io.meeds.content.newsletter.service.NewsletterTemplateService;
 
 /**
  * Builds what the newsletters' REST answers, and reads what it receives. It
@@ -53,13 +57,19 @@ import io.meeds.content.newsletter.rest.model.NewsletterSaveRestEntity;
 @Component
 public class NewsletterRestEntityBuilder {
 
-  private static final Log    LOG = ExoLogger.getLogger(NewsletterRestEntityBuilder.class);
+  private static final Log                          LOG = ExoLogger.getLogger(NewsletterRestEntityBuilder.class);
 
   @Autowired
-  private SpaceService        spaceService;
+  private SpaceService                              spaceService;
 
   @Autowired
-  private OrganizationService organizationService;
+  private OrganizationService                       organizationService;
+
+  @Autowired
+  private NewsletterDesignService                   newsletterDesignService;
+
+  @Autowired
+  private ObjectProvider<NewsletterTemplateService> newsletterTemplateService;
 
   public NewsletterListRestEntity toRestEntity(NewsletterPage page) {
     return new NewsletterListRestEntity(page.newsletters().stream().map(this::toRestEntity).toList(), page.hasMore());
@@ -71,20 +81,29 @@ public class NewsletterRestEntityBuilder {
 
   public NewsletterRestEntity toRestEntity(NewsletterDetails details) {
     List<NewsletterEmail> emails = details.emails();
-    return toRestEntity(details.newsletter(),
-                        details.audience(),
-                        emails.stream().map(email -> new NewsletterEmailRestEntity(email.address(), email.unsubscribed())).toList(),
-                        emails.stream().filter(email -> !email.unsubscribed()).count(),
-                        null);
+    NewsletterRestEntity entity = toRestEntity(details.newsletter(),
+                                               details.audience(),
+                                               emails.stream()
+                                                     .map(email -> new NewsletterEmailRestEntity(email.address(), email.unsubscribed()))
+                                                     .toList(),
+                                               emails.stream().filter(email -> !email.unsubscribed()).count(),
+                                               null);
+    NewsletterDesign design = newsletterDesignService.getDesign(details.newsletter().id());
+    boolean hasDesign = design != null && StringUtils.isNotBlank(design.pageName());
+    entity.setHasDesign(hasDesign);
+    entity.setTemplateId(hasDesign ? design.templateId() : null);
+    // The template pick exists only where the layout add-on runs
+    NewsletterTemplateService templateService = newsletterTemplateService.getIfAvailable();
+    long defaultTemplateId = templateService == null ? 0 : templateService.getDefaultTemplateId();
+    entity.setDefaultTemplateId(defaultTemplateId > 0 ? defaultTemplateId : null);
+    return entity;
   }
 
   public NewsletterSave toSave(NewsletterSaveRestEntity entity) {
     List<NewsletterAudience> audience = entity.getAudience() == null ? List.of() :
                                                                      entity.getAudience()
                                                                            .stream()
-                                                                           .map(row -> row == null ? null :
-                                                                                                   new NewsletterAudience(row.getKind(),
-                                                                                                                          row.getReference()))
+                                                                           .map(NewsletterRestEntityBuilder::toAudience)
                                                                            .toList();
     return new NewsletterSave(entity.getName(),
                               entity.getEmailSubject(),
@@ -108,7 +127,10 @@ public class NewsletterRestEntityBuilder {
                                     emailsCount,
                                     campaignsCount,
                                     newsletter.status(),
-                                    newsletter.updatedDate().toEpochMilli());
+                                    newsletter.updatedDate().toEpochMilli(),
+                                    null,
+                                    null,
+                                    null);
   }
 
   private NewsletterAudienceRestEntity toRestEntity(NewsletterAudience audience) {
@@ -134,6 +156,10 @@ public class NewsletterRestEntityBuilder {
       LOG.debug("Group '{}' could not be read", groupId, e);
       return null;
     }
+  }
+
+  private static NewsletterAudience toAudience(NewsletterAudienceRestEntity row) {
+    return row == null ? null : new NewsletterAudience(row.getKind(), row.getReference());
   }
 
 }

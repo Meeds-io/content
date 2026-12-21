@@ -52,7 +52,7 @@ public final class NewsletterEmailAddressUtils {
     try {
       InternetAddress address = new InternetAddress(value, true);
       return !address.isGroup() && address.getPersonal() == null && value.equals(address.getAddress());
-    } catch (AddressException e) {
+    } catch (AddressException _) {
       return false;
     }
   }

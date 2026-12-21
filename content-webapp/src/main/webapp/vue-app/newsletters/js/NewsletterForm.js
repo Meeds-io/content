@@ -18,7 +18,7 @@
  */
 
 // The audience types under which groups or spaces are picked
-const LISTED_AUDIENCE_TYPES = ['GROUPS', 'SPACES'];
+const LISTED_AUDIENCE_TYPES = new Set(['GROUPS', 'SPACES']);
 
 // The step that holds the field each refused value was typed in
 const STEPS_OF_REFUSALS = {
@@ -57,10 +57,40 @@ export function toForm(newsletter, administrator) {
     name: newsletter.name,
     emailSubject: newsletter.emailSubject,
     audienceType,
-    audience: LISTED_AUDIENCE_TYPES.includes(newsletter.audienceType) ? newsletter.audience.map(row => ({...row})) : [],
+    audience: LISTED_AUDIENCE_TYPES.has(newsletter.audienceType) ? newsletter.audience.map(row => ({...row})) : [],
     emails: newsletter.emails.map(email => email.address),
     emailPending: false,
   };
+}
+
+/**
+ * @param {object} newsletter a stored newsletter, as the REST answers it
+ * @returns {object} what it tells of its design: the template it was made from, whether it has one,
+ *          and the template preselected while it has none
+ */
+export function toDesign(newsletter) {
+  return {
+    templateId: newsletter.templateId || null,
+    hasDesign: !!newsletter.hasDesign,
+    defaultTemplateId: newsletter.defaultTemplateId || null,
+  };
+}
+
+/**
+ * @param {string} code what a refused template pick answered: a message code, else an HTTP status
+ * @returns {string} the label that tells it
+ */
+export function pickRefusalKey(code) {
+  switch (code) {
+  case 'newsletter.invalidTemplate':
+    return code;
+  case '409':
+    return 'newsletters.content.conflict';
+  case '503':
+    return 'newsletters.content.notReady';
+  default:
+    return 'newsletters.error';
+  }
 }
 
 /**
@@ -68,7 +98,7 @@ export function toForm(newsletter, administrator) {
  * @returns {object} what a save sends: the groups and spaces picked only under Groups or Spaces
  */
 export function toSave(form) {
-  const listed = LISTED_AUDIENCE_TYPES.includes(form.audienceType);
+  const listed = LISTED_AUDIENCE_TYPES.has(form.audienceType);
   return {
     name: form.name.trim(),
     emailSubject: form.emailSubject.trim(),
@@ -83,7 +113,7 @@ export function toSave(form) {
  * @returns {boolean} whether it holds a choice of recipients, with a group or a space when the choice lists some
  */
 export function hasAudience(form) {
-  return !!form.audienceType && (!LISTED_AUDIENCE_TYPES.includes(form.audienceType) || form.audience?.length > 0);
+  return !!form.audienceType && (!LISTED_AUDIENCE_TYPES.has(form.audienceType) || form.audience?.length > 0);
 }
 
 /**

@@ -31,13 +31,18 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
     <template #content>
       <newsletter-stepper
         v-if="drawer && !loading"
+        ref="stepper"
         :step.sync="step"
         :form="form"
+        :design="design"
         :errors="errors"
         :saving="saving"
         :settings-valid="settingsValid"
         :created="!!newsletterId"
+        :replace-asked="replaceAsked"
         @change="form = {...form, ...$event}"
+        @continue-content="continueContent"
+        @replace="pick($event, true)"
         @next="next" />
     </template>
     <template #footer>
@@ -62,7 +67,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
   </exo-drawer>
 </template>
 <script>
-import {emptyForm, toForm, toSave, hasRecipients, stepOfRefusal} from '../../js/NewsletterForm.js';
+import {emptyForm, toForm, toDesign, toSave, hasRecipients, stepOfRefusal, pickRefusalKey} from '../../js/NewsletterForm.js';
 
 export default {
   data: () => ({
@@ -74,6 +79,8 @@ export default {
     step: 0,
     newsletterId: null,
     form: {},
+    design: {},
+    replaceAsked: 0,
     errors: {},
   }),
   computed: {
@@ -102,7 +109,7 @@ export default {
       if (newsletterId) {
         this.loading = true;
         (this.saves[newsletterId] || Promise.resolve()).then(() => this.$newsletterService.getNewsletter(newsletterId))
-          .then(newsletter => this.during(use, () => this.form = toForm(newsletter, this.$root.isAdministrator)))
+          .then(newsletter => this.during(use, () => this.show(newsletter)))
           .catch(() => this.during(use, () => {
             this.alert(this.$t('newsletters.error'), 'error');
             this.$refs.drawer.close();
@@ -114,6 +121,7 @@ export default {
     reset() {
       this.uses++;
       this.form = emptyForm();
+      this.design = {};
       this.errors = {};
       this.loading = false;
       this.saving = false;
@@ -128,13 +136,21 @@ export default {
     next(step) {
       if (step === 1 && (!this.newsletterId || !this.recipientsValid)) {
         this.step = 2;
+        this.focusOpenStep();
         return Promise.resolve();
       }
       return this.save().then(saved => {
         if (saved) {
           this.step = step + 1;
+          this.focusOpenStep();
         }
       });
+    },
+    // A save disables the button that asked for it, and a step that closes makes its content inert:
+    // the focus would fall back to the page behind the drawer. Once the answer is applied, the header
+    // of the open step takes it, after the render that opens that step
+    focusOpenStep() {
+      this.$nextTick(() => this.$refs.stepper?.focusOpenStep());
     },
     // Runs what an answer changes only in the use of the drawer that asked for it: closed, or opened
     // on another newsletter, the drawer holds another form, which that answer must not write to
@@ -162,19 +178,107 @@ export default {
           this.$emit('saved');
           return this.during(use, () => {
             this.newsletterId = newsletter.id;
-            this.form = toForm(newsletter, this.$root.isAdministrator);
+            this.show(newsletter);
             return true;
           });
         })
         .catch(error => {
           if (use === this.uses) {
             this.showRefusal(error.message);
+            this.focusOpenStep();
           } else {
             this.alert(this.$t('newsletters.error'), 'error');
           }
           return false;
         })
         .finally(() => this.during(use, () => this.saving = false));
+    },
+    // The Content step's Continue saves the newsletter, as every step's Continue does: a Settings or
+    // Recipients step left by its header with a field to complete is opened instead. Then, on what that
+    // save answered of the design: nothing to pick with no template selected, or with the design's own;
+    // a design made from another template is replaced only once the step confirmed it; else the design
+    // is made from the template
+    continueContent(templateId) {
+      if (!this.settingsValid || !this.recipientsValid) {
+        this.step = this.settingsValid ? 2 : 1;
+        this.focusOpenStep();
+        return Promise.resolve(false);
+      }
+      const use = this.uses;
+      return this.save().then(saved => {
+        if (!saved || use !== this.uses) {
+          return false;
+        } else if (!templateId || (this.design.hasDesign && templateId === this.design.templateId)) {
+          this.step = 4;
+          this.focusOpenStep();
+          return true;
+        } else if (this.design.hasDesign) {
+          this.replaceAsked++;
+          return false;
+        }
+        return this.pick(templateId, false);
+      });
+    },
+    // Makes the newsletter's design from a template, then opens the next step. It locks the stepper as
+    // a save does, and a read of that newsletter waits for it. A design the newsletter already has is
+    // replaced only with `replace`, which the confirmation gives: refused without it, the newsletter
+    // is read again, and when it shows a design this drawer did not know the step asks to confirm,
+    // unless that design was made from the selected template, which leaves nothing to replace
+    pick(templateId, replace) {
+      if (!this.newsletterId || this.saving) {
+        return Promise.resolve(false);
+      }
+      const use = this.uses;
+      const id = this.newsletterId;
+      this.saving = true;
+      const pick = this.$newsletterService.pickTemplate(id, templateId, replace);
+      const answered = pick.then(() => null, () => null);
+      this.saves[id] = (this.saves[id] || Promise.resolve()).then(() => answered);
+      return pick
+        .then(newsletter => {
+          this.alert(this.$t('newsletters.content.picked'), 'success');
+          return this.during(use, () => {
+            this.design = toDesign(newsletter);
+            this.step = 4;
+            this.focusOpenStep();
+            return true;
+          });
+        })
+        .catch(error => {
+          if (error.message !== '409' || replace) {
+            this.alert(this.$t(pickRefusalKey(error.message)), 'error');
+            this.during(use, () => this.focusOpenStep());
+            return false;
+          }
+          return this.$newsletterService.getNewsletter(id)
+            .then(newsletter => {
+              const design = toDesign(newsletter);
+              if (design.hasDesign && use === this.uses) {
+                this.design = design;
+                if (design.templateId === templateId) {
+                  // Made meanwhile from the selected template: nothing to replace, as at Continue
+                  this.step = 4;
+                  this.focusOpenStep();
+                } else {
+                  this.replaceAsked++;
+                }
+              } else {
+                this.alert(this.$t(pickRefusalKey(error.message)), 'error');
+                this.during(use, () => this.focusOpenStep());
+              }
+              return false;
+            })
+            .catch(() => {
+              this.alert(this.$t('newsletters.error'), 'error');
+              this.during(use, () => this.focusOpenStep());
+              return false;
+            });
+        })
+        .finally(() => this.during(use, () => this.saving = false));
+    },
+    show(newsletter) {
+      this.form = toForm(newsletter, this.$root.isAdministrator);
+      this.design = toDesign(newsletter);
     },
     showRefusal(code) {
       const step = stepOfRefusal(code);

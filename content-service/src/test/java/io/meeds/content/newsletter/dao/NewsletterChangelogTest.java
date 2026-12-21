@@ -51,7 +51,10 @@ import io.meeds.content.newsletter.entity.NewsletterCampaignAudienceEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
 import io.meeds.content.newsletter.entity.NewsletterEmailEntity;
 import io.meeds.content.newsletter.entity.NewsletterEntity;
+import io.meeds.content.newsletter.entity.NewsletterLiveSettingEntity;
 import io.meeds.content.newsletter.entity.NewsletterManagingSpaceEntity;
+import io.meeds.content.newsletter.entity.NewsletterPageEntity;
+import io.meeds.content.newsletter.entity.NewsletterSiteEntity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Table;
@@ -95,9 +98,33 @@ class NewsletterChangelogTest {
                                                                    "NEWSLETTER_MANAGING_SPACES",
                                                                    "NEWSLETTER_EMAILS",
                                                                    "NEWSLETTER_CAMPAIGNS",
-                                                                   "NEWSLETTER_CAMPAIGN_AUDIENCE");
+                                                                   "NEWSLETTER_CAMPAIGN_AUDIENCE",
+                                                                   "NEWSLETTER_PAGES",
+                                                                   "NEWSLETTER_LIVE_SETTINGS",
+                                                                   "NEWSLETTER_SITE");
 
-  private static final List<String> SEQUENCES            = TABLES.stream().map(table -> "SEQ_" + table + "_ID").toList();
+  /** The site's row has a fixed key, so its table has no sequence */
+  private static final List<String> SEQUENCES            = TABLES.stream()
+                                                                 .filter(table -> !"NEWSLETTER_SITE".equals(table))
+                                                                 .map(table -> "SEQ_" + table + "_ID")
+                                                                 .toList();
+
+  /** The first changeset of the newsletter's pages, sites and live settings */
+  private static final String       FIRST_PAGES_CHANGESET = "1.0.0-exip-8.0.0.64-13";
+
+  private static final List<String> PAGES_TABLES         = List.of("NEWSLETTER_PAGES", "NEWSLETTER_LIVE_SETTINGS", "NEWSLETTER_SITE");
+
+  private static final List<String> PAGES_SEQUENCES      = List.of("SEQ_NEWSLETTER_PAGES_ID", "SEQ_NEWSLETTER_LIVE_SETTINGS_ID");
+
+  private static final List<String> PAGES_COLUMNS        = List.of("PAGE_NAME",
+                                                                   "NODE_ID",
+                                                                   "TEMPLATE_ID",
+                                                                   "DESIGN_VERSION",
+                                                                   "DESIGN_LOCKED_BY",
+                                                                   "DESIGN_LOCKED_AT");
+
+  /** The changesets the newsletter changelog holds */
+  private static final int          CHANGESETS           = 18;
 
   private Connection                connection;
 
@@ -125,7 +152,7 @@ class NewsletterChangelogTest {
 
     assertEquals(linksChangesets, count("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE FILENAME = '" + LINKS_CHANGELOG + "'"));
     assertEquals(linksChangesets, count("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE FILENAME <> '" + NEWSLETTER_CHANGELOG + "'"));
-    assertEquals(12, count("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE FILENAME = '" + NEWSLETTER_CHANGELOG + "'"));
+    assertEquals(CHANGESETS, count("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE FILENAME = '" + NEWSLETTER_CHANGELOG + "'"));
     for (String table : TABLES) {
       assertTrue(tableExists(table), table);
     }
@@ -145,16 +172,49 @@ class NewsletterChangelogTest {
     assertNewsletterSchema(true);
   }
 
+  /**
+   * The changesets of the newsletter's pages roll back alone to the schema
+   * the earlier changesets made, each column they add to an existing table included,
+   * which the whole changelog's rollback would drop with its table anyway.
+   */
+  @Test
+  void testPagesChangesetsRollBackAloneAndApplyAgain() throws Exception {
+    liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
+
+    liquibase(MASTER_CHANGELOG).rollback(changesetsSince(FIRST_PAGES_CHANGESET), new Contexts(), new LabelExpression());
+    for (String table : PAGES_TABLES) {
+      assertFalse(tableExists(table), table);
+    }
+    for (String sequence : PAGES_SEQUENCES) {
+      assertFalse(sequenceExists(sequence), sequence);
+    }
+    assertTrue(tableExists("NEWSLETTER_NEWSLETTERS"));
+    for (String column : PAGES_COLUMNS) {
+      assertFalse(columnExists("NEWSLETTER_NEWSLETTERS", column), column);
+    }
+
+    liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
+    for (String column : PAGES_COLUMNS) {
+      assertTrue(columnExists("NEWSLETTER_NEWSLETTERS", column), column);
+    }
+    for (String table : PAGES_TABLES) {
+      assertTrue(tableExists(table), table);
+    }
+  }
+
   @Test
   void testTablesHoldEveryColumnTheEntitiesMap() throws Exception {
     liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
 
-    Map<Class<?>, Integer> mappedColumns = Map.of(NewsletterEntity.class, 12,
+    Map<Class<?>, Integer> mappedColumns = Map.of(NewsletterEntity.class, 18,
                                                   NewsletterAudienceEntity.class, 4,
                                                   NewsletterManagingSpaceEntity.class, 3,
                                                   NewsletterEmailEntity.class, 5,
                                                   NewsletterCampaignEntity.class, 9,
-                                                  NewsletterCampaignAudienceEntity.class, 4);
+                                                  NewsletterCampaignAudienceEntity.class, 4,
+                                                  NewsletterPageEntity.class, 5,
+                                                  NewsletterLiveSettingEntity.class, 4,
+                                                  NewsletterSiteEntity.class, 2);
     for (Map.Entry<Class<?>, Integer> entity : mappedColumns.entrySet()) {
       String table = entity.getKey().getAnnotation(Table.class).name();
       int mapped = 0;
@@ -192,7 +252,7 @@ class NewsletterChangelogTest {
       document = factory.newDocumentBuilder().parse(changelog);
     }
     List<Element> changeSets = elements(document.getDocumentElement(), "changeSet");
-    assertEquals(12, changeSets.size());
+    assertEquals(CHANGESETS, changeSets.size());
     int declaredTypes = 0;
     for (Element changeSet : changeSets) {
       String id = changeSet.getAttribute("id");
@@ -273,6 +333,33 @@ class NewsletterChangelogTest {
   }
 
   @Test
+  void testEngineRefusesAPageTwiceAndASettingTwiceAmongLiveNames() throws Exception {
+    liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
+    insertNewsletter(1, "weekly-news");
+    insertNewsletter(2, "monthly-news");
+    execute("INSERT INTO NEWSLETTER_PAGES (ID, NEWSLETTER_ID, PAGE_NAME, STATE, SINCE) VALUES (1, 1, 'nl1_a', 'CURRENT', CURRENT_TIMESTAMP)");
+    execute("INSERT INTO NEWSLETTER_LIVE_SETTINGS (ID, NEWSLETTER_ID, SETTING_TYPE, SETTING_NAME) VALUES (1, 1, 'notePage', 'Untitled-1')");
+    execute("INSERT INTO NEWSLETTER_LIVE_SETTINGS (ID, NEWSLETTER_ID, SETTING_TYPE, SETTING_NAME) VALUES (2, 1, 'imagePortlet', 'Untitled-1')");
+
+    assertRefused("UK_NEWSLETTER_PAGES_PAGE",
+                  () -> execute("INSERT INTO NEWSLETTER_PAGES (ID, NEWSLETTER_ID, PAGE_NAME, STATE, SINCE) VALUES (2, 2, 'nl1_a', 'PENDING', CURRENT_TIMESTAMP)"));
+    assertRefused("UK_NEWSLETTER_LIVE_SETTINGS",
+                  () -> execute("INSERT INTO NEWSLETTER_LIVE_SETTINGS (ID, NEWSLETTER_ID, SETTING_TYPE, SETTING_NAME) VALUES (3, 2, 'notePage', 'Untitled-1')"));
+  }
+
+  @Test
+  void testEngineRefusesASecondSiteRowAndANewsletterWithoutDesignVersion() throws Exception {
+    liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
+    execute("INSERT INTO NEWSLETTER_SITE (ID, NAME) VALUES (1, 'newsletters')");
+    insertNewsletter(1, "weekly-news");
+
+    assertRefused("PK_NEWSLETTER_SITE", () -> execute("INSERT INTO NEWSLETTER_SITE (ID, NAME) VALUES (1, 'newsletters-1')"));
+    assertRefused("UK_NEWSLETTER_SITE_NAME", () -> execute("INSERT INTO NEWSLETTER_SITE (ID, NAME) VALUES (2, 'newsletters')"));
+    assertEquals(0, count("SELECT DESIGN_VERSION FROM NEWSLETTER_NEWSLETTERS WHERE ID = 1"));
+    assertRefused("DESIGN_VERSION", () -> execute("UPDATE NEWSLETTER_NEWSLETTERS SET DESIGN_VERSION = NULL WHERE ID = 1"));
+  }
+
+  @Test
   void testEngineRefusesRowsOfAMissingNewsletterOrCampaign() throws Exception {
     liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
 
@@ -285,6 +372,10 @@ class NewsletterChangelogTest {
     assertRefused("FK_NEWSLETTER_CAMPAIGNS_NEWSLETTER", () -> insertCampaign(1, "CAMPAIGN", "DATE '2026-12-14'", 1, "request-1"));
     assertRefused("FK_NEWSLETTER_CAMPAIGN_AUDIENCE_CAMPAIGN",
                   () -> execute("INSERT INTO NEWSLETTER_CAMPAIGN_AUDIENCE (ID, CAMPAIGN_ID, KIND) VALUES (1, 99, 'PUBLIC')"));
+    assertRefused("FK_NEWSLETTER_PAGES_NEWSLETTER",
+                  () -> execute("INSERT INTO NEWSLETTER_PAGES (ID, NEWSLETTER_ID, PAGE_NAME, STATE, SINCE) VALUES (1, 99, 'nl99_a', 'PENDING', CURRENT_TIMESTAMP)"));
+    assertRefused("FK_NEWSLETTER_LIVE_SETTINGS_NEWSLETTER",
+                  () -> execute("INSERT INTO NEWSLETTER_LIVE_SETTINGS (ID, NEWSLETTER_ID, SETTING_TYPE, SETTING_NAME) VALUES (1, 99, 'notePage', 'n')"));
   }
 
   private void assertNewsletterSchema(boolean present) throws SQLException {
@@ -340,6 +431,12 @@ class NewsletterChangelogTest {
 
   private boolean tableExists(String table) throws SQLException {
     try (ResultSet rows = connection.getMetaData().getTables(null, null, table, null)) {
+      return rows.next();
+    }
+  }
+
+  private boolean columnExists(String table, String column) throws SQLException {
+    try (ResultSet rows = connection.getMetaData().getColumns(null, null, table, column)) {
       return rows.next();
     }
   }

@@ -1,0 +1,159 @@
+/**
+ * This file is part of the Meeds project (https://meeds.io/).
+ *
+ * Copyright (C) 2020 - 2026 Meeds Association contact@meeds.io
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 3 of the License, or (at your option) any later version.
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
+ */
+package io.meeds.content.newsletter.storage;
+
+import java.time.Instant;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import io.meeds.content.newsletter.constant.NewsletterPageState;
+import io.meeds.content.newsletter.dao.NewsletterDAO;
+import io.meeds.content.newsletter.dao.NewsletterLiveSettingDAO;
+import io.meeds.content.newsletter.dao.NewsletterPageDAO;
+import io.meeds.content.newsletter.entity.NewsletterEntity;
+import io.meeds.content.newsletter.entity.NewsletterLiveSettingEntity;
+import io.meeds.content.newsletter.entity.NewsletterPageEntity;
+import io.meeds.content.newsletter.model.NewsletterDesign;
+import io.meeds.content.newsletter.model.NewsletterLiveSetting;
+import io.meeds.content.newsletter.model.NewsletterPageSwap;
+
+/**
+ * Reads and writes a newsletter's design: its pages, the settings its live
+ * page names, its design version and lock.
+ */
+@Component
+public class NewsletterDesignStorage {
+
+  @Autowired
+  private NewsletterDAO            newsletterDAO;
+
+  @Autowired
+  private NewsletterPageDAO        newsletterPageDAO;
+
+  @Autowired
+  private NewsletterLiveSettingDAO newsletterLiveSettingDAO;
+
+  /**
+   * @param  newsletterId the newsletter
+   * @return              its design, null when it does not exist
+   */
+  public NewsletterDesign getDesign(long newsletterId) {
+    return newsletterDAO.findById(newsletterId).map(NewsletterDesignStorage::toDesign).orElse(null);
+  }
+
+  /**
+   * @param  newsletterId the newsletter
+   * @param  state        a page state
+   * @return              the names of its pages in that state, oldest first
+   */
+  public List<String> getPageNames(long newsletterId, NewsletterPageState state) {
+    return newsletterPageDAO.findByNewsletterIdAndStateOrderByIdAsc(newsletterId, state)
+                            .stream()
+                            .map(NewsletterPageEntity::getPageName)
+                            .toList();
+  }
+
+  /**
+   * @param  newsletterId the newsletter
+   * @return              the settings its live page's windows name
+   */
+  public List<NewsletterLiveSetting> getLiveSettings(long newsletterId) {
+    return newsletterLiveSettingDAO.findByNewsletterIdOrderByIdAsc(newsletterId)
+                                   .stream()
+                                   .map(entity -> new NewsletterLiveSetting(entity.getSettingType(), entity.getSettingName()))
+                                   .toList();
+  }
+
+  /**
+   * @param  newsletterId a newsletter
+   * @param  settingType  a setting's type
+   * @param  settingName  a setting's name
+   * @return              whether a window of the newsletter's live page names
+   *                      that setting
+   */
+  public boolean isLiveSetting(long newsletterId, String settingType, String settingName) {
+    return newsletterLiveSettingDAO.existsByNewsletterIdAndSettingTypeAndSettingName(newsletterId, settingType, settingName);
+  }
+
+  public void insertPendingPage(long newsletterId, String pageName, Instant now) {
+    newsletterPageDAO.saveAndFlush(new NewsletterPageEntity(null, newsletterId, pageName, NewsletterPageState.PENDING, now));
+  }
+
+  /**
+   * @return whether the pending page's record was there to delete
+   */
+  public boolean deletePendingPage(String pageName) {
+    return newsletterPageDAO.deleteInState(pageName, NewsletterPageState.PENDING) > 0;
+  }
+
+  /**
+   * A template pick's swap, in the caller's transaction: the deciding
+   * conditional update first, then the pages' states and the record of live
+   * names, replaced
+   *
+   * @return whether the page was swapped in: false when the design is not as
+   *         the pick read it, or a lock is in force
+   */
+  public boolean swapPage(NewsletterPageSwap swap) {
+    int swapped = newsletterDAO.swapPage(swap.newsletterId(),
+                                         swap.pageName(),
+                                         swap.templateId(),
+                                         swap.readDesignVersion(),
+                                         swap.readPageName() == null ? "" : swap.readPageName(),
+                                         swap.lockStaleBefore(),
+                                         swap.now());
+    if (swapped == 0) {
+      return false;
+    }
+    newsletterPageDAO.changeStateOfNewsletter(swap.newsletterId(), NewsletterPageState.CURRENT, NewsletterPageState.RETIRED, swap.now());
+    if (newsletterPageDAO.changeStateOfPage(swap.pageName(), NewsletterPageState.PENDING, NewsletterPageState.CURRENT, swap.now()) != 1) {
+      throw new IllegalStateException(String.format("The pending page %s has no record", swap.pageName()));
+    }
+    newsletterLiveSettingDAO.deleteOfNewsletter(swap.newsletterId());
+    newsletterLiveSettingDAO.saveAllAndFlush(swap.liveSettings()
+                                                 .stream()
+                                                 .map(setting -> new NewsletterLiveSettingEntity(null,
+                                                                                                swap.newsletterId(),
+                                                                                                setting.settingType(),
+                                                                                                setting.settingName()))
+                                                 .toList());
+    return true;
+  }
+
+  public void setNodeId(long newsletterId, long nodeId) {
+    newsletterDAO.setNodeId(newsletterId, nodeId);
+  }
+
+  private static NewsletterDesign toDesign(NewsletterEntity entity) {
+    return new NewsletterDesign(entity.getId(),
+                                entity.getPageName(),
+                                toId(entity.getNodeId()),
+                                toId(entity.getTemplateId()),
+                                entity.getDesignVersion(),
+                                toId(entity.getDesignLockedBy()),
+                                entity.getDesignLockedAt());
+  }
+
+  private static long toId(Long id) {
+    return id == null ? 0 : id;
+  }
+
+}

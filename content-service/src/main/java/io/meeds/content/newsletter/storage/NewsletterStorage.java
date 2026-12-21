@@ -228,7 +228,13 @@ public class NewsletterStorage {
                                                    NewsletterStatus.DRAFT,
                                                    false,
                                                    now,
-                                                   now);
+                                                   now,
+                                                   null,
+                                                   null,
+                                                   null,
+                                                   0,
+                                                   null,
+                                                   null);
     entity = newsletterDAO.saveAndFlush(entity);
     long newsletterId = entity.getId();
     saveAudience(newsletterId, write);

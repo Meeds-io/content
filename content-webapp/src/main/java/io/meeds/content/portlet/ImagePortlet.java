@@ -20,7 +20,6 @@ package io.meeds.content.portlet;
 
 import static io.meeds.content.image.plugin.ImageAttachmentPlugin.OBJECT_TYPE;
 
-import java.net.URL;
 import java.util.Collections;
 import java.util.List;
 
@@ -33,7 +32,6 @@ import javax.portlet.RenderResponse;
 import org.apache.commons.lang3.StringUtils;
 
 import org.exoplatform.container.ExoContainerContext;
-import org.exoplatform.container.configuration.ConfigurationManager;
 import org.exoplatform.social.attachment.AttachmentService;
 import org.exoplatform.social.attachment.model.ObjectAttachmentDetail;
 import org.exoplatform.social.attachment.model.ObjectAttachmentList;
@@ -84,9 +82,7 @@ public class ImagePortlet extends CMSPortlet {
 
   private void initImageWithAttachmentPath(String name, String imagePath) {
     try {
-      URL resource = ExoContainerContext.getService(ConfigurationManager.class).getResource(imagePath);
-      String resourcePath = resource.getPath();
-      initImageWithAttachmentFullPath(name, resourcePath);
+      getImageService().importPackagedImage(name, imagePath, RestUtils.getCurrentUserIdentityId());
     } catch (Exception e) {
       throw new IllegalStateException(String.format("Error while saving Image '%s' as attachment of portlet '%s'",
                                                     imagePath,
@@ -98,11 +94,6 @@ public class ImagePortlet extends CMSPortlet {
   @SneakyThrows
   private void initImageAttachmentContent(String name, String imageContent) {
     getImageService().importImage(name, imageContent, RestUtils.getCurrentUserIdentityId());
-  }
-
-  @SneakyThrows
-  private void initImageWithAttachmentFullPath(String name, String resourcePath) {
-    getImageService().importImageFile(name, resourcePath, RestUtils.getCurrentUserIdentityId());
   }
 
   private static AttachmentService getAttachmentService() {

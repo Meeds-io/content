@@ -61,4 +61,13 @@ public class NewsletterRestEntity {
 
   private long                               updatedDate;
 
+  /** The template its design was last picked from, for the stepper; null in a row of the list. */
+  private Long                               templateId;
+
+  /** Whether a template was picked, for the stepper; null in a row of the list. */
+  private Boolean                            hasDesign;
+
+  /** The Newsletter template content ships, preselected by the stepper; null in a row of the list. */
+  private Long                               defaultTemplateId;
+
 }

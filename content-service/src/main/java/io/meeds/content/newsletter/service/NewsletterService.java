@@ -144,7 +144,7 @@ public class NewsletterService {
       return new NewsletterPage(List.of(), false);
     }
     int skipped = Math.max(offset, 0);
-    int size = Math.min(Math.max(limit, 1), MAX_LIST_LIMIT);
+    int size = Math.clamp(limit, 1, MAX_LIST_LIMIT);
     List<Newsletter> newsletters;
     if (isPlatformAdministrator(username)) {
       newsletters = newsletterStorage.getNewsletters(status, skipped, size + 1);

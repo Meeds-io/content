@@ -58,3 +58,29 @@ export function deleteNewsletter(id) {
     credentials: 'include',
   }).then(resp => resp?.ok || refuse(resp));
 }
+
+/**
+ * @returns {Promise} the page templates offered for newsletters; read here
+ *          rather than through layout's page template service, which comes
+ *          with layout's shared editor components the page does not need
+ */
+export function getNewsletterTemplates() {
+  return fetch('/layout/rest/page/templates?newsletter=true', {credentials: 'include'})
+    .then(resp => (resp?.ok ? resp.json() : refuse(resp)));
+}
+
+/**
+ * @param {number} id the newsletter
+ * @param {number} templateId the page template its design is made from
+ * @param {boolean} replace whether the manager confirmed that the design the newsletter has is replaced:
+ *          without it, a newsletter that has a design is refused (409)
+ * @returns {Promise} the newsletter
+ */
+export function pickTemplate(id, templateId, replace) {
+  return fetch(`${BASE_URL}/${id}/template`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({templateId, replace: !!replace}),
+  }).then(resp => (resp?.ok ? resp.json() : refuse(resp)));
+}
