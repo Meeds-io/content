@@ -83,7 +83,7 @@
         <div v-if="hasBackground" class="mt-4">
           <styling-color-picker
             :value="settings.backgroundColor"
-            :placeholder="$languageSwitcherStyle.DEFAULT_BACKGROUND_COLOR"
+            :placeholder="defaultBackgroundColor"
             :label="$t('contentBlock.languageSwitcher.backgroundColor')"
             class="block-language-switcher-background-color"
             resettable
@@ -158,16 +158,21 @@ export default {
       // The background color fills the dropdown's button and the circles: inline text has none
       return this.settings?.display !== 'inline' || this.circle;
     },
+    defaultBackgroundColor() {
+      // A circle is always filled; the dropdown's button only with a chosen background
+      return this.circle ? this.$languageSwitcherStyle.DEFAULT_BACKGROUND_COLOR : null;
+    },
     lowContrast() {
       if (!this.settings) {
         return false;
       }
       const selectedColor = this.settings.selectedColor || this.primaryColor;
-      const backgroundColor = this.settings.backgroundColor || this.$languageSwitcherStyle.DEFAULT_BACKGROUND_COLOR;
+      const backgroundColor = this.settings.backgroundColor || this.defaultBackgroundColor;
       // Each text the switcher draws, on what it is drawn on: the selected language of the dropdown's list in the
       // selected color on the list's white surface, whatever the display, a switcher being a dropdown on mobile; a
       // circle's text in the more readable of a light and a dark text on its fill; the inline text in the selected
-      // color on the top bar it is drawn on, scrolled or not; the dropdown's button label on its background
+      // color on the top bar it is drawn on, scrolled or not; the dropdown's button label on its chosen background, a
+      // button with none taking the top bar's own text color
       const pairs = [[selectedColor, this.$blockColors.LIGHT_TEXT_COLOR]];
       if (this.circle) {
         pairs.push([this.$blockColors.getReadableTextColor(selectedColor), selectedColor]);
@@ -175,7 +180,7 @@ export default {
         this.$languageSwitcherStyle.getTopBarColors(this.$root.$el)
           .forEach(topBarColor => pairs.push([selectedColor, topBarColor]));
       }
-      if (this.hasBackground) {
+      if (this.hasBackground && backgroundColor) {
         pairs.push([this.$blockColors.getReadableTextColor(backgroundColor), backgroundColor]);
       }
       return pairs.some(([text, background]) => this.$blockColors.hasLowContrast(text, [background]));
