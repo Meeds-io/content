@@ -98,7 +98,7 @@ public class NewsletterRest {
   public ResponseEntity<NewsletterRestEntity> getNewsletter(@Parameter(description = "Newsletter id", required = true) @PathVariable("id") long id) {
     try {
       return ok(newsletterRestEntityBuilder.toRestEntity(newsletterService.getNewsletter(id, RestUtils.getCurrentUser())));
-    } catch (ObjectNotFoundException e) {
+    } catch (ObjectNotFoundException _) {
       return refused(HttpStatus.NOT_FOUND);
     }
   }
@@ -121,9 +121,9 @@ public class NewsletterRest {
                            .cacheControl(CACHE_CONTROL)
                            .body(newsletterRestEntityBuilder.toRestEntity(newsletterService.createNewsletter(newsletterRestEntityBuilder.toSave(newsletter),
                                                                                                            RestUtils.getCurrentUser())));
-    } catch (IllegalAccessException e) {
+    } catch (IllegalAccessException _) {
       return refused(HttpStatus.FORBIDDEN);
-    } catch (ObjectAlreadyExistsException e) {
+    } catch (ObjectAlreadyExistsException _) {
       return refused(HttpStatus.CONFLICT, NewsletterMessages.ADDRESS_NOT_AVAILABLE);
     } catch (IllegalArgumentException e) {
       return badRequest(e);
@@ -150,9 +150,9 @@ public class NewsletterRest {
                            .body(newsletterRestEntityBuilder.toRestEntity(newsletterService.updateNewsletter(id,
                                                                                                            newsletterRestEntityBuilder.toSave(newsletter),
                                                                                                            RestUtils.getCurrentUser())));
-    } catch (ObjectNotFoundException e) {
+    } catch (ObjectNotFoundException _) {
       return refused(HttpStatus.NOT_FOUND);
-    } catch (IllegalAccessException e) {
+    } catch (IllegalAccessException _) {
       return refused(HttpStatus.FORBIDDEN);
     } catch (IllegalArgumentException e) {
       return badRequest(e);
@@ -173,7 +173,7 @@ public class NewsletterRest {
     try {
       newsletterService.deleteNewsletter(id, RestUtils.getCurrentUser());
       return ResponseEntity.noContent().cacheControl(CACHE_CONTROL).build();
-    } catch (ObjectNotFoundException e) {
+    } catch (ObjectNotFoundException _) {
       return refused(HttpStatus.NOT_FOUND);
     }
   }

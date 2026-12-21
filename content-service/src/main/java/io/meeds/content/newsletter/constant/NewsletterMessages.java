@@ -32,6 +32,9 @@ public final class NewsletterMessages {
 
   public static final String INVALID_EMAIL_ADDRESS = "newsletter.invalidEmailAddress";
 
+  /** The template is unknown, disabled or not offered for newsletters. */
+  public static final String INVALID_TEMPLATE      = "newsletter.invalidTemplate";
+
   /** No address made from the name could be given to the newsletter. */
   public static final String ADDRESS_NOT_AVAILABLE = "newsletter.addressNotAvailable";
 
