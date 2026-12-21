@@ -101,7 +101,7 @@ export default {
         objectType: this.$root.objectType,
         objectId: this.$root.name,
       })
-        .then(() => this.$root.files = null)
+        .then(() => this.$root.files = null, this.showSaveError)
         .finally(() => this.loading = false);
     },
     updateImage(imageItem) {
@@ -114,11 +114,19 @@ export default {
           altText: imageItem.altText,
           format: imageItem.format,
           linkUrl: imageItem.linkUrl,
-          linkTarget: imageItem.linkTarget
+          linkTarget: imageItem.linkTarget,
+          orientation: imageItem.orientation || null,
+          frame: imageItem.frame || null,
         }],
       })
-        .then(() => this.refresh())
+        .then(() => this.refresh(), this.showSaveError)
         .finally(() => this.loading = false);
+    },
+    showSaveError(error) {
+      document.dispatchEvent(new CustomEvent('alert-message', {detail: {
+        alertType: 'error',
+        alertMessage: this.$t(error?.code || 'attachment.errorAttachingFiles.label'),
+      }}));
     },
     refresh() {
       this.loading = true;
