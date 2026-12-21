@@ -25,6 +25,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
     @change="$emit('update:step', $event)">
     <newsletter-step-header
       id="newsletterSettingsStep"
+      ref="header1"
       :step="1"
       :current="step"
       :editable="!saving">
@@ -45,6 +46,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
     </v-stepper-content>
     <newsletter-step-header
       id="newsletterRecipientsStep"
+      ref="header2"
       :step="2"
       :current="step"
       :editable="settingsValid && !saving">
@@ -68,13 +70,29 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
     </v-stepper-content>
     <newsletter-step-header
       id="newsletterContentStep"
+      ref="header3"
       :step="3"
       :current="step"
       :editable="created && !saving">
       {{ $t('newsletters.step.content') }}
     </newsletter-step-header>
+    <v-stepper-content
+      :step="3"
+      :inert="step !== 3"
+      class="pa-0 ma-0 no-border">
+      <newsletter-content-step
+        v-if="created"
+        :template-id="design.templateId"
+        :has-design="design.hasDesign"
+        :default-template-id="design.defaultTemplateId"
+        :saving="saving"
+        :replace-asked="replaceAsked"
+        @continue="$emit('continue-content', $event)"
+        @replace="$emit('replace', $event)" />
+    </v-stepper-content>
     <newsletter-step-header
       id="newsletterSendingStep"
+      ref="header4"
       :step="4"
       :current="step"
       :editable="created && !saving">
@@ -102,6 +120,12 @@ export default {
       type: Object,
       default: () => ({}),
     },
+    // What the stored newsletter tells of its design: the template it was made from, whether it has
+    // one, and the template preselected while it has none
+    design: {
+      type: Object,
+      default: () => ({}),
+    },
     saving: {
       type: Boolean,
       default: false,
@@ -110,10 +134,21 @@ export default {
       type: Boolean,
       default: false,
     },
+    // Counts the times the Content step is asked to confirm that the newsletter's design is replaced
+    replaceAsked: {
+      type: Number,
+      default: 0,
+    },
     // Whether the newsletter exists: its Content and Sending steps are opened once it does
     created: {
       type: Boolean,
       default: false,
+    },
+  },
+  methods: {
+    // Gives the focus to the header of the open step
+    focusOpenStep() {
+      this.$refs[`header${this.step}`]?.$el?.focus();
     },
   },
 };

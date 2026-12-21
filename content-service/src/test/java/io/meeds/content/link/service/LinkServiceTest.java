@@ -27,6 +27,8 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.when;
 
 import java.io.File;
 import java.io.InputStream;
@@ -77,6 +79,8 @@ import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
 import io.meeds.content.link.model.LinkSetting;
 import io.meeds.content.link.model.LinkWithIconAttachment;
+import io.meeds.content.link.plugin.LinkSettingTranslationPlugin;
+import io.meeds.portal.plugin.PagePermissionPlugin;
 import io.meeds.social.hidden.model.HiddenApplication;
 import io.meeds.social.hidden.service.HiddenApplicationService;
 
@@ -104,6 +108,14 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
   private static final String UPLOAD_ID            = "1234";
 
   private static final long   SPACE_ID             = 3l;
+
+  private static final String CLAIMED_SITE         = "linksClaimedSite";
+
+  /**
+   * Registered once in the container's UserACL, which keeps its plugins: it
+   * claims {@link #CLAIMED_SITE} only, and the test stubs its answers
+   */
+  private static PagePermissionPlugin claimingPlugin;
 
   private LayoutService       layoutService;
 
@@ -656,6 +668,107 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     assertTrue(linkService.hasEditPermission(LINK_SETTING_NAME, registerAdministratorUser(USERNAME)));
   }
 
+  /**
+   * Under a page of a site a page-rights plugin claims, a Links setting is
+   * written by whom the plugin's content answer admits for that setting, by
+   * its type and its name: the page's own write does not decide, and an
+   * administrator is asked too.
+   */
+  @Test
+  @SneakyThrows
+  public void testHasEditPermissionAsksAClaimedSitesContentAnswerForTheSetting() {
+    if (claimingPlugin == null) {
+      claimingPlugin = mock(PagePermissionPlugin.class);
+      getContainer().getComponentInstanceOfType(UserACL.class).addPagePermissionPlugin(claimingPlugin);
+    }
+    reset(claimingPlugin);
+    when(claimingPlugin.isClaimed("portal", CLAIMED_SITE)).thenReturn(true);
+    String settingName = "linksClaimedSetting";
+    String pageReference = createPage(CLAIMED_SITE, "testClaimedLinks", UserACL.EVERYONE, ADMINISTRATORS_GROUP);
+    PageKey pageKey = PageKey.parse(pageReference);
+    linkService.initLinkSetting(settingName, pageReference, SPACE_ID);
+    org.exoplatform.services.security.Identity administrator = registerAdministratorUser(USERNAME);
+    when(claimingPlugin.hasWritePermission(pageKey, administrator)).thenReturn(true);
+
+    assertFalse("the page's write is not the setting's", linkService.hasEditPermission(settingName, administrator));
+
+    when(claimingPlugin.hasContentEditPermission(pageKey,
+                                                 LinkSettingTranslationPlugin.LINK_SETTINGS_OBJECT_TYPE,
+                                                 settingName,
+                                                 administrator)).thenReturn(true);
+    when(claimingPlugin.hasWritePermission(pageKey, administrator)).thenReturn(false);
+
+    assertTrue(linkService.hasEditPermission(settingName, administrator));
+    assertFalse(linkService.hasEditPermission(settingName, registerInternalUser("linksOther")));
+  }
+
+  /**
+   * A Links setting's deletion leaves nothing of it: its link's icon file,
+   * its links and the setting itself, read by its name and by its id. One who
+   * may not edit it deletes nothing, and another setting keeps its links.
+   */
+  @Test
+  @SneakyThrows
+  public void testDeleteLinkSettingLeavesNothingOfIt() {
+    String otherName = LINK_SETTING_NAME + "Kept";
+    LinkSetting linkSetting = initLinkSetting(LINK_SETTING_NAME, "testDeleteLinkSetting1");
+    LinkSetting otherSetting = initLinkSetting(otherName, "testDeleteLinkSetting2");
+    linkSetting.setHeader(Collections.singletonMap("en", HEADER_NAME));
+    org.exoplatform.services.security.Identity administrator = registerAdministratorUser(USERNAME);
+    uploadResource();
+    linkService.saveLinkSetting(linkSetting, Arrays.asList(linkWithIcon("https://localhost1/")), administrator);
+    uploadResource();
+    linkService.saveLinkSetting(otherSetting, Arrays.asList(linkWithIcon("https://localhost2/")), administrator);
+    long iconFileId = linkService.getLinks(LINK_SETTING_NAME).get(0).getIconFileId();
+    long otherIconFileId = linkService.getLinks(otherName).get(0).getIconFileId();
+    assertTrue(iconFileId > 0 && otherIconFileId > 0);
+
+    assertThrows(ObjectNotFoundException.class, () -> linkService.deleteLinkSetting("noSuchLinkSetting", administrator));
+    assertThrows(IllegalAccessException.class,
+                 () -> linkService.deleteLinkSetting(LINK_SETTING_NAME, registerInternalUser("linksReader")));
+    assertThrows(IllegalAccessException.class, () -> linkService.deleteLinkSetting(LINK_SETTING_NAME, null));
+    assertEquals(1, linkService.getLinks(LINK_SETTING_NAME).size());
+    assertFalse(fileService.getFile(iconFileId).getFileInfo().isDeleted());
+    assertNotNull("read by its id before the deletion, so that the cache holds it under that key",
+                  linkService.getLinkSettingById(linkSetting.getId()));
+
+    linkService.deleteLinkSetting(LINK_SETTING_NAME, administrator);
+
+    assertFalse(linkService.hasLinkSetting(LINK_SETTING_NAME));
+    assertNull(linkService.getLinkSettingByName(LINK_SETTING_NAME));
+    assertNull("read by its id too: the cache keeps a setting under both", linkService.getLinkSettingById(linkSetting.getId()));
+    assertTrue(linkService.getLinks(LINK_SETTING_NAME).isEmpty());
+    FileItem icon = fileService.getFile(iconFileId);
+    assertTrue(icon == null || icon.getFileInfo().isDeleted());
+
+    assertTrue(linkService.hasLinkSetting(otherName));
+    assertEquals(1, linkService.getLinks(otherName).size());
+    assertFalse(fileService.getFile(otherIconFileId).getFileInfo().isDeleted());
+
+    assertNotNull("a deleted name is free again",
+                  linkService.initLinkSetting(LINK_SETTING_NAME, otherSetting.getPageReference(), SPACE_ID));
+
+    // A setting with no link: no deletion of a link has cleared its cache
+    // entries before its own
+    LinkSetting empty = initLinkSetting(LINK_SETTING_NAME + "Empty", "testDeleteLinkSetting3");
+    assertNotNull(linkService.getLinkSettingById(empty.getId()));
+    linkService.deleteLinkSetting(empty.getName(), administrator);
+    assertNull(linkService.getLinkSettingById(empty.getId()));
+    assertNull(linkService.getLinkSettingByName(empty.getName()));
+  }
+
+  private LinkWithIconAttachment linkWithIcon(String url) {
+    return new LinkWithIconAttachment(0,
+                                      Collections.singletonMap("en", "Website"),
+                                      Collections.singletonMap("en", "Website description"),
+                                      url,
+                                      "icon",
+                                      true,
+                                      4,
+                                      54444l,
+                                      UPLOAD_ID);
+  }
+
   @Test
   @SneakyThrows
   public void testLinkHasEditPermission() {
@@ -947,8 +1060,11 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
   }
 
   private String createPage(String pageName, String accessPermission, String editPermission) {
+    return createPage("test", pageName, accessPermission, editPermission);
+  }
+
+  private String createPage(String siteName, String pageName, String accessPermission, String editPermission) {
     String siteType = "portal";
-    String siteName = "test";
     if (layoutService.getPortalConfig(siteName) == null) {
       PortalConfig portal = new PortalConfig();
       portal.setType(siteType);

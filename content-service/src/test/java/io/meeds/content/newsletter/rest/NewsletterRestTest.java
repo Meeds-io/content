@@ -130,7 +130,10 @@ public class NewsletterRestTest extends AbstractSpringConfigurationTest { // NOS
     mockMvc.perform(get(REST_PATH + "/" + id).with(administrator()))
            .andExpect(status().isOk())
            .andExpect(header().string("Cache-Control", NO_STORE))
-           .andExpect(jsonPath("$.emailSubject").value("Subject"));
+           .andExpect(jsonPath("$.emailSubject").value("Subject"))
+           .andExpect(jsonPath("$.hasDesign").value(false))
+           // the test context runs no layout add-on, hence no template pick
+           .andExpect(jsonPath("$.defaultTemplateId").isEmpty());
 
     mockMvc.perform(put(REST_PATH + "/" + id).content(toJsonString(save("Monthly news", NewsletterAudienceType.PUBLIC)))
                                              .contentType(MediaType.APPLICATION_JSON)
@@ -226,6 +229,12 @@ public class NewsletterRestTest extends AbstractSpringConfigurationTest { // NOS
                                          .contentType(MediaType.APPLICATION_JSON))
            .andExpect(status().isForbidden());
     mockMvc.perform(delete(REST_PATH + "/1")).andExpect(status().isForbidden());
+  }
+
+  @Test
+  public void testTheTemplatePickIsNotServedWithoutTheLayoutAddOn() throws Exception {
+    mockMvc.perform(put(REST_PATH + "/1/template").content("{\"templateId\":1}").contentType(MediaType.APPLICATION_JSON))
+           .andExpect(status().isNotFound());
   }
 
   private void assertDeleted(NewsletterEntity newsletter) {
