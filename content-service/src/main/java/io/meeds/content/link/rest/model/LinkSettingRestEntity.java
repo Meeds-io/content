@@ -89,6 +89,9 @@ public class LinkSettingRestEntity {
 
   private Boolean              listInRow;
 
+  /** Computed on read: the list keeps the look it had before the looks, never saved through this entity */
+  private boolean              formerLook;
+
   @JsonProperty("vAlign")
   public LinkAlignType getVAlign() {
     return vAlign;

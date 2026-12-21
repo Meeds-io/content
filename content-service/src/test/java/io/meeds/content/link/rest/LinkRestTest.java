@@ -523,6 +523,7 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
                                      true,
                                      "#11223344",
                                      LinkNamePosition.BELOW,
+                                     false,
                                      false);
   }
 
@@ -605,6 +606,7 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
                                      true,
                                      "#11223344",
                                      LinkNamePosition.BELOW,
+                                     false,
                                      false);
   }
 

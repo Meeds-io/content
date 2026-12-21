@@ -105,6 +105,9 @@ public class LinkSetting implements Serializable, Cloneable {
   /** Whether the cards or the links of a row stay on one line, which scrolls */
   private Boolean             listInRow;
 
+  /** Computed by a read, never stored: the list keeps the look it had before the looks */
+  private boolean             formerLook;
+
   @Override
   public LinkSetting clone() { // NOSONAR
     return new LinkSetting(id,
@@ -130,7 +133,8 @@ public class LinkSetting implements Serializable, Cloneable {
                            linkColors,
                            color,
                            namePosition,
-                           listInRow);
+                           listInRow,
+                           formerLook);
   }
 
 }

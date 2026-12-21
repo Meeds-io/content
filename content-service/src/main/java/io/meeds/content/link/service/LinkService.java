@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import org.apache.commons.codec.binary.Base64;
@@ -66,6 +67,7 @@ import org.exoplatform.services.security.IdentityConstants;
 import org.exoplatform.upload.UploadResource;
 import org.exoplatform.upload.UploadService;
 
+import io.meeds.content.link.constant.LinkDisplayType;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
 import io.meeds.content.link.model.LinkSetting;
@@ -310,7 +312,9 @@ public class LinkService {
     existingLinkSetting.setShowName(linkSetting.isShowName());
     existingLinkSetting.setShowIcon(linkSetting.isShowIcon());
     existingLinkSetting.setShowDescription(linkSetting.isShowDescription());
-    setStyle(existingLinkSetting, linkSetting);
+    if (!keepsFormerLook(existingLinkSetting, linkSetting)) {
+      setStyle(existingLinkSetting, linkSetting);
+    }
     boolean hidingDisabled = existingLinkSetting.isAllowHide() && !linkSetting.isAllowHide();
     existingLinkSetting.setAllowHide(linkSetting.isAllowHide());
     if (hidingDisabled) {
@@ -436,6 +440,11 @@ public class LinkService {
                                      Identity identity) throws IllegalAccessException, ObjectNotFoundException {
     links.forEach(link -> link.setId(0));
     String sourceName = linkSetting.getName();
+    LinkSetting source = getStoredLinkSetting(sourceName);
+    if (keepsFormerLook(source, linkSetting)) {
+      // The copy of a list saved before the looks draws as its source does
+      setStyle(linkSetting, source);
+    }
     initLinkSetting(linkSettingName, pageReference, spaceId);
     linkSetting.setName(linkSettingName);
     // Template data: a value that is not accepted is unset, and an unset one stays so
@@ -490,6 +499,10 @@ public class LinkService {
     LinkSetting linkSetting = getLinkSettingByName(linkSettingName, null, true);
     if (linkSetting == null) {
       throw new ObjectNotFoundException(String.format("Link setting with name %s wasn't found", linkSettingName));
+    }
+    if (linkSetting.isFormerLook()) {
+      // Exported as stored, so that a list made from it draws as it does
+      setStyle(linkSetting, getStoredLinkSetting(linkSettingName));
     }
     List<Link> links = getLinks(linkSettingName, null, true);
     return new LinkData(linkSetting, links.stream().map(this::toLinkWithImageContent).toList());
@@ -701,10 +714,48 @@ public class LinkService {
 
   private LinkSetting resolveLook(LinkSetting linkSetting) {
     if (linkSetting != null) {
-      LinkStyleUtils.resolveLook(linkSetting,
-                                 linkSetting.getStyle() != null || CollectionUtils.isNotEmpty(linkStorage.getLinks(linkSetting.getName())));
+      boolean savedBefore = isSavedBefore(linkSetting);
+      LinkStyleUtils.resolveLook(linkSetting, linkSetting.getStyle() != null || savedBefore);
+      linkSetting.setFormerLook(savedBefore);
     }
     return linkSetting;
+  }
+
+  /**
+   * @param linkSettingName {@link LinkSetting} unique name
+   * @return the list as stored, its look not resolved: a list saved before the
+   *         looks stores none; null when there is no such list
+   */
+  public LinkSetting getStoredLinkSetting(String linkSettingName) {
+    return StringUtils.isBlank(linkSettingName) ? null : linkStorage.getLinkSetting(linkSettingName);
+  }
+
+  /** A list saved before the looks stores no style; one with no link yet opens as a new list */
+  private boolean isSavedBefore(LinkSetting stored) {
+    return stored != null && stored.getStyle() == null && CollectionUtils.isNotEmpty(linkStorage.getLinks(stored.getName()));
+  }
+
+  /**
+   * @return whether a write sends back the look a list saved before the looks
+   *         is read with, which then stays unstored: the list keeps drawing as
+   *         it was
+   */
+  private boolean keepsFormerLook(LinkSetting stored, LinkSetting written) {
+    if (!isSavedBefore(stored)) {
+      return false;
+    }
+    LinkSetting read = stored.clone();
+    LinkStyleUtils.resolveLook(read, true);
+    return ObjectUtils.defaultIfNull(written.getType(), LinkDisplayType.ROW) == ObjectUtils.defaultIfNull(read.getType(),
+                                                                                                         LinkDisplayType.ROW)
+           && written.getStyle() == read.getStyle()
+           && StringUtils.equalsIgnoreCase(StringUtils.defaultIfBlank(written.getColor(), null), read.getColor())
+           && Objects.equals(written.getBorder(), read.getBorder())
+           && Objects.equals(written.getRadius(), read.getRadius())
+           && written.getHoverEffect() == read.getHoverEffect()
+           && Objects.equals(written.getLinkColors(), read.getLinkColors())
+           && written.getNamePosition() == read.getNamePosition()
+           && Objects.equals(written.getListInRow(), read.getListInRow());
   }
 
   /**
@@ -717,6 +768,10 @@ public class LinkService {
     LinkSetting stored = getLinkSettingByName(linkSetting.getName());
     if (stored == null) {
       return;
+    }
+    if (linkSetting.getStyle() == null && stored.isFormerLook()) {
+      // Stating no style, the save keeps the former look, its no-fill included
+      linkSetting.setColor(StringUtils.defaultIfBlank(linkSetting.getColor(), stored.getColor()));
     }
     linkSetting.setRadius(StringUtils.defaultIfBlank(linkSetting.getRadius(), stored.getRadius()));
     linkSetting.setStyle(ObjectUtils.defaultIfNull(linkSetting.getStyle(), stored.getStyle()));

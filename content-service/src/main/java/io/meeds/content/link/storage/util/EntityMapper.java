@@ -60,7 +60,8 @@ public class EntityMapper {
                            linkSettingEntity.getLinkColors(),
                            linkSettingEntity.getColor(),
                            linkSettingEntity.getNamePosition(),
-                           linkSettingEntity.getListInRow());
+                           linkSettingEntity.getListInRow(),
+                           false);
   }
 
   public static LinkSettingEntity fromModel(LinkSetting linkSetting, LinkSettingEntity existingLinkSettingEntity) {

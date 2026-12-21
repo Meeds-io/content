@@ -61,7 +61,8 @@ public class LinkEntityBuilder {
                                      linkSetting.getLinkColors(),
                                      linkSetting.getColor(),
                                      linkSetting.getNamePosition(),
-                                     linkSetting.getListInRow());
+                                     linkSetting.getListInRow(),
+                                     linkSetting.isFormerLook());
   }
 
   public static LinkRestEntity build(LinkSetting linkSetting, Link link) {
@@ -112,7 +113,8 @@ public class LinkEntityBuilder {
                            linkSettingEntity.getLinkColors(),
                            linkSettingEntity.getColor(),
                            linkSettingEntity.getNamePosition(),
-                           linkSettingEntity.getListInRow());
+                           linkSettingEntity.getListInRow(),
+                           false);
   }
 
   public static List<Link> toLinks(LinkSettingRestEntity linkSettingEntity) {

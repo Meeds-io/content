@@ -558,6 +558,72 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     assertOlderListStyle(saveStoredList(LinkDisplayType.COLUMN), LinkStyle.FILLED);
   }
 
+  /** A save that sends back the look a list saved before the looks reads with keeps it unstored; a changed look is stored */
+  @Test
+  @SneakyThrows
+  public void testASaveSendingBackTheReadLookKeepsTheFormerLook() {
+    LinkSetting read = saveStoredList(LinkDisplayType.CARD);
+    assertTrue(read.isFormerLook());
+    String name = read.getName();
+    read.setSeeMore("/more");
+    linkService.saveLinkSetting(read, linkService.getLinks(name), registerAdministratorUser(USERNAME));
+    assertNull(linkService.getStoredLinkSetting(name).getStyle());
+    assertNull(linkService.getStoredLinkSetting(name).getColor());
+    assertTrue(linkService.getLinkSettingByName(name).isFormerLook());
+
+    LinkSetting colored = linkService.getLinkSettingByName(name);
+    colored.setColor("#2376CA");
+    linkService.saveLinkSetting(colored, linkService.getLinks(name), registerAdministratorUser(USERNAME));
+    assertEquals(LinkStyle.FILLED, linkService.getStoredLinkSetting(name).getStyle());
+    assertFalse(linkService.getLinkSettingByName(name).isFormerLook());
+  }
+
+  /** A save that states no look, as a REST client may, keeps the former one */
+  @Test
+  @SneakyThrows
+  public void testASaveStatingNoLookKeepsTheFormerLook() {
+    String name = saveStoredList(LinkDisplayType.ROW).getName();
+    LinkSetting unstated = new LinkSetting();
+    unstated.setName(name);
+    unstated.setType(LinkDisplayType.ROW);
+    unstated.setShowIcon(true);
+    linkService.keepUnstatedLook(unstated);
+    linkService.saveLinkSetting(unstated, linkService.getLinks(name), registerAdministratorUser(USERNAME));
+    assertNull(linkService.getStoredLinkSetting(name).getStyle());
+    assertTrue(linkService.getLinkSettingByName(name).isFormerLook());
+  }
+
+  /** The export of a list saved before the looks carries no look: the list made from it draws as its source */
+  @Test
+  @SneakyThrows
+  public void testTheExportOfAListSavedBeforeTheLooksKeepsItsFormerLook() {
+    String name = saveStoredList(LinkDisplayType.COLUMN).getName();
+    LinkData exported = linkService.getLinkDataByName(name);
+    assertNull(exported.getLinkSetting().getStyle());
+    initLinkSetting("linkFormerImport", "testFormerImport");
+    LinkSetting setting = exported.getLinkSetting().clone();
+    setting.setName(null);
+    linkService.saveLinkData("linkFormerImport", new LinkData(setting, exported.getLinks(), null), null);
+    assertTrue(linkService.getLinkSettingByName("linkFormerImport").isFormerLook());
+  }
+
+  /** A copy that sends back the read look of a list saved before the looks, as the tools' first draft write, keeps it */
+  @Test
+  @SneakyThrows
+  public void testACopyOfAListSavedBeforeTheLooksKeepsItsFormerLook() {
+    LinkSetting read = saveStoredList(LinkDisplayType.ROW);
+    String pageReference = createPage("testFormerCopy", UserACL.EVERYONE, ADMINISTRATORS_GROUP);
+    addLinksWindow(pageReference, "linkFormerCopy");
+    linkService.copyLinkSetting("linkFormerCopy",
+                                pageReference,
+                                SPACE_ID,
+                                read,
+                                linkService.getLinkCopies(read.getName()),
+                                registerAdministratorUser(USERNAME));
+    assertNull(linkService.getStoredLinkSetting("linkFormerCopy").getStyle());
+    assertTrue(linkService.getLinkSettingByName("linkFormerCopy").isFormerLook());
+  }
+
   /** A list saved before the looks with no link was never set up: it opens as a new list */
   @Test
   @SneakyThrows
