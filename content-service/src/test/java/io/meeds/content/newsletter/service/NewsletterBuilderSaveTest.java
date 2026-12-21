@@ -27,7 +27,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
@@ -58,18 +60,22 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.portal.config.UserACL;
+import org.exoplatform.portal.config.model.Page;
 import org.exoplatform.portal.mop.SiteKey;
 import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.services.listener.ListenerService;
 import org.exoplatform.social.core.manager.IdentityManager;
 
+import io.meeds.content.activitylist.constant.ActivityListConstants;
 import io.meeds.content.activitylist.constant.ActivityListPeriod;
 import io.meeds.content.activitylist.constant.ActivityListType;
 import io.meeds.content.activitylist.model.ActivityListSettings;
 import io.meeds.content.activitylist.service.ActivityListSettingsService;
+import io.meeds.content.activitylist.util.ActivityListPreferenceUtils;
 import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.model.NewsletterDesign;
 import io.meeds.content.newsletter.model.NewsletterDetails;
+import io.meeds.content.newsletter.model.NewsletterDraftPage;
 import io.meeds.content.newsletter.model.NewsletterDraftWindows;
 import io.meeds.content.newsletter.model.NewsletterLiveSetting;
 import io.meeds.content.newsletter.model.NewsletterPublication;
@@ -164,6 +170,9 @@ class NewsletterBuilderSaveTest {
 
   private List<ApplicationSettingsContext> liveWindows    = new ArrayList<>();
 
+  /** The draft as the Save read it */
+  private NewsletterDraftPage     draftRead;
+
   @BeforeEach
   void setUp() throws Exception {
     ReflectionTestUtils.setField(newsletterDesignContent, "newsletterDesignStorage", newsletterDesignStorage);
@@ -194,7 +203,12 @@ class NewsletterBuilderSaveTest {
 
     lenient().when(newsletterDesignStorage.getDesign(ID)).thenAnswer(invocation -> design);
     lenient().when(newsletterLayout.getDraftPage(NODE, LIVE_PAGE, USER)).thenReturn(DRAFT_PAGE);
-    lenient().when(newsletterLayout.getDraftWindows(LIVE_PAGE, USER)).thenAnswer(invocation -> draftWindows);
+    // One read of the draft: its tree, and its windows as that read found them
+    lenient().when(newsletterLayout.readDraft(LIVE_PAGE, DRAFT_PAGE, USER))
+             .thenAnswer(invocation -> draftRead = new NewsletterDraftPage(new Page(), List.of(), draftWindows));
+    // The check of an Activity List returns the settings to store
+    lenient().when(activityListSettingsService.validateSettings(any(), any(), any()))
+             .thenAnswer(invocation -> invocation.getArgument(1) == null ? settings() : invocation.getArgument(1));
     // The live page holds its previous windows, then the draft's once published
     lenient().when(newsletterLayout.getWindows(LIVE_PAGE, USER))
              .thenAnswer(invocation -> marked.contains("publish:true") ? draftWindows : liveWindows);
@@ -202,7 +216,7 @@ class NewsletterBuilderSaveTest {
     lenient().when(newsletterDesignWriter.endPublication(any())).thenReturn(true);
     lenient().doAnswer(invocation -> marked.add("publish:" + newsletterPageMarker.isMarked(ID)))
              .when(newsletterLayout)
-             .publishDraft(LIVE_PAGE, DRAFT_PAGE, USER);
+             .publishDraft(eq(LIVE_PAGE), any(NewsletterDraftPage.class), eq(USER));
     lenient().doAnswer(invocation -> marked.add("deleteDraft:" + newsletterPageMarker.isMarked(ID)))
              .when(newsletterLayout)
              .deleteDraft(LIVE_PAGE, NODE, USER);
@@ -234,7 +248,7 @@ class NewsletterBuilderSaveTest {
     order.verify(newsletterLayout).markOwner(eq(added), any());
     order.verify(newsletterLayout).markOwner(eq(copied), any());
     order.verify(newsletterDesignWriter).startPublication(publication.capture());
-    order.verify(newsletterLayout).publishDraft(LIVE_PAGE, DRAFT_PAGE, USER);
+    order.verify(newsletterLayout).publishDraft(eq(LIVE_PAGE), same(draftRead), eq(USER));
     order.verify(newsletterDesignWriter).endPublication(publication.getValue());
     order.verify(newsletterLayout).deleteDraft(LIVE_PAGE, NODE, USER);
     order.verify(imageRenderer).deleteSetting("previous", aclIdentity);
@@ -313,7 +327,7 @@ class NewsletterBuilderSaveTest {
     verify(newsletterDesignWriter).startPublication(publication.capture());
     assertEquals(5, publication.getValue().version());
     assertEquals(5, publication.getValue().publishingVersion());
-    verify(newsletterLayout).publishDraft(LIVE_PAGE, DRAFT_PAGE, USER);
+    verify(newsletterLayout).publishDraft(eq(LIVE_PAGE), same(draftRead), eq(USER));
   }
 
   /** A lock taken over a publication that stopped drafted an odd version: it is the one published under */
@@ -336,6 +350,59 @@ class NewsletterBuilderSaveTest {
 
     assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.saveDesign(ID, OPENING, USER));
     verifyNothingWritten();
+  }
+
+  /**
+   * The owner of a draft writes it at any time, during their own Save too:
+   * the draft is read once, and that read, which the checks ran on and the
+   * settings were given to, is what is published, never a second read
+   */
+  @Test
+  void testTheDraftIsReadOnceAndPublishedAsItWasChecked() throws Exception {
+    ApplicationSettingsContext added = window(13L, IMAGE, null);
+    draftWindows = List.of(added);
+
+    newsletterBuilderService.saveDesign(ID, OPENING, USER);
+
+    verify(newsletterLayout, times(1)).readDraft(LIVE_PAGE, DRAFT_PAGE, USER);
+    verify(newsletterLayout).publishDraft(eq(LIVE_PAGE), same(draftRead), eq(USER));
+    assertSame(added, draftRead.windows().get(0), "the window the setting was given to");
+  }
+
+  /** The revision names a draft that is no longer stored: nothing is checked, started or published */
+  @Test
+  void testADraftThatIsGoneRefusesTheSaveBeforeAnyWrite() throws Exception {
+    when(newsletterLayout.readDraft(LIVE_PAGE, DRAFT_PAGE, USER)).thenReturn(null);
+
+    assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.saveDesign(ID, OPENING, USER));
+    verifyNothingWritten();
+  }
+
+  /**
+   * An Activity List is published with the settings its check returns, as
+   * its own settings form stores them: a value its type does not use is not
+   * checked, and is not published; the window's other preferences are kept
+   */
+  @Test
+  void testAnActivityListIsPublishedWithTheSettingsItsCheckReturns() throws Exception {
+    ApplicationSettingsContext list = window(20L, LIST, null);
+    list.getPreferences().put(ActivityListConstants.SPACE_IDS_PREFERENCE, "66");
+    list.getPreferences().put("applicationOwner", "20");
+    draftWindows = List.of(list);
+    ActivityListSettings submitted = settings(66L);
+    ActivityListSettings checked = settings();
+    when(activityListSettingsService.readSettings(Map.of())).thenReturn(settings());
+    when(activityListSettingsService.readSettings(Map.of(ActivityListConstants.SPACE_IDS_PREFERENCE, "66", "applicationOwner", "20")))
+                                                                                                                                     .thenReturn(submitted);
+    doReturn(checked).when(activityListSettingsService).validateSettings(any(), same(submitted), eq(USER));
+
+    newsletterBuilderService.saveDesign(ID, OPENING, USER);
+
+    Map<String, String> published = draftRead.windows().get(0).getPreferences();
+    assertEquals("", published.get(ActivityListConstants.SPACE_IDS_PREFERENCE), "the space the check did not return");
+    assertEquals("20", published.get("applicationOwner"));
+    ActivityListPreferenceUtils.write(checked).forEach((name, value) -> assertEquals(value, published.get(name), name));
+    verify(newsletterLayout).publishDraft(eq(LIVE_PAGE), same(draftRead), eq(USER));
   }
 
   @Test
@@ -445,7 +512,8 @@ class NewsletterBuilderSaveTest {
   @Test
   void testAPublicationThatFailsKeepsTheDraftAndEndsNothing() throws Exception {
     liveWindows = List.of(window(5L, IMAGE, "previous"));
-    doThrow(new IllegalStateException("layout failed")).when(newsletterLayout).publishDraft(LIVE_PAGE, DRAFT_PAGE, USER);
+    doThrow(new IllegalStateException("layout failed")).when(newsletterLayout)
+                                                       .publishDraft(eq(LIVE_PAGE), any(NewsletterDraftPage.class), eq(USER));
 
     assertThrows(IllegalStateException.class, () -> newsletterBuilderService.saveDesign(ID, OPENING, USER));
     verify(newsletterDesignWriter).startPublication(any());
@@ -463,7 +531,7 @@ class NewsletterBuilderSaveTest {
     when(newsletterDesignWriter.endPublication(any())).thenReturn(false);
 
     assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.saveDesign(ID, OPENING, USER));
-    verify(newsletterLayout).publishDraft(LIVE_PAGE, DRAFT_PAGE, USER);
+    verify(newsletterLayout).publishDraft(eq(LIVE_PAGE), same(draftRead), eq(USER));
     verify(newsletterLayout, never()).deleteDraft(any(), anyLong(), anyString());
     verify(imageRenderer, never()).deleteSetting(anyString(), any());
     verify(listenerService, never()).broadcast(anyString(), any(), any());

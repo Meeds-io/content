@@ -40,11 +40,14 @@ import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
 import io.meeds.content.activitylist.constant.ActivityListConstants;
+import io.meeds.content.activitylist.model.ActivityListSettings;
 import io.meeds.content.activitylist.service.ActivityListSettingsService;
+import io.meeds.content.activitylist.util.ActivityListPreferenceUtils;
 import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.model.NewsletterDesign;
 import io.meeds.content.newsletter.model.NewsletterDesignLock;
 import io.meeds.content.newsletter.model.NewsletterDesignOpening;
+import io.meeds.content.newsletter.model.NewsletterDraftPage;
 import io.meeds.content.newsletter.model.NewsletterDraftWindows;
 import io.meeds.content.newsletter.model.NewsletterLiveSetting;
 import io.meeds.content.newsletter.model.NewsletterPublication;
@@ -263,7 +266,13 @@ public class NewsletterBuilderService {
     if (draftPage == null) {
       throw new NewsletterDesignConflictException(String.format("No draft of newsletter %s is edited by %s", newsletterId, username));
     }
-    List<ApplicationSettingsContext> windows = newsletterLayout.getDraftWindows(livePage, username);
+    // The draft is read once: its owner writes it at any time, and what is
+    // checked below is what is published
+    NewsletterDraftPage draft = newsletterLayout.readDraft(livePage, draftPage, username);
+    if (draft == null) {
+      throw new NewsletterDesignConflictException(String.format("The draft of newsletter %s edited by %s is gone", newsletterId, username));
+    }
+    List<ApplicationSettingsContext> windows = draft.windows();
     newsletterDesignContent.requireReadyRenderers(windows);
     checkReferences(newsletterId, opening, windows, username);
     List<NewsletterLiveSetting> liveSettings = newsletterDesignContent.giveSettings(livePage.format(), windows, username);
@@ -281,7 +290,7 @@ public class NewsletterBuilderService {
       throw new NewsletterDesignConflictException(String.format("The design of newsletter %s changed meanwhile", newsletterId));
     }
     newsletterPageMarker.runMarked(newsletterId, () -> {
-      newsletterLayout.publishDraft(livePage, draftPage, username);
+      newsletterLayout.publishDraft(livePage, draft, username);
       return null;
     });
     if (!newsletterDesignWriter.endPublication(publication)) {
@@ -304,7 +313,9 @@ public class NewsletterBuilderService {
    * against the requester's own rights: a window's preferences are written by
    * any editor of the draft, past the application's own settings form. A
    * window the opening did not make is checked whole. Entries the window held
-   * when the draft was made are kept, the requester seeing them or not.
+   * when the draft was made are kept, the requester seeing them or not. Each
+   * window then holds the settings the check returns, as its own settings
+   * form stores them.
    */
   private void checkReferences(long newsletterId,
                                String opening,
@@ -319,13 +330,19 @@ public class NewsletterBuilderService {
         continue;
       }
       Map<String, String> stored = asMade.getOrDefault(String.valueOf(window.getApplicationId()), Map.of());
+      ActivityListSettings checked;
       try {
-        activityListSettingsService.validateSettings(activityListSettingsService.readSettings(stored),
-                                                     activityListSettingsService.readSettings(getPreferences(window)),
-                                                     username);
+        checked = activityListSettingsService.validateSettings(activityListSettingsService.readSettings(stored),
+                                                               activityListSettingsService.readSettings(getPreferences(window)),
+                                                               username);
       } catch (IllegalArgumentException e) {
         throw new IllegalArgumentException(NewsletterMessages.INVALID_DESIGN, e);
       }
+      // The window is published with the settings the check returns, the
+      // values its type does not use cleared: none of them was checked
+      Map<String, String> preferences = new LinkedHashMap<>(getPreferences(window));
+      preferences.putAll(ActivityListPreferenceUtils.write(checked));
+      window.setPreferences(preferences);
     }
   }
 

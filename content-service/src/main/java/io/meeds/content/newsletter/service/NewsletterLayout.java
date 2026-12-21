@@ -33,6 +33,7 @@ import org.exoplatform.portal.config.model.Container;
 import org.exoplatform.portal.config.model.ModelObject;
 import org.exoplatform.portal.config.model.Page;
 import org.exoplatform.portal.config.model.PortalConfig;
+import org.exoplatform.portal.config.model.TransientApplicationState;
 import org.exoplatform.portal.mop.PageType;
 import org.exoplatform.portal.mop.SiteKey;
 import org.exoplatform.portal.mop.navigation.NodeContext;
@@ -40,8 +41,10 @@ import org.exoplatform.portal.mop.navigation.NodeData;
 import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.portal.mop.service.LayoutService;
 import org.exoplatform.portal.mop.service.NavigationService;
+import org.exoplatform.portal.pom.spi.portlet.Portlet;
 
 import io.meeds.content.newsletter.constant.NewsletterMessages;
+import io.meeds.content.newsletter.model.NewsletterDraftPage;
 import io.meeds.layout.model.ApplicationSettingsContext;
 import io.meeds.layout.model.NavigationCreateModel;
 import io.meeds.layout.model.NavigationUpdateModel;
@@ -261,22 +264,62 @@ public class NewsletterLayout {
   }
 
   /**
-   * Publishes a manager's draft into the live page in place, as the manager:
-   * the draft is read as stored, never from a request, and layout admits its
-   * windows as the publisher's own draft's. It needs the module's marker,
-   * the only moment a live page is written.
+   * Reads a manager's draft of the live page once, as stored, never from a
+   * request: its tree, and each stored window with the preferences it holds
+   * at that read. The owner of a draft writes it at any time: what a Save
+   * checks and what it publishes are this one read.
    *
-   * @param livePage  the newsletter's live page
-   * @param draftPage the manager's draft of it
-   * @param username  the manager
+   * @param  livePage  the newsletter's live page, the settings of the
+   *                     draft's windows being recorded under it
+   * @param  draftPage the manager's draft of it
+   * @param  username  the manager
+   * @return           the draft as read, null when it is not stored
    */
-  public void publishDraft(PageKey livePage, PageKey draftPage, String username) throws ObjectNotFoundException,
-                                                                                 IllegalAccessException {
+  public NewsletterDraftPage readDraft(PageKey livePage, PageKey draftPage, String username) {
     Page draft = pageLayoutService.getPageLayout(draftPage);
     if (draft == null) {
-      throw new ObjectNotFoundException(String.format("Draft %s doesn't exist", draftPage.format()));
+      return null;
     }
-    pageLayoutService.updatePageLayout(livePage.format(), draft, true, username);
+    List<Application> stored = new ArrayList<>();
+    collectWindows(draft.getChildren(), stored);
+    // A window with no storage id is not stored: nobody writes its preferences
+    List<Application> applications = stored.stream().filter(window -> window.getStorageId() != null).toList();
+    List<ApplicationSettingsContext> windows = applications.stream()
+                                                           .map(window -> applicationSettingsService.newContext(window,
+                                                                                                                draftPage,
+                                                                                                                draftPage.getSite(),
+                                                                                                                draftPage.getSite(),
+                                                                                                                livePage.format(),
+                                                                                                                true,
+                                                                                                                username))
+                                                           .toList();
+    return new NewsletterDraftPage(draft, applications, windows);
+  }
+
+  /**
+   * Publishes a draft into the live page in place, as the manager, as it was
+   * read: each stored window carries the preferences of its context, the
+   * ones the Save checked and the settings it gave, and layout publishes a
+   * window that carries its preferences with them, where it would read
+   * again the stored ones of a window named by its id only. Layout admits
+   * the windows as the publisher's own draft's. It needs the module's
+   * marker, the only moment a live page is written.
+   *
+   * @param livePage the newsletter's live page
+   * @param draft    the manager's draft of it, as read
+   * @param username the manager
+   */
+  public void publishDraft(PageKey livePage, NewsletterDraftPage draft, String username) throws ObjectNotFoundException,
+                                                                                         IllegalAccessException {
+    for (int i = 0; i < draft.applications().size(); i++) {
+      ApplicationSettingsContext window = draft.windows().get(i);
+      Portlet preferences = new Portlet();
+      if (window.getPreferences() != null) {
+        window.getPreferences().forEach(preferences::setValue);
+      }
+      draft.applications().get(i).setState(new TransientApplicationState(window.getContentId(), preferences));
+    }
+    pageLayoutService.updatePageLayout(livePage.format(), draft.page(), true, username);
   }
 
   private List<ApplicationSettingsContext> getWindows(PageKey pageKey, String pageReference, boolean draft, String username) {

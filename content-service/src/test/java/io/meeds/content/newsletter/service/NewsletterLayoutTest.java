@@ -21,10 +21,12 @@ package io.meeds.content.newsletter.service;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -36,6 +38,8 @@ import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.StreamSupport;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,14 +55,18 @@ import org.exoplatform.portal.config.model.Application;
 import org.exoplatform.portal.config.model.Container;
 import org.exoplatform.portal.config.model.ModelObject;
 import org.exoplatform.portal.config.model.Page;
+import org.exoplatform.portal.config.model.PersistentApplicationState;
+import org.exoplatform.portal.config.model.TransientApplicationState;
 import org.exoplatform.portal.mop.navigation.NodeContext;
 import org.exoplatform.portal.mop.navigation.NodeData;
 import org.exoplatform.portal.mop.page.PageContext;
 import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.portal.mop.service.LayoutService;
 import org.exoplatform.portal.mop.service.NavigationService;
+import org.exoplatform.portal.pom.spi.portlet.Portlet;
 
 import io.meeds.content.newsletter.constant.NewsletterMessages;
+import io.meeds.content.newsletter.model.NewsletterDraftPage;
 import io.meeds.layout.model.ApplicationSettingsContext;
 import io.meeds.layout.model.NavigationCreateModel;
 import io.meeds.layout.model.NavigationUpdateModel;
@@ -283,27 +291,75 @@ class NewsletterLayoutTest {
   }
 
   /**
-   * The draft is published as stored, read by layout and never taken from a
-   * request, into the live page, as the manager
+   * A Save reads the draft once, as layout stores it, never from a request:
+   * its tree, and each stored window with the context holding the
+   * preferences read with it, recorded under the live page. A window with no
+   * storage id is not stored and gets no context.
    */
   @Test
-  void testADraftIsPublishedAsStoredIntoTheLivePageAsTheManager() throws Exception {
+  void testADraftIsReadOnceAsStoredWithItsStoredWindows() {
     PageKey draft = PageKey.parse("portal::newsletters::nl3_abc_draft_mary");
+    Application image = new Application("12");
+    Application unstored = new Application((String) null);
+    Container section = new Container();
+    section.setChildren(new ArrayList<ModelObject>(List.of(image, unstored)));
     Page stored = new Page();
+    stored.setChildren(new ArrayList<ModelObject>(List.of(section)));
     when(pageLayoutService.getPageLayout(draft)).thenReturn(stored);
+    ApplicationSettingsContext imageContext = new ApplicationSettingsContext();
+    imageContext.setApplicationId(12L);
+    when(applicationSettingsService.newContext(image, draft, draft.getSite(), draft.getSite(), PAGE.format(), true, "mary"))
+                                                                                                                             .thenReturn(imageContext);
 
-    newsletterLayout.publishDraft(PAGE, draft, "mary");
+    NewsletterDraftPage read = newsletterLayout.readDraft(PAGE, draft, "mary");
 
-    verify(pageLayoutService).updatePageLayout(PAGE.format(), stored, true, "mary");
-    verify(pageLayoutService, never()).updatePageLayout(eq(PAGE.format()), any(), eq(false), any());
+    assertSame(stored, read.page());
+    assertEquals(List.of(image), read.applications());
+    assertEquals(List.of(imageContext), read.windows());
+    verify(pageLayoutService, times(1)).getPageLayout(draft);
+    verify(applicationSettingsService, never()).newContext(eq(unstored), any(), any(), any(), any(), anyBoolean(), any());
+    assertNull(newsletterLayout.readDraft(PAGE, PageKey.parse("portal::newsletters::nl3_abc_draft_john"), "john"),
+               "a draft that is not stored");
   }
 
+  /**
+   * The draft is published into the live page as it was read, as the
+   * manager: each stored window carries the preferences of its context, the
+   * ones the Save checked, in place of a state naming the stored window,
+   * whose preferences layout would read again; it keeps the id that makes
+   * layout admit it as the publisher's own draft's, and the draft is not
+   * read a second time
+   */
   @Test
-  void testADraftThatIsGoneIsNotPublished() throws Exception {
-    PageKey draft = PageKey.parse("portal::newsletters::nl3_abc_draft_mary");
+  void testADraftIsPublishedAsReadWithThePreferencesOfItsContexts() throws Exception {
+    Application image = new Application("12");
+    image.setState(new PersistentApplicationState("12"));
+    Application list = new Application("13");
+    list.setState(new PersistentApplicationState("13"));
+    Page read = new Page();
+    read.setChildren(new ArrayList<ModelObject>(List.of(image, list)));
+    ApplicationSettingsContext imageContext = new ApplicationSettingsContext();
+    imageContext.setContentId("content/Image");
+    imageContext.setPreferences(Map.of("name", "checked"));
+    ApplicationSettingsContext listContext = new ApplicationSettingsContext();
+    listContext.setContentId("content/ActivityList");
 
-    assertThrows(ObjectNotFoundException.class, () -> newsletterLayout.publishDraft(PAGE, draft, "mary"));
-    verify(pageLayoutService, never()).updatePageLayout(any(), any(), eq(true), any());
+    newsletterLayout.publishDraft(PAGE,
+                                  new NewsletterDraftPage(read, List.of(image, list), List.of(imageContext, listContext)),
+                                  "mary");
+
+    verify(pageLayoutService).updatePageLayout(PAGE.format(), read, true, "mary");
+    verify(pageLayoutService, never()).updatePageLayout(eq(PAGE.format()), any(), eq(false), any());
+    verify(pageLayoutService, never()).getPageLayout(any(PageKey.class));
+    TransientApplicationState imageState = assertInstanceOf(TransientApplicationState.class, image.getState());
+    assertEquals("content/Image", imageState.getContentId());
+    Portlet imagePreferences = imageState.getContentState();
+    assertEquals("checked", imagePreferences.getValue("name"));
+    assertEquals(1, StreamSupport.stream(imagePreferences.spliterator(), false).count());
+    assertEquals("12", image.getStorageId(), "the id layout admits as the publisher's own draft's");
+    TransientApplicationState listState = assertInstanceOf(TransientApplicationState.class, list.getState());
+    assertEquals("content/ActivityList", listState.getContentId());
+    assertEquals(0, StreamSupport.stream(listState.getContentState().spliterator(), false).count());
   }
 
 }
