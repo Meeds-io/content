@@ -113,6 +113,17 @@ public abstract class LinkStorage {
     updateLastModifiedTime(linkSettingEntity);
   }
 
+  /**
+   * Deletes a setting's row. Its links go with it in the database; what they
+   * hold elsewhere (an icon file, labels) is deleted by the Service first.
+   */
+  public void deleteLinkSetting(String linkSettingName) {
+    LinkSettingEntity linkSettingEntity = linkSettingDAO.findByName(linkSettingName);
+    if (linkSettingEntity != null) {
+      linkSettingDAO.delete(linkSettingEntity);
+    }
+  }
+
   private void updateLastModifiedTime(LinkSettingEntity linkSettingEntity) {
     linkSettingEntity.setLastModified(Instant.now());
     linkSettingDAO.save(linkSettingEntity);

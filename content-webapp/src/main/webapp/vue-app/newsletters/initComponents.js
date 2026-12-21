@@ -23,6 +23,7 @@ import NewsletterStepper from './components/drawer/NewsletterStepper.vue';
 import NewsletterStepHeader from './components/drawer/NewsletterStepHeader.vue';
 import NewsletterSettingsStep from './components/drawer/NewsletterSettingsStep.vue';
 import NewsletterRecipientsStep from './components/drawer/NewsletterRecipientsStep.vue';
+import NewsletterContentStep from './components/drawer/NewsletterContentStep.vue';
 import NewsletterAudiencePicker from './components/drawer/NewsletterAudiencePicker.vue';
 import NewsletterEmailsInput from './components/drawer/NewsletterEmailsInput.vue';
 
@@ -34,6 +35,7 @@ const components = {
   'newsletter-step-header': NewsletterStepHeader,
   'newsletter-settings-step': NewsletterSettingsStep,
   'newsletter-recipients-step': NewsletterRecipientsStep,
+  'newsletter-content-step': NewsletterContentStep,
   'newsletter-audience-picker': NewsletterAudiencePicker,
   'newsletter-emails-input': NewsletterEmailsInput,
 };

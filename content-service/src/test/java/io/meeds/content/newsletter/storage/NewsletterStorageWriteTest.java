@@ -159,7 +159,8 @@ public class NewsletterStorageWriteTest extends AbstractSpringConfigurationTest 
                                                   SAVER_ID,
                                                   false);
 
-    assertThrows(RuntimeException.class, () -> newsletterWriter.update(created.id(), refused));
+    long createdId = created.id();
+    assertThrows(RuntimeException.class, () -> newsletterWriter.update(createdId, refused));
     restartTransaction();
 
     Newsletter stored = newsletterStorage.getNewsletter(created.id());
@@ -169,14 +170,15 @@ public class NewsletterStorageWriteTest extends AbstractSpringConfigurationTest 
     assertEquals(List.of(4L), newsletterStorage.getManagingSpaceIds(created.id()));
     assertEquals(List.of("john@example.com"), newsletterStorage.getEmails(created.id()).stream().map(NewsletterEmail::address).toList());
 
-    assertThrows(RuntimeException.class, () -> newsletterWriter.create(new NewsletterWrite("Refused at creation",
-                                                                                           "Subject",
-                                                                                           NewsletterAudienceType.GROUPS,
-                                                                                           refused.audience(),
-                                                                                           List.of(),
-                                                                                           List.of(),
-                                                                                           SAVER_ID,
-                                                                                           false)));
+    NewsletterWrite refusedAtCreation = new NewsletterWrite("Refused at creation",
+                                                            "Subject",
+                                                            NewsletterAudienceType.GROUPS,
+                                                            refused.audience(),
+                                                            List.of(),
+                                                            List.of(),
+                                                            SAVER_ID,
+                                                            false);
+    assertThrows(RuntimeException.class, () -> newsletterWriter.create(refusedAtCreation));
     restartTransaction();
     assertFalse(newsletterStorage.isAddressTaken("refused-at-creation"));
   }

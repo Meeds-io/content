@@ -267,4 +267,124 @@
     </rollback>
   </changeSet>
 
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-13" dbms="postgresql,hsqldb">
+    <createSequence sequenceName="SEQ_NEWSLETTER_PAGES_ID" startValue="1" incrementBy="1" />
+    <createSequence sequenceName="SEQ_NEWSLETTER_LIVE_SETTINGS_ID" startValue="1" incrementBy="1" />
+    <rollback>
+      <dropSequence sequenceName="SEQ_NEWSLETTER_LIVE_SETTINGS_ID" />
+      <dropSequence sequenceName="SEQ_NEWSLETTER_PAGES_ID" />
+    </rollback>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-14" dbms="mysql,postgresql,hsqldb">
+    <addColumn tableName="NEWSLETTER_NEWSLETTERS">
+      <column name="PAGE_NAME" type="VARCHAR(200)" />
+      <column name="NODE_ID" type="BIGINT" />
+      <column name="TEMPLATE_ID" type="BIGINT" />
+      <column name="DESIGN_VERSION" type="INT" defaultValueNumeric="0">
+        <constraints nullable="false" />
+      </column>
+      <column name="DESIGN_LOCKED_BY" type="BIGINT" />
+      <column name="DESIGN_LOCKED_AT" type="TIMESTAMP" />
+    </addColumn>
+    <rollback>
+      <dropColumn tableName="NEWSLETTER_NEWSLETTERS" columnName="DESIGN_LOCKED_AT" />
+      <dropColumn tableName="NEWSLETTER_NEWSLETTERS" columnName="DESIGN_LOCKED_BY" />
+      <dropColumn tableName="NEWSLETTER_NEWSLETTERS" columnName="DESIGN_VERSION" />
+      <dropColumn tableName="NEWSLETTER_NEWSLETTERS" columnName="TEMPLATE_ID" />
+      <dropColumn tableName="NEWSLETTER_NEWSLETTERS" columnName="NODE_ID" />
+      <dropColumn tableName="NEWSLETTER_NEWSLETTERS" columnName="PAGE_NAME" />
+    </rollback>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-15" dbms="mysql,postgresql,hsqldb">
+    <createTable tableName="NEWSLETTER_PAGES">
+      <column name="ID" type="BIGINT" autoIncrement="${autoIncrement}" startWith="1">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="PK_NEWSLETTER_PAGES" />
+      </column>
+      <column name="NEWSLETTER_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="PAGE_NAME" type="VARCHAR(200)">
+        <constraints nullable="false" />
+      </column>
+      <column name="STATE" type="VARCHAR(20)">
+        <constraints nullable="false" />
+      </column>
+      <column name="SINCE" type="TIMESTAMP">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <rollback>
+      <dropTable tableName="NEWSLETTER_PAGES" />
+    </rollback>
+    <modifySql dbms="mysql">
+      <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
+    </modifySql>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-16" dbms="mysql,postgresql,hsqldb">
+    <createTable tableName="NEWSLETTER_LIVE_SETTINGS">
+      <column name="ID" type="BIGINT" autoIncrement="${autoIncrement}" startWith="1">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="PK_NEWSLETTER_LIVE_SETTINGS" />
+      </column>
+      <column name="NEWSLETTER_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="SETTING_TYPE" type="VARCHAR(50)">
+        <constraints nullable="false" />
+      </column>
+      <column name="SETTING_NAME" type="VARCHAR(250)">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <rollback>
+      <dropTable tableName="NEWSLETTER_LIVE_SETTINGS" />
+    </rollback>
+    <modifySql dbms="mysql">
+      <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
+    </modifySql>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-17" dbms="mysql,postgresql,hsqldb">
+    <createTable tableName="NEWSLETTER_SITE">
+      <column name="ID" type="BIGINT">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="PK_NEWSLETTER_SITE" />
+      </column>
+      <column name="NAME" type="VARCHAR(200)">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <rollback>
+      <dropTable tableName="NEWSLETTER_SITE" />
+    </rollback>
+    <modifySql dbms="mysql">
+      <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
+    </modifySql>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-18" dbms="mysql,postgresql,hsqldb">
+    <addUniqueConstraint tableName="NEWSLETTER_PAGES" columnNames="PAGE_NAME" constraintName="UK_NEWSLETTER_PAGES_PAGE" />
+    <createIndex tableName="NEWSLETTER_PAGES" indexName="IDX_NEWSLETTER_PAGES_NEWSLETTER">
+      <column name="NEWSLETTER_ID" />
+      <column name="STATE" />
+    </createIndex>
+    <addForeignKeyConstraint baseTableName="NEWSLETTER_PAGES" baseColumnNames="NEWSLETTER_ID" constraintName="FK_NEWSLETTER_PAGES_NEWSLETTER" referencedTableName="NEWSLETTER_NEWSLETTERS" referencedColumnNames="ID" />
+    <addUniqueConstraint tableName="NEWSLETTER_LIVE_SETTINGS" columnNames="SETTING_TYPE, SETTING_NAME" constraintName="UK_NEWSLETTER_LIVE_SETTINGS" />
+    <createIndex tableName="NEWSLETTER_LIVE_SETTINGS" indexName="IDX_NEWSLETTER_LIVE_SETTINGS_NEWSLETTER">
+      <column name="NEWSLETTER_ID" />
+    </createIndex>
+    <addForeignKeyConstraint baseTableName="NEWSLETTER_LIVE_SETTINGS" baseColumnNames="NEWSLETTER_ID" constraintName="FK_NEWSLETTER_LIVE_SETTINGS_NEWSLETTER" referencedTableName="NEWSLETTER_NEWSLETTERS" referencedColumnNames="ID" />
+    <addUniqueConstraint tableName="NEWSLETTER_SITE" columnNames="NAME" constraintName="UK_NEWSLETTER_SITE_NAME" />
+    <rollback>
+      <dropUniqueConstraint tableName="NEWSLETTER_SITE" constraintName="UK_NEWSLETTER_SITE_NAME" />
+      <dropForeignKeyConstraint baseTableName="NEWSLETTER_LIVE_SETTINGS" constraintName="FK_NEWSLETTER_LIVE_SETTINGS_NEWSLETTER" />
+      <dropIndex tableName="NEWSLETTER_LIVE_SETTINGS" indexName="IDX_NEWSLETTER_LIVE_SETTINGS_NEWSLETTER" />
+      <dropUniqueConstraint tableName="NEWSLETTER_LIVE_SETTINGS" constraintName="UK_NEWSLETTER_LIVE_SETTINGS" />
+      <dropForeignKeyConstraint baseTableName="NEWSLETTER_PAGES" constraintName="FK_NEWSLETTER_PAGES_NEWSLETTER" />
+      <dropIndex tableName="NEWSLETTER_PAGES" indexName="IDX_NEWSLETTER_PAGES_NEWSLETTER" />
+      <dropUniqueConstraint tableName="NEWSLETTER_PAGES" constraintName="UK_NEWSLETTER_PAGES_PAGE" />
+    </rollback>
+  </changeSet>
+
 </databaseChangeLog>

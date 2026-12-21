@@ -69,7 +69,13 @@ public class NewsletterStorageTest extends AbstractSpringConfigurationTest { // 
                                                                       NewsletterStatus.SCHEDULED,
                                                                       true,
                                                                       now,
-                                                                      now));
+                                                                      now,
+                                                                      null,
+                                                                      null,
+                                                                      null,
+                                                                      0,
+                                                                      null,
+                                                                      null));
     restartTransaction();
 
     Newsletter newsletter = newsletterStorage.getNewsletter(entity.getId());
@@ -169,7 +175,13 @@ public class NewsletterStorageTest extends AbstractSpringConfigurationTest { // 
                                                    NewsletterStatus.DRAFT,
                                                    false,
                                                    now,
-                                                   now))
+                                                   now,
+                                                   null,
+                                                   null,
+                                                   null,
+                                                   0,
+                                                   null,
+                                                   null))
                         .getId();
   }
 
