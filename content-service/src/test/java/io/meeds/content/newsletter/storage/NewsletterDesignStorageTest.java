@@ -459,6 +459,22 @@ public class NewsletterDesignStorageTest extends AbstractSpringConfigurationTest
   }
 
   /**
+   * Two windows of a draft that carry the same setting add one live name:
+   * the engine refuses the same name twice
+   */
+  @Test
+  public void testAPublicationRecordsOnceANameTwoWindowsOfItsDraftCarry() {
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    long id = lockedNewsletter(4, 7L, "opening-a", now.minusSeconds(60));
+
+    assertTrue(start(publication(id, 7L, "opening-a", 4, 5, now, "imagePortlet:twice" + id, "imagePortlet:twice" + id)));
+
+    NewsletterLiveSetting twice = new NewsletterLiveSetting("imagePortlet", "twice" + id);
+    assertEquals(1, newsletterDesignStorage.getLiveSettings(id).stream().filter(twice::equals).count());
+    assertEquals(5, newsletterDesignStorage.getDesign(id).designVersion());
+  }
+
+  /**
    * A Save's first write: the version becomes odd and the lock's date is
    * renewed, the opening kept, and the draft's names join the record of live
    * names beside those the live page already uses

@@ -193,6 +193,7 @@ public class NewsletterDesignStorage {
                                                        .filter(setting -> !isLiveSetting(publication.newsletterId(),
                                                                                          setting.settingType(),
                                                                                          setting.settingName()))
+                                                       .distinct()
                                                        .map(setting -> toEntity(publication.newsletterId(), setting))
                                                        .toList();
     newsletterLiveSettingDAO.saveAllAndFlush(added);
