@@ -142,10 +142,9 @@ public class NewsToolDefinitionsTest {
   /**
    * A listed article holds its summary and its full content, as get_news_by_id
    * would give them, so the listing says to answer from them and the read
-   * says it is not for a listed article (EXO-97909): on 20 Dec the content
-   * specialist on Mistral 5 Nano listed the last 30 days' articles, then read
-   * each one again with get_news_by_id, one model round more per answer.
-   * Mutants: either sentence removed.
+   * says it is not for a listed article (EXO-97909): an assistant that reads
+   * each listed article again with get_news_by_id spends one model round more
+   * per answer. Mutants: either sentence removed.
    */
   @Test
   public void aListedArticleIsNotReadAgain() {
