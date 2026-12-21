@@ -84,3 +84,55 @@ export function pickTemplate(id, templateId, replace) {
     body: JSON.stringify({templateId, replace: !!replace}),
   }).then(resp => (resp?.ok ? resp.json() : refuse(resp)));
 }
+
+/**
+ * Opens the page builder on the newsletter's design: takes its design lock and makes the manager's draft.
+ *
+ * @param {number} id the newsletter
+ * @param {boolean} takeOver whether the manager confirmed taking over from the manager editing the design
+ * @returns {Promise} the opening: its id, the newsletter's node and the draft node. Refused with 409 while
+ *          another manager edits the design and the take-over is not confirmed: the error then says `locked`
+ *          and carries that manager's name as `lockedBy`, when it is known
+ */
+export function openDesign(id, takeOver) {
+  return fetch(`${BASE_URL}/${id}/design`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({takeOver: !!takeOver}),
+  }).then(resp => {
+    if (resp?.ok) {
+      return resp.json();
+    } else if (resp?.status === 409) {
+      return resp.text().then(body => {
+        const error = new Error('409');
+        if (body) {
+          try {
+            error.lockedBy = JSON.parse(body).lockedBy || null;
+            error.locked = true;
+          } catch (e) {
+            // A conflict that names no manager
+          }
+        }
+        throw error;
+      });
+    }
+    return refuse(resp);
+  });
+}
+
+/**
+ * Saves the newsletter's design from the page builder: publishes the draft the manager edits.
+ *
+ * @param {number} id the newsletter
+ * @param {string} opening the id of the opening whose draft is published
+ * @returns {Promise} the newsletter
+ */
+export function saveDesign(id, opening) {
+  return fetch(`${BASE_URL}/${id}/design`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({opening}),
+  }).then(resp => (resp?.ok ? resp.json() : refuse(resp)));
+}

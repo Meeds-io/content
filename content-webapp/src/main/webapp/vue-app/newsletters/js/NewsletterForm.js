@@ -132,3 +132,61 @@ export function hasRecipients(form) {
 export function stepOfRefusal(code) {
   return STEPS_OF_REFUSALS[code] || 0;
 }
+
+/**
+ * @param {string} code what a refused opening of the page builder answered: an HTTP status
+ * @returns {string} the label that tells it
+ */
+export function openRefusalKey(code) {
+  switch (code) {
+  case '409':
+    return 'newsletters.content.builder.conflict';
+  case '403':
+    return 'newsletters.content.builder.notAllowed';
+  case '503':
+    return 'newsletters.content.builder.notReady';
+  default:
+    return 'newsletters.error';
+  }
+}
+
+/** The step names a page address carries */
+const STEPS = {settings: 1, recipients: 2, content: 3, sending: 4};
+
+/**
+ * @param {number} id the newsletter
+ * @param {object} opening what the opening of the page builder answered
+ * @returns {string} the address of the page builder on the draft that opening made
+ */
+export function builderUrl(id, opening) {
+  const params = new URLSearchParams({
+    nodeId: opening.nodeId,
+    draftNodeId: opening.draftNodeId,
+    mode: 'newsletter',
+    newsletterId: id,
+    opening: opening.opening,
+  });
+  return `${eXo.env.portal.context}/${eXo.env.portal.portalName}/layout-editor?${params.toString()}`;
+}
+
+/**
+ * @param {number} id the newsletter
+ * @param {string} step the name of the step to open
+ * @returns {string} the address of the Newsletters page with the newsletter's stepper open on that step
+ */
+export function stepperUrl(id, step) {
+  const params = new URLSearchParams({newsletterId: id, step});
+  return `${eXo.env.portal.context}/${eXo.env.portal.portalName}/newsletters?${params.toString()}`;
+}
+
+/**
+ * @param {string} search the query of a page address
+ * @returns {object} the newsletter and the step it asks to open, null when it names no newsletter
+ */
+export function stepperOfUrl(search) {
+  const params = new URLSearchParams(search);
+  const newsletterId = Number(params.get('newsletterId'));
+  return Number.isInteger(newsletterId) && newsletterId > 0
+    ? {newsletterId, step: STEPS[params.get('step')] || 1}
+    : null;
+}

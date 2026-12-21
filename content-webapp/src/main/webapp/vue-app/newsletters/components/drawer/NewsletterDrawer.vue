@@ -40,9 +40,13 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
         :settings-valid="settingsValid"
         :created="!!newsletterId"
         :replace-asked="replaceAsked"
+        :take-over-asked="takeOverAsked"
+        :locked-by="lockedBy"
         @change="form = {...form, ...$event}"
         @continue-content="continueContent"
         @replace="pick($event, true)"
+        @open-builder="openBuilder(false)"
+        @take-over="openBuilder(true)"
         @next="next" />
     </template>
     <template #footer>
@@ -67,7 +71,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
   </exo-drawer>
 </template>
 <script>
-import {emptyForm, toForm, toDesign, toSave, hasRecipients, stepOfRefusal, pickRefusalKey} from '../../js/NewsletterForm.js';
+import {emptyForm, toForm, toDesign, toSave, hasRecipients, stepOfRefusal, pickRefusalKey, openRefusalKey, builderUrl} from '../../js/NewsletterForm.js';
 
 export default {
   data: () => ({
@@ -81,6 +85,8 @@ export default {
     form: {},
     design: {},
     replaceAsked: 0,
+    takeOverAsked: 0,
+    lockedBy: null,
     errors: {},
   }),
   computed: {
@@ -99,7 +105,7 @@ export default {
   methods: {
     // The read waits for the saves of that newsletter still running: closed during a save and opened
     // again on the same newsletter, the drawer never shows it as it was before that save
-    open(newsletterId) {
+    open(newsletterId, step) {
       this.reset();
       const use = this.uses;
       this.newsletterId = newsletterId || null;
@@ -109,7 +115,11 @@ export default {
       if (newsletterId) {
         this.loading = true;
         (this.saves[newsletterId] || Promise.resolve()).then(() => this.$newsletterService.getNewsletter(newsletterId))
-          .then(newsletter => this.during(use, () => this.show(newsletter)))
+          .then(newsletter => this.during(use, () => {
+            this.show(newsletter);
+            // The step a page address asked for, as on the way back from the page builder
+            this.step = step || 1;
+          }))
           .catch(() => this.during(use, () => {
             this.alert(this.$t('newsletters.error'), 'error');
             this.$refs.drawer.close();
@@ -275,6 +285,44 @@ export default {
             });
         })
         .finally(() => this.during(use, () => this.saving = false));
+    },
+    // Opens the page builder on the newsletter's design, in place of the stepper: the newsletter is saved
+    // first, as every step's Continue saves it, then the opening takes the design lock and makes the
+    // manager's draft, and the page goes to the builder on that draft. While another manager edits the
+    // design, the step asks to confirm taking over; the opening is then sent again with `takeOver`.
+    // The stepper stays locked once the page leaves
+    openBuilder(takeOver) {
+      if (!this.settingsValid || !this.recipientsValid) {
+        this.step = this.settingsValid ? 2 : 1;
+        this.focusOpenStep();
+        return Promise.resolve(false);
+      }
+      const use = this.uses;
+      return this.save().then(saved => {
+        if (!saved || use !== this.uses) {
+          return false;
+        }
+        const id = this.newsletterId;
+        this.saving = true;
+        return this.$newsletterService.openDesign(id, takeOver)
+          .then(opening => {
+            window.location.assign(builderUrl(id, opening));
+            return true;
+          })
+          .catch(error => {
+            this.during(use, () => {
+              this.saving = false;
+              if (error.locked) {
+                this.lockedBy = error.lockedBy || null;
+                this.takeOverAsked++;
+              } else {
+                this.alert(this.$t(openRefusalKey(error.message)), 'error');
+                this.focusOpenStep();
+              }
+            });
+            return false;
+          });
+      });
     },
     show(newsletter) {
       this.form = toForm(newsletter, this.$root.isAdministrator);

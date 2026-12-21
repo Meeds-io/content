@@ -91,6 +91,8 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
   </v-app>
 </template>
 <script>
+import {stepperOfUrl} from '../js/NewsletterForm.js';
+
 export default {
   data: () => ({
     newsletters: [],
@@ -120,8 +122,18 @@ export default {
   mounted() {
     this.nameTable();
     this.load();
+    this.openAskedStepper();
   },
   methods: {
+    // A page address naming a newsletter opens its stepper on the step it names, as on the way back from
+    // the page builder; the address then drops them, so that a reload opens nothing again
+    openAskedStepper() {
+      const asked = stepperOfUrl(window.location.search);
+      if (asked) {
+        window.history.replaceState(window.history.state, window.document.title, window.location.pathname);
+        this.$refs.drawer.open(asked.newsletterId, asked.step);
+      }
+    },
     // Show more reads the rows that follow the ones read so far; anything else reads the first page
     // again. The rows are ordered by last change: when another manager changes the list between two
     // reads, a row read twice is shown once, and a row moved above the offset shows at the next reload.
