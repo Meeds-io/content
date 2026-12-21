@@ -1,0 +1,23 @@
+{
+  "descriptors": [
+    {
+      "name": "newsletters",
+      "overrideMode": "merge",
+      "override": false,
+      "enabled": true,
+      "application": {
+        "title": "Newsletters",
+        "url": "./newsletters",
+        "icon": "fa-newspaper",
+        "active": true,
+        "mandatory": false,
+        "default": false,
+        "mobile": true,
+        "permissions": [
+          "*:/platform/users",
+          "*:/platform/externals"
+        ]
+      }
+    }
+  ]
+}
