@@ -27,8 +27,22 @@
     }"
     :is="linkUrl ? 'a' : 'div'"
     class="d-block full-width full-height">
+    <image-frame-view
+      v-if="$root.imageUrl && $root.imageFramed"
+      :format="$root.imageFormatName"
+      :orientation="$root.imageOrientation"
+      :frame="$root.imageFrame"
+      class="image-app-frame">
+      <img
+        :src="$root.imageUrl"
+        :alt="$root.imageAltText"
+        :aria-label="(!!linkUrl && !$root.imageAltText) ? $t('image.label.accessLink') : null"
+        :class="isDevice && 'fill-height' || ''"
+        :style="isDevice && 'object-fit: cover' || ''"
+        class="d-block full-width border-box-sizing">
+    </image-frame-view>
     <img
-      v-if="$root.imageUrl"
+      v-else-if="$root.imageUrl"
       :src="$root.imageUrl"
       :alt="$root.imageAltText"
       :aria-label="(!!linkUrl && !$root.imageAltText) ? $t('image.label.accessLink') : null"
@@ -42,6 +56,9 @@
 <script>
 export default {
   computed: {
+    isDevice() {
+      return this.$imageFormatUtils.isDeviceFormat(this.$root.imageFormatName);
+    },
     appWidth() {
       return this.$root.imageAspectRatio * this.$root.imageHeight;
     },

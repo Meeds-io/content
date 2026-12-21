@@ -56,7 +56,9 @@ import org.exoplatform.portal.mop.service.LayoutService;
 import org.exoplatform.services.security.Identity;
 import org.exoplatform.services.security.MembershipEntry;
 import org.exoplatform.social.attachment.AttachmentService;
+import org.exoplatform.social.attachment.model.ImageFrame;
 import org.exoplatform.social.attachment.model.ObjectAttachmentDetail;
+import org.exoplatform.social.attachment.model.UploadedAttachmentDetail;
 import org.exoplatform.social.core.mock.MockUploadService;
 import org.exoplatform.upload.UploadResource;
 import org.exoplatform.upload.UploadService;
@@ -155,6 +157,27 @@ public class ContentBlockImagesTest extends AbstractSpringConfigurationTest { //
     assertFalse(fileId.equals(secondFileId));
     assertEquals(2, attachmentService.getAttachmentFileIds(ContentBlockService.CONTENT_TYPE, name).size());
     assertEquals("A pine", attachment(name, fileId).getAltText());
+  }
+
+  @Test
+  public void testKeptImageKeepsItsOrientationAndFrameWhenItsAlternativeTextChanges() throws Exception {
+    String name = initBlock("imagesKeptFrameBlock", "portal", true);
+    String fileId = saveOneImage(name);
+    ImageFrame frame = new ImageFrame("dark", "#E3E8F5FF", "#6684C4", "bottom-right", 26, 28, 28, 0, 28);
+    attachmentService.saveAttachment(new UploadedAttachmentDetail(fileId, null, "A tree", "phone", null, null, "vertical", frame),
+                                     ContentBlockService.CONTENT_TYPE,
+                                     name,
+                                     null,
+                                     1L);
+    restartTransaction();
+
+    contentBlockService.saveBlock(name, cards(card(keptImage(fileId, "A pine"))), ADMINISTRATOR);
+    restartTransaction();
+
+    ObjectAttachmentDetail stored = attachment(name, fileId);
+    assertEquals("A pine", stored.getAltText());
+    assertEquals("vertical", stored.getOrientation());
+    assertEquals(frame, stored.getFrame());
   }
 
   @Test

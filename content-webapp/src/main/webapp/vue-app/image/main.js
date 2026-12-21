@@ -87,8 +87,19 @@ export function init(appId, name, canEdit, files) {
           imageLinkTarget() {
             return this.files?.[0]?.linkTarget || null;
           },
+          imageOrientation() {
+            return this.files?.[0]?.orientation || null;
+          },
+          imageFrame() {
+            return this.files?.[0]?.frame || null;
+          },
+          // A device format or a frame: the image is shown at its own ratio inside the frame, which sets the height
+          imageFramed() {
+            return this.$imageFormatUtils.isDeviceFormat(this.imageFormatName)
+              || this.$imageFormatUtils.hasFrameDecoration(this.imageFrame);
+          },
           imageFormat() {
-            return this.imageDisplayFormats[this.imageFormatName];
+            return !this.imageFramed && this.imageDisplayFormats[this.imageFormatName] || null;
           },
           imageWidth() {
             return this.imageFormat?.width;
