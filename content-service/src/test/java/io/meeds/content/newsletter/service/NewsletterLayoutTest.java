@@ -21,6 +21,7 @@ package io.meeds.content.newsletter.service;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -263,6 +264,46 @@ class NewsletterLayoutTest {
 
     assertEquals(List.of(imageContext), newsletterLayout.getDraftWindows(PAGE, "mary"));
     assertEquals(List.of(), newsletterLayout.getDraftWindows(PAGE, "john"), "a manager who holds no draft");
+  }
+
+  /**
+   * The draft a Save publishes is the one the manager's co-editing revision
+   * names, and only when it is their draft of this page: a revision naming
+   * another page, or none, is no draft
+   */
+  @Test
+  void testTheDraftAManagerEditsIsTheOneTheirRevisionNamesForThisPage() {
+    PageKey draft = PageKey.parse("portal::newsletters::nl3_abc_draft_mary");
+    when(layoutDraftService.getDraftPageKey(77L, "mary")).thenReturn(draft);
+    when(layoutDraftService.getDraftPageKey(77L, "john")).thenReturn(PageKey.parse("portal::newsletters::nl3_old_draft_john"));
+
+    assertEquals(draft, newsletterLayout.getDraftPage(77L, PAGE, "mary"));
+    assertNull(newsletterLayout.getDraftPage(77L, PAGE, "john"), "a draft of another page");
+    assertNull(newsletterLayout.getDraftPage(77L, PAGE, "bob"), "no revision");
+  }
+
+  /**
+   * The draft is published as stored, read by layout and never taken from a
+   * request, into the live page, as the manager
+   */
+  @Test
+  void testADraftIsPublishedAsStoredIntoTheLivePageAsTheManager() throws Exception {
+    PageKey draft = PageKey.parse("portal::newsletters::nl3_abc_draft_mary");
+    Page stored = new Page();
+    when(pageLayoutService.getPageLayout(draft)).thenReturn(stored);
+
+    newsletterLayout.publishDraft(PAGE, draft, "mary");
+
+    verify(pageLayoutService).updatePageLayout(PAGE.format(), stored, true, "mary");
+    verify(pageLayoutService, never()).updatePageLayout(eq(PAGE.format()), any(), eq(false), any());
+  }
+
+  @Test
+  void testADraftThatIsGoneIsNotPublished() throws Exception {
+    PageKey draft = PageKey.parse("portal::newsletters::nl3_abc_draft_mary");
+
+    assertThrows(ObjectNotFoundException.class, () -> newsletterLayout.publishDraft(PAGE, draft, "mary"));
+    verify(pageLayoutService, never()).updatePageLayout(any(), any(), eq(true), any());
   }
 
 }

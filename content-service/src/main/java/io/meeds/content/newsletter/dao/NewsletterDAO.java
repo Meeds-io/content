@@ -178,4 +178,69 @@ public interface NewsletterDAO extends JpaRepository<NewsletterEntity, Long> {
                     @Param("identityId") Long identityId,
                     @Param("opening") String opening);
 
+
+  /**
+   * A Save's first deciding statement: the design version becomes odd and the
+   * lock's date is renewed, only while the version is the one the Save read
+   * and the lock, in force, names that identity and that opening
+   *
+   * @param  newsletterId      the newsletter
+   * @param  identityId        the identity saving
+   * @param  opening           the opening whose draft is published
+   * @param  version           the design version the Save read
+   * @param  publishingVersion the odd version the publication runs under
+   * @param  staleBefore       a lock taken or renewed before this date is no
+   *                             longer in force
+   * @param  now               the Save's date
+   * @return                   1 when the publication started, else 0
+   */
+  @Modifying
+  @Query("""
+      UPDATE Newsletter n SET n.designVersion = :publishingVersion, n.designLockedAt = :now
+      WHERE n.id = :newsletterId
+        AND n.deleted = false
+        AND n.designVersion = :version
+        AND n.designLockedBy = :identityId
+        AND n.designOpening = :opening
+        AND n.designLockedAt >= :staleBefore
+      """)
+  int startPublication(@Param("newsletterId") Long newsletterId, // NOSONAR
+                       @Param("identityId") Long identityId,
+                       @Param("opening") String opening,
+                       @Param("version") int version,
+                       @Param("publishingVersion") int publishingVersion,
+                       @Param("staleBefore") Instant staleBefore,
+                       @Param("now") Instant now);
+
+  /**
+   * A Save's last deciding statement: the design version becomes even, the
+   * identity its last editor, and the lock is released, only on the odd
+   * version the publication ran under and while the lock names that identity
+   * and that opening
+   *
+   * @param  newsletterId      the newsletter
+   * @param  identityId        the identity saving
+   * @param  opening           the opening whose draft was published
+   * @param  publishingVersion the odd version the publication ran under
+   * @param  publishedVersion  the even version published
+   * @param  now               the Save's date
+   * @return                   1 when the publication ended, else 0
+   */
+  @Modifying
+  @Query("""
+      UPDATE Newsletter n
+      SET n.designVersion = :publishedVersion, n.lastEditorId = :identityId, n.updatedDate = :now,
+          n.designLockedBy = NULL, n.designLockedAt = NULL, n.designOpening = NULL, n.designDraftedVersion = NULL
+      WHERE n.id = :newsletterId
+        AND n.designVersion = :publishingVersion
+        AND n.designLockedBy = :identityId
+        AND n.designOpening = :opening
+      """)
+  int endPublication(@Param("newsletterId") Long newsletterId,
+                     @Param("identityId") Long identityId,
+                     @Param("opening") String opening,
+                     @Param("publishingVersion") int publishingVersion,
+                     @Param("publishedVersion") int publishedVersion,
+                     @Param("now") Instant now);
+
 }

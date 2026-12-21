@@ -35,6 +35,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -67,14 +68,18 @@ import org.exoplatform.portal.config.UserACL;
 import org.exoplatform.portal.mop.SiteKey;
 import org.exoplatform.portal.mop.navigation.NodeData;
 import org.exoplatform.portal.mop.page.PageKey;
+import org.exoplatform.services.listener.ListenerService;
 import org.exoplatform.social.core.identity.model.Profile;
 import org.exoplatform.social.core.manager.IdentityManager;
 
+import io.meeds.content.activitylist.service.ActivityListSettingsService;
 import io.meeds.content.newsletter.model.NewsletterDesign;
 import io.meeds.content.newsletter.model.NewsletterDesignLock;
 import io.meeds.content.newsletter.model.NewsletterDesignOpening;
 import io.meeds.content.newsletter.model.NewsletterDetails;
+import io.meeds.content.newsletter.model.NewsletterDraftWindows;
 import io.meeds.content.newsletter.storage.NewsletterDesignStorage;
+import io.meeds.content.newsletter.storage.NewsletterDraftStorage;
 import io.meeds.layout.model.ApplicationSettingsContext;
 import io.meeds.layout.model.EmailRendererSettingContext;
 import io.meeds.layout.plugin.EmailRendererPlugin;
@@ -139,6 +144,15 @@ class NewsletterBuilderOpeningTest {
 
   @Mock
   private NodeData                draftNode;
+
+  @Mock
+  private NewsletterDraftStorage  newsletterDraftStorage;
+
+  @Mock
+  private ActivityListSettingsService activityListSettingsService;
+
+  @Mock
+  private ListenerService         listenerService;
 
   /** The real component, over the same mocks: the opening is checked through it */
   @Spy
@@ -328,6 +342,69 @@ class NewsletterBuilderOpeningTest {
     verify(newsletterLayout, times(1)).deleteDraft(any(), anyLong(), anyString());
     verify(newsletterLayout).deleteDraft(LIVE_PAGE, NODE, USER);
     verify(newsletterLayout).createDraft(NODE, USER);
+  }
+
+  /**
+   * Once the lock is taken and the drafts left are deleted, no draft of the
+   * page is in use: every content recorded under the live page that no live
+   * window names goes before the new draft is made, the copy of a window its
+   * manager removed included, which no window names any more
+   */
+  @Test
+  void testAnOpeningDeletesWhatEarlierDraftsLeftUnderTheLivePageBeforeMakingItsDraft() throws Exception {
+    EmailRendererPlugin notReady = mock(EmailRendererPlugin.class);
+    when(notReady.getSettingType()).thenReturn("notePage");
+    when(emailRendererService.getRenderers()).thenReturn(List.of(notReady, imageRenderer));
+    when(imageRenderer.getSettingNames(LIVE_PAGE.format())).thenReturn(List.of("live-image", "Untitled-7-removed-window"));
+
+    newsletterBuilderService.openDesign(ID, false, USER);
+
+    // Nothing is asked of an application that cannot be called yet
+    verify(notReady, never()).getSettingNames(anyString());
+
+    InOrder order = inOrder(newsletterDesignWriter, newsletterLayout, imageRenderer);
+    order.verify(newsletterDesignWriter).openDesign(any());
+    order.verify(newsletterLayout).deleteDraft(LIVE_PAGE, NODE, USER);
+    order.verify(imageRenderer).deleteSetting("Untitled-7-removed-window", aclIdentity);
+    order.verify(newsletterLayout).createDraft(NODE, USER);
+    verify(imageRenderer, never()).deleteSetting(eq("live-image"), any());
+  }
+
+  /**
+   * The content under the live page is the draft's of whichever opening the
+   * lock names: an opening another one replaced before its deletions deletes
+   * nothing of it, that one's fresh copies included
+   */
+  @Test
+  void testAnOpeningAnotherOneReplacedDeletesNothingRecordedUnderTheLivePage() throws Exception {
+    when(emailRendererService.getRenderers()).thenReturn(List.of(imageRenderer));
+    when(imageRenderer.getSettingNames(LIVE_PAGE.format())).thenReturn(List.of("Untitled-30-their-fresh-copy"));
+    when(newsletterDesignStorage.getDesign(ID)).thenAnswer(invocation -> lockTaken.get() == null ? designRead :
+                                                                                               design(4, HOLDER_ID, Instant.now(), "theirs"));
+
+    assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, false, USER));
+
+    verify(imageRenderer).getSettingNames(LIVE_PAGE.format());
+    verify(imageRenderer, never()).deleteSetting(anyString(), any());
+  }
+
+  /**
+   * The opening records the draft as it made it, for the windows whose
+   * references a Save checks, under its own id: an Activity List's
+   * preferences by window storage id, no other application's
+   */
+  @Test
+  void testAnOpeningRecordsTheActivityListWindowsAsItMadeThem() throws Exception {
+    ApplicationSettingsContext list = window(15L, "content/ActivityList", null);
+    list.getPreferences().put("spaceIds", "3,4");
+    draftWindows = List.of(window(12L, IMAGE, "live-image"), list);
+
+    NewsletterDesignOpening opening = newsletterBuilderService.openDesign(ID, false, USER);
+
+    ArgumentCaptor<NewsletterDraftWindows> made = ArgumentCaptor.forClass(NewsletterDraftWindows.class);
+    verify(newsletterDraftStorage).saveDraftWindows(eq(ID), made.capture());
+    assertEquals(opening.opening(), made.getValue().getOpening());
+    assertEquals(Map.of("15", Map.of("spaceIds", "3,4")), made.getValue().getWindows());
   }
 
   /** The holder's own lock, and another's once stale, need no confirmation */

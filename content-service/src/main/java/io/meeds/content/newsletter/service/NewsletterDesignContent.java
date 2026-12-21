@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -224,6 +225,14 @@ public class NewsletterDesignContent {
    * @param username      the requester
    */
   public void deleteUnusedContent(long newsletterId, PageKey recordedUnder, List<ApplicationSettingsContext> windows, String username) {
+    deleteUnusedContent(newsletterId, recordedUnder, windows, username, () -> true);
+  }
+
+  private void deleteUnusedContent(long newsletterId,
+                                   PageKey recordedUnder,
+                                   List<ApplicationSettingsContext> windows,
+                                   String username,
+                                   BooleanSupplier deletable) {
     String pageReference = recordedUnder.format();
     Identity identity = userAcl.getUserIdentity(username);
     if (identity == null) {
@@ -243,7 +252,8 @@ public class NewsletterDesignContent {
         } else if (!renderer.isReady()) {
           LOG.warn("The content {} of the deleted page {} is left behind: its application isn't ready", name, pageReference);
         } else if (pageReference.equals(renderer.getSettingPageReference(name))
-                   && !isNamedByTheLivePage(newsletterId, recordedUnder, renderer, name, username)) {
+                   && !isNamedByTheLivePage(newsletterId, recordedUnder, renderer, name, username)
+                   && deletable.getAsBoolean()) {
           newsletterPageMarker.runMarked(newsletterId, () -> {
             renderer.deleteSetting(name, identity);
             return null;
@@ -253,6 +263,42 @@ public class NewsletterDesignContent {
         LOG.warn("The content {} of the deleted page {} is left behind", name, pageReference, e);
       }
     }
+  }
+
+  /**
+   * Deletes every content recorded under a page of the newsletter that no
+   * window of the live page names, a window of a draft naming it or not:
+   * the content of a draft whose window the manager removed, which no window
+   * names any more, goes with it. Each application lists its own
+   * ({@link EmailRendererPlugin#getSettingNames(String)}); each deletion is
+   * checked and made as {@link #deleteUnusedContent} makes it.
+   * <p>
+   * It takes every draft's content under that page, so it is called only
+   * while no draft of the page is in use: right after an opening took the
+   * design lock and before it makes its own draft, or once the page was
+   * replaced. The caller's guard says so again right before each deletion,
+   * as the live page is read again: an opening that another one replaced
+   * meanwhile deletes nothing of the draft that one is making.
+   *
+   * @param newsletterId  the newsletter
+   * @param recordedUnder the page the content is recorded under
+   * @param username      the requester
+   * @param noDraftInUse  whether no draft of the page is in use, asked right
+   *                        before each deletion
+   */
+  public void deleteContentRecordedUnder(long newsletterId, PageKey recordedUnder, String username, BooleanSupplier noDraftInUse) {
+    String pageReference = recordedUnder.format();
+    List<ApplicationSettingsContext> recorded = new ArrayList<>();
+    for (EmailRendererPlugin renderer : emailRendererService.getRenderers()) {
+      try {
+        if (renderer.getSettingType() != null && renderer.isReady()) {
+          renderer.getSettingNames(pageReference).forEach(name -> recorded.add(namedWindow(renderer.getApplicationKey(), name)));
+        }
+      } catch (RuntimeException e) {
+        LOG.warn("The content of application {} recorded under page {} could not be listed", renderer.getApplicationKey(), pageReference, e);
+      }
+    }
+    deleteUnusedContent(newsletterId, recordedUnder, recorded, username, noDraftInUse);
   }
 
   /**
@@ -335,16 +381,17 @@ public class NewsletterDesignContent {
    * @return the window as it would name the given setting
    */
   private ApplicationSettingsContext namedWindow(ApplicationSettingsContext window, String settingName) {
-    return new ApplicationSettingsContext(window.getApplicationId(),
-                                          window.getContentId(),
-                                          Map.of(NAME_PREFERENCE, settingName),
-                                          window.isSiteContainer(),
-                                          window.isDraft(),
-                                          window.getPageKey(),
-                                          window.getSiteKey(),
-                                          window.getPageReference(),
-                                          window.getSpaceId(),
-                                          window.getUsername());
+    return namedWindow(window.getContentId(), settingName);
+  }
+
+  /**
+   * @return a window of the application as it would name the given setting
+   */
+  private ApplicationSettingsContext namedWindow(String contentId, String settingName) {
+    ApplicationSettingsContext window = new ApplicationSettingsContext();
+    window.setContentId(contentId);
+    window.setPreferences(Map.of(NAME_PREFERENCE, settingName));
+    return window;
   }
 
 }

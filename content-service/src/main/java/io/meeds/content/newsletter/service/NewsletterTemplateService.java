@@ -173,6 +173,9 @@ public class NewsletterTemplateService {
         newsletterDesignContent.discardDraftOf(newsletterId, replacedPage, design.nodeId(), design.designLockedBy(), username);
       }
       deleteReplacedPage(newsletterId, replacedPage, username);
+      // What no window named any more, a removed window's draft copy included
+      // No draft is made of a page the newsletter no longer has
+      newsletterDesignContent.deleteContentRecordedUnder(newsletterId, replacedPage, username, () -> true);
     }
     return newsletterDesignStorage.getDesign(newsletterId);
   }

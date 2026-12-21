@@ -339,6 +339,29 @@ class NewsletterTemplateServiceTest {
   }
 
   /**
+   * Once the replaced page is gone, what is still recorded under it and no
+   * live window names goes too: the copy of a window a stale draft's manager
+   * removed, which no window named any more
+   */
+  @Test
+  void testASecondPickDeletesWhatIsStillRecordedUnderTheReplacedPage() throws Exception {
+    when(newsletterDesignStorage.getDesign(ID)).thenReturn(design("nl3_old", 4, 0L, null), design("nl3_new", 4, 0L, null));
+    when(newsletterLayout.getWindows(NEW_PAGE, USER)).thenReturn(List.of());
+    when(newsletterDesignWriter.swapPage(any())).thenReturn(true);
+    when(newsletterLayout.pointNode(77L, SITE, ID, "Weekly", NEW_PAGE)).thenReturn(77L);
+    when(emailRendererService.getRenderers()).thenReturn(List.of(imageRenderer));
+    when(imageRenderer.getSettingNames(OLD_PAGE.format())).thenReturn(List.of("removed-window-copy"));
+    when(imageRenderer.getApplicationKey()).thenReturn("content/Image");
+    lenient().when(imageRenderer.getSettingPageReference("removed-window-copy")).thenReturn(OLD_PAGE.format());
+
+    newsletterTemplateService.pickTemplate(ID, 1L, true, USER);
+
+    InOrder order = inOrder(newsletterLayout, imageRenderer);
+    order.verify(newsletterLayout).deletePage(OLD_PAGE);
+    order.verify(imageRenderer).deleteSetting("removed-window-copy", aclIdentity);
+  }
+
+  /**
    * The replaced page goes with the content it alone holds: a setting one of
    * its windows named, recorded under that page, that no live window names.
    * It is deleted once the page is, inside the module's marker and as the

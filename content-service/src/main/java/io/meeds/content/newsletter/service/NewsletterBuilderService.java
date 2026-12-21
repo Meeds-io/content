@@ -19,7 +19,9 @@
 package io.meeds.content.newsletter.service;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.apache.commons.lang3.StringUtils;
@@ -31,15 +33,23 @@ import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.portal.mop.SiteKey;
 import org.exoplatform.portal.mop.navigation.NodeData;
 import org.exoplatform.portal.mop.page.PageKey;
+import org.exoplatform.services.listener.ListenerService;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
+import io.meeds.content.activitylist.constant.ActivityListConstants;
+import io.meeds.content.activitylist.service.ActivityListSettingsService;
+import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.model.NewsletterDesign;
 import io.meeds.content.newsletter.model.NewsletterDesignLock;
 import io.meeds.content.newsletter.model.NewsletterDesignOpening;
+import io.meeds.content.newsletter.model.NewsletterDraftWindows;
+import io.meeds.content.newsletter.model.NewsletterLiveSetting;
+import io.meeds.content.newsletter.model.NewsletterPublication;
 import io.meeds.content.newsletter.storage.NewsletterDesignStorage;
+import io.meeds.content.newsletter.storage.NewsletterDraftStorage;
 import io.meeds.layout.model.ApplicationSettingsContext;
 
 /**
@@ -53,7 +63,10 @@ import io.meeds.layout.model.ApplicationSettingsContext;
 @Profile("layout")
 public class NewsletterBuilderService {
 
-  private static final Log        LOG = ExoLogger.getLogger(NewsletterBuilderService.class);
+  /** Broadcast once a Save published a newsletter's design: the saver as its source, the newsletter's id as its data */
+  public static final String      DESIGN_SAVED_EVENT = "newsletter.design.saved";
+
+  private static final Log        LOG                = ExoLogger.getLogger(NewsletterBuilderService.class);
 
   @Autowired
   private NewsletterDesignStorage newsletterDesignStorage;
@@ -78,6 +91,15 @@ public class NewsletterBuilderService {
 
   @Autowired
   private IdentityManager         identityManager;
+
+  @Autowired
+  private NewsletterDraftStorage  newsletterDraftStorage;
+
+  @Autowired
+  private ActivityListSettingsService activityListSettingsService;
+
+  @Autowired
+  private ListenerService         listenerService;
 
   /**
    * Opens the page builder on a newsletter's design: the requester takes the
@@ -146,10 +168,15 @@ public class NewsletterBuilderService {
         // The manager whose lock this opening replaced, as read before it
         newsletterDesignContent.discardDraftOf(newsletterId, livePage, design.nodeId(), design.designLockedBy(), username);
       }
+      // No draft of the page is in use until this opening makes its own: what
+      // any earlier one left under the live page goes, a removed window's
+      // copy included
+      newsletterDesignContent.deleteContentRecordedUnder(newsletterId, livePage, username, () -> isNamedByTheLock(newsletterId, opening));
       NodeData draftNode = newsletterPageMarker.runMarked(newsletterId, () -> newsletterLayout.createDraft(design.nodeId(), username));
       List<ApplicationSettingsContext> windows = newsletterLayout.getDraftWindows(livePage, username);
       newsletterDesignContent.requireReadyRenderers(windows);
       newsletterDesignContent.copySettings(newsletterId, livePage, windows, username);
+      newsletterDraftStorage.saveDraftWindows(newsletterId, new NewsletterDraftWindows(opening, getCheckedPreferences(windows)));
       NewsletterDesign current = newsletterDesignStorage.getDesign(newsletterId);
       if (current == null || !opening.equals(current.designOpening())) {
         throw new NewsletterDesignConflictException(String.format("Another opening replaced this one on newsletter %s", newsletterId));
@@ -160,6 +187,178 @@ public class NewsletterBuilderService {
       if (!opened) {
         abandonOpening(newsletterId, livePage, design.nodeId(), identityId, opening, username);
       }
+    }
+  }
+
+  /**
+   * Saves a newsletter's design: publishes the draft the requester edits in
+   * the page builder into the newsletter's page. The lock must name the
+   * requester and the opening sent, and be in force. The draft is the one
+   * the requester's co-editing revision names, read as stored. Each
+   * reference its windows gained since the opening is checked against the
+   * requester's own rights, then each window of an application that keys its
+   * content is given its setting, or a copy of the one another page holds.
+   * One atomic method makes the design version odd, renews the lock and
+   * records the draft's names as live; layout then publishes the draft into
+   * the live page, inside the module's marker; a second atomic method makes
+   * the version even, records the last editor, releases the lock and reduces
+   * the record of live names. The draft is then deleted with the content no
+   * page uses any more, and {@value #DESIGN_SAVED_EVENT} is broadcast.
+   * <p>
+   * A publication that fails leaves the version odd, the lock held and the
+   * draft kept: the next Save of the same opening publishes it whole.
+   *
+   * @param  newsletterId                        the newsletter
+   * @param  opening                             the opening whose draft is
+   *                                               published
+   * @param  username                            the requester
+   * @throws ObjectNotFoundException             when the requester does not
+   *                                               manage the newsletter
+   * @throws IllegalAccessException              when a window gained a
+   *                                               reference the requester has
+   *                                               no right on, or names a
+   *                                               setting they may not read
+   * @throws IllegalArgumentException            with
+   *                                               {@link NewsletterMessages#INVALID_DESIGN}
+   *                                               when a window holds a value
+   *                                               its application does not
+   *                                               accept
+   * @throws NewsletterDesignConflictException   when the lock no longer names
+   *                                               the requester and that
+   *                                               opening, or is no longer in
+   *                                               force, when the design
+   *                                               changed since the draft was
+   *                                               made, or when the requester
+   *                                               edits no draft of the page
+   * @throws NewsletterRendererNotReadyException when an application of the
+   *                                               draft cannot be called yet
+   */
+  public void saveDesign(long newsletterId, String opening, String username) throws ObjectNotFoundException,
+                                                                             IllegalAccessException,
+                                                                             NewsletterDesignConflictException,
+                                                                             NewsletterRendererNotReadyException {
+    newsletterService.getNewsletter(newsletterId, username);
+    NewsletterDesign design = newsletterDesignStorage.getDesign(newsletterId);
+    Instant now = Instant.now();
+    Instant staleBefore = now.minus(NewsletterTemplateService.LOCK_STALE_AFTER);
+    long identityId = Long.parseLong(identityManager.getOrCreateUserIdentity(username).getId());
+    if (design == null
+        || StringUtils.isBlank(design.pageName())
+        || StringUtils.isBlank(opening)
+        || design.designLockedBy() != identityId
+        || !opening.equals(design.designOpening())
+        || !design.isLocked(staleBefore)) {
+      throw new NewsletterDesignConflictException(String.format("The design lock of newsletter %s no longer names this opening",
+                                                                newsletterId));
+    }
+    // Odd while the draft is published: the version drafted when it is odd
+    // already (a lock taken over a publication that stopped), else the next
+    int publishingVersion = design.designDraftedVersion() | 1;
+    if (design.designVersion() != design.designDraftedVersion() && design.designVersion() != publishingVersion) {
+      throw new NewsletterDesignConflictException(String.format("The design of newsletter %s changed since its draft was made",
+                                                                newsletterId));
+    }
+    PageKey livePage = new PageKey(SiteKey.portal(newsletterSiteService.getSiteName()), design.pageName());
+    PageKey draftPage = newsletterLayout.getDraftPage(design.nodeId(), livePage, username);
+    if (draftPage == null) {
+      throw new NewsletterDesignConflictException(String.format("No draft of newsletter %s is edited by %s", newsletterId, username));
+    }
+    List<ApplicationSettingsContext> windows = newsletterLayout.getDraftWindows(livePage, username);
+    newsletterDesignContent.requireReadyRenderers(windows);
+    checkReferences(newsletterId, opening, windows, username);
+    List<NewsletterLiveSetting> liveSettings = newsletterDesignContent.giveSettings(livePage.format(), windows, username);
+    List<ApplicationSettingsContext> previousWindows = newsletterLayout.getWindows(livePage, username);
+
+    NewsletterPublication publication = new NewsletterPublication(newsletterId,
+                                                                  identityId,
+                                                                  opening,
+                                                                  design.designVersion(),
+                                                                  publishingVersion,
+                                                                  liveSettings,
+                                                                  staleBefore,
+                                                                  now);
+    if (!newsletterDesignWriter.startPublication(publication)) {
+      throw new NewsletterDesignConflictException(String.format("The design of newsletter %s changed meanwhile", newsletterId));
+    }
+    newsletterPageMarker.runMarked(newsletterId, () -> {
+      newsletterLayout.publishDraft(livePage, draftPage, username);
+      return null;
+    });
+    if (!newsletterDesignWriter.endPublication(publication)) {
+      // The version stays odd: the next Save of this opening ends it
+      throw new NewsletterDesignConflictException(String.format("The publication of newsletter %s could not be ended", newsletterId));
+    }
+    newsletterDesignContent.discardDraft(newsletterId, livePage, design.nodeId(), username, username);
+    newsletterDesignContent.deleteUnusedContent(newsletterId, livePage, previousWindows, username);
+    deleteDraftRecord(newsletterId, opening);
+    try {
+      listenerService.broadcast(DESIGN_SAVED_EVENT, username, newsletterId);
+    } catch (Exception e) {
+      LOG.warn("A listener of the saved design of newsletter {} failed", newsletterId, e);
+    }
+  }
+
+  /**
+   * Checks, for each window whose application holds references in its
+   * preferences, what the window gained since the opening made the draft,
+   * against the requester's own rights: a window's preferences are written by
+   * any editor of the draft, past the application's own settings form. A
+   * window the opening did not make is checked whole. Entries the window held
+   * when the draft was made are kept, the requester seeing them or not.
+   */
+  private void checkReferences(long newsletterId,
+                               String opening,
+                               List<ApplicationSettingsContext> windows,
+                               String username) throws IllegalAccessException {
+    NewsletterDraftWindows made = newsletterDraftStorage.getDraftWindows(newsletterId);
+    Map<String, Map<String, String>> asMade = made != null && opening.equals(made.getOpening()) && made.getWindows() != null ?
+                                                                                                                             made.getWindows() :
+                                                                                                                             Map.of();
+    for (ApplicationSettingsContext window : windows) {
+      if (!ActivityListConstants.CONTENT_ID.equals(window.getContentId())) {
+        continue;
+      }
+      Map<String, String> stored = asMade.getOrDefault(String.valueOf(window.getApplicationId()), Map.of());
+      try {
+        activityListSettingsService.validateSettings(activityListSettingsService.readSettings(stored),
+                                                     activityListSettingsService.readSettings(getPreferences(window)),
+                                                     username);
+      } catch (IllegalArgumentException e) {
+        throw new IllegalArgumentException(NewsletterMessages.INVALID_DESIGN, e);
+      }
+    }
+  }
+
+  /**
+   * @return the preferences, by window storage id, of the windows a Save
+   *         checks the references of
+   */
+  private Map<String, Map<String, String>> getCheckedPreferences(List<ApplicationSettingsContext> windows) {
+    Map<String, Map<String, String>> preferences = new LinkedHashMap<>();
+    for (ApplicationSettingsContext window : windows) {
+      if (ActivityListConstants.CONTENT_ID.equals(window.getContentId())) {
+        preferences.put(String.valueOf(window.getApplicationId()), new LinkedHashMap<>(getPreferences(window)));
+      }
+    }
+    return preferences;
+  }
+
+  private Map<String, String> getPreferences(ApplicationSettingsContext window) {
+    return window.getPreferences() == null ? Map.of() : window.getPreferences();
+  }
+
+  /**
+   * Deletes the record of the draft an opening made, unless a later opening
+   * already replaced it with its own
+   */
+  private void deleteDraftRecord(long newsletterId, String opening) {
+    try {
+      NewsletterDraftWindows made = newsletterDraftStorage.getDraftWindows(newsletterId);
+      if (made != null && opening.equals(made.getOpening())) {
+        newsletterDraftStorage.deleteDraftWindows(newsletterId);
+      }
+    } catch (RuntimeException e) {
+      LOG.warn("The record of the draft of newsletter {} is left behind", newsletterId, e);
     }
   }
 
@@ -179,9 +378,20 @@ public class NewsletterBuilderService {
         newsletterDesignContent.discardDraft(newsletterId, livePage, nodeId, username, username);
       }
       newsletterDesignWriter.releaseDesign(newsletterId, identityId, opening);
+      deleteDraftRecord(newsletterId, opening);
     } catch (RuntimeException e) {
       LOG.warn("The opening {} of newsletter {} could not be abandoned: its lock stays until it is stale", opening, newsletterId, e);
     }
+  }
+
+  /**
+   * @return whether the design lock still names the opening: once another
+   *         opening replaced it, the content under the live page is that
+   *         one's draft's
+   */
+  private boolean isNamedByTheLock(long newsletterId, String opening) {
+    NewsletterDesign current = newsletterDesignStorage.getDesign(newsletterId);
+    return current != null && opening.equals(current.designOpening());
   }
 
   private boolean isLockedByAnother(NewsletterDesign design, long identityId, Instant staleBefore) {

@@ -216,6 +216,16 @@ public class LinkService {
   }
 
   /**
+   * @param  pageReference a page reference
+   * @return               the names of the link settings recorded under it,
+   *                       whether a window still names them or not. No right
+   *                       is checked: a name gives no access to its setting.
+   */
+  public List<String> getLinkSettingNames(String pageReference) {
+    return linkStorage.getLinkSettingNames(pageReference);
+  }
+
+  /**
    * @param linkId {@link LinkSetting} technical id
    * @return {@link LinkSetting} corresponding to {@link Link} id or null if not
    *         exists

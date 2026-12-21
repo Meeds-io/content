@@ -156,6 +156,23 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     assertEquals(SPACE_ID, linkSetting.getSpaceId());
   }
 
+  /**
+   * The link settings recorded under a page are listed by its reference,
+   * read by the engine: those of another page are left out
+   */
+  @Test
+  public void testLinkSettingsRecordedUnderAPageAreListedByItsReference() {
+    String page = "portal::listed::home";
+    linkService.initLinkSetting("listedFirst", page, 0l);
+    linkService.initLinkSetting("listedSecond", page, SPACE_ID);
+    linkService.initLinkSetting("listedElsewhere", "portal::listed::other", 0l);
+    restartTransaction();
+
+    assertEquals(java.util.List.of("listedFirst", "listedSecond"), linkService.getLinkSettingNames(page));
+    assertEquals(java.util.List.of("listedElsewhere"), linkService.getLinkSettingNames("portal::listed::other"));
+    assertEquals(java.util.List.of(), linkService.getLinkSettingNames("portal::listed::none"));
+  }
+
   @Test
   public void testIsLinkTargetAvailable() {
     String homePage = createPage("availabilityHome", UserACL.EVERYONE, ADMINISTRATORS_GROUP);

@@ -45,10 +45,12 @@ import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterPageState;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.entity.NewsletterEntity;
+import io.meeds.content.newsletter.entity.NewsletterLiveSettingEntity;
 import io.meeds.content.newsletter.model.NewsletterDesign;
 import io.meeds.content.newsletter.model.NewsletterDesignLock;
 import io.meeds.content.newsletter.model.NewsletterLiveSetting;
 import io.meeds.content.newsletter.model.NewsletterPageSwap;
+import io.meeds.content.newsletter.model.NewsletterPublication;
 import io.meeds.content.newsletter.service.NewsletterDesignWriter;
 
 /**
@@ -457,6 +459,133 @@ public class NewsletterDesignStorageTest extends AbstractSpringConfigurationTest
   }
 
   /**
+   * A Save's first write: the version becomes odd and the lock's date is
+   * renewed, the opening kept, and the draft's names join the record of live
+   * names beside those the live page already uses
+   */
+  @Test
+  public void testAPublicationStartsOnTheVersionReadUnderTheLockOfItsOpening() {
+    Instant opened = Instant.now().truncatedTo(ChronoUnit.MILLIS).minusSeconds(600);
+    Instant now = opened.plusSeconds(600);
+    long id = lockedNewsletter(4, 7L, "opening-a", opened);
+    liveSetting(id, "imagePortlet", "live" + id);
+
+    assertTrue(start(publication(id, 7L, "opening-a", 4, 5, now, "imagePortlet:live" + id, "imagePortlet:copy" + id)));
+    restartTransaction();
+    NewsletterDesign design = newsletterDesignStorage.getDesign(id);
+    assertEquals(5, design.designVersion());
+    assertEquals(now, design.designLockedAt());
+    assertEquals(7L, design.designLockedBy());
+    assertEquals("opening-a", design.designOpening());
+    assertEquals(4, design.designDraftedVersion());
+    assertEquals(List.of(new NewsletterLiveSetting("imagePortlet", "live" + id), new NewsletterLiveSetting("imagePortlet", "copy" + id)),
+                 newsletterDesignStorage.getLiveSettings(id));
+
+    assertTrue("the next Save of the opening, on the odd version", start(publication(id, 7L, "opening-a", 5, 5, now, "imagePortlet:copy" + id)));
+    restartTransaction();
+    assertEquals(5, newsletterDesignStorage.getDesign(id).designVersion());
+    assertEquals(2, newsletterDesignStorage.getLiveSettings(id).size());
+  }
+
+  @Test
+  public void testAPublicationIsRefusedWhenTheDesignOrItsLockIsNoLongerAsRead() {
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    long id = lockedNewsletter(4, 7L, "opening-a", now.minusSeconds(600));
+    long stale = lockedNewsletter(4, 7L, "opening-a", now.minusSeconds(3 * 3600));
+    long deleted = lockedNewsletter(4, 7L, "opening-a", now.minusSeconds(600));
+    inTransaction(() -> newsletterDAO.markDeleted(deleted, now));
+    restartTransaction();
+
+    assertFalse("another version", start(publication(id, 7L, "opening-a", 2, 3, now, "imagePortlet:copy" + id)));
+    assertFalse("another identity", start(publication(id, 8L, "opening-a", 4, 5, now, "imagePortlet:copy" + id)));
+    assertFalse("another opening", start(publication(id, 7L, "opening-b", 4, 5, now, "imagePortlet:copy" + id)));
+    assertFalse("a lock no longer in force", start(publication(stale, 7L, "opening-a", 4, 5, now, "imagePortlet:copy" + stale)));
+    assertFalse("a deleted newsletter", start(publication(deleted, 7L, "opening-a", 4, 5, now, "imagePortlet:copy" + deleted)));
+    restartTransaction();
+    assertEquals(4, newsletterDesignStorage.getDesign(id).designVersion());
+    assertEquals(now.minusSeconds(600), newsletterDesignStorage.getDesign(id).designLockedAt());
+    assertEquals(List.of(), newsletterDesignStorage.getLiveSettings(id));
+    assertEquals(4, newsletterDesignStorage.getDesign(stale).designVersion());
+  }
+
+  /**
+   * A Save's last write: the version becomes even, the saver its last editor,
+   * the lock is released and the record of live names keeps only the names
+   * the published page uses
+   */
+  @Test
+  public void testAPublicationEndsOnItsOddVersionAndReleasesTheLock() {
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    long id = lockedNewsletter(5, 7L, "opening-a", now.minusSeconds(60));
+    liveSetting(id, "imagePortlet", "old" + id);
+    liveSetting(id, "imagePortlet", "copy" + id);
+
+    assertTrue(end(publication(id, 7L, "opening-a", 5, 5, now, "imagePortlet:copy" + id, "notePage:block" + id)));
+    restartTransaction();
+    NewsletterDesign design = newsletterDesignStorage.getDesign(id);
+    assertEquals(6, design.designVersion());
+    assertEquals(0L, design.designLockedBy());
+    assertNull(design.designLockedAt());
+    assertNull(design.designOpening());
+    assertEquals(0, design.designDraftedVersion());
+    NewsletterEntity entity = newsletterDAO.findById(id).orElseThrow();
+    assertEquals(Long.valueOf(7L), entity.getLastEditorId());
+    assertEquals(now, entity.getUpdatedDate());
+    assertEquals(List.of(new NewsletterLiveSetting("imagePortlet", "copy" + id), new NewsletterLiveSetting("notePage", "block" + id)),
+                 newsletterDesignStorage.getLiveSettings(id));
+    assertFalse("the replaced name", newsletterDesignStorage.isLiveSetting(id, "imagePortlet", "old" + id));
+  }
+
+  @Test
+  public void testAPublicationEndsOnlyOnItsOddVersionForItsSaverAndOpening() {
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    long id = lockedNewsletter(5, 7L, "opening-a", now.minusSeconds(60));
+    liveSetting(id, "imagePortlet", "old" + id);
+
+    assertFalse("another odd version", end(publication(id, 7L, "opening-a", 3, 3, now, "imagePortlet:copy" + id)));
+    assertFalse("another identity", end(publication(id, 8L, "opening-a", 5, 5, now, "imagePortlet:copy" + id)));
+    assertFalse("another opening", end(publication(id, 7L, "opening-b", 5, 5, now, "imagePortlet:copy" + id)));
+    restartTransaction();
+    assertEquals(5, newsletterDesignStorage.getDesign(id).designVersion());
+    assertEquals(7L, newsletterDesignStorage.getDesign(id).designLockedBy());
+    assertNull(newsletterDAO.findById(id).orElseThrow().getLastEditorId());
+    assertEquals(List.of(new NewsletterLiveSetting("imagePortlet", "old" + id)), newsletterDesignStorage.getLiveSettings(id));
+  }
+
+  /**
+   * Inside the writer's transaction, a record of live names the engine
+   * refuses (a name another newsletter's live window holds) rolls the
+   * deciding update back: the version stays as it was, even at the start,
+   * odd with its lock at the end. Each fails once {@code atomic = true} is
+   * removed from the writer's method, under which its statements are refused
+   * outside a transaction.
+   */
+  @Test
+  public void testAPublicationWriteFailingAfterItsDecidingUpdateLeavesTheDesignUnchanged() {
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    long other = lockedNewsletter(0, 9L, "other", now);
+    liveSetting(other, "imagePortlet", "taken" + other);
+    long starting = lockedNewsletter(4, 7L, "opening-a", now.minusSeconds(60));
+    long ending = lockedNewsletter(5, 7L, "opening-a", now.minusSeconds(60));
+
+    var refusedStart = publication(starting, 7L, "opening-a", 4, 5, now, "imagePortlet:taken" + other);
+    assertThrows(RuntimeException.class, () -> newsletterDesignWriter.startPublication(refusedStart));
+    var refusedEnd = publication(ending, 7L, "opening-a", 5, 5, now, "imagePortlet:taken" + other);
+    assertThrows(RuntimeException.class, () -> newsletterDesignWriter.endPublication(refusedEnd));
+    restartTransaction();
+    assertEquals(4, newsletterDesignStorage.getDesign(starting).designVersion());
+    assertEquals(now.minusSeconds(60), newsletterDesignStorage.getDesign(starting).designLockedAt());
+    assertEquals(5, newsletterDesignStorage.getDesign(ending).designVersion());
+    assertEquals(7L, newsletterDesignStorage.getDesign(ending).designLockedBy());
+
+    assertTrue(newsletterDesignWriter.startPublication(publication(starting, 7L, "opening-a", 4, 5, now, "imagePortlet:mine" + starting)));
+    assertTrue(newsletterDesignWriter.endPublication(publication(ending, 7L, "opening-a", 5, 5, now, "imagePortlet:mine" + ending)));
+    restartTransaction();
+    assertEquals(5, newsletterDesignStorage.getDesign(starting).designVersion());
+    assertEquals(6, newsletterDesignStorage.getDesign(ending).designVersion());
+  }
+
+  /**
    * Waits until the second swap waits on the row the first one holds, or has
    * ended (an engine reporting the conflict instead of waiting)
    */
@@ -489,6 +618,64 @@ public class NewsletterDesignStorageTest extends AbstractSpringConfigurationTest
   private boolean open(long id, long identityId, String opening, boolean takeOver, Instant now) {
     NewsletterDesignLock lock = new NewsletterDesignLock(id, identityId, opening, takeOver, now.minusSeconds(7200), now);
     return new TransactionTemplate(transactionManager).execute(status -> newsletterDesignStorage.openDesign(lock));
+  }
+
+  private boolean start(NewsletterPublication publication) {
+    return new TransactionTemplate(transactionManager).execute(status -> newsletterDesignStorage.startPublication(publication));
+  }
+
+  private boolean end(NewsletterPublication publication) {
+    return new TransactionTemplate(transactionManager).execute(status -> newsletterDesignStorage.endPublication(publication));
+  }
+
+  /**
+   * @param liveSettings the settings the draft's windows name, each as type:name
+   */
+  private NewsletterPublication publication(long id, long identityId, String opening, int version, int publishingVersion, Instant now,
+                                            String... liveSettings) {
+    return new NewsletterPublication(id,
+                                     identityId,
+                                     opening,
+                                     version,
+                                     publishingVersion,
+                                     java.util.Arrays.stream(liveSettings)
+                                                     .map(setting -> new NewsletterLiveSetting(setting.split(":")[0], setting.split(":")[1]))
+                                                     .toList(),
+                                     now.minusSeconds(7200),
+                                     now);
+  }
+
+  private void liveSetting(long id, String type, String name) {
+    newsletterLiveSettingDAO.saveAndFlush(new NewsletterLiveSettingEntity(null, id, type, name));
+    restartTransaction();
+  }
+
+  /** A newsletter with a design, whose lock an opening holds on the version it drafted */
+  private long lockedNewsletter(int version, long lockedBy, String opening, Instant lockedAt) {
+    Instant created = Instant.now().truncatedTo(ChronoUnit.MILLIS).minusSeconds(86400);
+    long id = newsletterDAO.save(new NewsletterEntity(null,
+                                                      "Publication",
+                                                      null,
+                                                      "publication-" + System.nanoTime(),
+                                                      NewsletterAudienceType.PUBLIC,
+                                                      1L,
+                                                      null,
+                                                      null,
+                                                      NewsletterStatus.DRAFT,
+                                                      false,
+                                                      created,
+                                                      created,
+                                                      "nl0_current",
+                                                      12L,
+                                                      null,
+                                                      version,
+                                                      lockedBy,
+                                                      lockedAt,
+                                                      opening,
+                                                      version % 2 == 0 ? version : version - 1))
+                           .getId();
+    restartTransaction();
+    return id;
   }
 
   private boolean swap(NewsletterPageSwap swap) {

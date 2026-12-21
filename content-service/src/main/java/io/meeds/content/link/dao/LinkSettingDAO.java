@@ -18,6 +18,8 @@
  */
 package io.meeds.content.link.dao;
 
+import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -30,5 +32,16 @@ public interface LinkSettingDAO extends JpaRepository<LinkSettingEntity, Long> {
       WHERE s.name = ?1
       """)
   public LinkSettingEntity findByName(String name);
+
+  /**
+   * @param  pageReference a page reference
+   * @return               the names of the link settings recorded under it
+   */
+  @Query("""
+      SELECT s.name FROM SocLinkSetting s
+      WHERE s.pageReference = ?1
+      ORDER BY s.id ASC
+      """)
+  public List<String> findNamesByPageReference(String pageReference);
 
 }

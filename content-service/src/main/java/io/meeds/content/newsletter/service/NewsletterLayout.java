@@ -246,6 +246,39 @@ public class NewsletterLayout {
     navigationLayoutService.updateNode(nodeId, model, superUser);
   }
 
+  /**
+   * @param  nodeId   the newsletter's node
+   * @param  livePage the newsletter's live page
+   * @param  username a manager
+   * @return          the draft of the page that manager edits, null when
+   *                  they edit none: the one their co-editing revision on the
+   *                  node names, under layout's draft names for them and for
+   *                  this page only, never a page a request names
+   */
+  public PageKey getDraftPage(long nodeId, PageKey livePage, String username) {
+    PageKey draftPage = layoutDraftService.getDraftPageKey(nodeId, username);
+    return draftPage != null && draftPage.equals(LayoutDraftService.draftPageKey(livePage, username)) ? draftPage : null;
+  }
+
+  /**
+   * Publishes a manager's draft into the live page in place, as the manager:
+   * the draft is read as stored, never from a request, and layout admits its
+   * windows as the publisher's own draft's. It needs the module's marker,
+   * the only moment a live page is written.
+   *
+   * @param livePage  the newsletter's live page
+   * @param draftPage the manager's draft of it
+   * @param username  the manager
+   */
+  public void publishDraft(PageKey livePage, PageKey draftPage, String username) throws ObjectNotFoundException,
+                                                                                 IllegalAccessException {
+    Page draft = pageLayoutService.getPageLayout(draftPage);
+    if (draft == null) {
+      throw new ObjectNotFoundException(String.format("Draft %s doesn't exist", draftPage.format()));
+    }
+    pageLayoutService.updatePageLayout(livePage.format(), draft, true, username);
+  }
+
   private List<ApplicationSettingsContext> getWindows(PageKey pageKey, String pageReference, boolean draft, String username) {
     Page page = layoutService.getPage(pageKey);
     if (page == null) {

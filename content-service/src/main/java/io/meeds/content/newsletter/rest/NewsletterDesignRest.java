@@ -27,6 +27,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -34,14 +35,18 @@ import org.springframework.web.bind.annotation.RestController;
 import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.social.rest.api.RestUtils;
 
+import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.model.NewsletterDesignOpening;
 import io.meeds.content.newsletter.rest.model.NewsletterDesignLockRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterDesignOpenRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterDesignOpeningRestEntity;
+import io.meeds.content.newsletter.rest.model.NewsletterDesignSaveRestEntity;
+import io.meeds.content.newsletter.rest.util.NewsletterRestEntityBuilder;
 import io.meeds.content.newsletter.service.NewsletterBuilderService;
 import io.meeds.content.newsletter.service.NewsletterDesignConflictException;
 import io.meeds.content.newsletter.service.NewsletterDesignLockedException;
 import io.meeds.content.newsletter.service.NewsletterRendererNotReadyException;
+import io.meeds.content.newsletter.service.NewsletterService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -64,6 +69,12 @@ public class NewsletterDesignRest {
 
   @Autowired
   private NewsletterBuilderService  newsletterBuilderService;
+
+  @Autowired
+  private NewsletterService         newsletterService;
+
+  @Autowired
+  private NewsletterRestEntityBuilder newsletterRestEntityBuilder;
 
   @PostMapping(path = "{id}/design", produces = MediaType.APPLICATION_JSON_VALUE)
   @Secured("users")
@@ -103,6 +114,50 @@ public class NewsletterDesignRest {
       return refused(HttpStatus.CONFLICT);
     } catch (NewsletterRendererNotReadyException _) {
       return refused(HttpStatus.SERVICE_UNAVAILABLE);
+    }
+  }
+
+  @PutMapping(path = "{id}/design", produces = MediaType.APPLICATION_JSON_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
+  @Secured("users")
+  @Operation(summary = "Saves a newsletter's design from the page builder",
+             method = "PUT",
+             description = "Publishes the draft the user edits in the page builder into the newsletter's page, for a user who "
+                 + "manages the newsletter and holds its design lock under the opening sent, then releases the lock. Returns the "
+                 + "newsletter.")
+  @ApiResponses(value = {
+    @ApiResponse(responseCode = "200", description = "Request fulfilled"),
+    @ApiResponse(responseCode = "400", description = "A window of the design holds a value its application does not accept: the body is its message code"),
+    @ApiResponse(responseCode = "403", description = "A window gained a reference the user has no right on, or names content the user may not read"),
+    @ApiResponse(responseCode = "404", description = "The newsletter does not exist, is deleted or is not managed by the user"),
+    @ApiResponse(responseCode = "409", description = "The design lock no longer names the user and the opening sent, or is no "
+        + "longer in force, the design changed since the draft was made, or the user edits no draft of it"),
+    @ApiResponse(responseCode = "503", description = "An application the draft holds cannot be called yet"),
+  })
+  public ResponseEntity<Object> saveDesign(@Parameter(description = "Newsletter id", required = true) @PathVariable("id") long id,
+                                           @RequestBody NewsletterDesignSaveRestEntity save) {
+    try {
+      String username = RestUtils.getCurrentUser();
+      newsletterBuilderService.saveDesign(id, save.getOpening(), username);
+      return ResponseEntity.ok()
+                           .cacheControl(CACHE_CONTROL)
+                           .body(newsletterRestEntityBuilder.toRestEntity(newsletterService.getNewsletter(id, username)));
+    } catch (ObjectNotFoundException _) {
+      return refused(HttpStatus.NOT_FOUND);
+    } catch (IllegalAccessException _) {
+      return refused(HttpStatus.FORBIDDEN);
+    } catch (NewsletterDesignConflictException _) {
+      return refused(HttpStatus.CONFLICT);
+    } catch (NewsletterRendererNotReadyException _) {
+      return refused(HttpStatus.SERVICE_UNAVAILABLE);
+    } catch (IllegalArgumentException e) {
+      if (!NewsletterMessages.INVALID_DESIGN.equals(e.getMessage())) {
+        // Another add-on's refusal is no message code the client can show
+        throw e;
+      }
+      return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                           .cacheControl(CACHE_CONTROL)
+                           .contentType(MediaType.TEXT_PLAIN)
+                           .body(e.getMessage());
     }
   }
 
