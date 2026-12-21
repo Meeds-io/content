@@ -578,6 +578,18 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     assertFalse(linkService.getLinkSettingByName(name).isFormerLook());
   }
 
+  /** A save that changes the layout of a list saved before the looks stores the look it sends, even the new layout's read one */
+  @Test
+  @SneakyThrows
+  public void testASaveChangingTheLayoutOfAFormerListStoresItsLook() {
+    String name = saveStoredList(LinkDisplayType.CARD).getName();
+    LinkSetting asRow = saveStoredList(LinkDisplayType.ROW).clone();
+    asRow.setName(name);
+    linkService.saveLinkSetting(asRow, linkService.getLinks(name), registerAdministratorUser(USERNAME));
+    assertNotNull(linkService.getStoredLinkSetting(name).getStyle());
+    assertFalse(linkService.getLinkSettingByName(name).isFormerLook());
+  }
+
   /** A save that states no look, as a REST client may, keeps the former one */
   @Test
   @SneakyThrows

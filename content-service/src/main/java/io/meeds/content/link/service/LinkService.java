@@ -303,6 +303,7 @@ public class LinkService {
     checkStyle(linkSetting, links);
     String linkSettingName = linkSetting.getName();
     LinkSetting existingLinkSetting = linkStorage.getLinkSetting(linkSettingName);
+    boolean formerLook = keepsFormerLook(existingLinkSetting, linkSetting);
     existingLinkSetting.setType(linkSetting.getType());
     existingLinkSetting.setVAlign(linkSetting.getVAlign());
     existingLinkSetting.setHAlign(linkSetting.getHAlign());
@@ -312,7 +313,7 @@ public class LinkService {
     existingLinkSetting.setShowName(linkSetting.isShowName());
     existingLinkSetting.setShowIcon(linkSetting.isShowIcon());
     existingLinkSetting.setShowDescription(linkSetting.isShowDescription());
-    if (!keepsFormerLook(existingLinkSetting, linkSetting)) {
+    if (!formerLook) {
       setStyle(existingLinkSetting, linkSetting);
     }
     boolean hidingDisabled = existingLinkSetting.isAllowHide() && !linkSetting.isAllowHide();
