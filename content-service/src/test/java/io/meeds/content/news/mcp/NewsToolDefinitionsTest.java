@@ -140,6 +140,26 @@ public class NewsToolDefinitionsTest {
   }
 
   /**
+   * A listed article holds its summary and its full content, as get_news_by_id
+   * would give them, so the listing says to answer from them and the read
+   * says it is not for a listed article (EXO-97909): an assistant that reads
+   * each listed article again with get_news_by_id spends one model round more
+   * per answer. Mutants: either sentence removed.
+   */
+  @Test
+  public void aListedArticleIsNotReadAgain() {
+    Map<String, SimpleToolDefinition> definitions = shippedTools();
+    assertTrue(definitions.get("get_news_list")
+                          .getDescription()
+                          .contains("Each article comes with its summary and its full content: answer from them, and never read a listed article "
+                              + "again with get_news_by_id."));
+    assertTrue(definitions.get("get_news_by_id")
+                          .getDescription()
+                          .contains("An article that get_news_list or search_news returned already holds its summary and its content: read one "
+                              + "with this tool only when it was not listed, or for another translation."));
+  }
+
+  /**
    * The new texts of the two news listings, and of publish_news,
    * schedule_news and publish_news_in_activity_stream (their space-limited
    * audience, EXO-96257), reach an
@@ -168,8 +188,12 @@ public class NewsToolDefinitionsTest {
                         "dcbe29d379a54bf2117fe456cd17dc4dd7485ca641aa3a870ef4eb203cfc3cdb",
                         "7d1f7b5d58bab1a7a2eb4a34b1c36276cb1cc026688095b83da14e217636e49a",
                         "36f90fd3d55a94183cb6ea759777551289dbcc923a01774d3f0130d75e63c4ac",
-                        "31293427217b1492d242441ef35634e0a54e4ae8b5485f4f392b37fbfbb46db7"),
+                        "31293427217b1492d242441ef35634e0a54e4ae8b5485f4f392b37fbfbb46db7",
+                        // feature/rtd's text before it said each listed article holds its content (EXO-97909)
+                        "2a1f88629450d9659d3887edd768094a10228e13269429d9fe958d208da66ed4"),
                  replaced.get("get_news_list"));
+    // feature/rtd's text of get_news_by_id before it said a listed article needs no read (EXO-97909)
+    assertEquals(Set.of("6659a71cbe098dff7c6821df424dde2484566e9e3f60ee96b3a423bc9563c19c"), replaced.get("get_news_by_id"));
     assertEquals(Set.of("0f48337fe5dea56877a848dc49a1c64444b44c952cf78e6ce3c4d95631ee3649",
                         "eda7c7fe5053f1d9a17256b74dceddca5175330fadb5889b04a7baa44b24f082",
                         "350b4dba647bb6309ed4f45610dc6017645246ff8e82275076ea551672de1789",
@@ -181,14 +205,19 @@ public class NewsToolDefinitionsTest {
     assertEquals(Set.of("451d5f7fb65728902d44c8c8817338c008e6cde3df7c087c296e2472e1d9e7c6"), replaced.get("schedule_news"));
     assertEquals(Set.of("ea8a2823794a40c851e1e2951a33657157ab5f5066632ae005a12034bf31473c"),
                  replaced.get("publish_news_in_activity_stream"));
-    for (String name : List.of("get_news_list", "search_news", "publish_news", "schedule_news", "publish_news_in_activity_stream")) {
+    for (String name : List.of("get_news_list",
+                               "get_news_by_id",
+                               "search_news",
+                               "publish_news",
+                               "schedule_news",
+                               "publish_news_in_activity_stream")) {
       SimpleToolDefinition current = definitions.get(name);
       String digest = McpToolUtils.definitionDigest(current.getDescription(), current.getInputSchema());
       assertFalse(name + ": the current text replaces nothing", replaced.get(name).contains(digest));
     }
     // the server's digest of the current text equals the jq recipe's
     SimpleToolDefinition list = definitions.get("get_news_list");
-    assertEquals("2a1f88629450d9659d3887edd768094a10228e13269429d9fe958d208da66ed4",
+    assertEquals("a5f768ba9d1e193cbc5b87e9975eb8add46dbc5be085ccbacdb94efc0c9e5036",
                  McpToolUtils.definitionDigest(list.getDescription(), list.getInputSchema()));
     SimpleToolDefinition search = definitions.get("search_news");
     assertEquals("e1f3d5ca443063066a34a8c860cce926566208b7c02f0747bcbd2612e8cb6473",
