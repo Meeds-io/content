@@ -21,7 +21,9 @@
 <template>
   <v-app v-if="canView">
     <v-hover v-model="hover" :disabled="!canEdit">
-      <div class="block-language-switcher-application position-relative d-flex align-center">
+      <div
+        :style="applicationStyle"
+        class="block-language-switcher-application application-background-image application-border-radius position-relative d-flex align-center">
         <block-language-switcher-view
           v-if="$root.hasLanguages"
           :settings="$root.settings"
@@ -72,6 +74,15 @@ export default {
   computed: {
     canEdit() {
       return !this.previewMode && this.$root.canEdit;
+    },
+    applicationStyle() {
+      // A top bar shows through its applications: the switcher paints the background the layout gives it, and none
+      // by default
+      return {
+        backgroundColor: 'var(--appBackgroundColor, transparent)',
+        // The skin falls back to the site's applications image: a top bar application takes none
+        '--allPagesAppBackgroundImage': 'none',
+      };
     },
     canView() {
       return this.canEdit || (this.$root.initialized && this.$root.hasLanguages);

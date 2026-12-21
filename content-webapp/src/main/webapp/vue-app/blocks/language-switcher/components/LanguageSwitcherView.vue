@@ -24,11 +24,13 @@
     class="block-language-switcher d-flex align-center">
     <v-menu
       v-if="dropdown"
+      ref="menu"
       v-model="menu"
       content-class="block-language-switcher-menu rounded-lg"
       offset-y>
       <template #activator="{on, attrs}">
         <v-btn
+          ref="button"
           :aria-label="$t('contentBlock.languageSwitcher.choose', {0: getName(current)})"
           :style="buttonStyle"
           class="block-language-switcher-button text-none"
@@ -133,10 +135,14 @@ export default {
     current() {
       return this.$languageSwitcherStyle.getCurrentLanguage(this.languages);
     },
-    backgroundColor() {
-      // An inline text switcher has no background setting: the dropdown it becomes on mobile takes the default
+    chosenBackgroundColor() {
+      // An inline text switcher has no background setting
       const inlineText = this.settings?.display === 'inline' && !this.circle;
-      return (!inlineText && this.settings?.backgroundColor) || this.$languageSwitcherStyle.DEFAULT_BACKGROUND_COLOR;
+      return (!inlineText && this.settings?.backgroundColor) || null;
+    },
+    backgroundColor() {
+      // A circle is always filled
+      return this.chosenBackgroundColor || this.$languageSwitcherStyle.DEFAULT_BACKGROUND_COLOR;
     },
     selectedColor() {
       return this.settings?.selectedColor || this.$blockColors.getPrimaryColor();
@@ -149,17 +155,18 @@ export default {
       };
     },
     buttonStyle() {
+      // The dropdown's button is filled only with a chosen background
       return {
-        backgroundColor: this.backgroundColor,
+        backgroundColor: this.chosenBackgroundColor || 'transparent',
         borderRadius: '4px',
         padding: '0 10px',
       };
     },
     buttonTextStyle() {
       // The theme's text and icon classes set their color as important
-      return {
-        color: `${this.$blockColors.getReadableTextColor(this.backgroundColor)} !important`,
-      };
+      return this.chosenBackgroundColor && {
+        color: `${this.$blockColors.getReadableTextColor(this.chosenBackgroundColor)} !important`,
+      } || null;
     },
     menuStyle() {
       return {
@@ -172,7 +179,27 @@ export default {
       };
     },
   },
+  watch: {
+    menu() {
+      // The list closes on a press anywhere else in the page, with a mouse or a finger
+      if (this.menu) {
+        document.addEventListener('pointerdown', this.closeOnPressOutside);
+      } else {
+        document.removeEventListener('pointerdown', this.closeOnPressOutside);
+      }
+    },
+  },
+  beforeDestroy() {
+    document.removeEventListener('pointerdown', this.closeOnPressOutside);
+  },
   methods: {
+    closeOnPressOutside(event) {
+      // This switcher's own button and list: a press on another switcher of the page closes this one
+      const own = [this.$refs.button?.$el, this.$refs.menu?.$refs?.content];
+      if (!own.some(element => element?.contains?.(event.target))) {
+        this.menu = false;
+      }
+    },
     getName(language) {
       return language && this.$languageSwitcherStyle.getLanguageLabel(language) || '';
     },
