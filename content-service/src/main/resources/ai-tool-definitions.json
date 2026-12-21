@@ -149,7 +149,7 @@
     {
       "name": "get_news_list",
       "title": "Get articles",
-      "description": "Lists articles, most recently updated first: those of one space and those published to everyone (not in a run limited to a space), or, when target_space_id is left out, those of every space you belong to and those published to everyone. published_since keeps only the articles posted or scheduled on or after a date. With published_since, or in a run limited to a space, results stop after the first 250 articles scanned, so a short page does not mean the end. An article whose published_in_space is true is published: posted in its space, it is one of the published articles and of the latest news, whatever published_to_news_targets says; published_to_news_targets only tells whether it was also published to the platform's news targets (homepage, sections). Asked for the latest news or the published articles, name every article listed, those posted in the user's spaces and those published to everyone, newest first.",
+      "description": "Lists articles, most recently updated first: those of one space and those published to everyone (not in a run limited to a space), or, when target_space_id is left out, those of every space you belong to and those published to everyone. published_since keeps only the articles posted or scheduled on or after a date. With published_since, or in a run limited to a space, results stop after the first 250 articles scanned, so a short page does not mean the end. An article whose published_in_space is true is published: posted in its space, it is one of the published articles and of the latest news, whatever published_to_news_targets says; published_to_news_targets only tells whether it was also published to the platform's news targets (homepage, sections). Asked for the latest news or the published articles, name every article listed, those posted in the user's spaces and those published to everyone, newest first. Each article comes with its summary and its full content: answer from them, and never read a listed article again with get_news_by_id.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -206,7 +206,7 @@
     {
       "name": "get_news_by_id",
       "title": "Get an article",
-      "description": "Get a single news entry by its ID, in its default language or in one of its translations.",
+      "description": "Get a single news entry by its ID, in its default language or in one of its translations. An article that get_news_list or search_news returned already holds its summary and its content: read one with this tool only when it was not listed, or for another translation.",
       "input_schema": {
         "type": "object",
         "properties": {

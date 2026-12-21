@@ -7,7 +7,8 @@
         "dcbe29d379a54bf2117fe456cd17dc4dd7485ca641aa3a870ef4eb203cfc3cdb",
         "7d1f7b5d58bab1a7a2eb4a34b1c36276cb1cc026688095b83da14e217636e49a",
         "36f90fd3d55a94183cb6ea759777551289dbcc923a01774d3f0130d75e63c4ac",
-        "31293427217b1492d242441ef35634e0a54e4ae8b5485f4f392b37fbfbb46db7"
+        "31293427217b1492d242441ef35634e0a54e4ae8b5485f4f392b37fbfbb46db7",
+        "2a1f88629450d9659d3887edd768094a10228e13269429d9fe958d208da66ed4"
       ]
     },
     {
@@ -36,6 +37,12 @@
       "name": "schedule_news",
       "replaced_definitions": [
         "451d5f7fb65728902d44c8c8817338c008e6cde3df7c087c296e2472e1d9e7c6"
+      ]
+    },
+    {
+      "name": "get_news_by_id",
+      "replaced_definitions": [
+        "6659a71cbe098dff7c6821df424dde2484566e9e3f60ee96b3a423bc9563c19c"
       ]
     }
   ]
