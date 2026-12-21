@@ -63,6 +63,7 @@ import io.meeds.layout.model.NavigationCreateModel;
 import io.meeds.layout.model.NavigationUpdateModel;
 import io.meeds.layout.model.PageCreateModel;
 import io.meeds.layout.service.ApplicationSettingsService;
+import io.meeds.layout.service.LayoutDraftService;
 import io.meeds.layout.service.NavigationLayoutService;
 import io.meeds.layout.service.PageLayoutService;
 import io.meeds.layout.service.PageTemplateService;
@@ -101,6 +102,9 @@ class NewsletterLayoutTest {
 
   @Mock
   private PageTemplateImportService  pageTemplateImportService;
+
+  @Mock
+  private LayoutDraftService         layoutDraftService;
 
   @InjectMocks
   private NewsletterLayout           newsletterLayout;
@@ -220,6 +224,45 @@ class NewsletterLayoutTest {
     when(applicationSettingsService.newContext(block, PAGE, PAGE.getSite(), PAGE.getSite(), PAGE.format(), false, "mary")).thenReturn(blockContext);
 
     assertEquals(List.of(imageContext, blockContext), newsletterLayout.getWindows(PAGE, "mary"));
+  }
+
+  /**
+   * A manager may neither clone the live page nor add a node to the module's
+   * site: their draft is made, and deleted, as the super user
+   */
+  @Test
+  void testAManagersDraftIsMadeAndDeletedAsTheSuperUser() throws Exception {
+    NodeData draftNode = mock(NodeData.class);
+    // Lenient: a mutant calling under another identity fails on what it
+    // returns, not on a stubbing it leaves unmatched
+    lenient().when(layoutDraftService.createDraftPageFor(77L, "mary", "root")).thenReturn(draftNode);
+
+    assertSame(draftNode, newsletterLayout.createDraft(77L, "mary"));
+    newsletterLayout.deleteDraft(PAGE, 77L, "mary");
+
+    verify(layoutDraftService).deleteDraftPageOf(PAGE, 77L, "mary", "root");
+    verify(layoutDraftService, never()).createDraftPageFor(77L, "mary", "mary");
+  }
+
+  /**
+   * A draft's window is written on the draft page, and its setting recorded
+   * under the live page, never under the draft's own reference
+   */
+  @Test
+  void testTheWindowsOfADraftAreReadOnTheDraftAndRecordedUnderTheLivePage() {
+    PageKey draft = PageKey.parse("portal::newsletters::nl3_abc_draft_mary");
+    Application image = new Application("12");
+    Page page = new Page();
+    page.setChildren(new ArrayList<ModelObject>(List.of(image)));
+    lenient().when(layoutService.getPage(draft)).thenReturn(page);
+    lenient().when(layoutService.getPage(PAGE)).thenReturn(page);
+    ApplicationSettingsContext imageContext = new ApplicationSettingsContext();
+    imageContext.setApplicationId(12L);
+    lenient().when(applicationSettingsService.newContext(image, draft, draft.getSite(), draft.getSite(), PAGE.format(), true, "mary"))
+             .thenReturn(imageContext);
+
+    assertEquals(List.of(imageContext), newsletterLayout.getDraftWindows(PAGE, "mary"));
+    assertEquals(List.of(), newsletterLayout.getDraftWindows(PAGE, "john"), "a manager who holds no draft");
   }
 
 }

@@ -24,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import io.meeds.common.ContainerTransactional;
+import io.meeds.content.newsletter.model.NewsletterDesignLock;
 import io.meeds.content.newsletter.model.NewsletterPageSwap;
 import io.meeds.content.newsletter.storage.NewsletterDesignStorage;
 
@@ -59,6 +60,24 @@ public class NewsletterDesignWriter {
   @ContainerTransactional(atomic = true)
   public void setNodeId(long newsletterId, long nodeId) {
     newsletterDesignStorage.setNodeId(newsletterId, nodeId);
+  }
+
+  /**
+   * @return whether the opening took the design lock, which then names it
+   *         with the design version its draft is made from
+   */
+  @ContainerTransactional(atomic = true)
+  public boolean openDesign(NewsletterDesignLock lock) {
+    return newsletterDesignStorage.openDesign(lock);
+  }
+
+  /**
+   * @return whether the design lock was released: only while it names that
+   *         identity and that opening
+   */
+  @ContainerTransactional(atomic = true)
+  public boolean releaseDesign(long newsletterId, long identityId, String opening) {
+    return newsletterDesignStorage.releaseDesign(newsletterId, identityId, opening);
   }
 
 }

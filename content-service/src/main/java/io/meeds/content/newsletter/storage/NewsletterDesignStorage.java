@@ -32,6 +32,7 @@ import io.meeds.content.newsletter.entity.NewsletterEntity;
 import io.meeds.content.newsletter.entity.NewsletterLiveSettingEntity;
 import io.meeds.content.newsletter.entity.NewsletterPageEntity;
 import io.meeds.content.newsletter.model.NewsletterDesign;
+import io.meeds.content.newsletter.model.NewsletterDesignLock;
 import io.meeds.content.newsletter.model.NewsletterLiveSetting;
 import io.meeds.content.newsletter.model.NewsletterPageSwap;
 
@@ -142,6 +143,30 @@ public class NewsletterDesignStorage {
     newsletterDAO.setNodeId(newsletterId, nodeId);
   }
 
+  /**
+   * An opening's lock, in the caller's transaction
+   *
+   * @return whether the lock was taken: false when another manager's lock is
+   *         in force and no take-over is confirmed, when a publication runs,
+   *         or when the newsletter has no design
+   */
+  public boolean openDesign(NewsletterDesignLock lock) {
+    return newsletterDAO.openDesign(lock.newsletterId(),
+                                    lock.identityId(),
+                                    lock.opening(),
+                                    lock.takeOver(),
+                                    lock.staleBefore(),
+                                    lock.now()) > 0;
+  }
+
+  /**
+   * @return whether the lock was released: false when it no longer names that
+   *         identity and that opening
+   */
+  public boolean releaseDesign(long newsletterId, long identityId, String opening) {
+    return newsletterDAO.releaseDesign(newsletterId, identityId, opening) > 0;
+  }
+
   private static NewsletterDesign toDesign(NewsletterEntity entity) {
     return new NewsletterDesign(entity.getId(),
                                 entity.getPageName(),
@@ -149,7 +174,9 @@ public class NewsletterDesignStorage {
                                 toId(entity.getTemplateId()),
                                 entity.getDesignVersion(),
                                 toId(entity.getDesignLockedBy()),
-                                entity.getDesignLockedAt());
+                                entity.getDesignLockedAt(),
+                                entity.getDesignOpening(),
+                                entity.getDesignDraftedVersion() == null ? 0 : entity.getDesignDraftedVersion());
   }
 
   private static long toId(Long id) {

@@ -46,6 +46,7 @@ import io.meeds.content.newsletter.constant.NewsletterPageState;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.entity.NewsletterEntity;
 import io.meeds.content.newsletter.model.NewsletterDesign;
+import io.meeds.content.newsletter.model.NewsletterDesignLock;
 import io.meeds.content.newsletter.model.NewsletterLiveSetting;
 import io.meeds.content.newsletter.model.NewsletterPageSwap;
 import io.meeds.content.newsletter.service.NewsletterDesignWriter;
@@ -84,10 +85,12 @@ public class NewsletterDesignStorageTest extends AbstractSpringConfigurationTest
                                                                       5L,
                                                                       2,
                                                                       9L,
-                                                                      now));
+                                                                      now,
+                                                                      null,
+                                                                      null));
     restartTransaction();
 
-    assertEquals(new NewsletterDesign(entity.getId(), "nl1_abc", 12L, 5L, 2, 9L, now),
+    assertEquals(new NewsletterDesign(entity.getId(), "nl1_abc", 12L, 5L, 2, 9L, now, null, 0),
                  newsletterDesignStorage.getDesign(entity.getId()));
   }
 
@@ -111,10 +114,12 @@ public class NewsletterDesignStorageTest extends AbstractSpringConfigurationTest
                                                                       null,
                                                                       0,
                                                                       null,
+                                                                      null,
+                                                                      null,
                                                                       null));
     restartTransaction();
 
-    assertEquals(new NewsletterDesign(entity.getId(), null, 0L, 0L, 0, 0L, null), newsletterDesignStorage.getDesign(entity.getId()));
+    assertEquals(new NewsletterDesign(entity.getId(), null, 0L, 0L, 0, 0L, null, null, 0), newsletterDesignStorage.getDesign(entity.getId()));
     assertNull(newsletterDesignStorage.getDesign(-1L));
   }
 
@@ -283,6 +288,174 @@ public class NewsletterDesignStorageTest extends AbstractSpringConfigurationTest
     assertEquals(List.of(secondPage), newsletterDesignStorage.getPageNames(id, NewsletterPageState.PENDING));
   }
 
+  @Test
+  public void testAnOpeningTakesAFreeLockAndNamesItsOpeningAndTheVersionDrafted() {
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    long id = newsletter(4, "nl0_current", null, false);
+
+    assertTrue(open(id, 7L, "opening-a", false, now));
+    restartTransaction();
+    NewsletterDesign design = newsletterDesignStorage.getDesign(id);
+    assertEquals(7L, design.designLockedBy());
+    assertEquals(now, design.designLockedAt());
+    assertEquals("opening-a", design.designOpening());
+    assertEquals(4, design.designDraftedVersion());
+    assertEquals("the opening raises no version", 4, design.designVersion());
+    assertEquals("nl0_current", design.pageName());
+  }
+
+  /**
+   * Another manager's lock in force is taken only on a confirmed take-over,
+   * the holder's own by each of their openings, and a lock no longer in
+   * force by anyone
+   */
+  @Test
+  public void testALockInForceIsTakenByItsHolderOrOnATakeOverAndAStaleOneByAnyone() {
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    long locked = newsletter(2, "nl0_current", now.minusSeconds(60), false);
+    long stale = newsletter(2, "nl0_current", now.minusSeconds(3 * 3600), false);
+
+    assertFalse("another manager's lock in force", open(locked, 7L, "opening-a", false, now));
+    restartTransaction();
+    assertEquals(9L, newsletterDesignStorage.getDesign(locked).designLockedBy());
+    assertNull(newsletterDesignStorage.getDesign(locked).designOpening());
+
+    assertTrue("the holder's own lock", open(locked, 9L, "opening-b", false, now));
+    assertTrue("the holder's next opening replaces the first", open(locked, 9L, "opening-c", false, now));
+    restartTransaction();
+    assertEquals("opening-c", newsletterDesignStorage.getDesign(locked).designOpening());
+
+    assertTrue("a confirmed take-over", open(locked, 7L, "opening-d", true, now));
+    restartTransaction();
+    assertEquals(7L, newsletterDesignStorage.getDesign(locked).designLockedBy());
+    assertEquals("opening-d", newsletterDesignStorage.getDesign(locked).designOpening());
+
+    assertTrue("a lock no longer in force", open(stale, 7L, "opening-e", false, now));
+    restartTransaction();
+    assertEquals(7L, newsletterDesignStorage.getDesign(stale).designLockedBy());
+  }
+
+  /**
+   * While a publication runs, the version is odd: no opening takes the lock,
+   * free, the holder's own or on a take-over, until that lock is stale
+   */
+  @Test
+  public void testNoOpeningTakesTheLockOnAnOddVersionUnlessItIsStale() {
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    long free = newsletter(3, "nl0_current", null, false);
+    long publishing = newsletter(3, "nl0_current", now.minusSeconds(60), false);
+    long stale = newsletter(3, "nl0_current", now.minusSeconds(3 * 3600), false);
+
+    assertFalse("a free lock on an odd version", open(free, 7L, "opening-a", false, now));
+    assertFalse("the publisher's own lock", open(publishing, 9L, "opening-b", false, now));
+    assertFalse("a take-over of the publisher's lock", open(publishing, 7L, "opening-c", true, now));
+    assertTrue("a stale lock on an odd version", open(stale, 7L, "opening-d", false, now));
+    restartTransaction();
+    assertEquals(0L, newsletterDesignStorage.getDesign(free).designLockedBy());
+    assertEquals(9L, newsletterDesignStorage.getDesign(publishing).designLockedBy());
+    assertEquals(7L, newsletterDesignStorage.getDesign(stale).designLockedBy());
+    assertEquals(3, newsletterDesignStorage.getDesign(stale).designDraftedVersion());
+  }
+
+  @Test
+  public void testNoOpeningTakesTheLockOfANewsletterDeletedOrWithoutDesign() {
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    long deleted = newsletter(0, "nl0_current", null, true);
+    long withoutDesign = newsletter(0, null, null, false);
+
+    assertFalse("a deleted newsletter", open(deleted, 7L, "opening-a", true, now));
+    assertFalse("a newsletter with no page", open(withoutDesign, 7L, "opening-b", true, now));
+    restartTransaction();
+    assertEquals(0L, newsletterDesignStorage.getDesign(deleted).designLockedBy());
+    assertEquals(0L, newsletterDesignStorage.getDesign(withoutDesign).designLockedBy());
+  }
+
+  /**
+   * The lock is released for the opening that took it alone: neither for
+   * another identity, nor once another opening replaced it
+   */
+  @Test
+  public void testTheLockIsReleasedOnlyWhileItNamesThatIdentityAndThatOpening() {
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    long id = newsletter(2, "nl0_current", null, false);
+    assertTrue(open(id, 7L, "opening-a", false, now));
+
+    assertFalse("another identity", newsletterDesignWriter.releaseDesign(id, 8L, "opening-a"));
+    assertFalse("another opening", newsletterDesignWriter.releaseDesign(id, 7L, "opening-b"));
+    restartTransaction();
+    assertEquals("opening-a", newsletterDesignStorage.getDesign(id).designOpening());
+
+    assertTrue(newsletterDesignWriter.releaseDesign(id, 7L, "opening-a"));
+    restartTransaction();
+    NewsletterDesign released = newsletterDesignStorage.getDesign(id);
+    assertEquals(0L, released.designLockedBy());
+    assertNull(released.designLockedAt());
+    assertNull(released.designOpening());
+    assertEquals(0, released.designDraftedVersion());
+    assertEquals(2, released.designVersion());
+    assertFalse("released once", newsletterDesignWriter.releaseDesign(id, 7L, "opening-a"));
+  }
+
+  /**
+   * The writer opens the transaction the lock's statement needs: kills the
+   * mutant removing {@code atomic = true} from
+   * {@link NewsletterDesignWriter#openDesign}, under which no lock is taken
+   * at all, its update statement refused outside a transaction.
+   */
+  @Test
+  public void testTheWriterTakesTheLockInItsOwnTransaction() {
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    long id = newsletter(0, "nl0_current", null, false);
+
+    assertTrue(newsletterDesignWriter.openDesign(new NewsletterDesignLock(id, 7L, "opening-a", false, now.minusSeconds(7200), now)));
+    restartTransaction();
+    assertEquals("opening-a", newsletterDesignStorage.getDesign(id).designOpening());
+  }
+
+  /**
+   * Two managers open at once: the second asks for the lock while the first
+   * has taken it and not committed; the first one's opening holds the lock,
+   * the second is refused.
+   */
+  @Test
+  public void testTwoRacingOpeningsLetOnlyTheFirstIn() throws Exception {
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    long id = newsletter(0, "nl0_current", null, false);
+    CountDownLatch firstOpened = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    ExoContainer container = ExoContainerContext.getCurrentContainer();
+
+    CompletableFuture<Boolean> first = CompletableFuture.supplyAsync(() -> {
+      ExoContainerContext.setCurrentContainer(container);
+      return new TransactionTemplate(transactionManager).execute(status -> {
+        boolean opened = newsletterDesignStorage.openDesign(new NewsletterDesignLock(id, 7L, "first", false, now.minusSeconds(7200), now));
+        firstOpened.countDown();
+        awaitRelease(release);
+        return opened;
+      });
+    });
+    assertTrue(firstOpened.await(30, TimeUnit.SECONDS));
+    AtomicReference<Thread> secondThread = new AtomicReference<>();
+    CompletableFuture<Boolean> second = CompletableFuture.supplyAsync(() -> {
+      secondThread.set(Thread.currentThread());
+      ExoContainerContext.setCurrentContainer(container);
+      try {
+        return newsletterDesignWriter.openDesign(new NewsletterDesignLock(id, 8L, "second", false, now.minusSeconds(7200), now));
+      } catch (RuntimeException _) {
+        // A conflict the engine reports instead of waiting refuses the opening too
+        return false;
+      }
+    });
+    awaitBlocked(secondThread, second);
+    release.countDown();
+
+    assertTrue(first.get(60, TimeUnit.SECONDS));
+    assertFalse(second.get(60, TimeUnit.SECONDS));
+    restartTransaction();
+    assertEquals(7L, newsletterDesignStorage.getDesign(id).designLockedBy());
+    assertEquals("first", newsletterDesignStorage.getDesign(id).designOpening());
+  }
+
   /**
    * Waits until the second swap waits on the row the first one holds, or has
    * ended (an engine reporting the conflict instead of waiting)
@@ -313,6 +486,11 @@ public class NewsletterDesignStorageTest extends AbstractSpringConfigurationTest
     return new NewsletterPageSwap(id, readPageName, version, now.minusSeconds(7200), "nl" + id + "_p", 1L, List.of(), now);
   }
 
+  private boolean open(long id, long identityId, String opening, boolean takeOver, Instant now) {
+    NewsletterDesignLock lock = new NewsletterDesignLock(id, identityId, opening, takeOver, now.minusSeconds(7200), now);
+    return new TransactionTemplate(transactionManager).execute(status -> newsletterDesignStorage.openDesign(lock));
+  }
+
   private boolean swap(NewsletterPageSwap swap) {
     return new TransactionTemplate(transactionManager).execute(status -> newsletterDesignStorage.swapPage(swap));
   }
@@ -340,7 +518,9 @@ public class NewsletterDesignStorageTest extends AbstractSpringConfigurationTest
                                                       null,
                                                       version,
                                                       lockedAt == null ? null : 9L,
-                                                      lockedAt))
+                                                      lockedAt,
+                                                      null,
+                                                      null))
                            .getId();
     restartTransaction();
     return id;

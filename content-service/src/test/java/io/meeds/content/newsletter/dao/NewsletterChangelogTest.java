@@ -121,10 +121,12 @@ class NewsletterChangelogTest {
                                                                    "TEMPLATE_ID",
                                                                    "DESIGN_VERSION",
                                                                    "DESIGN_LOCKED_BY",
-                                                                   "DESIGN_LOCKED_AT");
+                                                                   "DESIGN_LOCKED_AT",
+                                                                   "DESIGN_OPENING",
+                                                                   "DESIGN_DRAFTED_VERSION");
 
   /** The changesets the newsletter changelog holds */
-  private static final int          CHANGESETS           = 18;
+  private static final int          CHANGESETS           = 19;
 
   private Connection                connection;
 
@@ -206,7 +208,7 @@ class NewsletterChangelogTest {
   void testTablesHoldEveryColumnTheEntitiesMap() throws Exception {
     liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
 
-    Map<Class<?>, Integer> mappedColumns = Map.of(NewsletterEntity.class, 18,
+    Map<Class<?>, Integer> mappedColumns = Map.of(NewsletterEntity.class, 20,
                                                   NewsletterAudienceEntity.class, 4,
                                                   NewsletterManagingSpaceEntity.class, 3,
                                                   NewsletterEmailEntity.class, 5,

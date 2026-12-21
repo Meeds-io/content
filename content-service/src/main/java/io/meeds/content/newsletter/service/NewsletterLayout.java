@@ -48,6 +48,7 @@ import io.meeds.layout.model.NavigationUpdateModel;
 import io.meeds.layout.model.PageCreateModel;
 import io.meeds.layout.model.PageTemplate;
 import io.meeds.layout.service.ApplicationSettingsService;
+import io.meeds.layout.service.LayoutDraftService;
 import io.meeds.layout.service.NavigationLayoutService;
 import io.meeds.layout.service.PageLayoutService;
 import io.meeds.layout.service.PageTemplateService;
@@ -93,6 +94,9 @@ public class NewsletterLayout {
 
   @Autowired
   private PageTemplateImportService  pageTemplateImportService;
+
+  @Autowired
+  private LayoutDraftService         layoutDraftService;
 
   /**
    * @return the Newsletter template content ships, 0 when it was not imported
@@ -145,21 +149,48 @@ public class NewsletterLayout {
    *                  see it, in tree order
    */
   public List<ApplicationSettingsContext> getWindows(PageKey pageKey, String username) {
-    Page page = layoutService.getPage(pageKey);
-    if (page == null) {
-      return List.of();
-    }
-    List<Application> windows = new ArrayList<>();
-    collectWindows(page.getChildren(), windows);
-    return windows.stream()
-                  .map(window -> applicationSettingsService.newContext(window,
-                                                                       pageKey,
-                                                                       pageKey.getSite(),
-                                                                       pageKey.getSite(),
-                                                                       pageKey.format(),
-                                                                       false,
-                                                                       username))
-                  .toList();
+    return getWindows(pageKey, pageKey.format(), false, username);
+  }
+
+  /**
+   * @param  livePage the newsletter's live page
+   * @param  username a manager
+   * @return          every window of that manager's draft of the page, in
+   *                  tree order, none when they hold no draft: each is
+   *                  written on the draft, and its setting recorded under
+   *                  the live page
+   */
+  public List<ApplicationSettingsContext> getDraftWindows(PageKey livePage, String username) {
+    return getWindows(LayoutDraftService.draftPageKey(livePage, username), livePage.format(), true, username);
+  }
+
+  /**
+   * Makes a manager a fresh draft of the newsletter's node and page, named
+   * and recorded as the page editor's own draft of them, the one they held
+   * deleted first. It is made as the super user and needs the module's marker
+   * for the newsletter: a manager may neither clone the live page nor add a
+   * node to the module's site.
+   *
+   * @param  nodeId        the newsletter's node
+   * @param  ownerUsername the manager the draft is made for
+   * @return               the draft node, whose state names the draft page
+   */
+  public NodeData createDraft(long nodeId, String ownerUsername) throws ObjectNotFoundException, IllegalAccessException {
+    return layoutDraftService.createDraftPageFor(nodeId, ownerUsername, userAcl.getSuperUser());
+  }
+
+  /**
+   * Deletes a manager's draft of a page of the newsletter: their co-editing
+   * revision on the node when it names the draft, the draft node, then the
+   * draft page. As the super user, inside the module's marker.
+   *
+   * @param livePage      the page drafted
+   * @param nodeId        the newsletter's node
+   * @param ownerUsername the manager the draft was made for
+   */
+  public void deleteDraft(PageKey livePage, long nodeId, String ownerUsername) throws ObjectNotFoundException,
+                                                                               IllegalAccessException {
+    layoutDraftService.deleteDraftPageOf(livePage, nodeId, ownerUsername, userAcl.getSuperUser());
   }
 
   /**
@@ -213,6 +244,24 @@ public class NewsletterLayout {
     model.setPageRef(pageKey.format());
     model.setVisible(false);
     navigationLayoutService.updateNode(nodeId, model, superUser);
+  }
+
+  private List<ApplicationSettingsContext> getWindows(PageKey pageKey, String pageReference, boolean draft, String username) {
+    Page page = layoutService.getPage(pageKey);
+    if (page == null) {
+      return List.of();
+    }
+    List<Application> windows = new ArrayList<>();
+    collectWindows(page.getChildren(), windows);
+    return windows.stream()
+                  .map(window -> applicationSettingsService.newContext(window,
+                                                                       pageKey,
+                                                                       pageKey.getSite(),
+                                                                       pageKey.getSite(),
+                                                                       pageReference,
+                                                                       draft,
+                                                                       username))
+                  .toList();
   }
 
   private void collectWindows(List<ModelObject> children, List<Application> windows) {

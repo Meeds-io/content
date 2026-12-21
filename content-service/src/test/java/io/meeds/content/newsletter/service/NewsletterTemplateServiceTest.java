@@ -54,6 +54,8 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.springframework.test.util.ReflectionTestUtils;
+
 import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.portal.config.UserACL;
 import org.exoplatform.portal.mop.page.PageKey;
@@ -122,6 +124,10 @@ class NewsletterTemplateServiceTest {
   @Mock
   private EmailRendererPlugin     imageRenderer;
 
+  /** The real component, over the same mocks: the pick is checked through it */
+  @Spy
+  private NewsletterDesignContent newsletterDesignContent = new NewsletterDesignContent();
+
   @InjectMocks
   private NewsletterTemplateService newsletterTemplateService;
 
@@ -129,6 +135,12 @@ class NewsletterTemplateServiceTest {
 
   @BeforeEach
   void setUp() throws Exception {
+    ReflectionTestUtils.setField(newsletterDesignContent, "newsletterDesignStorage", newsletterDesignStorage);
+    ReflectionTestUtils.setField(newsletterDesignContent, "newsletterLayout", newsletterLayout);
+    ReflectionTestUtils.setField(newsletterDesignContent, "newsletterPageMarker", newsletterPageMarker);
+    ReflectionTestUtils.setField(newsletterDesignContent, "emailRendererService", emailRendererService);
+    ReflectionTestUtils.setField(newsletterDesignContent, "userAcl", userAcl);
+    ReflectionTestUtils.setField(newsletterDesignContent, "identityManager", identityManager);
     lenient().when(newsletterService.getNewsletter(ID, USER)).thenReturn(details());
     lenient().when(newsletterLayout.getTemplate(1L)).thenReturn(template(false, true));
     lenient().when(newsletterSiteService.getOrCreateSite()).thenReturn(SITE);
@@ -294,6 +306,36 @@ class NewsletterTemplateServiceTest {
     assertEquals("nl3_old", swap.getValue().readPageName());
     verify(newsletterDesignWriter, never()).setNodeId(anyLong(), anyLong());
     verify(newsletterLayout).deletePage(OLD_PAGE);
+    verify(newsletterLayout, never()).deleteDraft(any(), anyLong(), anyString());
+    // No lock recorded: no holder is looked up
+    verify(identityManager, never()).getIdentity(anyString());
+  }
+
+  /**
+   * A lock no longer in force lets the pick in: its holder's draft was made
+   * from the replaced page, and goes with the copies it alone held, before
+   * the replaced page itself
+   */
+  @Test
+  void testASecondPickDeletesTheStaleLockHoldersDraftOfTheReplacedPageWithItsCopies() throws Exception {
+    Instant stale = Instant.now().minus(3, ChronoUnit.HOURS);
+    when(newsletterDesignStorage.getDesign(ID)).thenReturn(design("nl3_old", 4, 5L, stale), design("nl3_new", 4, 5L, stale));
+    when(newsletterLayout.getWindows(NEW_PAGE, USER)).thenReturn(List.of());
+    when(newsletterDesignWriter.swapPage(any())).thenReturn(true);
+    when(newsletterLayout.pointNode(77L, SITE, ID, "Weekly", NEW_PAGE)).thenReturn(77L);
+    org.exoplatform.social.core.identity.model.Identity holder = new org.exoplatform.social.core.identity.model.Identity("5");
+    holder.setRemoteId("john");
+    when(identityManager.getIdentity("5")).thenReturn(holder);
+    List<ApplicationSettingsContext> draftWindows = List.of(window(8L, "content/Image", Map.of("name", "copy")));
+    when(newsletterLayout.getDraftWindows(OLD_PAGE, "john")).thenReturn(draftWindows);
+    lenient().when(imageRenderer.getSettingPageReference("copy")).thenReturn(OLD_PAGE.format());
+
+    newsletterTemplateService.pickTemplate(ID, 1L, true, USER);
+
+    InOrder order = inOrder(newsletterLayout, imageRenderer);
+    order.verify(newsletterLayout).deleteDraft(OLD_PAGE, 77L, "john");
+    order.verify(imageRenderer).deleteSetting("copy", aclIdentity);
+    order.verify(newsletterLayout).deletePage(OLD_PAGE);
   }
 
   /**
@@ -557,7 +599,7 @@ class NewsletterTemplateServiceTest {
    */
   @Test
   void testTheDesignWritesAreAtomic() {
-    for (String method : List.of("recordPendingPage", "deletePendingPage", "swapPage", "setNodeId")) {
+    for (String method : List.of("recordPendingPage", "deletePendingPage", "swapPage", "setNodeId", "openDesign", "releaseDesign")) {
       ContainerTransactional transactional = java.util.Arrays.stream(NewsletterDesignWriter.class.getMethods())
                                                              .filter(m -> m.getName().equals(method))
                                                              .findFirst()
@@ -585,7 +627,7 @@ class NewsletterTemplateServiceTest {
   }
 
   private NewsletterDesign design(String pageName, int version, long lockedBy, Instant lockedAt) {
-    return new NewsletterDesign(ID, pageName, pageName == null ? 0L : 77L, 0L, version, lockedBy, lockedAt);
+    return new NewsletterDesign(ID, pageName, pageName == null ? 0L : 77L, 0L, version, lockedBy, lockedAt, null, 0);
   }
 
   private PageTemplate template(boolean disabled, boolean newsletter) {

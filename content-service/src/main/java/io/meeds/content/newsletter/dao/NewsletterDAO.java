@@ -122,4 +122,60 @@ public interface NewsletterDAO extends JpaRepository<NewsletterEntity, Long> {
   @Query("UPDATE Newsletter n SET n.nodeId = :nodeId WHERE n.id = :newsletterId")
   int setNodeId(@Param("newsletterId") Long newsletterId, @Param("nodeId") Long nodeId);
 
+  /**
+   * An opening's deciding statement: the identity takes the design lock of a
+   * newsletter that has a design, under a new opening that records the design
+   * version its draft is made from. On an even design version the lock is
+   * taken when it is free or the identity's own, and another's only once the
+   * take-over is confirmed; a stale lock is taken whoever holds it, whatever
+   * the version.
+   *
+   * @param  newsletterId the newsletter
+   * @param  identityId   the identity opening the page builder
+   * @param  opening      the opening's id
+   * @param  takeOver     whether taking over another manager's lock is
+   *                        confirmed
+   * @param  staleBefore  a lock taken or renewed before this date is no longer
+   *                        in force
+   * @param  now          the opening's date
+   * @return              1 when the lock was taken, else 0
+   */
+  @Modifying
+  @Query("""
+      UPDATE Newsletter n
+      SET n.designLockedBy = :identityId, n.designLockedAt = :now, n.designOpening = :opening,
+          n.designDraftedVersion = n.designVersion
+      WHERE n.id = :newsletterId
+        AND n.deleted = false
+        AND n.pageName IS NOT NULL
+        AND (n.designLockedAt < :staleBefore
+             OR (MOD(n.designVersion, 2) = 0
+                 AND (n.designLockedBy IS NULL OR n.designLockedBy = :identityId OR :takeOver = true)))
+      """)
+  int openDesign(@Param("newsletterId") Long newsletterId,
+                 @Param("identityId") Long identityId,
+                 @Param("opening") String opening,
+                 @Param("takeOver") boolean takeOver,
+                 @Param("staleBefore") Instant staleBefore,
+                 @Param("now") Instant now);
+
+  /**
+   * Releases the design lock an opening took, while the lock still names that
+   * identity and that opening
+   *
+   * @param  newsletterId the newsletter
+   * @param  identityId   the identity that opened the page builder
+   * @param  opening      the opening's id
+   * @return              1 when the lock was released, else 0
+   */
+  @Modifying
+  @Query("""
+      UPDATE Newsletter n
+      SET n.designLockedBy = NULL, n.designLockedAt = NULL, n.designOpening = NULL, n.designDraftedVersion = NULL
+      WHERE n.id = :newsletterId AND n.designLockedBy = :identityId AND n.designOpening = :opening
+      """)
+  int releaseDesign(@Param("newsletterId") Long newsletterId,
+                    @Param("identityId") Long identityId,
+                    @Param("opening") String opening);
+
 }
