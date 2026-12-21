@@ -57,7 +57,15 @@ public class ImageSlideshowBlockTypePlugin implements ContentBlockTypePlugin {
                                                                                                  "custom",
                                                                                                  "landscape",
                                                                                                  "portrait",
-                                                                                                 "square"),
+                                                                                                 "square",
+                                                                                                 "phone",
+                                                                                                 "tablet",
+                                                                                                 "laptop",
+                                                                                                 "browser"),
+                                                                                     // The way a device is held
+                                                                                     enumeration("orientation",
+                                                                                                 "horizontal",
+                                                                                                 "vertical"),
                                                                                      url("url"),
                                                                                      bool("sameTab"))));
 

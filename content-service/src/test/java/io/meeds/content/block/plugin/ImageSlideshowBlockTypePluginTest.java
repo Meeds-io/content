@@ -48,7 +48,9 @@ class ImageSlideshowBlockTypePluginTest {
     settings.put("pauseOnHover", false);
     settings.put("transition", "slide");
     settings.put("showDots", true);
-    settings.put("images", new ArrayList<>(List.of(image("image-1", "landscape"), image("image-2", "portrait"))));
+    Map<String, Object> phone = image("image-3", "phone");
+    phone.put("orientation", "vertical");
+    settings.put("images", new ArrayList<>(List.of(image("image-1", "landscape"), image("image-2", "portrait"), phone)));
 
     assertEquals("image-slideshow", plugin.getType());
     assertEquals(settings, ContentBlockSettingsUtils.validate(plugin.getSchema(), settings));
@@ -65,8 +67,11 @@ class ImageSlideshowBlockTypePluginTest {
     for (String transition : List.of("fade", "slide")) {
       assertEquals(transition, validatedSetting("transition", transition));
     }
-    for (String format : List.of("custom", "landscape", "portrait", "square")) {
+    for (String format : List.of("custom", "landscape", "portrait", "square", "phone", "tablet", "laptop", "browser")) {
       assertEquals(format, validated("format", format));
+    }
+    for (String orientation : List.of("horizontal", "vertical")) {
+      assertEquals(orientation, validated("orientation", orientation));
     }
   }
 
@@ -80,7 +85,8 @@ class ImageSlideshowBlockTypePluginTest {
     assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, Map.of("transition", "zoom"));
     assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, Map.of("showDots", 1));
     assertRefused(ContentBlockSettingsUtils.UNKNOWN_FIELD, Map.of("display", "grid"));
-    assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, imageWith("format", "phone"));
+    assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, imageWith("format", "watch"));
+    assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, imageWith("orientation", "diagonal"));
     assertRefused(ContentBlockSettingsUtils.INVALID_IMAGE, imageWith("image", "slide.png"));
     assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, imageWith("sameTab", "true"));
     assertRefused(ContentBlockSettingsUtils.UNKNOWN_FIELD, imageWith("title", Map.of("en", "Slide")));

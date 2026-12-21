@@ -26,10 +26,16 @@ export const FRAME_COLORS = ['light', 'dark'];
 // The seconds an image shows before the next one, with autoplay
 export const INTERVALS = ['3', '5', '8'];
 export const TRANSITIONS = ['fade', 'slide'];
-export const FORMATS = ['custom', 'landscape', 'portrait', 'square'];
+// The formats that show an image in the screen of a device
+export const DEVICE_FORMATS = ['phone', 'tablet', 'laptop', 'browser'];
+export const FORMATS = ['custom', 'landscape', 'portrait', 'square', ...DEVICE_FORMATS];
+// The way a device is held
+export const ORIENTATIONS = ['horizontal', 'vertical'];
 
 // The shape of the frame until its first image is read: its width divided by its height
 export const DEFAULT_RATIO = 16 / 9;
+// The most of the window's height the frame of a device takes, so that a device held vertically stays in view
+export const MAX_FRAME_HEIGHT = '80vh';
 // The distance a finger moves across the frame to change the image, in pixels
 export const SWIPE_DISTANCE = 40;
 
@@ -66,24 +72,27 @@ function toEditedImage(image) {
   edited.id = edited.id || newId();
   edited.image = edited.image || null;
   edited.url = edited.url || null;
+  edited.orientation = getOrientation(edited);
   return edited;
 }
 
 /**
- * @param {object} data what the image drawer returns when applied: the upload, its alternative text, its format and
- *          its link
+ * @param {object} data what the image drawer returns when applied: the upload, its alternative text, its format, the
+ *          orientation of its device and its link
  * @param {string} id the id of the edited image, nothing for a new one
  * @param {Function} toLinkUrl makes a full address of a typed one, such as 'meeds.io'
  * @returns {object} the edited image of the slideshow
  */
 export function toImage(data, id, toLinkUrl) {
+  const format = FORMATS.includes(data.format) ? data.format : IMAGE_DEFAULTS.format;
   return {
     id: id || newId(),
     image: {
       uploadId: data.uploadId,
       altText: data.altText || null,
     },
-    format: FORMATS.includes(data.format) ? data.format : IMAGE_DEFAULTS.format,
+    format,
+    orientation: getOrientation({format, orientation: data.orientation}),
     url: toAllowedLink(data.linkUrl, toLinkUrl),
     sameTab: data.linkTarget !== '_blank',
   };
@@ -129,6 +138,7 @@ function toStoredImage(image) {
     }
   }
   stored.format = image.format;
+  stored.orientation = getOrientation(image);
   stored.url = image.url?.trim() || null;
   stored.sameTab = !!image.sameTab;
   return stored;
@@ -140,6 +150,26 @@ function toStoredImage(image) {
  */
 export function getVisibleImages(settings) {
   return (settings?.images || []).filter(image => image.image?.fileId);
+}
+
+/**
+ * @param {object} image an image of a block
+ * @returns {boolean} whether it shows in the screen of a device
+ */
+export function isDeviceImage(image) {
+  return DEVICE_FORMATS.includes(image?.format);
+}
+
+/**
+ * @param {object} image an image of a block
+ * @returns {string} the way its device is held, horizontal for a device that does not hold the setting, nothing for an
+ *          image outside a device
+ */
+export function getOrientation(image) {
+  if (!isDeviceImage(image)) {
+    return null;
+  }
+  return ORIENTATIONS.includes(image.orientation) ? image.orientation : ORIENTATIONS[0];
 }
 
 /**

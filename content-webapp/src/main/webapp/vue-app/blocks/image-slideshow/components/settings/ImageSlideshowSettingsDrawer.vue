@@ -59,6 +59,14 @@
             {{ $t(refusal.key, refusal.params) }}
           </v-alert>
 
+          <block-choice-input
+            v-if="hasDevice"
+            v-model="settings.frameColor"
+            :choices="$imageSlideshowStyle.FRAME_COLORS"
+            label-key="contentBlock.imageSlideshow.frameColor"
+            class-prefix="block-image-slideshow"
+            name="frame-color" />
+
           <block-switch-input
             v-model="settings.autoplay"
             label-key="contentBlock.imageSlideshow.autoplay"
@@ -117,6 +125,7 @@
       :max-image-width="$imageSlideshowStyle.IMAGE_MAX_WIDTH"
       can-upload
       use-format
+      device-formats
       back-icon
       embedded
       @update="updateImage" />
@@ -137,6 +146,14 @@ export default {
     uploadPreviews: {},
   }),
   computed: {
+    // The colour of the devices is asked once an image shows in one
+    hasDevice() {
+      return !!this.settings?.images?.some(image => this.$imageSlideshowStyle.isDeviceImage(image));
+    },
+    // The image drawer draws its devices in the colour of the slideshow's
+    deviceFrame() {
+      return {frameColor: this.settings?.frameColor};
+    },
     modified() {
       return !!this.settings && JSON.stringify(this.settings) !== this.originalSettings;
     },
@@ -202,7 +219,7 @@ export default {
     },
     addImage() {
       this.editedIndex = -1;
-      this.$refs.imageDrawer.open(null);
+      this.$refs.imageDrawer.open({frame: this.deviceFrame});
     },
     editImage(index) {
       const image = this.settings.images[index];
@@ -211,6 +228,8 @@ export default {
         src: this.imagePreview(image),
         altText: image.image?.altText,
         format: image.format,
+        orientation: image.orientation,
+        frame: this.deviceFrame,
         linkUrl: image.url,
         linkTarget: image.sameTab ? '' : '_blank',
       });
