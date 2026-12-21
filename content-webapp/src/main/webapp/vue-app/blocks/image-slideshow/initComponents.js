@@ -17,10 +17,12 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
 import ImageSlideshowApp from './components/ImageSlideshowApp.vue';
+import ImageSlideshowDevice from './components/ImageSlideshowDevice.vue';
 import ImageSlideshowView from './components/ImageSlideshowView.vue';
 
 const components = {
   'block-image-slideshow-app': ImageSlideshowApp,
+  'block-image-slideshow-device': ImageSlideshowDevice,
   'block-image-slideshow-view': ImageSlideshowView,
 };
 

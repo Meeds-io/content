@@ -36,17 +36,43 @@
       :aria-live="running ? 'off' : 'polite'"
       class="block-image-slideshow-frame position-relative overflow-hidden">
       <transition
+        v-if="devicesSettled || !hasDevice"
         :css="false"
         @before-enter="beforeEnter"
         @enter="enter"
         @leave="leave">
+        <block-image-slideshow-device
+          v-if="framed(image)"
+          :key="deviceKey(image)"
+          :format="image.format"
+          :orientation="$imageSlideshowStyle.getOrientation(image)"
+          :frame-color="frameColor"
+          style="position: absolute; top: 0; left: 0;"
+          @ratio="$set(deviceRatios, deviceKey(image), $event)">
+          <transition
+            :css="false"
+            @before-enter="beforeEnter"
+            @enter="enter"
+            @leave="leave">
+            <component
+              v-bind="linkAttributes"
+              :is="image.url ? 'a' : 'div'"
+              :key="image.id"
+              class="block-image-slideshow-slide d-block"
+              style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
+              <img
+                :src="imageUrl(image)"
+                :alt="image.image.altText || ''"
+                class="block-image-slideshow-image d-block"
+                style="width: 100%; height: 100%; object-fit: cover;">
+            </component>
+          </transition>
+        </block-image-slideshow-device>
         <component
+          v-else
+          v-bind="linkAttributes"
           :is="image.url ? 'a' : 'div'"
           :key="image.id"
-          :href="image.url || null"
-          :target="image.url && !sameTab ? '_blank' : null"
-          :rel="image.url && !sameTab ? 'noopener noreferrer' : null"
-          :aria-label="image.url && !image.image.altText ? image.url : null"
           class="block-image-slideshow-slide d-block"
           style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;">
           <img
@@ -126,6 +152,13 @@ export default {
     pointed: false,
     touchStart: null,
     ratio: null,
+    // Whether the devices of the image drawer's module can be drawn: it is loaded for a slideshow that shows one
+    devicesReady: false,
+    // Whether that load ended, the devices drawn or not: a slideshow with a device shows its first image once it
+    // knows how to draw it, so that the image does not change on its own at load
+    devicesSettled: false,
+    // The width of each drawn device divided by its height, by format and orientation
+    deviceRatios: {},
   }),
   computed: {
     images() {
@@ -137,8 +170,29 @@ export default {
     sameTab() {
       return this.$imageSlideshowStyle.opensInSameTab(this.image);
     },
+    // What makes the shown image a link, nothing for an image without one
+    linkAttributes() {
+      const url = this.image.url || null;
+      return {
+        'href': url,
+        'target': url && !this.sameTab ? '_blank' : null,
+        'rel': url && !this.sameTab ? 'noopener noreferrer' : null,
+        'aria-label': url && !this.image.image.altText ? url : null,
+      };
+    },
     several() {
       return this.images.length > 1;
+    },
+    hasDevice() {
+      return this.images.some(image => this.$imageSlideshowStyle.isDeviceImage(image));
+    },
+    frameColor() {
+      return this.$imageSlideshowStyle.getSetting(this.settings, 'frameColor');
+    },
+    // The frame has the shape of its first image: of its device when it shows in one
+    frameRatio() {
+      const first = this.images[0];
+      return (this.framed(first) && this.deviceRatio(first)) || this.ratio || this.$imageSlideshowStyle.DEFAULT_RATIO;
     },
     rotating() {
       return !!this.$imageSlideshowStyle.getSetting(this.settings, 'autoplay') && !this.reducedMotion && this.several;
@@ -171,7 +225,13 @@ export default {
       };
     },
     frameStyle() {
-      return {'aspect-ratio': `${this.ratio || this.$imageSlideshowStyle.DEFAULT_RATIO}`};
+      return {
+        'aspect-ratio': `${this.frameRatio}`,
+        // A device held vertically is taller than a window: its frame stays in view
+        'max-height': this.framed(this.images[0]) ? this.$imageSlideshowStyle.MAX_FRAME_HEIGHT : null,
+        // A device measures itself on the frame's height
+        'container-type': 'size',
+      };
     },
   },
   watch: {
@@ -179,6 +239,17 @@ export default {
       if (this.index >= this.images.length) {
         this.index = 0;
       }
+    },
+    hasDevice: {
+      immediate: true,
+      handler() {
+        if (this.hasDevice && !this.devicesReady) {
+          window.require(['SHARED/imageCropper'], () => {
+            this.devicesReady = true;
+            this.devicesSettled = true;
+          }, () => this.devicesSettled = true);
+        }
+      },
     },
     firstImageUrl: {
       immediate: true,
@@ -199,6 +270,17 @@ export default {
   methods: {
     imageUrl(image) {
       return this.$imageSlideshowStyle.getImageUrl(this.name, image.image.fileId);
+    },
+    framed(image) {
+      return this.devicesReady && this.$imageSlideshowStyle.isDeviceImage(image);
+    },
+    deviceKey(image) {
+      return `${image.format}-${this.$imageSlideshowStyle.getOrientation(image)}`;
+    },
+    // The shape of an image's device: of its screen until the device is drawn
+    deviceRatio(image) {
+      return this.deviceRatios[this.deviceKey(image)]
+        || this.$imageFormatUtils.getDeviceScreenRatio(image.format, this.$imageSlideshowStyle.getOrientation(image));
     },
     // The frame keeps the shape of the first image, whatever image it shows
     readRatio() {
