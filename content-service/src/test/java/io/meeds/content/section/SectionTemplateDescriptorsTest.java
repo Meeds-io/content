@@ -31,6 +31,8 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -118,6 +120,7 @@ class SectionTemplateDescriptorsTest {
                                            .resolve(descriptor.getIllustrationPath().substring(ILLUSTRATION_ROOT.length()))),
                  nameId);
       assertEquals("default", descriptor.getCategory(), nameId);
+      assertTrue(labels.containsKey("sectionTemplates.label.category." + descriptor.getCategory()), nameId);
       assertTrue(descriptor.isSystem(), nameId);
       assertFalse(descriptor.isDisabled(), nameId);
     }
@@ -180,13 +183,15 @@ class SectionTemplateDescriptorsTest {
           Map<String, Object> settings = (Map<String, Object>) block.get(ContentBlockCopyService.SETTINGS);
           assertEquals(settings, ContentBlockSettingsUtils.validate(blockType.getSchema(), settings), message);
           Map<?, ?> files = block.get(ContentBlockCopyService.FILES) instanceof Map<?, ?> embedded ? embedded : Map.of();
+          Set<Object> imageIds = new HashSet<>();
           for (Map<String, Object> image : ContentBlockSettingsUtils.getImages(blockType.getSchema(), settings)) {
             Object id = image.get(ContentBlockSettingsUtils.IMAGE_UPLOAD_ID);
             assertTrue(id != null && files.get(id) instanceof Map, message + " image " + id);
+            imageIds.add(id);
           }
           if (VideoBlockTypePlugin.TYPE.equals(blockType.getType())) {
-            // A template keeps no uploaded video
-            assertTrue(files.isEmpty(), message);
+            // A template keeps no uploaded video: the files of a Video are its images, its cover
+            assertEquals(imageIds, files.keySet(), message);
             assertFalse("upload".equals(settings.get("source")), message);
           }
         } else if ("notes/NotePageView".equals(contentId)) {
@@ -229,11 +234,118 @@ class SectionTemplateDescriptorsTest {
     assertFalse(buttonSettings.containsKey("url"), "The Button links nowhere until its editor sets a link");
   }
 
+  /**
+   * The Hero templates: a title, a text and a button, alone over a background
+   * image or beside an image, a video or an image slideshow. Their section
+   * carries the class the skin keys the Hero rules on.
+   */
+  @Test
+  void testHeroTemplatesAreATextAndAButtonWithTheirMedia() {
+    Map<String, String> medias = Map.of("heroImage", "content/Image", "heroVideo", "content/Video", "heroSlideshow",
+                                        "content/ImageSlideshow");
+    for (String nameId : List.of("heroBackgroundImage", "heroImage", "heroVideo", "heroSlideshow")) {
+      LayoutModel section = getSection(getDescriptors().stream()
+                                                       .filter(d -> nameId.equals(d.getNameId()))
+                                                       .findFirst()
+                                                       .orElseThrow());
+      assertTrue(List.of(section.getCssClass().split(" ")).contains("layout-hero-section"), nameId);
+
+      List<LayoutModel> cells = section.getChildren();
+      List<LayoutModel> applications = cells.get(0).getChildren();
+      assertEquals(List.of("notes/NotePageView", "content/Button"),
+                   applications.stream().map(LayoutModel::getContentId).toList(),
+                   nameId);
+      NotePageData text = JsonUtils.fromJsonString(getContent(applications.get(0)), NotePageData.class);
+      assertTrue(text.getPages().get("").contains("<h1"), nameId);
+      Map<String, Object> button = getBlockSettings(applications.get(1), new ButtonBlockTypePlugin().getSchema());
+      assertEquals(Map.of("en", "Learn more"), button.get("label"), nameId);
+
+      if (medias.containsKey(nameId)) {
+        assertEquals(2, cells.size(), nameId);
+        assertEquals(List.of(medias.get(nameId)),
+                     cells.get(1).getChildren().stream().map(LayoutModel::getContentId).toList(),
+                     nameId);
+        assertNull(section.getBackgroundImage(), nameId);
+      } else {
+        // The background image is embedded: the import stores it as a file
+        assertEquals(1, cells.size(), nameId);
+        assertEquals("image/webp", getImageType(section.getBackgroundImage()), nameId);
+        assertEquals("center", button.get("alignment"), nameId);
+      }
+    }
+  }
+
+  @Test
+  void testHeroMediasStartWithTheImagesTheyEmbed() {
+    assertEquals("image/webp", getImageType(getContent(getHeroMedia("heroImage"))));
+
+    // No video is chosen: the cover makes the block show its player to its editor
+    LayoutModel video = getHeroMedia("heroVideo");
+    assertEquals(Map.of("cover", Map.of("uploadId", "cover"), "format", "16:9"), getVideoSettings(video));
+    assertEquals(Set.of("cover"), getEmbeddedImages(video));
+
+    LayoutModel slideshow = getHeroMedia("heroSlideshow");
+    Map<String, Object> settings = getBlockSettings(slideshow, new ImageSlideshowBlockTypePlugin().getSchema());
+    assertEquals(3, ((List<?>) settings.get("images")).size());
+    assertEquals(Set.of("image-0", "image-1", "image-2"), getEmbeddedImages(slideshow));
+  }
+
+  private LayoutModel getHeroMedia(String nameId) {
+    return getSection(getDescriptors().stream()
+                                      .filter(d -> nameId.equals(d.getNameId()))
+                                      .findFirst()
+                                      .orElseThrow()).getChildren().get(1).getChildren().get(0);
+  }
+
+  /**
+   * @return the upload ids of the images a block embeds, each one named by
+   *         its settings and holding an image of the type it declares
+   */
   @SuppressWarnings("unchecked")
-  private Map<String, Object> getVideoSettings(LayoutModel application) {
-    ContentBlockSchema schema = new VideoBlockTypePlugin().getSchema();
+  private Set<String> getEmbeddedImages(LayoutModel application) {
     Map<String, Object> content = JsonUtils.fromJsonString(getContent(application), Map.class);
-    assertEquals(VideoBlockTypePlugin.TYPE, content.get(ContentBlockCopyService.TYPE));
+    Map<String, Map<String, Object>> files = (Map<String, Map<String, Object>>) content.get(ContentBlockCopyService.FILES);
+    files.forEach((uploadId, file) -> assertEquals(file.get(ContentBlockCopyService.FILE_TYPE),
+                                                   getImageType((String) file.get(ContentBlockCopyService.FILE_DATA)),
+                                                   uploadId));
+    assertEquals(files.keySet(), new HashSet<>(getUploadIds(content.get(ContentBlockCopyService.SETTINGS), new ArrayList<>())));
+    return files.keySet();
+  }
+
+  private List<String> getUploadIds(Object settings, List<String> uploadIds) {
+    if (settings instanceof Map<?, ?> map) {
+      map.forEach((key, value) -> {
+        if ("uploadId".equals(key) && value instanceof String uploadId) {
+          uploadIds.add(uploadId);
+        } else {
+          getUploadIds(value, uploadIds);
+        }
+      });
+    } else if (settings instanceof List<?> list) {
+      list.forEach(value -> getUploadIds(value, uploadIds));
+    }
+    return uploadIds;
+  }
+
+  /**
+   * @return the type of a Base64 image, read from its first bytes
+   */
+  private String getImageType(String base64) {
+    assertNotNull(base64);
+    byte[] image = Base64.getDecoder().decode(base64);
+    String signature = new String(image, 0, Math.min(image.length, 12), StandardCharsets.ISO_8859_1);
+    assertTrue(signature.startsWith("RIFF") && signature.endsWith("WEBP"), signature);
+    return "image/webp";
+  }
+
+  private Map<String, Object> getVideoSettings(LayoutModel application) {
+    return getBlockSettings(application, new VideoBlockTypePlugin().getSchema());
+  }
+
+  @SuppressWarnings("unchecked")
+  private Map<String, Object> getBlockSettings(LayoutModel application, ContentBlockSchema schema) {
+    Map<String, Object> content = JsonUtils.fromJsonString(getContent(application), Map.class);
+    assertEquals(schema.type(), content.get(ContentBlockCopyService.TYPE));
     return ContentBlockSettingsUtils.validate(schema, (Map<String, Object>) content.get(ContentBlockCopyService.SETTINGS));
   }
 
