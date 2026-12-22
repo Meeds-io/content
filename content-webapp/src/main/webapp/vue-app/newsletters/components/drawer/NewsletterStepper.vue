@@ -87,12 +87,13 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
         :default-template-id="design.defaultTemplateId"
         :saving="saving"
         :replace-asked="replaceAsked"
+        :replace-asked-by-builder="replaceAskedByBuilder"
         :take-over-asked="takeOverAsked"
         :locked-by="lockedBy"
         :newsletter-name="form.name"
         @continue="$emit('continue-content', $event)"
         @replace="$emit('replace', $event)"
-        @open-builder="$emit('open-builder')"
+        @open-builder="$emit('open-builder', $event)"
         @take-over="$emit('take-over')" />
     </v-stepper-content>
     <newsletter-step-header
@@ -143,6 +144,11 @@ export default {
     replaceAsked: {
       type: Number,
       default: 0,
+    },
+    // Whether the last replace confirmation was asked by "Open the page builder"
+    replaceAskedByBuilder: {
+      type: Boolean,
+      default: false,
     },
     // Counts the times the Content step is asked to confirm taking over from the manager editing the design
     takeOverAsked: {
