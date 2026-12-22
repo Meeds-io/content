@@ -301,9 +301,12 @@ public class NewsletterLayout {
    * read: each stored window carries the preferences of its context, the
    * ones the Save checked and the settings it gave, and layout publishes a
    * window that carries its preferences with them, where it would read
-   * again the stored ones of a window named by its id only. Layout admits
-   * the windows as the publisher's own draft's. It needs the module's
-   * marker, the only moment a live page is written.
+   * again the stored ones of a window named by its id only. A window is
+   * published with one value per preference, none read-only, as layout's
+   * own preference writers store them: a preference stored with several
+   * values keeps its first. Layout admits the windows as the publisher's own
+   * draft's. It needs the module's marker, the only moment a live page is
+   * written.
    *
    * @param livePage the newsletter's live page
    * @param draft    the manager's draft of it, as read
