@@ -150,6 +150,17 @@ export function openRefusalKey(code) {
   }
 }
 
+/**
+ * @param {string} text a text a user wrote
+ * @returns {string} the text as HTML that shows it as written: for a message a component renders
+ *   as HTML
+ */
+export function escapeHtml(text) {
+  const element = document.createElement('div');
+  element.textContent = text;
+  return element.innerHTML;
+}
+
 /** The step names a page address carries */
 const STEPS = {settings: 1, recipients: 2, content: 3, sending: 4};
 

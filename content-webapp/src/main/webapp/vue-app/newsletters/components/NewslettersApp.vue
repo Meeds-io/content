@@ -91,7 +91,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
   </v-app>
 </template>
 <script>
-import {stepperOfUrl} from '../js/NewsletterForm.js';
+import {escapeHtml, stepperOfUrl} from '../js/NewsletterForm.js';
 
 export default {
   data: () => ({
@@ -116,7 +116,7 @@ export default {
     },
     deleteMessage() {
       // The dialog renders its message as HTML: the name is text
-      return this.toDelete && this.$t('newsletters.delete.message', {0: this.escape(this.toDelete.name)}) || '';
+      return this.toDelete && this.$t('newsletters.delete.message', {0: escapeHtml(this.toDelete.name)}) || '';
     },
   },
   mounted() {
@@ -191,11 +191,6 @@ export default {
     // The table's name goes on its <table>: v-data-table puts its own attributes on a wrapper
     nameTable() {
       this.$refs.table?.$el?.querySelector?.('table')?.setAttribute('aria-label', this.$t('newsletters.title'));
-    },
-    escape(text) {
-      const element = document.createElement('div');
-      element.textContent = text;
-      return element.innerHTML;
     },
     alert(message, type) {
       document.dispatchEvent(new CustomEvent('alert-message', {detail: {alertType: type, alertMessage: message}}));

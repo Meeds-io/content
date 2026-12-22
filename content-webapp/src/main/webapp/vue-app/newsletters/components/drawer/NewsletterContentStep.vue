@@ -117,6 +117,8 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
   </div>
 </template>
 <script>
+import {escapeHtml} from '../../js/NewsletterForm.js';
+
 // The Content step of a stored newsletter: the page templates offered for newsletters, as one group of
 // radios. It saves and picks nothing itself: Continue hands the selected template to its owner, which
 // saves the newsletter, then goes on, makes the design from the template, or asks here to confirm that
@@ -173,10 +175,11 @@ export default {
     focusableId() {
       return this.templates.find(template => template.id === this.selectedId)?.id || this.templates[0]?.id;
     },
+    // The dialog renders its message as HTML: the names are text
     takeOverMessage() {
       return this.lockedBy
-        ? this.$t('newsletters.content.takeOver.message', {0: this.newsletterName, 1: this.lockedBy})
-        : this.$t('newsletters.content.takeOver.messageUnknown', {0: this.newsletterName});
+        ? this.$t('newsletters.content.takeOver.message', {0: escapeHtml(this.newsletterName), 1: escapeHtml(this.lockedBy)})
+        : this.$t('newsletters.content.takeOver.messageUnknown', {0: escapeHtml(this.newsletterName)});
     },
   },
   watch: {
