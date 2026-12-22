@@ -85,6 +85,7 @@ import io.meeds.layout.model.ApplicationSettingsContext;
 import io.meeds.layout.model.EmailRendererSettingContext;
 import io.meeds.layout.plugin.EmailRendererPlugin;
 import io.meeds.layout.service.EmailRendererService;
+import io.meeds.layout.service.PageLayoutService;
 
 /**
  * A Save from the page builder, through the Service: the checks, the records
@@ -521,6 +522,25 @@ class NewsletterBuilderSaveTest {
     verify(newsletterLayout, never()).deleteDraft(any(), anyLong(), anyString());
     verify(imageRenderer, never()).deleteSetting(anyString(), any());
     verify(listenerService, never()).broadcast(anyString(), any(), any());
+    assertFalse(newsletterPageMarker.isMarked(ID), "the marker is cleared");
+  }
+
+  /**
+   * Layout refuses to publish a draft that no longer holds the windows read,
+   * as when another window of the opening stored it again, or saved it,
+   * publishing and deleting it, meanwhile: the Save answers the conflict and
+   * ends nothing; any other failure of the publication is left as it is
+   */
+  @Test
+  void testAPublicationLayoutFindsOutdatedIsAConflict() throws Exception {
+    doThrow(new IllegalStateException(PageLayoutService.PAGE_OUTDATED_ERROR)).when(newsletterLayout)
+                                                                         .publishDraft(eq(LIVE_PAGE),
+                                                                                       any(NewsletterDraftPage.class),
+                                                                                       eq(USER));
+
+    assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.saveDesign(ID, OPENING, USER));
+    verify(newsletterDesignWriter, never()).endPublication(any());
+    verify(newsletterLayout, never()).deleteDraft(any(), anyLong(), anyString());
     assertFalse(newsletterPageMarker.isMarked(ID), "the marker is cleared");
   }
 

@@ -54,6 +54,7 @@ import io.meeds.content.newsletter.model.NewsletterPublication;
 import io.meeds.content.newsletter.storage.NewsletterDesignStorage;
 import io.meeds.content.newsletter.storage.NewsletterDraftStorage;
 import io.meeds.layout.model.ApplicationSettingsContext;
+import io.meeds.layout.service.PageLayoutService;
 
 /**
  * A newsletter's design in the page builder. A manager edits a draft of the
@@ -293,12 +294,24 @@ public class NewsletterBuilderService {
     if (!newsletterDesignWriter.startPublication(publication)) {
       throw new NewsletterDesignConflictException(String.format("The design of newsletter %s changed meanwhile", newsletterId));
     }
-    newsletterPageMarker.runMarked(newsletterId, () -> {
-      newsletterLayout.publishDraft(livePage, draft, username);
-      return null;
-    });
+    try {
+      newsletterPageMarker.runMarked(newsletterId, () -> {
+        newsletterLayout.publishDraft(livePage, draft, username);
+        return null;
+      });
+    } catch (IllegalStateException e) {
+      if (PageLayoutService.PAGE_OUTDATED_ERROR.equals(e.getMessage())) {
+        // The draft no longer holds the windows read: another window of this
+        // opening stored it again, or saved it, publishing and deleting it,
+        // meanwhile
+        throw new NewsletterDesignConflictException(String.format("The draft of newsletter %s changed while it was published",
+                                                                  newsletterId));
+      }
+      throw e;
+    }
     if (!newsletterDesignWriter.endPublication(publication)) {
-      // The version stays odd: the next Save of this opening ends it
+      // The version stays odd, the next Save of this opening ending it, unless
+      // another Save of this opening, from another window, ended it already
       throw new NewsletterDesignConflictException(String.format("The publication of newsletter %s could not be ended", newsletterId));
     }
     newsletterDesignContent.discardDraft(newsletterId, livePage, design.nodeId(), username, username);
