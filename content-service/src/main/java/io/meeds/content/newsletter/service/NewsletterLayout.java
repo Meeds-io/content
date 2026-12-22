@@ -168,6 +168,17 @@ public class NewsletterLayout {
   }
 
   /**
+   * @param  nodeId   the newsletter's node
+   * @param  livePage the newsletter's page
+   * @return          whether the node points at that page, the one a draft of
+   *                  the node is made from
+   */
+  public boolean isNodeOf(long nodeId, PageKey livePage) {
+    NodeData node = navigationService.getNodeById(nodeId);
+    return node != null && node.getState() != null && livePage.equals(node.getState().getPageRef());
+  }
+
+  /**
    * Makes a manager a fresh draft of the newsletter's node and page, named
    * and recorded as the page editor's own draft of them, the one they held
    * deleted first. It is made as the super user and needs the module's marker

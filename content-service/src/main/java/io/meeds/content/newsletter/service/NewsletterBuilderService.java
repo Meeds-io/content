@@ -180,6 +180,13 @@ public class NewsletterBuilderService {
     }
     boolean opened = false;
     try {
+      // The draft is made from the page the node points at: a pick points it
+      // at its page once its swap committed, and no pick swaps the page while
+      // this opening holds the lock; a pick that stalled before pointing the
+      // node may still point it later
+      if (!newsletterLayout.isNodeOf(design.nodeId(), livePage)) {
+        throw new NewsletterDesignConflictException(String.format("The node of newsletter %s doesn't point at its page yet", newsletterId));
+      }
       newsletterDesignContent.discardDraft(newsletterId, livePage, design.nodeId(), username, username);
       if (design.designLockedBy() > 0 && design.designLockedBy() != identityId) {
         // The manager whose lock this opening replaced, as read before it

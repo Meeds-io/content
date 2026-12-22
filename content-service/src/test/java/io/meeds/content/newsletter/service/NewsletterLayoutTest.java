@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
@@ -59,6 +60,7 @@ import org.exoplatform.portal.config.model.PersistentApplicationState;
 import org.exoplatform.portal.config.model.TransientApplicationState;
 import org.exoplatform.portal.mop.navigation.NodeContext;
 import org.exoplatform.portal.mop.navigation.NodeData;
+import org.exoplatform.portal.mop.navigation.NodeState;
 import org.exoplatform.portal.mop.page.PageContext;
 import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.portal.mop.service.LayoutService;
@@ -175,6 +177,22 @@ class NewsletterLayoutTest {
     assertEquals("nl3", model.getValue().getNodeId());
     assertEquals(PAGE.format(), model.getValue().getPageRef());
     assertFalse(model.getValue().isVisible());
+  }
+
+  /** The node points at the page when its state names it; a node gone or pointing elsewhere does not */
+  @Test
+  void testANodePointsAtThePageItsStateNames() {
+    NodeData node = mock(NodeData.class);
+    NodeState state = mock(NodeState.class);
+    when(node.getState()).thenReturn(state);
+    when(state.getPageRef()).thenReturn(PAGE);
+    when(navigationService.getNodeById(77L)).thenReturn(node);
+
+    assertTrue(newsletterLayout.isNodeOf(77L, PAGE));
+    assertFalse(newsletterLayout.isNodeOf(77L, PageKey.parse("portal::newsletters::nl3_previous")), "another page");
+    assertFalse(newsletterLayout.isNodeOf(78L, PAGE), "a node gone");
+    when(node.getState()).thenReturn(null);
+    assertFalse(newsletterLayout.isNodeOf(77L, PAGE), "a node with no state");
   }
 
   @Test

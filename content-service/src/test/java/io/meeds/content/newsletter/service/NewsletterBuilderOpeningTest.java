@@ -220,6 +220,7 @@ class NewsletterBuilderOpeningTest {
              .when(newsletterLayout)
              .deleteDraft(any(), anyLong(), anyString());
     lenient().when(draftNode.getId()).thenReturn("88");
+    lenient().when(newsletterLayout.isNodeOf(NODE, LIVE_PAGE)).thenReturn(true);
     lenient().when(newsletterLayout.createDraft(NODE, USER)).thenAnswer(invocation -> {
       madeInsideMarker.set(newsletterPageMarker.isMarked(ID));
       draftMade.set(true);
@@ -634,6 +635,28 @@ class NewsletterBuilderOpeningTest {
 
     verify(imageRenderer, never()).copySetting(anyString(), any());
     verify(newsletterLayout, times(2)).deleteDraft(LIVE_PAGE, NODE, USER);
+    verify(newsletterDesignWriter).releaseDesign(ID, USER_ID, lockTaken.get().opening());
+  }
+
+  /**
+   * A pick points the newsletter's node at its page once its swap committed:
+   * an opening in between, whose node still names the replaced page, makes no
+   * draft of it and deletes nothing, and its lock is released
+   */
+  @Test
+  void testAnOpeningWhoseNodeDoesNotPointAtThePageItReadMakesNoDraft() throws Exception {
+    when(newsletterLayout.isNodeOf(NODE, LIVE_PAGE)).thenReturn(false);
+    // A previous holder whose draft, and content left under the live page,
+    // an opening that went on would delete
+    designRead = design(4, HOLDER_ID, Instant.now().minus(3, ChronoUnit.HOURS), "theirs");
+    lenient().when(emailRendererService.getRenderers()).thenReturn(List.of(imageRenderer));
+    lenient().when(imageRenderer.getSettingNames(LIVE_PAGE.format())).thenReturn(List.of("Untitled-7-removed-window"));
+
+    assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, null, USER));
+
+    verify(newsletterLayout, never()).createDraft(anyLong(), anyString());
+    verify(newsletterLayout, never()).deleteDraft(eq(LIVE_PAGE), anyLong(), eq(HOLDER));
+    verify(imageRenderer, never()).deleteSetting(anyString(), any());
     verify(newsletterDesignWriter).releaseDesign(ID, USER_ID, lockTaken.get().opening());
   }
 
