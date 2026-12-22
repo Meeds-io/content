@@ -148,8 +148,9 @@ public class NewsletterDesignStorage {
    * An opening's lock, in the caller's transaction
    *
    * @return whether the lock was taken: false when another manager's lock is
-   *         in force and no take-over is confirmed, when a publication runs,
-   *         or when the newsletter has no design
+   *         in force and its take-over is not confirmed for its opening, when
+   *         a publication runs, when the newsletter is deleted or has no
+   *         design, or when its design is no longer the page the opening read
    */
   public boolean openDesign(NewsletterDesignLock lock) {
     return newsletterDAO.openDesign(lock.newsletterId(),

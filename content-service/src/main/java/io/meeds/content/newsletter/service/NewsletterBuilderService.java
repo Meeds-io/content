@@ -134,11 +134,15 @@ public class NewsletterBuilderService {
    *                                               editing the design and the
    *                                               take-over of their opening
    *                                               is not confirmed
-   * @throws NewsletterDesignConflictException   when the newsletter has no
+   * @throws NewsletterDesignConflictException   when the newsletter was
+   *                                               deleted meanwhile or has no
    *                                               design, when its design is
-   *                                               being published, or when
-   *                                               another opening replaced
-   *                                               this one meanwhile
+   *                                               being published, when its
+   *                                               page changed since it was
+   *                                               read or the newsletter's
+   *                                               node does not point at it
+   *                                               yet, or when another opening
+   *                                               replaced this one meanwhile
    * @throws NewsletterRendererNotReadyException when an application of the
    *                                               page cannot be called yet
    */

@@ -89,8 +89,9 @@ public class NewsletterDesignRest {
     @ApiResponse(responseCode = "403", description = "A window of the page names content the user may not read"),
     @ApiResponse(responseCode = "404", description = "The newsletter does not exist, is deleted or is not managed by the user"),
     @ApiResponse(responseCode = "409", description = "Another manager is editing the design and the request does not confirm taking "
-        + "over their opening: the body names that manager and their opening. With no body: the newsletter has no design, its design is being published, or "
-        + "another opening replaced this one meanwhile"),
+        + "over their opening: the body names that manager and their opening. With no body: the newsletter was deleted "
+        + "meanwhile or has no design, its design is being published, its page changed since it was read or the "
+        + "newsletter's node does not point at it yet, or another opening replaced this one meanwhile"),
     @ApiResponse(responseCode = "503", description = "An application the page holds cannot be called yet"),
   })
   public ResponseEntity<Object> openDesign(@Parameter(description = "Newsletter id", required = true) @PathVariable("id") long id,

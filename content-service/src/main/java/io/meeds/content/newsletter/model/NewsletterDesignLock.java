@@ -24,14 +24,16 @@ import java.time.Instant;
 /**
  * The design lock an opening of the page builder asks for
  *
- * @param newsletterId the newsletter
- * @param identityId   the identity opening the page builder
- * @param opening      the opening's id, which the lock names once taken
- * @param takeOver     whether the requester confirmed taking the lock over
- *                       from another manager
- * @param staleBefore  a lock taken or renewed before this date is no longer in
- *                       force
- * @param now          the opening's date
+ * @param newsletterId    the newsletter
+ * @param pageName        the design's page as the opening read it: the lock is
+ *                          taken only while the design is still that page
+ * @param identityId      the identity opening the page builder
+ * @param opening         the opening's id, which the lock names once taken
+ * @param takeOverOpening the opening of another manager's lock the requester
+ *                          confirmed taking over, null for none
+ * @param staleBefore     a lock taken or renewed before this date is no longer
+ *                          in force
+ * @param now             the opening's date
  */
 public record NewsletterDesignLock(long newsletterId,
                                    String pageName,
