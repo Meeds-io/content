@@ -26,20 +26,33 @@ import java.net.URL;
 import java.nio.file.Files;
 import java.util.UUID;
 
+import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
+
 import org.apache.commons.codec.binary.Base64;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import org.exoplatform.commons.ObjectAlreadyExistsException;
 import org.exoplatform.commons.exception.ObjectNotFoundException;
+import org.exoplatform.commons.file.model.FileItem;
+import org.exoplatform.commons.file.services.FileStorageException;
+import org.exoplatform.commons.file.services.FileService;
 import org.exoplatform.container.configuration.ConfigurationManager;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 import org.exoplatform.services.security.Identity;
 import org.exoplatform.social.attachment.AttachmentService;
+import org.exoplatform.social.attachment.model.ObjectAttachmentDetail;
+import org.exoplatform.social.attachment.model.ObjectAttachmentList;
 import org.exoplatform.social.attachment.model.UploadedAttachmentDetail;
 import org.exoplatform.upload.UploadResource;
+import org.exoplatform.upload.UploadService;
 
+import io.meeds.content.block.util.ContentBlockImageUtils;
+import io.meeds.content.image.model.ImageInitData;
+import io.meeds.content.image.util.ImagePropertiesUtils;
 import io.meeds.social.cms.service.CMSService;
 
 /**
@@ -64,6 +77,15 @@ public class ImageService {
 
   @Autowired
   private ConfigurationManager configurationManager;
+
+  @Autowired
+  private FileService          fileService;
+
+  @Autowired
+  private UploadService        uploadService;
+
+  @Value("${exo.uploadLimit:10}")
+  private int                  imageUploadLimit;
 
   /**
    * Creates the CMS setting of an Image window, under a name no setting has,
@@ -138,31 +160,87 @@ public class ImageService {
   }
 
   /**
-   * Stores an image given as its Base64 content, as a window's
-   * {@code data.init} preference carries it, as the image of a setting
+   * Exports the image of a setting as a copied window carries it in its
+   * {@code data.init} preference: the picture, Base64 encoded, with its
+   * display properties
+   *
+   * @param  settingName the image setting's name
+   * @return                      the {@code data.init} content, null when
+   *                              the setting holds no image
+   * @throws FileStorageException when the image's file cannot be read
+   */
+  public String exportImage(String settingName) throws FileStorageException {
+    ObjectAttachmentList attachments = attachmentService.getAttachments(OBJECT_TYPE, settingName);
+    if (attachments == null || CollectionUtils.isEmpty(attachments.getAttachments())) {
+      return null;
+    }
+    ObjectAttachmentDetail attachment = attachments.getAttachments().getFirst();
+    FileItem file = StringUtils.isNumeric(attachment.getId()) ? fileService.getFile(Long.parseLong(attachment.getId())) : null;
+    if (file == null) {
+      return null;
+    }
+    return ImagePropertiesUtils.toInitData(Base64.encodeBase64String(file.getAsByte()), attachment);
+  }
+
+  /**
+   * Stores an image given as a window's {@code data.init} preference carries
+   * it, as the image of a setting: a JSON object holding the picture, Base64
+   * encoded, and its display properties, of which those that do not follow
+   * the Image's rules are left out, or the bare Base64 content of the
+   * picture. Content that cannot be read imports nothing, and so does a
+   * picture over the upload limit, of a type other than PNG, JPEG, GIF and
+   * WebP, or that the upload validation refuses; the picture is stored with
+   * the type its first bytes show
    * 
    * @param  settingName                  the setting receiving the image
-   * @param  imageContent                 the image's content, Base64 encoded
+   * @param  imageContent                 the window's {@code data.init}
    * @param  identityId                   the social identity id of the user
    *                                        storing it
-   * @throws IOException                  when the content cannot be written
-   *                                        to a temporary file or stored
+   * @throws IOException                  when the content cannot be
+   *                                        written to a temporary file, or
+   *                                        stored
    * @throws ObjectAlreadyExistsException when the attachment exists
    * @throws ObjectNotFoundException      when the setting is not found
    */
   public void importImage(String settingName, String imageContent, long identityId) throws IOException,
                                                                                      ObjectAlreadyExistsException,
                                                                                      ObjectNotFoundException {
-    File tempFile = File.createTempFile("image", ".png");
+    ImageInitData data = ImagePropertiesUtils.parseInitData(imageContent);
+    if (data == null) {
+      LOG.debug("No image to import into setting {}: its data can't be read", settingName);
+      return;
+    }
+    File tempFile = File.createTempFile("image", null);
     try {
-      Files.write(tempFile.toPath(), Base64.decodeBase64(imageContent));
-      importImageFile(settingName, tempFile.getAbsolutePath(), identityId);
-    } finally {
-      try {
-        Files.deleteIfExists(tempFile.toPath());
-      } catch (IOException e) {
-        LOG.warn("Temporary file {} of an imported image not deleted", tempFile, e);
+      String imageType = writePicture(data, tempFile);
+      if (imageType == null) {
+        LOG.debug("No image to import into setting {}: its picture is not an image the upload accepts", settingName);
+        return;
       }
+      importImageFile(settingName, tempFile.getAbsolutePath(), toFileName(imageType), identityId, imageType, data);
+    } finally {
+      deleteTemporaryFile(tempFile);
+    }
+  }
+
+  /**
+   * @param  imageContent a window's {@code data.init}, as
+   *                        {@link #importImage(String, String, long)} takes
+   *                        it
+   * @return              whether its import would store a picture
+   * @throws IOException  when the picture cannot be written to a temporary
+   *                        file
+   */
+  public boolean isImportable(String imageContent) throws IOException {
+    ImageInitData data = ImagePropertiesUtils.parseInitData(imageContent);
+    if (data == null) {
+      return false;
+    }
+    File tempFile = File.createTempFile("image", null);
+    try {
+      return writePicture(data, tempFile) != null;
+    } finally {
+      deleteTemporaryFile(tempFile);
     }
   }
 
@@ -180,12 +258,7 @@ public class ImageService {
   public void importImageFile(String settingName, String filePath, long identityId) throws IOException,
                                                                                     ObjectAlreadyExistsException,
                                                                                     ObjectNotFoundException {
-    UploadResource uploadResource = new UploadResource("ImageImport" + UUID.randomUUID());
-    uploadResource.setFileName(new File(filePath).getName());
-    uploadResource.setMimeType(IMAGE_MIME_TYPE);
-    uploadResource.setStatus(UploadResource.UPLOADED_STATUS);
-    uploadResource.setStoreLocation(filePath);
-    attachmentService.saveAttachment(new UploadedAttachmentDetail(uploadResource), OBJECT_TYPE, settingName, null, identityId);
+    importImageFile(settingName, filePath, new File(filePath).getName(), identityId, IMAGE_MIME_TYPE, null);
   }
 
   /**
@@ -215,6 +288,68 @@ public class ImageService {
       throw new IllegalStateException(String.format("Packaged image %s doesn't exist", imagePath));
     }
     importImageFile(settingName, resource.getPath(), identityId);
+  }
+
+  private void importImageFile(String settingName,
+                               String filePath,
+                               String fileName,
+                               long identityId,
+                               String mimeType,
+                               ImageInitData properties) throws IOException,
+                                                         ObjectAlreadyExistsException,
+                                                         ObjectNotFoundException {
+    UploadResource uploadResource = new UploadResource("ImageImport" + UUID.randomUUID());
+    uploadResource.setFileName(fileName);
+    uploadResource.setMimeType(mimeType);
+    uploadResource.setStatus(UploadResource.UPLOADED_STATUS);
+    uploadResource.setStoreLocation(filePath);
+    attachmentService.saveAttachment(ImagePropertiesUtils.withProperties(properties, new UploadedAttachmentDetail(uploadResource)),
+                                     OBJECT_TYPE,
+                                     settingName,
+                                     null,
+                                     identityId);
+  }
+
+  /**
+   * Writes the picture of the data into the file, when the upload accepts it
+   *
+   * @return the picture's type, as its first bytes show it, null when the
+   *         picture is over the upload limit, of a type other than PNG,
+   *         JPEG, GIF and WebP, or refused by the upload validation
+   */
+  private String writePicture(ImageInitData data, File file) throws IOException {
+    double limit = imageUploadLimit * 1024d * 1024d;
+    if (imageUploadLimit > 0 && data.getImage().length() / 4d * 3d > limit + 3) {
+      return null;
+    }
+    byte[] bytes = Base64.decodeBase64(data.getImage());
+    if (imageUploadLimit > 0 && bytes.length > limit) {
+      return null;
+    }
+    Files.write(file.toPath(), bytes);
+    String imageType = ContentBlockImageUtils.getImageType(file, null);
+    if (imageType == null) {
+      return null;
+    }
+    try {
+      uploadService.validate(toFileName(imageType), imageType, file);
+      return imageType;
+    } catch (Exception e) {
+      LOG.debug("Imported picture refused by the upload validation", e);
+      return null;
+    }
+  }
+
+  private String toFileName(String imageType) {
+    return "image." + StringUtils.substringAfter(imageType, "/");
+  }
+
+  private void deleteTemporaryFile(File file) {
+    try {
+      Files.deleteIfExists(file.toPath());
+    } catch (IOException e) {
+      LOG.warn("Temporary file {} of an imported image not deleted", file, e);
+    }
   }
 
 }
