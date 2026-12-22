@@ -155,6 +155,9 @@ class SectionTemplatesDescriptorTest {
     assertEquals(12, ((Number) gridCells.get(0).get("colsCount")).intValue(), "the title spans the whole width");
     assertEquals(0, ((Number) gridCells.get(0).get("rowIndex")).intValue(), "the title comes first");
     assertEquals(null, cells.get(0).getBorderSize(), "the title has no border");
+    String titleHtml = blockHtml(cells.get(0).getChildren().get(0));
+    assertFalse(titleHtml.contains("style="), "the title carries no colour of its own");
+    assertTrue(titleHtml.contains("<span class=\"secondary--text\">"), "the eyebrow takes the theme's secondary colour");
 
     int withLink = 0;
     for (int i = 1; i < cells.size(); i++) {
@@ -172,9 +175,9 @@ class SectionTemplatesDescriptorTest {
       String html = blockHtml(block);
       assertTrue(html.contains("<img "), "each item has an icon");
       assertTrue(html.contains("<h3>"), "each item has a title");
-      assertFalse(html.replaceAll("<a [^>]*>", "").contains("style="),
-                  "an item's text follows the section's text colour: only its link carries a colour");
+      assertFalse(html.contains("style="), "an item's texts and link carry no colour of their own");
       if (html.contains("<a ")) {
+        assertTrue(html.contains("<a href=\"#\" class=\"text-color\">"), "an item's link takes the section's text colour");
         withLink++;
       }
     }
