@@ -578,6 +578,38 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     assertFalse(linkService.getLinkSettingByName(name).isFormerLook());
   }
 
+  /** Only a change of its style, its color or its display takes the older cards: the corners and the hover are stored beside them */
+  @Test
+  @SneakyThrows
+  public void testASaveChangingOnlyTheCornersOrTheHoverKeepsTheFormerLook() {
+    LinkSetting read = saveStoredList(LinkDisplayType.CARD);
+    String name = read.getName();
+    read.setRadius("12");
+    linkService.saveLinkSetting(read, linkService.getLinks(name), registerAdministratorUser(USERNAME));
+    LinkSetting stored = linkService.getStoredLinkSetting(name);
+    assertNull(stored.getStyle());
+    assertNull(stored.getColor());
+    assertEquals("12", stored.getRadius());
+    assertTrue(linkService.getLinkSettingByName(name).isFormerLook());
+
+    LinkSetting hovered = linkService.getLinkSettingByName(name);
+    hovered.setHoverEffect(LinkHoverEffect.POP);
+    linkService.saveLinkSetting(hovered, linkService.getLinks(name), registerAdministratorUser(USERNAME));
+    stored = linkService.getStoredLinkSetting(name);
+    assertNull(stored.getStyle());
+    assertNull(stored.getColor());
+    assertEquals("12", stored.getRadius());
+    assertEquals(LinkHoverEffect.POP, stored.getHoverEffect());
+    LinkSetting reread = linkService.getLinkSettingByName(name);
+    assertTrue(reread.isFormerLook());
+    assertEquals(LinkHoverEffect.POP, reread.getHoverEffect());
+
+    reread.setStyle(LinkStyle.OUTLINE);
+    linkService.saveLinkSetting(reread, linkService.getLinks(name), registerAdministratorUser(USERNAME));
+    assertEquals(LinkStyle.OUTLINE, linkService.getStoredLinkSetting(name).getStyle());
+    assertFalse(linkService.getLinkSettingByName(name).isFormerLook());
+  }
+
   /** A save that changes the layout of a list saved before the looks stores the look it sends, even the new layout's read one */
   @Test
   @SneakyThrows
@@ -634,6 +666,27 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
                                 registerAdministratorUser(USERNAME));
     assertNull(linkService.getStoredLinkSetting("linkFormerCopy").getStyle());
     assertTrue(linkService.getLinkSettingByName("linkFormerCopy").isFormerLook());
+  }
+
+  /** A copy of a list saved before the looks that changes its corners keeps the older cards and stores the corners */
+  @Test
+  @SneakyThrows
+  public void testACopyChangingTheCornersOfAListSavedBeforeTheLooksKeepsItsFormerLook() {
+    LinkSetting read = saveStoredList(LinkDisplayType.CARD);
+    read.setRadius("12");
+    String pageReference = createPage("testFormerCornersCopy", UserACL.EVERYONE, ADMINISTRATORS_GROUP);
+    addLinksWindow(pageReference, "linkFormerCornersCopy");
+    linkService.copyLinkSetting("linkFormerCornersCopy",
+                                pageReference,
+                                SPACE_ID,
+                                read,
+                                linkService.getLinkCopies(read.getName()),
+                                registerAdministratorUser(USERNAME));
+    LinkSetting stored = linkService.getStoredLinkSetting("linkFormerCornersCopy");
+    assertNull(stored.getStyle());
+    assertNull(stored.getColor());
+    assertEquals("12", stored.getRadius());
+    assertTrue(linkService.getLinkSettingByName("linkFormerCornersCopy").isFormerLook());
   }
 
   /** A list saved before the looks with no link was never set up: it opens as a new list */

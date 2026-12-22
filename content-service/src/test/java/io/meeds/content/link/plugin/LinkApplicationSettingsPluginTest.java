@@ -743,6 +743,37 @@ class LinkApplicationSettingsPluginTest {
     assertEquals(Arrays.asList(null, "draftSource"), sourceNames);
   }
 
+  /**
+   * The tools' first write on a window whose data holds a list saved before the
+   * looks keeps its older cards through an edit of its corners or its hover,
+   * and stores that edit; a change of its style stores the whole look
+   */
+  @Test
+  void testFirstWriteKeepsTheFormerLookOfItsDataThroughAnEditOfTheCornersOrTheHover() throws Exception {
+    List<LinkSetting> copies = new ArrayList<>();
+    doAnswer(invocation -> {
+      copies.add(invocation.<LinkSetting> getArgument(3).clone());
+      return null;
+    }).when(linkService).copyLinkSetting(anyString(), anyString(), anyLong(), any(), any(), any());
+    LinkSetting former = new LinkSetting();
+    former.setType(LinkDisplayType.CARD);
+    former.setHeader(new HashMap<>(Map.of("en", "Header")));
+    String data = JsonUtils.toJsonString(new LinkData(former, List.of(new LinkWithImageContent(storedLink(7, 0)))));
+
+    plugin.apply(context(true, Map.of("data.init", data)), Map.of("radius", "12"));
+    plugin.apply(context(true, Map.of("data.init", data)), Map.of("hover_effect", "POP"));
+    plugin.apply(context(true, Map.of("data.init", data)), Map.of("style", "OUTLINE"));
+
+    assertEquals(3, copies.size());
+    assertNull(copies.get(0).getStyle());
+    assertNull(copies.get(0).getColor());
+    assertEquals("12", copies.get(0).getRadius());
+    assertNull(copies.get(1).getStyle());
+    assertNull(copies.get(1).getColor());
+    assertEquals(LinkHoverEffect.POP, copies.get(1).getHoverEffect());
+    assertEquals(LinkStyle.OUTLINE, copies.get(2).getStyle());
+  }
+
   private String initialData() {
     LinkSetting setting = liveSetting(LIVE_PAGE);
     setting.setType(LinkDisplayType.CARD);

@@ -346,6 +346,10 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
         // Nothing to copy for a window that does not own its setting
         return;
       }
+      if (initial != null && keepsInitialFormerLook(initial, setting)) {
+        // The data names no stored list to compare with: its own look is the one the list was saved with
+        LinkStyleUtils.keepFormerLook(setting);
+      }
       String name = generateSettingName(context);
       linkService.copyLinkSetting(name, context.getPageReference(), context.getSpaceId(), setting, links, identity);
       Map<String, String> keys = new LinkedHashMap<>();
@@ -380,6 +384,14 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     // As the Service read does, so that a value the read returned is accepted when sent back
     LinkStyleUtils.resolveLook(linkSetting, CollectionUtils.isNotEmpty(initial.getLinks()));
     return linkSetting;
+  }
+
+  private boolean keepsInitialFormerLook(LinkData initial, LinkSetting setting) {
+    LinkSetting stored = initial.getLinkSetting();
+    return stored != null
+           && LinkStyleUtils.keepsFormerLook(stored,
+                                             stored.getStyle() == null && CollectionUtils.isNotEmpty(initial.getLinks()),
+                                             setting);
   }
 
   private List<Link> initialLinks(LinkData initial) {

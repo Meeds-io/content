@@ -22,6 +22,7 @@ import java.util.Arrays;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import io.meeds.content.link.constant.LinkAlignType;
@@ -116,6 +117,38 @@ public class LinkStyleUtils {
     case ROW -> 20;
     case COLUMN -> 32;
     };
+  }
+
+  /**
+   * A list saved before the looks keeps its older cards until a write changes
+   * its style, its color or its display: an edit of any other look value is
+   * stored beside them, with no style and no color
+   *
+   * @param stored the list as stored
+   * @param savedBefore whether it was saved before the looks: no style, and
+   *          links
+   * @param written the list a write sends
+   * @return whether the write keeps the style and the color unstored
+   */
+  public static boolean keepsFormerLook(LinkSetting stored, boolean savedBefore, LinkSetting written) {
+    if (!savedBefore) {
+      return false;
+    }
+    LinkSetting read = stored.clone();
+    resolveLook(read, true);
+    return ObjectUtils.defaultIfNull(written.getType(), LinkDisplayType.ROW) == ObjectUtils.defaultIfNull(read.getType(),
+                                                                                                         LinkDisplayType.ROW)
+           && written.getStyle() == read.getStyle()
+           && StringUtils.equalsIgnoreCase(StringUtils.defaultIfBlank(written.getColor(), null), read.getColor());
+  }
+
+  /**
+   * Leaves the style and the color of a list to write unstored, the marker of a
+   * list saved before the looks
+   */
+  public static void keepFormerLook(LinkSetting setting) {
+    setting.setStyle(null);
+    setting.setColor(null);
   }
 
   /**
