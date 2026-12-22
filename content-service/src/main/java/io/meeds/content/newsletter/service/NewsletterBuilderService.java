@@ -179,7 +179,11 @@ public class NewsletterBuilderService {
       List<ApplicationSettingsContext> windows = newsletterLayout.getDraftWindows(livePage, username);
       newsletterDesignContent.requireReadyRenderers(windows);
       newsletterDesignContent.copySettings(newsletterId, livePage, windows, username);
-      newsletterDraftStorage.saveDraftWindows(newsletterId, new NewsletterDraftWindows(opening, getCheckedPreferences(windows)));
+      // The draft is writable by its owner as soon as it exists: what it was
+      // made with is read on the live page, which only a Save or a pick
+      // writes, and nothing else while this opening holds the lock
+      List<ApplicationSettingsContext> liveWindows = newsletterLayout.getWindows(livePage, username);
+      newsletterDraftStorage.saveDraftWindows(newsletterId, new NewsletterDraftWindows(opening, getMadePreferences(liveWindows, windows)));
       NewsletterDesign current = newsletterDesignStorage.getDesign(newsletterId);
       if (current == null || !opening.equals(current.designOpening())) {
         throw new NewsletterDesignConflictException(String.format("Another opening replaced this one on newsletter %s", newsletterId));
@@ -347,14 +351,28 @@ public class NewsletterBuilderService {
   }
 
   /**
-   * @return the preferences, by window storage id, of the windows a Save
-   *         checks the references of
+   * The draft is the live page cloned in tree order: each window a Save
+   * checks the references of was made with the preferences of the live
+   * window at its place.
+   *
+   * @return the preferences, by draft window storage id, the windows a Save
+   *         checks the references of were made with: the live window's at
+   *         the same place, of the same application. A window with no such
+   *         live window, or of a draft whose tree no longer matches the live
+   *         page's, is recorded with none, and is checked whole.
    */
-  private Map<String, Map<String, String>> getCheckedPreferences(List<ApplicationSettingsContext> windows) {
+  private Map<String, Map<String, String>> getMadePreferences(List<ApplicationSettingsContext> liveWindows,
+                                                              List<ApplicationSettingsContext> draftWindows) {
     Map<String, Map<String, String>> preferences = new LinkedHashMap<>();
-    for (ApplicationSettingsContext window : windows) {
-      if (ActivityListConstants.CONTENT_ID.equals(window.getContentId())) {
-        preferences.put(String.valueOf(window.getApplicationId()), new LinkedHashMap<>(getPreferences(window)));
+    if (liveWindows.size() != draftWindows.size()) {
+      return preferences;
+    }
+    for (int i = 0; i < draftWindows.size(); i++) {
+      ApplicationSettingsContext draftWindow = draftWindows.get(i);
+      ApplicationSettingsContext liveWindow = liveWindows.get(i);
+      if (ActivityListConstants.CONTENT_ID.equals(draftWindow.getContentId())
+          && ActivityListConstants.CONTENT_ID.equals(liveWindow.getContentId())) {
+        preferences.put(String.valueOf(draftWindow.getApplicationId()), new LinkedHashMap<>(getPreferences(liveWindow)));
       }
     }
     return preferences;

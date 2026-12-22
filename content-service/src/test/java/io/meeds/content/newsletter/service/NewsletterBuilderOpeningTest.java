@@ -391,13 +391,19 @@ class NewsletterBuilderOpeningTest {
   /**
    * The opening records the draft as it made it, for the windows whose
    * references a Save checks, under its own id: an Activity List's
-   * preferences by window storage id, no other application's
+   * preferences by draft window storage id, no other application's. The
+   * owner writes the draft as soon as it exists: the preferences recorded
+   * are the live window's at the same place, never what a read of the draft
+   * finds, a value written on the draft before that read included
    */
   @Test
-  void testAnOpeningRecordsTheActivityListWindowsAsItMadeThem() throws Exception {
-    ApplicationSettingsContext list = window(15L, "content/ActivityList", null);
-    list.getPreferences().put("spaceIds", "3,4");
-    draftWindows = List.of(window(12L, IMAGE, "live-image"), list);
+  void testAnOpeningRecordsTheActivityListWindowsAsTheLivePageMadeThem() throws Exception {
+    ApplicationSettingsContext liveList = window(14L, "content/ActivityList", null);
+    liveList.getPreferences().put("spaceIds", "3,4");
+    when(newsletterLayout.getWindows(LIVE_PAGE, USER)).thenReturn(List.of(window(11L, IMAGE, "live-image"), liveList));
+    ApplicationSettingsContext draftList = window(15L, "content/ActivityList", null);
+    draftList.getPreferences().put("spaceIds", "3,4,99");
+    draftWindows = List.of(window(12L, IMAGE, "live-image"), draftList);
 
     NewsletterDesignOpening opening = newsletterBuilderService.openDesign(ID, false, USER);
 
@@ -405,6 +411,57 @@ class NewsletterBuilderOpeningTest {
     verify(newsletterDraftStorage).saveDraftWindows(eq(ID), made.capture());
     assertEquals(opening.opening(), made.getValue().getOpening());
     assertEquals(Map.of("15", Map.of("spaceIds", "3,4")), made.getValue().getWindows());
+  }
+
+  /**
+   * A draft whose tree no longer matches the live page's, or a window whose
+   * place holds another application on the live page, is recorded with
+   * nothing: a Save checks such a window whole
+   */
+  @Test
+  void testAnOpeningRecordsNothingForAWindowTheLivePageDoesNotHoldAtItsPlace() throws Exception {
+    ApplicationSettingsContext liveList = window(14L, "content/ActivityList", null);
+    liveList.getPreferences().put("spaceIds", "3");
+    when(newsletterLayout.getWindows(LIVE_PAGE, USER)).thenReturn(List.of(liveList, window(11L, IMAGE, "live-image")));
+    ApplicationSettingsContext movedList = window(15L, "content/ActivityList", null);
+    draftWindows = List.of(window(12L, IMAGE, "live-image"), movedList);
+
+    newsletterBuilderService.openDesign(ID, false, USER);
+
+    draftWindows = List.of(window(16L, "content/ActivityList", null), window(17L, IMAGE, "live-image"), window(18L, IMAGE, null));
+    draftMade.set(false);
+    newsletterBuilderService.openDesign(ID, true, USER);
+
+    ArgumentCaptor<NewsletterDraftWindows> made = ArgumentCaptor.forClass(NewsletterDraftWindows.class);
+    verify(newsletterDraftStorage, times(2)).saveDraftWindows(eq(ID), made.capture());
+    assertEquals(Map.of(), made.getAllValues().get(0).getWindows(), "another application at its place");
+    assertEquals(Map.of(), made.getAllValues().get(1).getWindows(), "a tree that no longer matches");
+  }
+
+  /**
+   * The lock is read again right before each deletion: a read that fails
+   * there leaves that content in place, and the opening goes on
+   */
+  @Test
+  void testAnOpeningWhoseLockCannotBeReadAgainDeletesNothing() throws Exception {
+    when(emailRendererService.getRenderers()).thenReturn(List.of(imageRenderer));
+    when(imageRenderer.getSettingNames(LIVE_PAGE.format())).thenReturn(List.of("Untitled-7-removed-window"));
+    AtomicBoolean failed = new AtomicBoolean();
+    when(newsletterDesignStorage.getDesign(ID)).thenAnswer(invocation -> {
+      NewsletterDesignLock lock = lockTaken.get();
+      if (lock == null) {
+        return designRead;
+      } else if (isReadAgainBeforeADeletion() && !failed.getAndSet(true)) {
+        throw new IllegalStateException("the design can't be read");
+      }
+      return design(4, lock.identityId(), lock.now(), lock.opening());
+    });
+
+    newsletterBuilderService.openDesign(ID, false, USER);
+
+    assertTrue(failed.get(), "the lock was read again before the deletion");
+    verify(imageRenderer, never()).deleteSetting(anyString(), any());
+    verify(newsletterLayout).createDraft(NODE, USER);
   }
 
   /** The holder's own lock, and another's once stale, need no confirmation */
@@ -561,6 +618,11 @@ class NewsletterBuilderOpeningTest {
 
   private static NewsletterDesign design(int version, long lockedBy, Instant lockedAt, String opening) {
     return new NewsletterDesign(ID, LIVE_PAGE.getName(), NODE, 1L, version, lockedBy, lockedAt, opening, version);
+  }
+
+  /** Whether the design is read by the check that the lock still names the opening */
+  private static boolean isReadAgainBeforeADeletion() {
+    return StackWalker.getInstance().walk(frames -> frames.anyMatch(frame -> "isNamedByTheLock".equals(frame.getMethodName())));
   }
 
   private static ApplicationSettingsContext window(long applicationId, String contentId, String settingName) {
