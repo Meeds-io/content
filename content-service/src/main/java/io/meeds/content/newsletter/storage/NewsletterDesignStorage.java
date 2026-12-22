@@ -153,9 +153,10 @@ public class NewsletterDesignStorage {
    */
   public boolean openDesign(NewsletterDesignLock lock) {
     return newsletterDAO.openDesign(lock.newsletterId(),
+                                    lock.pageName(),
                                     lock.identityId(),
                                     lock.opening(),
-                                    lock.takeOver(),
+                                    lock.takeOverOpening(),
                                     lock.staleBefore(),
                                     lock.now()) > 0;
   }

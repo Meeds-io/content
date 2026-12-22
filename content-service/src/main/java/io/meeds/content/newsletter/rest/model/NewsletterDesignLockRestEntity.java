@@ -33,4 +33,7 @@ public class NewsletterDesignLockRestEntity {
   /** The full name of the manager editing the design, null when unknown */
   private String lockedBy;
 
+  /** The opening the lock names, which a confirmed take-over sends back */
+  private String lockedOpening;
+
 }

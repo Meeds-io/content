@@ -32,9 +32,14 @@ public class NewsletterDesignLockedException extends NewsletterDesignConflictExc
   @Getter
   private final String      holderName;
 
-  public NewsletterDesignLockedException(String message, String holderName) {
+  /** The opening the lock names: a take-over is confirmed for it alone */
+  @Getter
+  private final String      holderOpening;
+
+  public NewsletterDesignLockedException(String message, String holderName, String holderOpening) {
     super(message);
     this.holderName = holderName;
+    this.holderOpening = holderOpening;
   }
 
 }

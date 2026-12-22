@@ -34,9 +34,10 @@ import java.time.Instant;
  * @param now          the opening's date
  */
 public record NewsletterDesignLock(long newsletterId,
+                                   String pageName,
                                    long identityId,
                                    String opening,
-                                   boolean takeOver,
+                                   String takeOverOpening,
                                    Instant staleBefore,
                                    Instant now)
     implements Serializable {

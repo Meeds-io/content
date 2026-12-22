@@ -295,7 +295,7 @@ public class NewsletterDesignStorageTest extends AbstractSpringConfigurationTest
     Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
     long id = newsletter(4, "nl0_current", null, false);
 
-    assertTrue(open(id, 7L, "opening-a", false, now));
+    assertTrue(open(id, 7L, "opening-a", null, now));
     restartTransaction();
     NewsletterDesign design = newsletterDesignStorage.getDesign(id);
     assertEquals(7L, design.designLockedBy());
@@ -317,22 +317,27 @@ public class NewsletterDesignStorageTest extends AbstractSpringConfigurationTest
     long locked = newsletter(2, "nl0_current", now.minusSeconds(60), false);
     long stale = newsletter(2, "nl0_current", now.minusSeconds(3 * 3600), false);
 
-    assertFalse("another manager's lock in force", open(locked, 7L, "opening-a", false, now));
+    assertFalse("another manager's lock in force", open(locked, 7L, "opening-a", null, now));
     restartTransaction();
     assertEquals(9L, newsletterDesignStorage.getDesign(locked).designLockedBy());
     assertNull(newsletterDesignStorage.getDesign(locked).designOpening());
 
-    assertTrue("the holder's own lock", open(locked, 9L, "opening-b", false, now));
-    assertTrue("the holder's next opening replaces the first", open(locked, 9L, "opening-c", false, now));
+    assertTrue("the holder's own lock", open(locked, 9L, "opening-b", null, now));
+    assertTrue("the holder's next opening replaces the first", open(locked, 9L, "opening-c", null, now));
     restartTransaction();
     assertEquals("opening-c", newsletterDesignStorage.getDesign(locked).designOpening());
 
-    assertTrue("a confirmed take-over", open(locked, 7L, "opening-d", true, now));
+    assertFalse("a take-over confirmed for an opening the lock no longer names", open(locked, 7L, "opening-d", "opening-b", now));
+    restartTransaction();
+    assertEquals(9L, newsletterDesignStorage.getDesign(locked).designLockedBy());
+    assertEquals("opening-c", newsletterDesignStorage.getDesign(locked).designOpening());
+
+    assertTrue("a take-over confirmed for the opening the lock names", open(locked, 7L, "opening-d", "opening-c", now));
     restartTransaction();
     assertEquals(7L, newsletterDesignStorage.getDesign(locked).designLockedBy());
     assertEquals("opening-d", newsletterDesignStorage.getDesign(locked).designOpening());
 
-    assertTrue("a lock no longer in force", open(stale, 7L, "opening-e", false, now));
+    assertTrue("a lock no longer in force", open(stale, 7L, "opening-e", null, now));
     restartTransaction();
     assertEquals(7L, newsletterDesignStorage.getDesign(stale).designLockedBy());
   }
@@ -345,18 +350,36 @@ public class NewsletterDesignStorageTest extends AbstractSpringConfigurationTest
   public void testNoOpeningTakesTheLockOnAnOddVersionUnlessItIsStale() {
     Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
     long free = newsletter(3, "nl0_current", null, false);
-    long publishing = newsletter(3, "nl0_current", now.minusSeconds(60), false);
+    long publishing = lockedNewsletter(3, 9L, "publishing", now.minusSeconds(60));
     long stale = newsletter(3, "nl0_current", now.minusSeconds(3 * 3600), false);
 
-    assertFalse("a free lock on an odd version", open(free, 7L, "opening-a", false, now));
-    assertFalse("the publisher's own lock", open(publishing, 9L, "opening-b", false, now));
-    assertFalse("a take-over of the publisher's lock", open(publishing, 7L, "opening-c", true, now));
-    assertTrue("a stale lock on an odd version", open(stale, 7L, "opening-d", false, now));
+    assertFalse("a free lock on an odd version", open(free, 7L, "opening-a", null, now));
+    assertFalse("the publisher's own lock", open(publishing, 9L, "opening-b", null, now));
+    assertFalse("a take-over of the publisher's lock", open(publishing, 7L, "opening-c", "publishing", now));
+    assertTrue("a stale lock on an odd version", open(stale, 7L, "opening-d", null, now));
     restartTransaction();
     assertEquals(0L, newsletterDesignStorage.getDesign(free).designLockedBy());
     assertEquals(9L, newsletterDesignStorage.getDesign(publishing).designLockedBy());
     assertEquals(7L, newsletterDesignStorage.getDesign(stale).designLockedBy());
     assertEquals(3, newsletterDesignStorage.getDesign(stale).designDraftedVersion());
+  }
+
+  /**
+   * The lock is taken only on the page the opening read: a template pick that
+   * swapped the page meanwhile refuses the opening
+   */
+  @Test
+  public void testNoOpeningTakesTheLockOfAPageItDidNotRead() {
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    long id = newsletter(0, "nl0_current", null, false);
+
+    assertFalse("a page swapped since it was read", open(id, "nl0_previous", 7L, "opening-a", null, now));
+    restartTransaction();
+    assertEquals(0L, newsletterDesignStorage.getDesign(id).designLockedBy());
+
+    assertTrue("the page read", open(id, "nl0_current", 7L, "opening-b", null, now));
+    restartTransaction();
+    assertEquals("opening-b", newsletterDesignStorage.getDesign(id).designOpening());
   }
 
   @Test
@@ -365,8 +388,8 @@ public class NewsletterDesignStorageTest extends AbstractSpringConfigurationTest
     long deleted = newsletter(0, "nl0_current", null, true);
     long withoutDesign = newsletter(0, null, null, false);
 
-    assertFalse("a deleted newsletter", open(deleted, 7L, "opening-a", true, now));
-    assertFalse("a newsletter with no page", open(withoutDesign, 7L, "opening-b", true, now));
+    assertFalse("a deleted newsletter", open(deleted, 7L, "opening-a", null, now));
+    assertFalse("a newsletter with no page", open(withoutDesign, null, 7L, "opening-b", null, now));
     restartTransaction();
     assertEquals(0L, newsletterDesignStorage.getDesign(deleted).designLockedBy());
     assertEquals(0L, newsletterDesignStorage.getDesign(withoutDesign).designLockedBy());
@@ -380,7 +403,7 @@ public class NewsletterDesignStorageTest extends AbstractSpringConfigurationTest
   public void testTheLockIsReleasedOnlyWhileItNamesThatIdentityAndThatOpening() {
     Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
     long id = newsletter(2, "nl0_current", null, false);
-    assertTrue(open(id, 7L, "opening-a", false, now));
+    assertTrue(open(id, 7L, "opening-a", null, now));
 
     assertFalse("another identity", newsletterDesignWriter.releaseDesign(id, 8L, "opening-a"));
     assertFalse("another opening", newsletterDesignWriter.releaseDesign(id, 7L, "opening-b"));
@@ -409,7 +432,7 @@ public class NewsletterDesignStorageTest extends AbstractSpringConfigurationTest
     Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
     long id = newsletter(0, "nl0_current", null, false);
 
-    assertTrue(newsletterDesignWriter.openDesign(new NewsletterDesignLock(id, 7L, "opening-a", false, now.minusSeconds(7200), now)));
+    assertTrue(newsletterDesignWriter.openDesign(new NewsletterDesignLock(id, "nl0_current", 7L, "opening-a", null, now.minusSeconds(7200), now)));
     restartTransaction();
     assertEquals("opening-a", newsletterDesignStorage.getDesign(id).designOpening());
   }
@@ -430,7 +453,7 @@ public class NewsletterDesignStorageTest extends AbstractSpringConfigurationTest
     CompletableFuture<Boolean> first = CompletableFuture.supplyAsync(() -> {
       ExoContainerContext.setCurrentContainer(container);
       return new TransactionTemplate(transactionManager).execute(status -> {
-        boolean opened = newsletterDesignStorage.openDesign(new NewsletterDesignLock(id, 7L, "first", false, now.minusSeconds(7200), now));
+        boolean opened = newsletterDesignStorage.openDesign(new NewsletterDesignLock(id, "nl0_current", 7L, "first", null, now.minusSeconds(7200), now));
         firstOpened.countDown();
         awaitRelease(release);
         return opened;
@@ -442,7 +465,7 @@ public class NewsletterDesignStorageTest extends AbstractSpringConfigurationTest
       secondThread.set(Thread.currentThread());
       ExoContainerContext.setCurrentContainer(container);
       try {
-        return newsletterDesignWriter.openDesign(new NewsletterDesignLock(id, 8L, "second", false, now.minusSeconds(7200), now));
+        return newsletterDesignWriter.openDesign(new NewsletterDesignLock(id, "nl0_current", 8L, "second", null, now.minusSeconds(7200), now));
       } catch (RuntimeException _) {
         // A conflict the engine reports instead of waiting refuses the opening too
         return false;
@@ -631,8 +654,12 @@ public class NewsletterDesignStorageTest extends AbstractSpringConfigurationTest
     return new NewsletterPageSwap(id, readPageName, version, now.minusSeconds(7200), "nl" + id + "_p", 1L, List.of(), now);
   }
 
-  private boolean open(long id, long identityId, String opening, boolean takeOver, Instant now) {
-    NewsletterDesignLock lock = new NewsletterDesignLock(id, identityId, opening, takeOver, now.minusSeconds(7200), now);
+  private boolean open(long id, long identityId, String opening, String takeOverOpening, Instant now) {
+    return open(id, "nl0_current", identityId, opening, takeOverOpening, now);
+  }
+
+  private boolean open(long id, String pageName, long identityId, String opening, String takeOverOpening, Instant now) {
+    NewsletterDesignLock lock = new NewsletterDesignLock(id, pageName, identityId, opening, takeOverOpening, now.minusSeconds(7200), now);
     return new TransactionTemplate(transactionManager).execute(status -> newsletterDesignStorage.openDesign(lock));
   }
 

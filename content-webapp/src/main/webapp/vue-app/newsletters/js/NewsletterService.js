@@ -89,17 +89,19 @@ export function pickTemplate(id, templateId, replace) {
  * Opens the page builder on the newsletter's design: takes its design lock and makes the manager's draft.
  *
  * @param {number} id the newsletter
- * @param {boolean} takeOver whether the manager confirmed taking over from the manager editing the design
+ * @param {string} takeOverOpening the opening of the lock the manager confirmed taking over, as the refusal
+ *   named it, none when no take-over is confirmed
  * @returns {Promise} the opening: its id, the newsletter's node and the draft node. Refused with 409 while
- *          another manager edits the design and the take-over is not confirmed: the error then says `locked`
- *          and carries that manager's name as `lockedBy`, when it is known
+ *          another manager edits the design and the take-over of their opening is not confirmed: the error
+ *          then says `locked` and carries that manager's name as `lockedBy`, when it is known, and their
+ *          opening as `lockedOpening`
  */
-export function openDesign(id, takeOver) {
+export function openDesign(id, takeOverOpening) {
   return fetch(`${BASE_URL}/${id}/design`, {
     method: 'POST',
     credentials: 'include',
     headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({takeOver: !!takeOver}),
+    body: JSON.stringify({takeOverOpening: takeOverOpening || null}),
   }).then(resp => {
     if (resp?.ok) {
       return resp.json();
@@ -108,7 +110,9 @@ export function openDesign(id, takeOver) {
         const error = new Error('409');
         if (body) {
           try {
-            error.lockedBy = JSON.parse(body).lockedBy || null;
+            const lock = JSON.parse(body);
+            error.lockedBy = lock.lockedBy || null;
+            error.lockedOpening = lock.lockedOpening || null;
             error.locked = true;
           } catch (e) {
             // A conflict that names no manager

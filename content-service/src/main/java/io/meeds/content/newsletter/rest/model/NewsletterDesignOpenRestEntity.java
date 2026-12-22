@@ -30,7 +30,10 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class NewsletterDesignOpenRestEntity {
 
-  /** Whether the manager confirmed taking over from the manager editing the design */
-  private boolean takeOver;
+  /**
+   * The opening of the lock the manager confirmed taking over, as the refusal
+   * named it, null for none
+   */
+  private String takeOverOpening;
 
 }

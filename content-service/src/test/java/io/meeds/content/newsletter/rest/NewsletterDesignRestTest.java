@@ -103,9 +103,9 @@ class NewsletterDesignRestTest {
 
   @Test
   void testAnOpeningAnswersItsIdTheNodeAndTheDraftNode() throws Exception {
-    when(newsletterBuilderService.openDesign(3L, false, USERNAME)).thenReturn(new NewsletterDesignOpening("opening-a", 77L, 88L));
+    when(newsletterBuilderService.openDesign(3L, null, USERNAME)).thenReturn(new NewsletterDesignOpening("opening-a", 77L, 88L));
 
-    ResponseEntity<Object> answer = newsletterDesignRest.openDesign(3L, new NewsletterDesignOpenRestEntity(false));
+    ResponseEntity<Object> answer = newsletterDesignRest.openDesign(3L, new NewsletterDesignOpenRestEntity(null));
 
     assertEquals(HttpStatus.OK, answer.getStatusCode());
     assertEquals(new NewsletterDesignOpeningRestEntity("opening-a", 77L, 88L), answer.getBody());
@@ -115,25 +115,28 @@ class NewsletterDesignRestTest {
   /** The take-over is confirmed by the request alone: a request with no body confirms none */
   @Test
   void testAnOpeningSaysWhetherItsRequestConfirmedTheTakeOver() throws Exception {
-    when(newsletterBuilderService.openDesign(3L, true, USERNAME)).thenReturn(new NewsletterDesignOpening("opening-a", 77L, 88L));
-    when(newsletterBuilderService.openDesign(3L, false, USERNAME)).thenReturn(new NewsletterDesignOpening("opening-b", 77L, 89L));
+    when(newsletterBuilderService.openDesign(3L, "theirs", USERNAME)).thenReturn(new NewsletterDesignOpening("opening-a", 77L, 88L));
+    when(newsletterBuilderService.openDesign(3L, null, USERNAME)).thenReturn(new NewsletterDesignOpening("opening-b", 77L, 89L));
 
     assertEquals(new NewsletterDesignOpeningRestEntity("opening-a", 77L, 88L),
-                 newsletterDesignRest.openDesign(3L, new NewsletterDesignOpenRestEntity(true)).getBody());
+                 newsletterDesignRest.openDesign(3L, new NewsletterDesignOpenRestEntity("theirs")).getBody());
     assertEquals(new NewsletterDesignOpeningRestEntity("opening-b", 77L, 89L), newsletterDesignRest.openDesign(3L, null).getBody());
-    verify(newsletterBuilderService).openDesign(3L, true, USERNAME);
+    verify(newsletterBuilderService).openDesign(3L, "theirs", USERNAME);
   }
 
-  /** Another manager's lock answers who holds it, so that the take-over can be confirmed */
+  /**
+   * Another manager's lock answers who holds it and under which opening, so
+   * that the take-over can be confirmed for that opening alone
+   */
   @Test
   void testAnOpeningRefusedByAnotherManagersLockNamesThem() throws Exception {
-    doThrow(new NewsletterDesignLockedException("being edited", "John Doe")).when(newsletterBuilderService)
-                                                                             .openDesign(3L, false, USERNAME);
+    doThrow(new NewsletterDesignLockedException("being edited", "John Doe", "theirs")).when(newsletterBuilderService)
+                                                                             .openDesign(3L, null, USERNAME);
 
-    ResponseEntity<Object> answer = newsletterDesignRest.openDesign(3L, new NewsletterDesignOpenRestEntity(false));
+    ResponseEntity<Object> answer = newsletterDesignRest.openDesign(3L, new NewsletterDesignOpenRestEntity(null));
 
     assertEquals(HttpStatus.CONFLICT, answer.getStatusCode());
-    assertEquals(new NewsletterDesignLockRestEntity("John Doe"), answer.getBody());
+    assertEquals(new NewsletterDesignLockRestEntity("John Doe", "theirs"), answer.getBody());
     assertEquals(NO_STORE, answer.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL));
   }
 
@@ -165,7 +168,7 @@ class NewsletterDesignRestTest {
     assertSaveRefused(new ObjectNotFoundException("not managed"), HttpStatus.NOT_FOUND, null);
     assertSaveRefused(new IllegalAccessException("not allowed"), HttpStatus.FORBIDDEN, null);
     assertSaveRefused(new NewsletterDesignConflictException("taken over"), HttpStatus.CONFLICT, null);
-    assertSaveRefused(new NewsletterDesignLockedException("being edited", "John Doe"), HttpStatus.CONFLICT, null);
+    assertSaveRefused(new NewsletterDesignLockedException("being edited", "John Doe", "theirs"), HttpStatus.CONFLICT, null);
     assertSaveRefused(new NewsletterRendererNotReadyException("not ready"), HttpStatus.SERVICE_UNAVAILABLE, null);
     assertSaveRefused(new IllegalArgumentException(NewsletterMessages.INVALID_DESIGN), HttpStatus.BAD_REQUEST, NewsletterMessages.INVALID_DESIGN);
     verify(newsletterService, never()).getNewsletter(anyLong(), anyString());
@@ -207,8 +210,8 @@ class NewsletterDesignRestTest {
   }
 
   private void assertOpeningRefused(Exception refusal, HttpStatus status) throws Exception {
-    doThrow(refusal).when(newsletterBuilderService).openDesign(3L, false, USERNAME);
-    ResponseEntity<Object> answer = newsletterDesignRest.openDesign(3L, new NewsletterDesignOpenRestEntity(false));
+    doThrow(refusal).when(newsletterBuilderService).openDesign(3L, null, USERNAME);
+    ResponseEntity<Object> answer = newsletterDesignRest.openDesign(3L, new NewsletterDesignOpenRestEntity(null));
     assertEquals(status, answer.getStatusCode(), refusal.getClass().getSimpleName());
     assertNull(answer.getBody());
     assertEquals(NO_STORE, answer.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL));

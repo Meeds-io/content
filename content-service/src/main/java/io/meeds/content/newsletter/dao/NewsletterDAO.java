@@ -124,17 +124,18 @@ public interface NewsletterDAO extends JpaRepository<NewsletterEntity, Long> {
 
   /**
    * An opening's deciding statement: the identity takes the design lock of a
-   * newsletter that has a design, under a new opening that records the design
-   * version its draft is made from. On an even design version the lock is
-   * taken when it is free or the identity's own, and another's only once the
-   * take-over is confirmed; a stale lock is taken whoever holds it, whatever
-   * the version.
+   * newsletter whose design is still the page it read, under a new opening
+   * that records the design version its draft is made from. On an even design
+   * version the lock is taken when it is free or the identity's own, and
+   * another's only once the take-over of that very opening is confirmed; a
+   * stale lock is taken whoever holds it, whatever the version.
    *
-   * @param  newsletterId the newsletter
-   * @param  identityId   the identity opening the page builder
-   * @param  opening      the opening's id
-   * @param  takeOver     whether taking over another manager's lock is
-   *                        confirmed
+   * @param  newsletterId    the newsletter
+   * @param  pageName        the design's page as the opening read it
+   * @param  identityId      the identity opening the page builder
+   * @param  opening         the opening's id
+   * @param  takeOverOpening the opening of the lock whose take-over is
+   *                           confirmed, null for none
    * @param  staleBefore  a lock taken or renewed before this date is no longer
    *                        in force
    * @param  now          the opening's date
@@ -147,15 +148,16 @@ public interface NewsletterDAO extends JpaRepository<NewsletterEntity, Long> {
           n.designDraftedVersion = n.designVersion
       WHERE n.id = :newsletterId
         AND n.deleted = false
-        AND n.pageName IS NOT NULL
+        AND n.pageName = :pageName
         AND (n.designLockedAt < :staleBefore
              OR (MOD(n.designVersion, 2) = 0
-                 AND (n.designLockedBy IS NULL OR n.designLockedBy = :identityId OR :takeOver = true)))
+                 AND (n.designLockedBy IS NULL OR n.designLockedBy = :identityId OR n.designOpening = :takeOverOpening)))
       """)
   int openDesign(@Param("newsletterId") Long newsletterId,
+                 @Param("pageName") String pageName,
                  @Param("identityId") Long identityId,
                  @Param("opening") String opening,
-                 @Param("takeOver") boolean takeOver,
+                 @Param("takeOverOpening") String takeOverOpening,
                  @Param("staleBefore") Instant staleBefore,
                  @Param("now") Instant now);
 

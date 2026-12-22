@@ -82,13 +82,14 @@ public class NewsletterDesignRest {
              method = "POST",
              description = "Takes the newsletter's design lock for a user who manages the newsletter and makes them a fresh draft "
                  + "of its page, which the page builder then loads. Another manager's lock in force is taken over only when the "
-                 + "request confirms it. Returns the opening's id, the newsletter's node and the draft node.")
+                 + "request confirms it for the opening the refusal named. Returns the opening's id, the newsletter's node and the "
+                 + "draft node.")
   @ApiResponses(value = {
     @ApiResponse(responseCode = "200", description = "Request fulfilled"),
     @ApiResponse(responseCode = "403", description = "A window of the page names content the user may not read"),
     @ApiResponse(responseCode = "404", description = "The newsletter does not exist, is deleted or is not managed by the user"),
     @ApiResponse(responseCode = "409", description = "Another manager is editing the design and the request does not confirm taking "
-        + "over: the body names that manager. With no body: the newsletter has no design, its design is being published, or "
+        + "over their opening: the body names that manager and their opening. With no body: the newsletter has no design, its design is being published, or "
         + "another opening replaced this one meanwhile"),
     @ApiResponse(responseCode = "503", description = "An application the page holds cannot be called yet"),
   })
@@ -96,7 +97,7 @@ public class NewsletterDesignRest {
                                            @RequestBody(required = false) NewsletterDesignOpenRestEntity open) {
     try {
       NewsletterDesignOpening opening = newsletterBuilderService.openDesign(id,
-                                                                            open != null && open.isTakeOver(),
+                                                                            open == null ? null : open.getTakeOverOpening(),
                                                                             RestUtils.getCurrentUser());
       return ResponseEntity.ok()
                            .cacheControl(CACHE_CONTROL)
@@ -109,7 +110,7 @@ public class NewsletterDesignRest {
       return ResponseEntity.status(HttpStatus.CONFLICT)
                            .cacheControl(CACHE_CONTROL)
                            .contentType(MediaType.APPLICATION_JSON)
-                           .body(new NewsletterDesignLockRestEntity(e.getHolderName()));
+                           .body(new NewsletterDesignLockRestEntity(e.getHolderName(), e.getHolderOpening()));
     } catch (NewsletterDesignConflictException _) {
       return refused(HttpStatus.CONFLICT);
     } catch (NewsletterRendererNotReadyException _) {

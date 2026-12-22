@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.apache.commons.lang3.StringUtils;
@@ -115,10 +116,13 @@ public class NewsletterBuilderService {
    * and releases the lock, if it still names this opening.
    *
    * @param  newsletterId                        the newsletter
-   * @param  takeOver                            whether the requester
-   *                                               confirmed taking the lock
-   *                                               over from the manager
-   *                                               editing the design
+   * @param  takeOverOpening                     the opening of the lock the
+   *                                               requester confirmed taking
+   *                                               over, as the refusal named
+   *                                               it, null for none: a lock
+   *                                               that changed hands since is
+   *                                               refused again, naming its
+   *                                               holder
    * @param  username                            the requester
    * @return                                     the opening, with the draft
    *                                             node the page builder loads
@@ -128,7 +132,8 @@ public class NewsletterBuilderService {
    *                                               the requester may not read
    * @throws NewsletterDesignLockedException     when another manager is
    *                                               editing the design and the
-   *                                               take-over is not confirmed
+   *                                               take-over of their opening
+   *                                               is not confirmed
    * @throws NewsletterDesignConflictException   when the newsletter has no
    *                                               design, when its design is
    *                                               being published, or when
@@ -138,7 +143,7 @@ public class NewsletterBuilderService {
    *                                               page cannot be called yet
    */
   public NewsletterDesignOpening openDesign(long newsletterId,
-                                            boolean takeOver,
+                                            String takeOverOpening,
                                             String username) throws ObjectNotFoundException,
                                                              IllegalAccessException,
                                                              NewsletterDesignConflictException,
@@ -151,16 +156,24 @@ public class NewsletterBuilderService {
     Instant now = Instant.now();
     Instant staleBefore = now.minus(NewsletterTemplateService.LOCK_STALE_AFTER);
     long identityId = Long.parseLong(identityManager.getOrCreateUserIdentity(username).getId());
-    if (!takeOver && isLockedByAnother(design, identityId, staleBefore)) {
+    if (isLockedByAnother(design, identityId, staleBefore) && !Objects.equals(design.designOpening(), takeOverOpening)) {
       throw lockedByAnother(design);
     }
     PageKey livePage = new PageKey(SiteKey.portal(newsletterSiteService.getSiteName()), design.pageName());
     newsletterDesignContent.requireReadyRenderers(newsletterLayout.getWindows(livePage, username));
 
     String opening = UUID.randomUUID().toString();
-    if (!newsletterDesignWriter.openDesign(new NewsletterDesignLock(newsletterId, identityId, opening, takeOver, staleBefore, now))) {
+    if (!newsletterDesignWriter.openDesign(new NewsletterDesignLock(newsletterId,
+                                                                   design.pageName(),
+                                                                   identityId,
+                                                                   opening,
+                                                                   takeOverOpening,
+                                                                   staleBefore,
+                                                                   now))) {
       NewsletterDesign current = newsletterDesignStorage.getDesign(newsletterId);
-      if (!takeOver && current != null && isLockedByAnother(current, identityId, staleBefore)) {
+      if (current != null
+          && isLockedByAnother(current, identityId, staleBefore)
+          && !Objects.equals(current.designOpening(), takeOverOpening)) {
         throw lockedByAnother(current);
       }
       throw new NewsletterDesignConflictException(String.format("The design of newsletter %s can't be opened now", newsletterId));
@@ -450,7 +463,8 @@ public class NewsletterBuilderService {
     Identity holder = identityManager.getIdentity(String.valueOf(design.designLockedBy()));
     String holderName = holder == null || holder.getProfile() == null ? null : holder.getProfile().getFullName();
     return new NewsletterDesignLockedException(String.format("The design of newsletter %s is being edited", design.newsletterId()),
-                                               holderName);
+                                               holderName,
+                                               design.designOpening());
   }
 
 }

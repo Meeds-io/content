@@ -20,6 +20,7 @@ package io.meeds.content.newsletter.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -233,7 +234,7 @@ class NewsletterBuilderOpeningTest {
     ApplicationSettingsContext other = window(14L, "social/Other", "its-own");
     draftWindows = List.of(image, unnamed, other);
 
-    NewsletterDesignOpening opening = newsletterBuilderService.openDesign(ID, false, USER);
+    NewsletterDesignOpening opening = newsletterBuilderService.openDesign(ID, null, USER);
 
     NewsletterDesignLock lock = lockTaken.get();
     assertEquals(lock.opening(), opening.opening());
@@ -241,7 +242,8 @@ class NewsletterBuilderOpeningTest {
     assertEquals(88L, opening.draftNodeId());
     assertEquals(ID, lock.newsletterId());
     assertEquals(USER_ID, lock.identityId());
-    assertFalse(lock.takeOver());
+    assertNull(lock.takeOverOpening());
+    assertEquals(LIVE_PAGE.getName(), lock.pageName(), "the page the opening read");
     assertEquals(Duration.ofHours(2), Duration.between(lock.staleBefore(), lock.now()));
     assertTrue(madeInsideMarker.get(), "the draft is made inside the module's marker");
     assertEquals(List.of(true), deletedInsideMarker, "the draft left is deleted inside the module's marker");
@@ -274,7 +276,7 @@ class NewsletterBuilderOpeningTest {
   void testAnOpeningByOneWhoDoesNotManageTheNewsletterTakesNoLock() throws Exception {
     when(newsletterService.getNewsletter(ID, USER)).thenThrow(new ObjectNotFoundException("not managed"));
 
-    assertThrows(ObjectNotFoundException.class, () -> newsletterBuilderService.openDesign(ID, true, USER));
+    assertThrows(ObjectNotFoundException.class, () -> newsletterBuilderService.openDesign(ID, null, USER));
     verifyNothingOpened();
   }
 
@@ -282,10 +284,10 @@ class NewsletterBuilderOpeningTest {
   void testANewsletterWithoutDesignIsNotOpened() throws Exception {
     designRead = new NewsletterDesign(ID, null, 0L, 0L, 0, 0L, null, null, 0);
     assertSame(NewsletterDesignConflictException.class,
-               assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, true, USER)).getClass());
+               assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, null, USER)).getClass());
 
     when(newsletterDesignStorage.getDesign(ID)).thenReturn(null);
-    assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, true, USER));
+    assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, null, USER));
     verifyNothingOpened();
   }
 
@@ -298,9 +300,34 @@ class NewsletterBuilderOpeningTest {
     designRead = design(4, HOLDER_ID, Instant.now().minus(1, ChronoUnit.HOURS), "theirs");
 
     NewsletterDesignLockedException refused = assertThrows(NewsletterDesignLockedException.class,
-                                                           () -> newsletterBuilderService.openDesign(ID, false, USER));
+                                                           () -> newsletterBuilderService.openDesign(ID, null, USER));
     assertEquals("John Doe", refused.getHolderName());
+    assertEquals("theirs", refused.getHolderOpening());
     verifyNothingOpened();
+  }
+
+  /**
+   * A take-over is confirmed for the opening the refusal named: once the lock
+   * changed hands, the confirmation takes nothing, and the refusal names the
+   * new holder and their opening, before any write
+   */
+  @Test
+  void testATakeOverConfirmedForAnotherOpeningIsRefusedAgain() throws Exception {
+    designRead = design(4, HOLDER_ID, Instant.now().minus(1, ChronoUnit.HOURS), "theirs-now");
+
+    NewsletterDesignLockedException refused = assertThrows(NewsletterDesignLockedException.class,
+                                                           () -> newsletterBuilderService.openDesign(ID, "theirs-before", USER));
+    assertEquals("John Doe", refused.getHolderName());
+    assertEquals("theirs-now", refused.getHolderOpening());
+    verifyNothingOpened();
+
+    // The lock changed hands between the read and the statement
+    designRead = design(4, HOLDER_ID, Instant.now().minus(1, ChronoUnit.HOURS), "theirs-before");
+    when(newsletterDesignWriter.openDesign(any())).thenReturn(false);
+    when(newsletterDesignStorage.getDesign(ID)).thenReturn(designRead, design(4, HOLDER_ID, Instant.now(), "theirs-now"));
+    refused = assertThrows(NewsletterDesignLockedException.class, () -> newsletterBuilderService.openDesign(ID, "theirs-before", USER));
+    assertEquals("theirs-now", refused.getHolderOpening());
+    verify(newsletterLayout, never()).createDraft(anyLong(), anyString());
   }
 
   /**
@@ -319,9 +346,9 @@ class NewsletterBuilderOpeningTest {
       return null;
     }).when(imageRenderer).deleteSetting("Untitled-21-their-copy", aclIdentity);
 
-    newsletterBuilderService.openDesign(ID, true, USER);
+    newsletterBuilderService.openDesign(ID, "theirs", USER);
 
-    assertTrue(lockTaken.get().takeOver());
+    assertEquals("theirs", lockTaken.get().takeOverOpening());
     InOrder order = inOrder(newsletterDesignWriter, newsletterLayout, imageRenderer);
     order.verify(newsletterDesignWriter).openDesign(any());
     order.verify(newsletterLayout).deleteDraft(LIVE_PAGE, NODE, HOLDER);
@@ -337,7 +364,7 @@ class NewsletterBuilderOpeningTest {
     designRead = design(4, HOLDER_ID, Instant.now().minus(3, ChronoUnit.HOURS), "theirs");
     when(identityManager.getIdentity(String.valueOf(HOLDER_ID))).thenReturn(null);
 
-    newsletterBuilderService.openDesign(ID, false, USER);
+    newsletterBuilderService.openDesign(ID, null, USER);
 
     verify(newsletterLayout, times(1)).deleteDraft(any(), anyLong(), anyString());
     verify(newsletterLayout).deleteDraft(LIVE_PAGE, NODE, USER);
@@ -357,7 +384,7 @@ class NewsletterBuilderOpeningTest {
     when(emailRendererService.getRenderers()).thenReturn(List.of(notReady, imageRenderer));
     when(imageRenderer.getSettingNames(LIVE_PAGE.format())).thenReturn(List.of("live-image", "Untitled-7-removed-window"));
 
-    newsletterBuilderService.openDesign(ID, false, USER);
+    newsletterBuilderService.openDesign(ID, null, USER);
 
     // Nothing is asked of an application that cannot be called yet
     verify(notReady, never()).getSettingNames(anyString());
@@ -382,7 +409,7 @@ class NewsletterBuilderOpeningTest {
     when(newsletterDesignStorage.getDesign(ID)).thenAnswer(invocation -> lockTaken.get() == null ? designRead :
                                                                                                design(4, HOLDER_ID, Instant.now(), "theirs"));
 
-    assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, false, USER));
+    assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, null, USER));
 
     verify(imageRenderer).getSettingNames(LIVE_PAGE.format());
     verify(imageRenderer, never()).deleteSetting(anyString(), any());
@@ -405,7 +432,7 @@ class NewsletterBuilderOpeningTest {
     draftList.getPreferences().put("spaceIds", "3,4,99");
     draftWindows = List.of(window(12L, IMAGE, "live-image"), draftList);
 
-    NewsletterDesignOpening opening = newsletterBuilderService.openDesign(ID, false, USER);
+    NewsletterDesignOpening opening = newsletterBuilderService.openDesign(ID, null, USER);
 
     ArgumentCaptor<NewsletterDraftWindows> made = ArgumentCaptor.forClass(NewsletterDraftWindows.class);
     verify(newsletterDraftStorage).saveDraftWindows(eq(ID), made.capture());
@@ -426,11 +453,11 @@ class NewsletterBuilderOpeningTest {
     ApplicationSettingsContext movedList = window(15L, "content/ActivityList", null);
     draftWindows = List.of(window(12L, IMAGE, "live-image"), movedList);
 
-    newsletterBuilderService.openDesign(ID, false, USER);
+    newsletterBuilderService.openDesign(ID, null, USER);
 
     draftWindows = List.of(window(16L, "content/ActivityList", null), window(17L, IMAGE, "live-image"), window(18L, IMAGE, null));
     draftMade.set(false);
-    newsletterBuilderService.openDesign(ID, true, USER);
+    newsletterBuilderService.openDesign(ID, null, USER);
 
     ArgumentCaptor<NewsletterDraftWindows> made = ArgumentCaptor.forClass(NewsletterDraftWindows.class);
     verify(newsletterDraftStorage, times(2)).saveDraftWindows(eq(ID), made.capture());
@@ -457,7 +484,7 @@ class NewsletterBuilderOpeningTest {
       return design(4, lock.identityId(), lock.now(), lock.opening());
     });
 
-    newsletterBuilderService.openDesign(ID, false, USER);
+    newsletterBuilderService.openDesign(ID, null, USER);
 
     assertTrue(failed.get(), "the lock was read again before the deletion");
     verify(imageRenderer, never()).deleteSetting(anyString(), any());
@@ -470,7 +497,7 @@ class NewsletterBuilderOpeningTest {
     designRead = design(4, USER_ID, Instant.now().minus(1, ChronoUnit.HOURS), "mine");
     // Lenient: read only by a mutant taking the requester for the previous holder
     lenient().when(identityManager.getIdentity(String.valueOf(USER_ID))).thenReturn(socialIdentity(USER_ID, USER, "Mary Major"));
-    newsletterBuilderService.openDesign(ID, false, USER);
+    newsletterBuilderService.openDesign(ID, null, USER);
     verify(newsletterLayout, never()).deleteDraft(LIVE_PAGE, NODE, HOLDER);
     // The requester's own lock replaced: their draft is deleted once, as the one they left
     verify(newsletterLayout, times(1)).deleteDraft(LIVE_PAGE, NODE, USER);
@@ -478,7 +505,7 @@ class NewsletterBuilderOpeningTest {
     lockTaken.set(null);
     draftMade.set(false);
     designRead = design(4, HOLDER_ID, Instant.now().minus(3, ChronoUnit.HOURS), "theirs");
-    newsletterBuilderService.openDesign(ID, false, USER);
+    newsletterBuilderService.openDesign(ID, null, USER);
     verify(newsletterLayout).deleteDraft(LIVE_PAGE, NODE, HOLDER);
     verify(newsletterDesignWriter, times(2)).openDesign(any());
   }
@@ -488,7 +515,7 @@ class NewsletterBuilderOpeningTest {
   void testAnApplicationOfThePageNotReadyRefusesTheOpeningBeforeTheLock() throws Exception {
     when(imageRenderer.isReady()).thenReturn(false);
 
-    assertThrows(NewsletterRendererNotReadyException.class, () -> newsletterBuilderService.openDesign(ID, false, USER));
+    assertThrows(NewsletterRendererNotReadyException.class, () -> newsletterBuilderService.openDesign(ID, null, USER));
     verifyNothingOpened();
     verify(imageRenderer, never()).copySetting(anyString(), any());
   }
@@ -503,16 +530,16 @@ class NewsletterBuilderOpeningTest {
     when(newsletterDesignWriter.openDesign(any())).thenReturn(false);
     when(newsletterDesignStorage.getDesign(ID)).thenReturn(designRead, design(4, HOLDER_ID, Instant.now(), "theirs"));
     NewsletterDesignLockedException locked = assertThrows(NewsletterDesignLockedException.class,
-                                                          () -> newsletterBuilderService.openDesign(ID, false, USER));
+                                                          () -> newsletterBuilderService.openDesign(ID, null, USER));
     assertEquals("John Doe", locked.getHolderName());
 
     when(newsletterDesignStorage.getDesign(ID)).thenReturn(designRead, design(5, USER_ID, Instant.now(), "mine"));
     assertSame(NewsletterDesignConflictException.class,
-               assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, false, USER)).getClass());
+               assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, null, USER)).getClass());
 
     when(newsletterDesignStorage.getDesign(ID)).thenReturn(designRead, design(5, HOLDER_ID, Instant.now(), "theirs"));
     assertSame(NewsletterDesignConflictException.class,
-               assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, true, USER)).getClass());
+               assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, "theirs", USER)).getClass());
 
     verify(newsletterLayout, never()).createDraft(anyLong(), anyString());
     verify(newsletterLayout, never()).deleteDraft(any(), anyLong(), anyString());
@@ -538,7 +565,7 @@ class NewsletterBuilderOpeningTest {
       return context.getSettingName();
     }).when(imageRenderer).copySetting(eq("live-image"), any());
 
-    assertSame(unreadable, assertThrows(IllegalAccessException.class, () -> newsletterBuilderService.openDesign(ID, false, USER)));
+    assertSame(unreadable, assertThrows(IllegalAccessException.class, () -> newsletterBuilderService.openDesign(ID, null, USER)));
 
     ArgumentCaptor<String> deleted = ArgumentCaptor.forClass(String.class);
     verify(imageRenderer, times(2)).deleteSetting(deleted.capture(), eq(aclIdentity));
@@ -555,7 +582,7 @@ class NewsletterBuilderOpeningTest {
   void testADraftThatCannotBeMadeReleasesTheLock() throws Exception {
     doThrow(new IllegalStateException("layout failed")).when(newsletterLayout).createDraft(NODE, USER);
 
-    assertThrows(IllegalStateException.class, () -> newsletterBuilderService.openDesign(ID, false, USER));
+    assertThrows(IllegalStateException.class, () -> newsletterBuilderService.openDesign(ID, null, USER));
     verify(newsletterDesignWriter).releaseDesign(ID, USER_ID, lockTaken.get().opening());
     verify(imageRenderer, never()).copySetting(anyString(), any());
   }
@@ -574,7 +601,7 @@ class NewsletterBuilderOpeningTest {
                                                                                                   "theirs") :
                                                                                          designRead);
 
-    assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, false, USER));
+    assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, null, USER));
 
     verify(newsletterLayout, times(2)).deleteDraft(LIVE_PAGE, NODE, USER);
     // Conditional on this opening: the statement releases nothing of theirs
@@ -591,7 +618,7 @@ class NewsletterBuilderOpeningTest {
     when(newsletterDesignStorage.getDesign(ID)).thenAnswer(invocation -> draftMade.get() ? design(4, USER_ID, Instant.now(), "later") :
                                                                                          designRead);
 
-    assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, false, USER));
+    assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, null, USER));
 
     // The leftover's deletion alone, before the draft was made
     verify(newsletterLayout, times(1)).deleteDraft(LIVE_PAGE, NODE, USER);
@@ -603,7 +630,7 @@ class NewsletterBuilderOpeningTest {
     draftWindows = List.of(window(12L, IMAGE, "live-image"));
     when(imageRenderer.isReady()).thenReturn(true, false);
 
-    assertThrows(NewsletterRendererNotReadyException.class, () -> newsletterBuilderService.openDesign(ID, false, USER));
+    assertThrows(NewsletterRendererNotReadyException.class, () -> newsletterBuilderService.openDesign(ID, null, USER));
 
     verify(imageRenderer, never()).copySetting(anyString(), any());
     verify(newsletterLayout, times(2)).deleteDraft(LIVE_PAGE, NODE, USER);

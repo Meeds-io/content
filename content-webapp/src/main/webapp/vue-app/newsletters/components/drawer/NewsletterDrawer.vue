@@ -87,6 +87,8 @@ export default {
     replaceAsked: 0,
     takeOverAsked: 0,
     lockedBy: null,
+    // The opening of the lock the take-over question is about: a confirmation takes over that one alone
+    lockedOpening: null,
     errors: {},
   }),
   computed: {
@@ -289,7 +291,8 @@ export default {
     // Opens the page builder on the newsletter's design, in place of the stepper: the newsletter is saved
     // first, as every step's Continue saves it, then the opening takes the design lock and makes the
     // manager's draft, and the page goes to the builder on that draft. While another manager edits the
-    // design, the step asks to confirm taking over; the opening is then sent again with `takeOver`.
+    // design, the step asks to confirm taking over; the opening is then sent again with the opening of the
+    // lock the question named, and a lock that changed hands since is asked about again.
     // The stepper stays locked once the page leaves
     openBuilder(takeOver) {
       if (!this.settingsValid || !this.recipientsValid) {
@@ -304,7 +307,7 @@ export default {
         }
         const id = this.newsletterId;
         this.saving = true;
-        return this.$newsletterService.openDesign(id, takeOver)
+        return this.$newsletterService.openDesign(id, takeOver ? this.lockedOpening : null)
           .then(opening => {
             window.location.assign(builderUrl(id, opening, window.location.pathname));
             return true;
@@ -314,6 +317,7 @@ export default {
               this.saving = false;
               if (error.locked) {
                 this.lockedBy = error.lockedBy || null;
+                this.lockedOpening = error.lockedOpening || null;
                 this.takeOverAsked++;
               } else {
                 this.alert(this.$t(openRefusalKey(error.message)), 'error');
