@@ -228,43 +228,6 @@ public class NewsletterDesignContent {
     deleteUnusedContent(newsletterId, recordedUnder, windows, username, () -> true);
   }
 
-  private void deleteUnusedContent(long newsletterId,
-                                   PageKey recordedUnder,
-                                   List<ApplicationSettingsContext> windows,
-                                   String username,
-                                   BooleanSupplier deletable) {
-    String pageReference = recordedUnder.format();
-    Identity identity = userAcl.getUserIdentity(username);
-    if (identity == null) {
-      // The user could not be read: nothing is deleted on that answer
-      LOG.warn("The content of the deleted page {} is left behind: its requester {} could not be read", pageReference, username);
-      return;
-    }
-    for (ApplicationSettingsContext window : windows) {
-      String name = getSettingName(window);
-      if (StringUtils.isBlank(name)) {
-        continue;
-      }
-      try {
-        EmailRendererPlugin renderer = emailRendererService.getRenderer(window.getContentId());
-        if (renderer == null || renderer.getSettingType() == null) {
-          // An application that keys no setting has no content to delete
-        } else if (!renderer.isReady()) {
-          LOG.warn("The content {} of the deleted page {} is left behind: its application isn't ready", name, pageReference);
-        } else if (pageReference.equals(renderer.getSettingPageReference(name))
-                   && !isNamedByTheLivePage(newsletterId, recordedUnder, renderer, name, username)
-                   && deletable.getAsBoolean()) {
-          newsletterPageMarker.runMarked(newsletterId, () -> {
-            renderer.deleteSetting(name, identity);
-            return null;
-          });
-        }
-      } catch (RuntimeException | IllegalAccessException | ObjectNotFoundException e) {
-        LOG.warn("The content {} of the deleted page {} is left behind", name, pageReference, e);
-      }
-    }
-  }
-
   /**
    * Deletes every content recorded under a page of the newsletter that no
    * window of the live page names, a window of a draft naming it or not:
@@ -345,6 +308,43 @@ public class NewsletterDesignContent {
    */
   static String getSettingName(ApplicationSettingsContext window) {
     return window.getPreferences() == null ? null : window.getPreferences().get(NAME_PREFERENCE);
+  }
+
+  private void deleteUnusedContent(long newsletterId,
+                                   PageKey recordedUnder,
+                                   List<ApplicationSettingsContext> windows,
+                                   String username,
+                                   BooleanSupplier deletable) {
+    String pageReference = recordedUnder.format();
+    Identity identity = userAcl.getUserIdentity(username);
+    if (identity == null) {
+      // The user could not be read: nothing is deleted on that answer
+      LOG.warn("The content of the deleted page {} is left behind: its requester {} could not be read", pageReference, username);
+      return;
+    }
+    for (ApplicationSettingsContext window : windows) {
+      String name = getSettingName(window);
+      if (StringUtils.isBlank(name)) {
+        continue;
+      }
+      try {
+        EmailRendererPlugin renderer = emailRendererService.getRenderer(window.getContentId());
+        if (renderer == null || renderer.getSettingType() == null) {
+          // An application that keys no setting has no content to delete
+        } else if (!renderer.isReady()) {
+          LOG.warn("The content {} of the deleted page {} is left behind: its application isn't ready", name, pageReference);
+        } else if (pageReference.equals(renderer.getSettingPageReference(name))
+                   && !isNamedByTheLivePage(newsletterId, recordedUnder, renderer, name, username)
+                   && deletable.getAsBoolean()) {
+          newsletterPageMarker.runMarked(newsletterId, () -> {
+            renderer.deleteSetting(name, identity);
+            return null;
+          });
+        }
+      } catch (RuntimeException | IllegalAccessException | ObjectNotFoundException e) {
+        LOG.warn("The content {} of the deleted page {} is left behind", name, pageReference, e);
+      }
+    }
   }
 
   /**

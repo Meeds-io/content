@@ -240,15 +240,6 @@ public class NewsletterLayout {
     layoutService.remove(pageKey);
   }
 
-  private void updateNode(long nodeId, String label, PageKey pageKey, String superUser) throws ObjectNotFoundException,
-                                                                                         IllegalAccessException {
-    NavigationUpdateModel model = new NavigationUpdateModel();
-    model.setNodeLabel(label);
-    model.setPageRef(pageKey.format());
-    model.setVisible(false);
-    navigationLayoutService.updateNode(nodeId, model, superUser);
-  }
-
   /**
    * @param  nodeId   the newsletter's node
    * @param  livePage the newsletter's live page
@@ -323,6 +314,15 @@ public class NewsletterLayout {
       draft.applications().get(i).setState(new TransientApplicationState(window.getContentId(), preferences));
     }
     pageLayoutService.updatePageLayout(livePage.format(), draft.page(), true, username);
+  }
+
+  private void updateNode(long nodeId, String label, PageKey pageKey, String superUser) throws ObjectNotFoundException,
+                                                                                         IllegalAccessException {
+    NavigationUpdateModel model = new NavigationUpdateModel();
+    model.setNodeLabel(label);
+    model.setPageRef(pageKey.format());
+    model.setVisible(false);
+    navigationLayoutService.updateNode(nodeId, model, superUser);
   }
 
   private List<ApplicationSettingsContext> getWindows(PageKey pageKey, String pageReference, boolean draft, String username) {
