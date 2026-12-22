@@ -122,6 +122,25 @@ export function openDesign(id, takeOver) {
 }
 
 /**
+ * @param {string} pageRef a page of the newsletters' site
+ * @returns {Promise} whether the page is stored: false when layout answers it does not exist,
+ *   rejected on any other failure. Layout's shared page reader tells no failure from another
+ */
+export function isPageStored(pageRef) {
+  return fetch(`/layout/rest/pages/layout?pageRef=${encodeURIComponent(pageRef)}`, {
+    method: 'GET',
+    credentials: 'include',
+  }).then(resp => {
+    if (resp?.ok) {
+      return true;
+    } else if (resp?.status === 404) {
+      return false;
+    }
+    throw new Error(String(resp?.status));
+  });
+}
+
+/**
  * Saves the newsletter's design from the page builder: publishes the draft the manager edits.
  *
  * @param {number} id the newsletter

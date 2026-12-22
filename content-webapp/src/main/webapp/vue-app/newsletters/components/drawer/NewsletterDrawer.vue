@@ -306,7 +306,7 @@ export default {
         this.saving = true;
         return this.$newsletterService.openDesign(id, takeOver)
           .then(opening => {
-            window.location.assign(builderUrl(id, opening));
+            window.location.assign(builderUrl(id, opening, window.location.pathname));
             return true;
           })
           .catch(error => {
