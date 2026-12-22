@@ -66,7 +66,7 @@ export default {
     look() {
       const look = toLook(this.settings || {});
       const shown = {...look, olderCards: !!this.settings?.formerLook && isOlderCards(look), iconSize: look.iconSize || this.olderIconSize, defaultColor: this.$itemLook.getSkinIconColor(this.$root.$el), backgroundColor: this.$itemLook.getSkinBackgroundColor(this.$root.$el)};
-      return this.$itemLook.toMobileLook(shown, this.$vuetify.breakpoint.smAndDown);
+      return this.$itemLook.toMobileLook(shown, this.$itemLook.isMobileWidth(this.$vuetify.breakpoint.width));
     },
     // The size of a list saved before it could be set, which stores 0
     olderIconSize() {
