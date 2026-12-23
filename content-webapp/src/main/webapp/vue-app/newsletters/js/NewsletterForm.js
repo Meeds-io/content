@@ -132,3 +132,95 @@ export function hasRecipients(form) {
 export function stepOfRefusal(code) {
   return STEPS_OF_REFUSALS[code] || 0;
 }
+
+/**
+ * @param {string} code what a refused opening of the page builder answered: an HTTP status
+ * @returns {string} the label that tells it
+ */
+export function openRefusalKey(code) {
+  switch (code) {
+  case '409':
+    return 'newsletters.content.builder.conflict';
+  case '403':
+    return 'newsletters.content.builder.notAllowed';
+  case '503':
+    return 'newsletters.content.builder.notReady';
+  default:
+    return 'newsletters.error';
+  }
+}
+
+/**
+ * @param {string} text a text a user wrote
+ * @returns {string} the text as HTML that shows it as written: for a message a component renders
+ *   as HTML
+ */
+export function escapeHtml(text) {
+  const element = document.createElement('div');
+  element.textContent = text;
+  return element.innerHTML;
+}
+
+/** The step names a page address carries */
+const STEPS = {settings: 1, recipients: 2, content: 3, sending: 4};
+
+/**
+ * @param {number} id the newsletter
+ * @param {object} opening what the opening of the page builder answered
+ * @param {string} from the path of the page the stepper is open on, where a Save returns
+ * @returns {string} the address of the page builder on the draft that opening made
+ */
+export function builderUrl(id, opening, from) {
+  const params = new URLSearchParams({
+    nodeId: opening.nodeId,
+    draftNodeId: opening.draftNodeId,
+    mode: 'newsletter',
+    newsletterId: id,
+    opening: opening.opening,
+  });
+  if (from) {
+    params.set('from', from);
+  }
+  return `${eXo.env.portal.context}/${eXo.env.portal.portalName}/layout-editor?${params.toString()}`;
+}
+
+/**
+ * @param {string} path a page address's path
+ * @returns {boolean} whether it is a path under this portal's context, any of its sites: a path a
+ *   page address may carry and the page builder may go back to, never another web address. Its
+ *   form is checked, not that it names a page, and it is taken only as the browser reads it, a
+ *   path the browser would rewrite (a dot segment, plain or encoded) refused
+ */
+export function isPortalPath(path) {
+  const context = eXo.env.portal.context;
+  if (typeof path !== 'string' || !path.startsWith(`${context}/`) || /[\\:?#\s]|\/\//.test(path)) {
+    return false;
+  }
+  const url = new URL(path, window.location.origin);
+  return url.origin === window.location.origin && url.pathname === path;
+}
+
+/**
+ * @param {number} id the newsletter
+ * @param {string} step the name of the step to open
+ * @param {string} from the path of the page the stepper was open on, the default site's
+ *   Newsletters page when none, or not a page of this portal
+ * @returns {string} the address of the Newsletters page with the newsletter's stepper open on that step
+ */
+export function stepperUrl(id, step, from) {
+  const params = new URLSearchParams({newsletterId: id, step});
+  const page = isPortalPath(from) ? from : `${eXo.env.portal.context}/${eXo.env.portal.metaPortalName}/newsletters`;
+  return `${page}?${params.toString()}`;
+}
+
+/**
+ * @param {string} search the query of a page address
+ * @returns {object} the newsletter and the step it asks to open, null when it names no newsletter
+ */
+export function stepperOfUrl(search) {
+  const params = new URLSearchParams(search);
+  const newsletterId = Number(params.get('newsletterId'));
+  return Number.isInteger(newsletterId) && newsletterId > 0
+    ? {newsletterId, step: STEPS[params.get('step')] || 1}
+    : null;
+}

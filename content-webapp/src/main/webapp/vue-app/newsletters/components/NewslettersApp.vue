@@ -91,6 +91,8 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
   </v-app>
 </template>
 <script>
+import {escapeHtml, stepperOfUrl} from '../js/NewsletterForm.js';
+
 export default {
   data: () => ({
     newsletters: [],
@@ -114,14 +116,24 @@ export default {
     },
     deleteMessage() {
       // The dialog renders its message as HTML: the name is text
-      return this.toDelete && this.$t('newsletters.delete.message', {0: this.escape(this.toDelete.name)}) || '';
+      return this.toDelete && this.$t('newsletters.delete.message', {0: escapeHtml(this.toDelete.name)}) || '';
     },
   },
   mounted() {
     this.nameTable();
     this.load();
+    this.openAskedStepper();
   },
   methods: {
+    // A page address naming a newsletter opens its stepper on the step it names, as on the way back from
+    // the page builder; the address then drops them, so that a reload opens nothing again
+    openAskedStepper() {
+      const asked = stepperOfUrl(window.location.search);
+      if (asked) {
+        window.history.replaceState(window.history.state, window.document.title, window.location.pathname);
+        this.$refs.drawer.open(asked.newsletterId, asked.step);
+      }
+    },
     // Show more reads the rows that follow the ones read so far; anything else reads the first page
     // again. The rows are ordered by last change: when another manager changes the list between two
     // reads, a row read twice is shown once, and a row moved above the offset shows at the next reload.
@@ -179,11 +191,6 @@ export default {
     // The table's name goes on its <table>: v-data-table puts its own attributes on a wrapper
     nameTable() {
       this.$refs.table?.$el?.querySelector?.('table')?.setAttribute('aria-label', this.$t('newsletters.title'));
-    },
-    escape(text) {
-      const element = document.createElement('div');
-      element.textContent = text;
-      return element.innerHTML;
     },
     alert(message, type) {
       document.dispatchEvent(new CustomEvent('alert-message', {detail: {alertType: type, alertMessage: message}}));

@@ -86,7 +86,7 @@ class NewsletterPagePermissionPluginTest {
   @BeforeEach
   void setUp() {
     lenient().when(userAcl.isAnonymousUser(visitor)).thenReturn(true);
-    lenient().when(newsletterDesignService.getDesign(3L)).thenReturn(new NewsletterDesign(3L, LIVE_PAGE, 7L, 1L, 0, 0L, (Instant) null));
+    lenient().when(newsletterDesignService.getDesign(3L)).thenReturn(new NewsletterDesign(3L, LIVE_PAGE, 7L, 1L, 0, 0L, (Instant) null, null, 0));
   }
 
   @Test

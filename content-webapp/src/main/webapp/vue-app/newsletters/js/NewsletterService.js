@@ -84,3 +84,78 @@ export function pickTemplate(id, templateId, replace) {
     body: JSON.stringify({templateId, replace: !!replace}),
   }).then(resp => (resp?.ok ? resp.json() : refuse(resp)));
 }
+
+/**
+ * Opens the page builder on the newsletter's design: takes its design lock and makes the manager's draft.
+ *
+ * @param {number} id the newsletter
+ * @param {string} takeOverOpening the opening of the lock the manager confirmed taking over, as the refusal
+ *   named it, none when no take-over is confirmed
+ * @returns {Promise} the opening: its id, the newsletter's node and the draft node. Refused with 409 while
+ *          another manager edits the design and the take-over of their opening is not confirmed: the error
+ *          then says `locked` and carries that manager's name as `lockedBy`, when it is known, and their
+ *          opening as `lockedOpening`
+ */
+export function openDesign(id, takeOverOpening) {
+  return fetch(`${BASE_URL}/${id}/design`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({takeOverOpening: takeOverOpening || null}),
+  }).then(resp => {
+    if (resp?.ok) {
+      return resp.json();
+    } else if (resp?.status === 409) {
+      return resp.text().then(body => {
+        const error = new Error('409');
+        if (body) {
+          try {
+            const lock = JSON.parse(body);
+            error.lockedBy = lock.lockedBy || null;
+            error.lockedOpening = lock.lockedOpening || null;
+            error.locked = true;
+          } catch (e) {
+            // A conflict that names no manager
+          }
+        }
+        throw error;
+      });
+    }
+    return refuse(resp);
+  });
+}
+
+/**
+ * @param {string} pageRef a page of the newsletters' site
+ * @returns {Promise} whether the page is stored: false when layout answers it does not exist,
+ *   rejected on any other failure. Layout's shared page reader tells no failure from another
+ */
+export function isPageStored(pageRef) {
+  return fetch(`/layout/rest/pages/layout?pageRef=${encodeURIComponent(pageRef)}`, {
+    method: 'GET',
+    credentials: 'include',
+  }).then(resp => {
+    if (resp?.ok) {
+      return true;
+    } else if (resp?.status === 404) {
+      return false;
+    }
+    throw new Error(String(resp?.status));
+  });
+}
+
+/**
+ * Saves the newsletter's design from the page builder: publishes the draft the manager edits.
+ *
+ * @param {number} id the newsletter
+ * @param {string} opening the id of the opening whose draft is published
+ * @returns {Promise} the newsletter
+ */
+export function saveDesign(id, opening) {
+  return fetch(`${BASE_URL}/${id}/design`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({opening}),
+  }).then(resp => (resp?.ok ? resp.json() : refuse(resp)));
+}

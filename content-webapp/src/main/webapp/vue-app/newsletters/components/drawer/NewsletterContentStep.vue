@@ -79,12 +79,12 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
       {{ $t('newsletters.content.templatesHelp') }}
     </p>
     <div class="d-flex flex-wrap">
-      <!-- Disabled: the page builder does not open a newsletter yet -->
       <v-btn
         id="newsletterOpenBuilderButton"
+        :disabled="loading || saving || (!hasDesign && !selectedId)"
         class="btn me-2 mb-2"
         outlined
-        disabled>
+        @click="$emit('open-builder', selectedId)">
         {{ $t('newsletters.content.openBuilder') }}
       </v-btn>
       <v-btn
@@ -103,15 +103,28 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
       :ok-label="$t('newsletters.content.replace.confirm')"
       :cancel-label="$t('newsletters.button.cancel')"
       content-class="newsletterReplaceDesignDialog"
-      @dialog-opened="returnFocusToContinue"
+      @dialog-opened="returnFocusToAsker"
       @ok="$emit('replace', selectedId)" />
+    <exo-confirm-dialog
+      ref="takeOverDialog"
+      :title="$t('newsletters.content.takeOver.title')"
+      :message="takeOverMessage"
+      :ok-label="$t('newsletters.content.takeOver.confirm')"
+      :cancel-label="$t('newsletters.button.cancel')"
+      content-class="newsletterTakeOverDialog"
+      @dialog-opened="returnFocusToOpenBuilder"
+      @ok="$emit('take-over')" />
   </div>
 </template>
 <script>
+import {escapeHtml} from '../../js/NewsletterForm.js';
+
 // The Content step of a stored newsletter: the page templates offered for newsletters, as one group of
 // radios. It saves and picks nothing itself: Continue hands the selected template to its owner, which
 // saves the newsletter, then goes on, makes the design from the template, or asks here to confirm that
-// a design is replaced. While a save runs, nothing is selected
+// a design is replaced. "Open the page builder" hands the selected template to its owner too, which
+// makes or replaces the design from it the same way before opening the builder on it, and asks here
+// to confirm taking over from a manager editing it. While a save runs, nothing is selected
 export default {
   props: {
     // The template the newsletter's design was made from, if it has one
@@ -137,6 +150,25 @@ export default {
       type: Number,
       default: 0,
     },
+    // Whether the last replace confirmation was asked by "Open the page builder"
+    replaceAskedByBuilder: {
+      type: Boolean,
+      default: false,
+    },
+    // Counts the times the owner asked to confirm taking over from the manager editing the design
+    takeOverAsked: {
+      type: Number,
+      default: 0,
+    },
+    // The manager editing the design, when the refused opening named them
+    lockedBy: {
+      type: String,
+      default: null,
+    },
+    newsletterName: {
+      type: String,
+      default: '',
+    },
   },
   data: () => ({
     loading: false,
@@ -148,10 +180,19 @@ export default {
     focusableId() {
       return this.templates.find(template => template.id === this.selectedId)?.id || this.templates[0]?.id;
     },
+    // The dialog renders its message as HTML: the names are text
+    takeOverMessage() {
+      return this.lockedBy
+        ? this.$t('newsletters.content.takeOver.message', {0: escapeHtml(this.newsletterName), 1: escapeHtml(this.lockedBy)})
+        : this.$t('newsletters.content.takeOver.messageUnknown', {0: escapeHtml(this.newsletterName)});
+    },
   },
   watch: {
     replaceAsked() {
       this.$refs.replaceDialog.open();
+    },
+    takeOverAsked() {
+      this.$refs.takeOverDialog.open();
     },
   },
   created() {
@@ -211,10 +252,15 @@ export default {
       this.$emit('continue', this.selectedId);
     },
     // The confirmation is asked once a save or a refused pick has answered, when the control that had
-    // the focus may no longer hold it. Closed without a replace, the dialog gives the focus to
-    // Continue; a replace leaves it to the pick's answer, which gives it to the header of the open step
-    returnFocusToContinue() {
-      this.$refs.replaceDialog.returnFocusTo(this.$el.querySelector('#newsletterContentContinueButton'));
+    // the focus may no longer hold it. Closed without a replace, the dialog gives the focus back to the
+    // button that asked; a replace leaves it to the pick's answer
+    returnFocusToAsker() {
+      const asker = this.replaceAskedByBuilder ? '#newsletterOpenBuilderButton' : '#newsletterContentContinueButton';
+      this.$refs.replaceDialog.returnFocusTo(this.$el.querySelector(asker));
+    },
+    // Closed without taking over, the dialog gives the focus back to the button that asked
+    returnFocusToOpenBuilder() {
+      this.$refs.takeOverDialog.returnFocusTo(this.$el.querySelector('#newsletterOpenBuilderButton'));
     },
     alert(message, type) {
       document.dispatchEvent(new CustomEvent('alert-message', {detail: {alertType: type, alertMessage: message}}));

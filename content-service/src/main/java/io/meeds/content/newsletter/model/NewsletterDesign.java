@@ -24,6 +24,22 @@ import java.time.Instant;
 /**
  * A newsletter's design: its current page and node, the template it was last
  * picked from, its design version and its design lock.
+ *
+ * @param newsletterId         the newsletter
+ * @param pageName             its current page, null before its first
+ *                               template pick
+ * @param nodeId               its hidden node, 0 for none
+ * @param templateId           the template it was last picked from, 0 for
+ *                               none
+ * @param designVersion        its design version, odd while a publication
+ *                               runs
+ * @param designLockedBy       the identity holding its design lock, 0 when
+ *                               free
+ * @param designLockedAt       when the lock was taken or last renewed
+ * @param designOpening        the opening of the page builder the lock names,
+ *                               null when free
+ * @param designDraftedVersion the design version that opening's draft was
+ *                               made from
  */
 public record NewsletterDesign(long newsletterId,
                                String pageName,
@@ -31,6 +47,18 @@ public record NewsletterDesign(long newsletterId,
                                long templateId,
                                int designVersion,
                                long designLockedBy,
-                               Instant designLockedAt)
+                               Instant designLockedAt,
+                               String designOpening,
+                               int designDraftedVersion)
     implements Serializable {
+
+  /**
+   * @param  staleBefore a lock taken or renewed before this date is no longer
+   *                       in force
+   * @return             whether a design lock is in force
+   */
+  public boolean isLocked(Instant staleBefore) {
+    return designLockedBy > 0 && designLockedAt != null && !designLockedAt.isBefore(staleBefore);
+  }
+
 }
