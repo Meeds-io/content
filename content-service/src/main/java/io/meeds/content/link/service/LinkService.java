@@ -36,6 +36,7 @@ import java.util.stream.Collectors;
 import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.collections.MapUtils;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -73,6 +74,7 @@ import io.meeds.content.link.model.LinkWithImageContent;
 import io.meeds.content.link.plugin.LinkSettingTranslationPlugin;
 import io.meeds.content.link.plugin.LinkTranslationPlugin;
 import io.meeds.content.link.storage.LinkStorage;
+import io.meeds.content.link.utils.LinkStyleUtils;
 import io.meeds.social.cms.service.CMSService;
 import io.meeds.social.hidden.service.HiddenApplicationService;
 import io.meeds.social.translation.model.TranslationField;
@@ -96,6 +98,14 @@ public class LinkService {
   public static final String    LINK_SETTING_PAGE_IS_MANDATORY = "link setting page is mandatory";
 
   public static final String    LINK_SETTING_NAME_IS_MANDATORY = "link setting name is mandatory";
+
+  public static final String    LINK_SETTING_COLOR_IS_INVALID  = "links.invalidColor";
+
+  public static final String    LINK_SETTING_RADIUS_IS_INVALID = "links.invalidRadius";
+
+  public static final String    LINK_COLOR_IS_INVALID          = "links.invalidLinkColor";
+
+  public static final String    LINK_SETTING_ICON_SIZE_IS_INVALID = "links.invalidIconSize";
 
   public static final String    ERROR_READING_ICON             = "Error while reading link icon fir setting '%s' with id '%s'";
 
@@ -188,7 +198,7 @@ public class LinkService {
    * @return {@link LinkSetting} corresponding to name or null if not exists
    */
   public LinkSetting getLinkSettingByName(String linkSettingName, String language, boolean includeTranslations) {
-    LinkSetting linkSetting = linkStorage.getLinkSetting(linkSettingName);
+    LinkSetting linkSetting = resolveLook(linkStorage.getLinkSetting(linkSettingName));
     if (linkSetting != null && includeTranslations) {
       Map<String, String> header = getTranslations(LinkSettingTranslationPlugin.LINK_SETTINGS_OBJECT_TYPE,
                                                    linkSetting.getId(),
@@ -204,7 +214,7 @@ public class LinkService {
    * @return {@link LinkSetting} corresponding to id or null if not exists
    */
   public LinkSetting getLinkSettingById(long linkSettingId) {
-    return linkStorage.getLinkSetting(linkSettingId);
+    return resolveLook(linkStorage.getLinkSetting(linkSettingId));
   }
 
   /**
@@ -221,7 +231,7 @@ public class LinkService {
    *         exists
    */
   public LinkSetting getLinkSettingByLinkId(long linkId) {
-    return linkStorage.getLinkSettingByLinkId(linkId);
+    return resolveLook(linkStorage.getLinkSettingByLinkId(linkId));
   }
 
   /**
@@ -239,7 +249,11 @@ public class LinkService {
     if (StringUtils.isBlank(pageReference)) {
       throw new IllegalArgumentException(LINK_SETTING_PAGE_IS_MANDATORY);
     }
+    boolean created = !linkStorage.hasLinkSetting(name);
     LinkSetting linkSetting = linkStorage.initLinkSetting(name, pageReference, spaceId);
+    if (created) {
+      saveNewListHeader(linkSetting);
+    }
     broadcast(LINKS_CREATED_EVENT, null, linkSetting);
     return linkSetting;
   }
@@ -252,6 +266,8 @@ public class LinkService {
    * @throws IllegalAccessException when user isn't allowed to write link
    *           settings
    * @throws ObjectNotFoundException when {@link LinkSetting} not found
+   * @throws IllegalArgumentException when a color, the corners or the icon
+   *           size are not accepted
    */
   public LinkSetting saveLinkSetting(LinkSetting linkSetting, List<Link> links, Identity identity) throws IllegalAccessException,
                                                                                                    ObjectNotFoundException {
@@ -275,13 +291,17 @@ public class LinkService {
   /**
    * @param linkSetting {@link LinkSetting} to create/update
    * @param links {@link List} of {@link Link} to create/update
-   * @return saved {@link LinkSetting}
+   * @return saved {@link LinkSetting}, its look values as stored
    * @throws ObjectNotFoundException when {@link LinkSetting} not found
+   * @throws IllegalArgumentException when a color, the corners or the icon
+   *           size are not accepted
    */
   @SuppressWarnings("deprecation")
   public LinkSetting saveLinkSetting(LinkSetting linkSetting, List<Link> links) throws ObjectNotFoundException {
+    checkStyle(linkSetting, links);
     String linkSettingName = linkSetting.getName();
     LinkSetting existingLinkSetting = linkStorage.getLinkSetting(linkSettingName);
+    boolean formerLook = keepsFormerLook(existingLinkSetting, linkSetting);
     existingLinkSetting.setType(linkSetting.getType());
     existingLinkSetting.setVAlign(linkSetting.getVAlign());
     existingLinkSetting.setHAlign(linkSetting.getHAlign());
@@ -291,6 +311,10 @@ public class LinkService {
     existingLinkSetting.setShowName(linkSetting.isShowName());
     existingLinkSetting.setShowIcon(linkSetting.isShowIcon());
     existingLinkSetting.setShowDescription(linkSetting.isShowDescription());
+    setStyle(existingLinkSetting, linkSetting);
+    if (formerLook) {
+      LinkStyleUtils.keepFormerLook(existingLinkSetting);
+    }
     boolean hidingDisabled = existingLinkSetting.isAllowHide() && !linkSetting.isAllowHide();
     existingLinkSetting.setAllowHide(linkSetting.isAllowHide());
     if (hidingDisabled) {
@@ -309,6 +333,7 @@ public class LinkService {
     if (CollectionUtils.isEmpty(links)) {
       links = Collections.emptyList();
     }
+    setLinkColors(links);
     processNewLinks(linkSettingName, existingLinks, links);
     processUpdatedLinks(linkSettingName, existingLinks, links);
     processDeletedLinks(linkSettingName, existingLinks, links);
@@ -361,6 +386,9 @@ public class LinkService {
         }
         return (Link) linkWithIconAttachment;
       }).toList();
+      // A look value that is not accepted is stored unset rather than refusing the page's data
+      LinkStyleUtils.sanitizeLook(linkSetting);
+      setLinkColors(links);
       saveLinkSetting(linkSetting, links);
       if (linkSetting.isAllowHide() && isReadableHidableSource(sourceName, linkSettingName, identity)) {
         hiddenApplicationService.copyHiddenChoices(LINK_APPLICATION_TYPE, sourceName, linkSettingName);
@@ -412,8 +440,16 @@ public class LinkService {
                                      Identity identity) throws IllegalAccessException, ObjectNotFoundException {
     links.forEach(link -> link.setId(0));
     String sourceName = linkSetting.getName();
+    LinkSetting source = getStoredLinkSetting(sourceName);
+    if (keepsFormerLook(source, linkSetting)) {
+      // The copy of a list saved before the looks draws as its source does, its other look values as sent
+      LinkStyleUtils.keepFormerLook(linkSetting);
+    }
     initLinkSetting(linkSettingName, pageReference, spaceId);
     linkSetting.setName(linkSettingName);
+    // Template data: a value that is not accepted is unset, and an unset one stays so
+    LinkStyleUtils.sanitizeLook(linkSetting);
+    setLinkColors(links);
     LinkSetting copy = saveLinkSetting(linkSetting, links, identity);
     if (linkSetting.isAllowHide() && isReadableHidableSource(sourceName, linkSettingName, identity)) {
       // The window takes the copy's name: the users who hid it keep it hidden
@@ -463,6 +499,10 @@ public class LinkService {
     LinkSetting linkSetting = getLinkSettingByName(linkSettingName, null, true);
     if (linkSetting == null) {
       throw new ObjectNotFoundException(String.format("Link setting with name %s wasn't found", linkSettingName));
+    }
+    if (linkSetting.isFormerLook()) {
+      // Exported as stored, so that a list made from it draws as it does
+      setStyle(linkSetting, getStoredLinkSetting(linkSettingName));
     }
     List<Link> links = getLinks(linkSettingName, null, true);
     return new LinkData(linkSetting, links.stream().map(this::toLinkWithImageContent).toList());
@@ -654,6 +694,103 @@ public class LinkService {
     return linkSetting != null
            && linkSetting.isAllowHide()
            && hiddenApplicationService.isHidden(LINK_APPLICATION_TYPE, linkSetting.getName(), username);
+  }
+
+  private void saveNewListHeader(LinkSetting linkSetting) {
+    String language = localeConfigService.getDefaultLocaleConfig().getLocale().toLanguageTag();
+    try {
+      saveLinkTranslationLabels(LinkSettingTranslationPlugin.LINK_SETTINGS_OBJECT_TYPE,
+                                linkSetting.getId(),
+                                Collections.singletonMap(language, LinkStyleUtils.NEW_LIST_HEADER),
+                                LINK_SETTINGS_HEADER_FIELD);
+    } catch (ObjectNotFoundException e) {
+      throw new IllegalStateException("Error setting the header of the newly created link setting " + linkSetting.getId(), e);
+    }
+  }
+
+  private LinkSetting resolveLook(LinkSetting linkSetting) {
+    if (linkSetting != null) {
+      boolean savedBefore = isSavedBefore(linkSetting);
+      LinkStyleUtils.resolveLook(linkSetting, linkSetting.getStyle() != null || savedBefore);
+      linkSetting.setFormerLook(savedBefore);
+    }
+    return linkSetting;
+  }
+
+  /**
+   * @param linkSettingName {@link LinkSetting} unique name
+   * @return the list as stored, its look not resolved: a list saved before the
+   *         looks stores none; null when there is no such list
+   */
+  public LinkSetting getStoredLinkSetting(String linkSettingName) {
+    return StringUtils.isBlank(linkSettingName) ? null : linkStorage.getLinkSetting(linkSettingName);
+  }
+
+  /** A list saved before the looks stores no style; one with no link yet opens as a new list */
+  private boolean isSavedBefore(LinkSetting stored) {
+    return stored != null && stored.getStyle() == null && CollectionUtils.isNotEmpty(linkStorage.getLinks(stored.getName()));
+  }
+
+  private boolean keepsFormerLook(LinkSetting stored, LinkSetting written) {
+    return LinkStyleUtils.keepsFormerLook(stored, isSavedBefore(stored), written);
+  }
+
+  /**
+   * Gives each look value a list to save does not state, but its color, the
+   * one the list reads with: an empty color is the branding's
+   *
+   * @param linkSetting the list to save
+   */
+  public void keepUnstatedLook(LinkSetting linkSetting) {
+    LinkSetting stored = getLinkSettingByName(linkSetting.getName());
+    if (stored == null) {
+      return;
+    }
+    if (linkSetting.getStyle() == null && stored.isFormerLook()) {
+      // Stating no style, the save keeps the former look, its no-fill included
+      linkSetting.setColor(StringUtils.defaultIfBlank(linkSetting.getColor(), stored.getColor()));
+    }
+    linkSetting.setRadius(StringUtils.defaultIfBlank(linkSetting.getRadius(), stored.getRadius()));
+    linkSetting.setStyle(ObjectUtils.defaultIfNull(linkSetting.getStyle(), stored.getStyle()));
+    linkSetting.setBorder(ObjectUtils.defaultIfNull(linkSetting.getBorder(), stored.getBorder()));
+    linkSetting.setHoverEffect(ObjectUtils.defaultIfNull(linkSetting.getHoverEffect(), stored.getHoverEffect()));
+    linkSetting.setLinkColors(ObjectUtils.defaultIfNull(linkSetting.getLinkColors(), stored.getLinkColors()));
+    linkSetting.setNamePosition(ObjectUtils.defaultIfNull(linkSetting.getNamePosition(), stored.getNamePosition()));
+    linkSetting.setListInRow(ObjectUtils.defaultIfNull(linkSetting.getListInRow(), stored.getListInRow()));
+  }
+
+  private void setStyle(LinkSetting target, LinkSetting source) {
+    target.setNamePosition(source.getNamePosition());
+    target.setRadius(source.getRadius());
+    target.setColor(source.getColor());
+    target.setStyle(source.getStyle());
+    target.setBorder(source.getBorder());
+    target.setHoverEffect(source.getHoverEffect());
+    target.setLinkColors(source.getLinkColors());
+    target.setListInRow(source.getListInRow());
+  }
+
+  /**
+   * Sets the look of the links: a value that is not accepted, which a
+   * template's data may carry, takes its default
+   */
+  private void setLinkColors(List<Link> links) {
+    links.forEach(link -> link.setColor(LinkStyleUtils.getColor(link.getColor())));
+  }
+
+  private void checkStyle(LinkSetting linkSetting, List<Link> links) {
+    if (StringUtils.isNotBlank(linkSetting.getColor()) && LinkStyleUtils.getColor(linkSetting.getColor()) == null) {
+      throw new IllegalArgumentException(LINK_SETTING_COLOR_IS_INVALID);
+    } else if (StringUtils.isNotBlank(linkSetting.getRadius()) && LinkStyleUtils.getRadius(linkSetting.getRadius()) == null) {
+      throw new IllegalArgumentException(LINK_SETTING_RADIUS_IS_INVALID);
+    } else if (!LinkStyleUtils.isIconSize(linkSetting.getIconSize())) {
+      throw new IllegalArgumentException(LINK_SETTING_ICON_SIZE_IS_INVALID);
+    } else if (links != null
+               && links.stream()
+                       .map(Link::getColor)
+                       .anyMatch(color -> StringUtils.isNotBlank(color) && LinkStyleUtils.getColor(color) == null)) {
+      throw new IllegalArgumentException(LINK_COLOR_IS_INVALID);
+    }
   }
 
   private void processNewLinks(String linkSettingName, List<Link> existingLinks, List<Link> links) {

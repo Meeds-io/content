@@ -139,5 +139,23 @@
       <column name="ALLOW_HIDE" type="BOOLEAN" defaultValueBoolean="false" />
     </addColumn>
   </changeSet>
+  <changeSet author="links" id="1.0.0-exo-97589-01">
+    <addColumn tableName="SOC_LINKS">
+      <column name="COLOR" type="NVARCHAR(9)" />
+    </addColumn>
+  </changeSet>
+  <!-- The look of a list: null where it was saved before, which LinkService reads as its look of then -->
+  <changeSet author="links" id="1.0.0-exo-97589-02">
+    <addColumn tableName="SOC_LINK_SETTINGS">
+      <column name="RADIUS" type="NVARCHAR(15)" />
+      <column name="ITEM_STYLE" type="TINYINT" />
+      <column name="ITEM_BORDER" type="BOOLEAN" />
+      <column name="LINK_COLORS" type="BOOLEAN" />
+      <column name="COLOR" type="NVARCHAR(9)" />
+      <column name="NAME_POSITION" type="TINYINT" />
+      <column name="HOVER_EFFECT" type="TINYINT" />
+      <column name="LIST_IN_ROW" type="BOOLEAN" />
+    </addColumn>
+  </changeSet>
 
 </databaseChangeLog>

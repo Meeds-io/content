@@ -61,6 +61,9 @@ public class LinkEntity implements Serializable {
   @Column(name = "ICON_FILE_ID")
   private long              iconFileId;
 
+  @Column(name = "COLOR")
+  private String            color;
+
   @lombok.EqualsAndHashCode.Exclude
   @lombok.ToString.Exclude
   @ManyToOne(fetch = FetchType.LAZY)

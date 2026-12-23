@@ -57,15 +57,17 @@ public class LinkWithIconAttachment extends Link implements Cloneable {
 
   @Override
   public LinkWithIconAttachment clone() { // NOSONAR
-    return new LinkWithIconAttachment(getId(),
-                                      getName(),
-                                      getDescription(),
-                                      getUrl(),
-                                      getIcon(),
-                                      isSameTab(),
-                                      getOrder(),
-                                      getIconFileId(),
-                                      uploadId);
+    LinkWithIconAttachment link = new LinkWithIconAttachment(getId(),
+                                                             getName(),
+                                                             getDescription(),
+                                                             getUrl(),
+                                                             getIcon(),
+                                                             isSameTab(),
+                                                             getOrder(),
+                                                             getIconFileId(),
+                                                             uploadId);
+    link.setColor(getColor());
+    return link;
   }
 
   public Link toLink() {
@@ -76,7 +78,8 @@ public class LinkWithIconAttachment extends Link implements Cloneable {
                     getIcon(),
                     isSameTab(),
                     getOrder(),
-                    getIconFileId());
+                    getIconFileId(),
+                    getColor());
   }
 
 }

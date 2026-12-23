@@ -129,185 +129,69 @@
                   autocomplete="off"
                   @submit.prevent.stop="0">
                   <div class="d-flex flex-column">
-                    <select
-                      id="linkSettingDisplayType"
-                      v-model="settings.type"
-                      class="flex-grow-1 ignore-vuetify-classes py-2 mb-4 height-auto width-auto text-truncate">
-                      <option
-                        v-for="item in displayTypes"
-                        :key="item.value"
-                        :value="item.value">
-                        {{ item.label }}
-                      </option>
-                    </select>
+                    <layout-choice
+                      :value="look.layout"
+                      :layouts="layouts"
+                      class="mb-4"
+                      @input="pickLayout" />
                     <links-display-preview
                       :settings="settings"
                       :links="links"
                       class="pa-4 mb-4" />
-                    <div class="mb-2">
-                      <div class="d-flex mb-2">
-                        <div class="d-flex align-center flex-grow-1 flex-shrink-1 text-truncate text-color">
-                          {{ $t('links.label.addHeader') }}
-                        </div>
-                        <v-switch
-                          v-model="showHeader"
-                          class="my-0 me-n2"
-                          dense
-                          hide-details />
-                      </div>
-                      <div v-if="showHeader && settings?.header" class="d-flex mb-2">
-                        <translation-text-field
-                          ref="linksHeader"
-                          id="linksHeader"
-                          v-model="header"
-                          :rules="rules.header"
-                          :placeholder="$t('links.label.headerPlaceHolder')"
-                          :maxlength="maxHeaderLength"
-                          drawer-title="links.label.headerTranslation"
-                          class="width-auto flex-grow-1"
-                          no-expand-icon
-                          autofocus
-                          back-icon
-                          required />
-                      </div>
-                    </div>
-                    <div class="d-flex mb-4">
-                      <div class="d-flex align-center flex-grow-1 flex-shrink-1 text-truncate text-color">
-                        {{ $t('links.label.showIcon') }}
-                      </div>
-                      <v-switch
-                        v-model="settings.showIcon"
-                        class="my-0 me-n2"
-                        dense
-                        hide-details />
-                    </div>
-                    <div v-if="settings.showIcon" class="d-flex mb-4">
-                      <div class="d-flex align-center flex-grow-1 flex-shrink-1 text-truncate text-color">
-                        {{ $t('links.label.iconsSize') }}
-                      </div>
-                      <number-input
-                        v-model="settings.iconSize"
-                        :min="12"
-                        :max="60"
-                        :step="1"
-                        class="ms-auto my-n2" />
-                    </div>
-                    <div class="d-flex mb-4">
-                      <div class="d-flex align-center flex-grow-1 flex-shrink-1 text-truncate text-color">
-                        {{ $t('links.label.showName') }}
-                      </div>
-                      <v-switch
-                        v-model="settings.showName"
-                        class="my-0 me-n2"
-                        dense
-                        hide-details />
-                    </div>
-                    <div
-                      v-if="settings?.type === 'COLUMN' || settings?.type === 'ROW'"
-                      class="d-flex mb-4">
-                      <div class="d-flex align-center flex-grow-1 flex-shrink-1 text-truncate text-color">
-                        {{ $t('links.label.showDescription') }}
-                      </div>
-                      <v-switch
-                        v-model="settings.showDescription"
-                        class="my-0 me-n2"
-                        dense
-                        hide-details />
-                    </div>
-                    <div class="mb-2">
-                      <div class="d-flex mb-2">
-                        <div class="d-flex align-center flex-grow-1 flex-shrink-1 text-truncate text-color">
-                          {{ $t('links.label.addSeeMore') }}
-                        </div>
-                        <v-switch
-                          v-model="seeMore"
-                          class="my-0 me-n2"
-                          dense
-                          hide-details />
-                      </div>
-                      <div v-if="seeMore" class="mb-2">
-                        <v-text-field
-                          id="seeMoreInput"
-                          name="seeMoreInput"
-                          ref="seeMoreInput"
-                          v-model="settings.seeMore"
-                          :placeholder="$t('links.label.enterUrl')"
-                          :rules="rules.seeMore"
-                          class="border-box-sizing width-auto pt-0"
-                          type="text"
-                          outlined
-                          dense />
-                      </div>
-                    </div>
-                    <div class="d-flex mb-4">
-                      <div class="d-flex align-center flex-grow-1 flex-shrink-1 text-truncate text-color">
-                        {{ $t('links.label.allowHide') }}
-                      </div>
-                      <v-switch
-                        id="linksAllowHideSwitch"
-                        v-model="settings.allowHide"
-                        :aria-label="$t('links.label.allowHide')"
-                        class="my-0 me-n2"
-                        dense
-                        hide-details />
-                    </div>
-                    <div class="d-flex flex-column mb-4">
-                      <div class="d-flex align-center flex-grow-1 flex-shrink-1 text-truncate text-color mb-2">
-                        {{ $t('links.label.align') }}
-                      </div>
-                      <div class="d-flex">
-                        <div class="col-6 pa-0">
-                          <v-radio-group v-model="settings.hAlign">
-                            <v-radio
-                              value="START"
-                              class="ma-0 pa-0">
-                              <template #label>
-                                <span class="text-body">{{ $t('links.label.left') }}</span>
-                              </template>
-                            </v-radio>
-                            <v-radio
-                              value="CENTER"
-                              class="ma-0 pa-0">
-                              <template #label>
-                                <span class="text-body">{{ $t('links.label.center') }}</span>
-                              </template>
-                            </v-radio>
-                            <v-radio
-                              value="END"
-                              class="ma-0 pa-0">
-                              <template #label>
-                                <span class="text-body">{{ $t('links.label.right') }}</span>
-                              </template>
-                            </v-radio>
-                          </v-radio-group>
-                        </div>
-                        <div class="col-6 pa-0">
-                          <v-radio-group v-model="settings.vAlign">
-                            <v-radio
-                              value="START"
-                              class="ma-0 pa-0">
-                              <template #label>
-                                <span class="text-body">{{ $t('links.label.top') }}</span>
-                              </template>
-                            </v-radio>
-                            <v-radio
-                              value="CENTER"
-                              class="ma-0 pa-0">
-                              <template #label>
-                                <span class="text-body">{{ $t('links.label.middle') }}</span>
-                              </template>
-                            </v-radio>
-                            <v-radio
-                              value="END"
-                              class="ma-0 pa-0">
-                              <template #label>
-                                <span class="text-body">{{ $t('links.label.bottom') }}</span>
-                              </template>
-                            </v-radio>
-                          </v-radio-group>
-                        </div>
-                      </div>
-                    </div>
+                    <item-look-options
+                      :look="look"
+                      :own-colors-label="$t('links.label.linkColors')"
+                      :version="lookVersion"
+                      descriptions
+                      @update="updateLook" />
+                    <setting-group
+                      :label="$t('itemLook.group.list')"
+                      collapsible>
+                      <setting-option
+                        :label="$t('links.label.addHeader')"
+                        :value="showHeader"
+                        @input="showHeader = $event" />
+                      <translation-text-field
+                        v-if="showHeader && settings?.header"
+                        ref="linksHeader"
+                        id="linksHeader"
+                        v-model="header"
+                        :rules="rules.header"
+                        :placeholder="$t('links.label.headerPlaceHolder')"
+                        :maxlength="maxHeaderLength"
+                        drawer-title="links.label.headerTranslation"
+                        class="width-auto flex-grow-1 mb-4"
+                        no-expand-icon
+                        back-icon
+                        required />
+                      <setting-option
+                        :label="$t('links.label.addSeeMore')"
+                        :value="seeMore"
+                        @input="seeMore = $event" />
+                      <v-text-field
+                        v-if="seeMore"
+                        id="seeMoreInput"
+                        name="seeMoreInput"
+                        ref="seeMoreInput"
+                        v-model="settings.seeMore"
+                        :placeholder="$t('links.label.enterUrl')"
+                        :rules="rules.seeMore"
+                        class="border-box-sizing width-auto pt-0 mb-4"
+                        type="text"
+                        outlined
+                        dense />
+                      <setting-option
+                        :label="$t('links.label.allowHide')"
+                        :value="settings.allowHide"
+                        class="links-allow-hide"
+                        @input="settings.allowHide = $event" />
+                      <setting-option
+                        v-if="look.layout !== 'COLUMN'"
+                        :label="$t('itemLook.listInRow')"
+                        :value="look.listInRow"
+                        class="links-list-in-row"
+                        @input="updateLook({listInRow: $event})" />
+                    </setting-group>
                   </div>
                 </v-form>
               </div>
@@ -357,6 +241,8 @@
   </exo-drawer>
 </template>
 <script>
+import {COLUMN_ALIGNMENT, toLook, toSettings, withoutOlderFill} from '../../js/linksLook.js';
+
 export default {
   data: () => ({
     settings: null,
@@ -372,19 +258,14 @@ export default {
     valid: false,
     maxHeaderLength: 50,
     settingsHeader: null,
+    layouts: ['COLUMN', 'ROW', 'CARDS'],
+    // The looks left since the drawer is opened, by layout
+    visitedLooks: {},
+    lookVersion: 0,
   }),
   computed: {
-    displayTypes() {
-      return [{
-        value: 'ROW',
-        label: this.$t('links.label.configureDisplay.row'),
-      }, {
-        value: 'COLUMN',
-        label: this.$t('links.label.configureDisplay.column'),
-      }, {
-        value: 'CARD',
-        label: this.$t('links.label.configureDisplay.cards'),
-      }];
+    look() {
+      return toLook(this.settings);
     },
     hasLinks() {
       return this.links?.length;
@@ -433,9 +314,6 @@ export default {
         ],
       };
     },
-    showIcon() {
-      return this.settings?.showIcon || false;
-    },
     header: {
       get () {
         return this.settings?.header || '';
@@ -480,11 +358,6 @@ export default {
         this.refreshValidation();
       },
     },
-    showIcon() {
-      if (this.settings && !this.settings.iconSize) {
-        this.settings.iconSize = 34;
-      }
-    },
     expanded() {
       if (this.expanded) {
         this.stepper = 2;
@@ -509,12 +382,8 @@ export default {
       this.$nextTick().then(() => this.$refs?.drawer?.open?.());
       this.$linkService.getSettings(this.$root.name)
         .then(settings => {
-          if (settings.showIcon !== false) {
-            settings.showIcon = true;
-          }
-          if (settings.showIcon !== false) {
-            settings.showIcon = true;
-          }
+          settings.showIcon = settings.showIcon !== false;
+          settings.iconSize = settings.iconSize || (settings.largeIcon ? 48 : 34);
           this.settings = settings;
           this.links = settings?.links || [];
           this.links.forEach(link => {
@@ -551,6 +420,8 @@ export default {
     },
     reset() {
       this.settings = null;
+      this.visitedLooks = {};
+      this.lookVersion++;
       this.originalSettings = null;
       this.links = null;
       this.loading = false;
@@ -560,6 +431,16 @@ export default {
     close() {
       this.originalSettings = null;
       return this.$nextTick().then(() => this.$refs.drawer.close());
+    },
+    updateLook(values) {
+      this.settings = {...this.settings, ...toSettings(values)};
+    },
+    pickLayout(layout) {
+      const look = this.look;
+      const picked = withoutOlderFill(this.$itemLook.pickLayout(look, layout, this.visitedLooks));
+      this.updateLook(layout === 'COLUMN' ? {...picked, ...COLUMN_ALIGNMENT} : picked);
+      this.visitedLooks[look.layout] = look;
+      this.lookVersion++;
     },
     refreshValidation() {
       this.$nextTick().then(() => {
@@ -585,7 +466,10 @@ export default {
           this.close();
           this.$root.$emit('alert-message', this.$t('links.label.savedSuccessfully'), 'success');
         })
-        .catch(() => this.$root.$emit('alert-message', this.$t('links.label.errorSaving'), 'error'))
+        .catch(error => {
+          const message = error?.message && this.$te(error.message) ? error.message : 'links.label.errorSaving';
+          this.$root.$emit('alert-message', this.$t(message), 'error');
+        })
         .finally(() => this.saving = false);
     },
     moveTop(index) {

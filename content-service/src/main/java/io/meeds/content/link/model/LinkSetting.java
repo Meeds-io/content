@@ -23,6 +23,9 @@ import java.util.Map;
 
 import io.meeds.content.link.constant.LinkAlignType;
 import io.meeds.content.link.constant.LinkDisplayType;
+import io.meeds.content.link.constant.LinkHoverEffect;
+import io.meeds.content.link.constant.LinkNamePosition;
+import io.meeds.content.link.constant.LinkStyle;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -75,6 +78,36 @@ public class LinkSetting implements Serializable, Cloneable {
    */
   private boolean             allowHide        = false;
 
+
+  /**
+   * The corners of the cards in pixels: one radius, or the four joined by
+   * '-', top left first then clockwise
+   */
+  private String              radius;
+
+  /** How each card, each link of a row or each icon of a column is drawn, null in data stored before the styles */
+  private LinkStyle           style;
+
+  /** A light ring around each filled card */
+  private Boolean             border;
+
+  /** How a card or a link of a row moves under the mouse or the keyboard focus */
+  private LinkHoverEffect     hoverEffect;
+
+  /** Whether the links' own colors are used */
+  private Boolean             linkColors;
+
+  /** The color of the links, or of those without their own, #RRGGBB or #RRGGBBAA, null for the branding's icon color */
+  private String              color;
+
+  private LinkNamePosition    namePosition;
+
+  /** Whether the cards or the links of a row stay on one line, which scrolls */
+  private Boolean             listInRow;
+
+  /** Computed by a read, never stored: the list keeps the look it had before the looks */
+  private boolean             formerLook;
+
   @Override
   public LinkSetting clone() { // NOSONAR
     return new LinkSetting(id,
@@ -92,7 +125,16 @@ public class LinkSetting implements Serializable, Cloneable {
                            showDescription,
                            seeMore,
                            lastModified,
-                           allowHide);
+                           allowHide,
+                           radius,
+                           style,
+                           border,
+                           hoverEffect,
+                           linkColors,
+                           color,
+                           namePosition,
+                           listInRow,
+                           formerLook);
   }
 
 }

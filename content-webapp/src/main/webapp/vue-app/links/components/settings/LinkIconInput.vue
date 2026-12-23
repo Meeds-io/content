@@ -24,6 +24,7 @@
       :icon-size="iconSize"
       :icon-url="iconUrl"
       :icon="icon"
+      :color="iconColor"
       class="flex-grow-0 flex-shrink-0 me-4" />
     <font-icon-input
       v-model="icon"
@@ -77,6 +78,9 @@ export default {
     icon: null,
   }),
   computed: {
+    iconColor() {
+      return this.$itemLook.getSolidColor(this.link?.color);
+    },
     iconUrl() {
       if (this.link?.iconSrc) {
         return this.$utils.convertImageDataAsSrc(this.link.iconSrc);
