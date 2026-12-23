@@ -24,7 +24,11 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +42,7 @@ import org.exoplatform.services.security.Identity;
 import org.exoplatform.services.security.IdentityRegistry;
 import org.exoplatform.wiki.service.NoteService;
 
+import io.meeds.content.service.ContentService;
 import io.meeds.content.utils.ContentUtils;
 import io.meeds.social.activity.plugin.ActivityCategoryPlugin;
 import io.meeds.social.category.model.CategoryObject;
@@ -67,8 +72,8 @@ public class ContentCategoryPlugin implements CategoryPlugin {
 
   private static final Log      LOG                      = ExoLogger.getLogger(ContentCategoryPlugin.class);
 
-  // Upper bound on how many linked objects of a candidate category are
-  // inspected to find one that still genuinely exists.
+  // Newest linked objects of each category checked in the first batch, and
+  // upper bound on the Activity links resolved for a category
   private static final int      LINKED_OBJECTS_FETCH_CAP = 20;
 
   public static final String    OBJECT_TYPE              = "content";
@@ -111,37 +116,65 @@ public class ContentCategoryPlugin implements CategoryPlugin {
     return false;
   }
 
+  /**
+   * The categories holding at least one News article or Note the user may view.
+   * The links are read at once and, per category, only the window the content
+   * list reads is kept. The notes are then checked in batches: first the
+   * newest linked objects of each category, then, for the categories still
+   * undecided, their other News and Notes and their newest Activity links.
+   */
   @Override
   public List<Long> getCategoryIds(long spaceId, String username) {
-    List<String> queryTypes = Arrays.asList(ContentUtils.CONTENT_TYPE_NEWS,
-                                            ContentUtils.CONTENT_TYPE_NOTES,
-                                            ActivityCategoryPlugin.OBJECT_TYPE);
-    Set<Long> candidateIds = new HashSet<>();
-    candidateIds.addAll(categoryLinkService.getLinkedIds(ContentUtils.CONTENT_TYPE_NEWS));
-    candidateIds.addAll(categoryLinkService.getLinkedIds(ContentUtils.CONTENT_TYPE_NOTES));
-    candidateIds.addAll(categoryLinkService.getLinkedIds(ActivityCategoryPlugin.OBJECT_TYPE));
-
     Identity identity = resolveIdentity(username);
-    Map<String, Boolean> visibilityByLinkedObject = new HashMap<>();
-    List<Long> categoryIds = new ArrayList<>();
-    for (Long categoryId : candidateIds) {
-      List<CategoryObject> linkedObjects = categoryLinkService.getLinkedObjects(categoryId,
-                                                                                queryTypes,
-                                                                                0,
-                                                                                LINKED_OBJECTS_FETCH_CAP);
-      if (linkedObjects.stream()
-                       .anyMatch(object -> visibilityByLinkedObject.computeIfAbsent(object.getType() + ":" + object.getId(),
-                                                                                    key -> stillExistsAndVisible(object, identity)))) {
-        categoryIds.add(categoryId);
-      } else if (linkedObjects.size() >= LINKED_OBJECTS_FETCH_CAP) {
-        LOG.debug("Category {} has at least {} linked objects, none of the first {} still exist/are visible - "
-            + "the fetch cap may be hiding a genuinely-visible one further down",
-                 categoryId,
-                 LINKED_OBJECTS_FETCH_CAP,
-                 LINKED_OBJECTS_FETCH_CAP);
-      }
+    if (identity == null) {
+      // Neither IdentityRegistry nor ConversationState could resolve who's
+      // asking (e.g. a background/system call): nothing can be shown
+      LOG.debug("No identity available to resolve the content categories of user '{}'", username);
+      return new ArrayList<>();
     }
+    Map<Long, List<CategoryObject>> linkedObjects = getContentListLinks();
+    String userId = identity.getUserId();
+    List<Long> categoryIds = new ArrayList<>();
+    Set<Long> undecidedIds = new HashSet<>(linkedObjects.keySet());
+
+    keepCategoriesWithViewableContent(categoryIds,
+                                      undecidedIds,
+                                      categoryId -> linkedObjects.get(categoryId).stream().limit(LINKED_OBJECTS_FETCH_CAP),
+                                      userId);
+    keepCategoriesWithViewableContent(categoryIds,
+                                      undecidedIds,
+                                      categoryId -> linkedObjects.get(categoryId).stream().skip(LINKED_OBJECTS_FETCH_CAP),
+                                      userId);
+    // Resolving an Activity costs a read each and a category can hold thousands
+    // of plain posts, hence the cap
+    keepCategoriesWithViewableContent(categoryIds,
+                                      undecidedIds,
+                                      categoryId -> linkedObjects.get(categoryId)
+                                                                 .stream()
+                                                                 .filter(this::isActivity)
+                                                                 .limit(LINKED_OBJECTS_FETCH_CAP)
+                                                                 .map(this::resolveActivity),
+                                      userId);
     return categoryIds;
+  }
+
+  /**
+   * The newest links of each category, up to the number the content list reads:
+   * the list doesn't show an older one when no content type is selected, so it
+   * must not keep its category.
+   */
+  private Map<Long, List<CategoryObject>> getContentListLinks() {
+    Map<Long, List<CategoryObject>> links =
+                                          categoryLinkService.getLinkedObjectsByCategory(Arrays.asList(ContentUtils.CONTENT_TYPE_NEWS,
+                                                                                                       ContentUtils.CONTENT_TYPE_NOTES,
+                                                                                                       ActivityCategoryPlugin.OBJECT_TYPE));
+    return links.entrySet()
+                .stream()
+                .collect(Collectors.toMap(Map.Entry::getKey,
+                                          entry -> entry.getValue()
+                                                        .stream()
+                                                        .limit(ContentService.CATEGORY_LINKS_FETCH_CAP)
+                                                        .toList()));
   }
 
   private Identity resolveIdentity(String username) {
@@ -158,41 +191,73 @@ public class ContentCategoryPlugin implements CategoryPlugin {
     return conversationState == null ? null : conversationState.getIdentity();
   }
 
-  private boolean stillExistsAndVisible(CategoryObject object, Identity identity) {
-    if (identity == null) {
-      // Neither IdentityRegistry nor ConversationState could resolve who's
-      // asking (e.g. a background/system call) - NoteService dereferences
-      // the identity unguarded, so bail out rather than risk an NPE here.
-      LOG.debug("No identity available to resolve visibility of {}:{} - treating it as not visible",
-               object.getType(),
-               object.getId());
-      return false;
+  /**
+   * Moves from the undecided categories to the kept ones those having a News
+   * article or a Note, among the given objects, that the user may view, checking
+   * all the categories' notes in one batch.
+   */
+  private void keepCategoriesWithViewableContent(List<Long> categoryIds,
+                                                 Set<Long> undecidedIds,
+                                                 Function<Long, Stream<CategoryObject>> objects,
+                                                 String userId) {
+    Map<Long, List<Long>> noteIdsByCategory = new HashMap<>();
+    Set<Long> noteIds = new HashSet<>();
+    for (Long categoryId : undecidedIds) {
+      List<Long> ids = objects.apply(categoryId)
+                              .filter(this::isNewsOrNote)
+                              .map(this::toNoteId)
+                              .filter(Objects::nonNull)
+                              .toList();
+      noteIdsByCategory.put(categoryId, ids);
+      noteIds.addAll(ids);
     }
-    try {
-      // An Activity-typed link is generic (any app can tag an activity with a
-      // category, e.g. a plain status update) - it only counts as "content"
-      // once resolved to what it actually represents (news.getMetadataObject
-      // returns a "news"/"notes" object for a posted article/note, or leaves
-      // it as "activity" for anything unrelated to this app).
-      CategoryObject resolved = StringUtils.equals(object.getType(), ActivityCategoryPlugin.OBJECT_TYPE)
-          ? categoryPluginService.getObject(object) : object;
-      if (StringUtils.equals(resolved.getType(), ContentUtils.CONTENT_TYPE_NEWS)
-          || StringUtils.equals(resolved.getType(), ContentUtils.CONTENT_TYPE_NOTES)) {
-        // A News article is itself a wiki Page, so this single ACL-checked
-        // lookup both confirms existence and scopes the result to what the
-        // requesting user can actually see, without paying for a News
-        // article's full build (space/metadata/targets...) just to test
-        // "does this still exist".
-        return noteService.getNoteById(resolved.getId(), identity) != null;
+    if (noteIds.isEmpty()) {
+      return;
+    }
+    Set<Long> viewableIds = noteService.getViewableNoteIds(noteIds, userId);
+    noteIdsByCategory.forEach((categoryId, ids) -> {
+      if (ids.stream().anyMatch(viewableIds::contains)) {
+        categoryIds.add(categoryId);
+        undecidedIds.remove(categoryId);
       }
-      return false;
+    });
+  }
+
+  private boolean isActivity(CategoryObject object) {
+    return StringUtils.equals(object.getType(), ActivityCategoryPlugin.OBJECT_TYPE);
+  }
+
+  private boolean isNewsOrNote(CategoryObject object) {
+    return StringUtils.equals(object.getType(), ContentUtils.CONTENT_TYPE_NEWS)
+        || StringUtils.equals(object.getType(), ContentUtils.CONTENT_TYPE_NOTES);
+  }
+
+  /**
+   * An Activity-typed link is generic (any app can tag an activity with a
+   * category, e.g. a plain status update) - it only counts as "content" once
+   * resolved to what it actually represents: the News article or Note of a
+   * posted content, or the Activity itself for anything unrelated to this app.
+   */
+  private CategoryObject resolveActivity(CategoryObject object) {
+    try {
+      return categoryPluginService.getObject(object);
     } catch (Exception e) {
-      // A dangling/orphaned link (e.g. deleted content) or a link the user
-      // isn't allowed to see must not surface its category - treat any
-      // resolution failure as "no longer exists", but keep a trace so a
-      // filter that looks empty for the wrong reason is diagnosable.
-      LOG.debug("Unable to resolve visibility of {}:{} for user '{}'", object.getType(), object.getId(), identity.getUserId(), e);
-      return false;
+      // A dangling link must not surface its category, keep a trace so that a
+      // filter that looks empty for the wrong reason is diagnosable
+      LOG.debug("Unable to resolve the content of {}:{}", object.getType(), object.getId(), e);
+      return object;
+    }
+  }
+
+  /**
+   * A News article is itself a wiki Page, so its id is a note id.
+   */
+  private Long toNoteId(CategoryObject object) {
+    try {
+      return Long.parseLong(object.getId());
+    } catch (NumberFormatException e) {
+      LOG.debug("Linked {} has a non numeric id '{}'", object.getType(), object.getId(), e);
+      return null;
     }
   }
 

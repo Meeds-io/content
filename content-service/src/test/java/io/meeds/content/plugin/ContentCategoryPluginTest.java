@@ -21,18 +21,30 @@ package io.meeds.content.plugin;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
@@ -40,7 +52,6 @@ import org.mockito.junit.MockitoJUnitRunner;
 import org.exoplatform.services.security.ConversationState;
 import org.exoplatform.services.security.Identity;
 import org.exoplatform.services.security.IdentityRegistry;
-import org.exoplatform.wiki.model.Page;
 import org.exoplatform.wiki.service.NoteService;
 
 import io.meeds.content.utils.ContentUtils;
@@ -73,11 +84,8 @@ public class ContentCategoryPluginTest {
 
   @Before
   public void setUp() {
-    when(categoryLinkService.getLinkedIds(ContentUtils.CONTENT_TYPE_NEWS)).thenReturn(Collections.emptyList());
-    when(categoryLinkService.getLinkedIds(ContentUtils.CONTENT_TYPE_NOTES)).thenReturn(Collections.emptyList());
-    when(categoryLinkService.getLinkedIds(ActivityCategoryPlugin.OBJECT_TYPE)).thenReturn(Collections.emptyList());
     identity = new Identity(JOHN);
-    when(identityRegistry.getIdentity(JOHN)).thenReturn(identity);
+    lenient().when(identityRegistry.getIdentity(JOHN)).thenReturn(identity);
   }
 
   @After
@@ -87,6 +95,52 @@ public class ContentCategoryPluginTest {
 
   private List<Long> getCategoryIds() {
     return plugin.getCategoryIds(0, JOHN);
+  }
+
+  private void links(Map<Long, List<CategoryObject>> links) {
+    when(categoryLinkService.getLinkedObjectsByCategory(anyList())).thenReturn(links);
+  }
+
+  private void viewable(long... noteIds) {
+    when(noteService.getViewableNoteIds(anyCollection(), eq(JOHN))).thenAnswer(invocation -> {
+      Set<Long> result = new HashSet<>();
+      Collection<Long> asked = invocation.getArgument(0);
+      for (long noteId : noteIds) {
+        if (asked.contains(noteId)) {
+          result.add(noteId);
+        }
+      }
+      return result;
+    });
+  }
+
+  private static CategoryObject news(long id) {
+    return new CategoryObject(ContentUtils.CONTENT_TYPE_NEWS, String.valueOf(id), 0);
+  }
+
+  private static CategoryObject note(long id) {
+    return new CategoryObject(ContentUtils.CONTENT_TYPE_NOTES, String.valueOf(id), 0);
+  }
+
+  private static CategoryObject activity(long id) {
+    return new CategoryObject(ActivityCategoryPlugin.OBJECT_TYPE, String.valueOf(id), 0);
+  }
+
+  /** Twenty newest contents the user cannot view, then the given ones. */
+  private static List<CategoryObject> behindTwenty(CategoryObject... older) {
+    List<CategoryObject> objects = new ArrayList<>();
+    for (long id = 1000; id < 1020; id++) {
+      objects.add(note(id));
+    }
+    objects.addAll(Arrays.asList(older));
+    return objects;
+  }
+
+  @SuppressWarnings("unchecked")
+  private List<Collection<Long>> batches(int count) {
+    ArgumentCaptor<Collection<Long>> captor = ArgumentCaptor.forClass(Collection.class);
+    verify(noteService, times(count)).getViewableNoteIds(captor.capture(), eq(JOHN));
+    return captor.getAllValues();
   }
 
   @Test
@@ -101,147 +155,182 @@ public class ContentCategoryPluginTest {
   }
 
   @Test
-  public void testGetCategoryIdsUnionsNewsNotesAndActivityWhenLinkedContentExists() throws Exception {
-    when(categoryLinkService.getLinkedIds(ContentUtils.CONTENT_TYPE_NEWS)).thenReturn(Arrays.asList(1L, 2L));
-    when(categoryLinkService.getLinkedIds(ContentUtils.CONTENT_TYPE_NOTES)).thenReturn(Arrays.asList(2L, 3L));
-    when(categoryLinkService.getLinkedIds(ActivityCategoryPlugin.OBJECT_TYPE)).thenReturn(Arrays.asList(3L, 4L));
-    for (long categoryId : new long[] { 1L, 2L, 3L, 4L }) {
-      when(categoryLinkService.getLinkedObjects(eq(categoryId), anyList(), eq(0), eq(20)))
-                                                                                          .thenReturn(Collections.singletonList(new CategoryObject(ContentUtils.CONTENT_TYPE_NEWS,
-                                                                                                                                                    "news" + categoryId,
-                                                                                                                                                    0)));
+  public void testGetCategoryIdsUnionsNewsNotesAndActivityWhenLinkedContentExists() {
+    CategoryObject activityLink = activity(40);
+    links(Map.of(1L, List.of(news(10)), 2L, List.of(note(20)), 3L, List.of(activityLink)));
+    when(categoryPluginService.getObject(activityLink)).thenReturn(news(30));
+    viewable(10, 20, 30);
+
+    assertEquals(new HashSet<>(Arrays.asList(1L, 2L, 3L)), new HashSet<>(getCategoryIds()));
+  }
+
+  @Test
+  public void testGetCategoryIdsReadsLinksAndBatchOnceWhateverTheNumberOfCategories() {
+    Map<Long, List<CategoryObject>> links = new LinkedHashMap<>();
+    long[] noteIds = new long[50];
+    for (int i = 0; i < 50; i++) {
+      noteIds[i] = 100L + i;
+      links.put((long) i, List.of(news(100 + i)));
     }
-    when(noteService.getNoteById(org.mockito.ArgumentMatchers.anyString(), eq(identity))).thenReturn(new Page());
+    links(links);
+    viewable(noteIds);
 
-    List<Long> categoryIds = getCategoryIds();
+    assertEquals(50, getCategoryIds().size());
+    verify(categoryLinkService, times(1)).getLinkedObjectsByCategory(anyList());
+    assertEquals(50, batches(1).get(0).size());
+  }
 
-    assertEquals(4, categoryIds.size());
-    assertTrue(categoryIds.containsAll(Arrays.asList(1L, 2L, 3L, 4L)));
+  @Test
+  public void testGetCategoryIdsAsksTheOtherContentsOnlyForUndecidedCategories() {
+    List<CategoryObject> decided = new ArrayList<>(List.of(news(1)));
+    decided.addAll(behindTwenty(note(2)));
+    links(Map.of(1L, decided, 2L, behindTwenty(note(3))));
+    viewable(1, 2, 3);
+
+    assertEquals(new HashSet<>(Arrays.asList(1L, 2L)), new HashSet<>(getCategoryIds()));
+    List<Collection<Long>> batches = batches(2);
+    // the first batch holds the 20 newest of each category, the second only the rest of the undecided one
+    assertEquals(21, batches.get(0).size());
+    assertEquals(List.of(3L), new ArrayList<>(batches.get(1)));
+  }
+
+  @Test
+  public void testGetCategoryIdsKeepsCategoryWhoseVisibleContentIsBehindTwentyOthers() {
+    links(Map.of(1L, behindTwenty(news(5))));
+    viewable(5);
+
+    assertEquals(Arrays.asList(1L), getCategoryIds());
+  }
+
+  @Test
+  public void testGetCategoryIdsReadsOnlyTheLinksTheContentListReads() {
+    List<CategoryObject> beyond = new ArrayList<>();
+    List<CategoryObject> within = new ArrayList<>();
+    for (long id = 1000; id < 1499; id++) {
+      beyond.add(note(id));
+      within.add(note(id));
+    }
+    beyond.add(note(1499));
+    beyond.add(news(5));
+    within.add(news(6));
+    links(Map.of(1L, beyond, 2L, within));
+    viewable(5, 6);
+
+    assertEquals(Arrays.asList(2L), getCategoryIds());
+  }
+
+  @Test
+  public void testGetCategoryIdsCountsTheNewestActivitiesAmongActivityLinks() {
+    CategoryObject activityLink = activity(70);
+    links(Map.of(1L, behindTwenty(activityLink)));
+    when(categoryPluginService.getObject(activityLink)).thenReturn(news(7));
+    viewable(7);
+
+    assertEquals(Arrays.asList(1L), getCategoryIds());
+  }
+
+  @Test
+  public void testGetCategoryIdsAnswersTheOtherCategoriesWhenAnActivityCannotBeResolved() {
+    CategoryObject brokenLink = activity(80);
+    CategoryObject activityLink = activity(81);
+    links(Map.of(1L, List.of(brokenLink), 2L, List.of(activityLink)));
+    when(categoryPluginService.getObject(brokenLink)).thenThrow(new IllegalStateException());
+    when(categoryPluginService.getObject(activityLink)).thenReturn(news(8));
+    viewable(8);
+
+    assertEquals(Arrays.asList(2L), getCategoryIds());
+  }
+
+  @Test
+  public void testGetCategoryIdsResolvesActivitiesOnlyForUndecidedCategories() {
+    CategoryObject decidedActivity = activity(60);
+    links(Map.of(1L, List.of(news(1), decidedActivity)));
+    viewable(1);
+
+    assertEquals(Arrays.asList(1L), getCategoryIds());
+    verify(categoryPluginService, never()).getObject(decidedActivity);
+  }
+
+  @Test
+  public void testGetCategoryIdsResolvesNoMoreThanTwentyActivitiesPerCategory() {
+    List<CategoryObject> posts = new ArrayList<>();
+    for (long id = 1; id <= 30; id++) {
+      posts.add(activity(id));
+    }
+    links(Map.of(1L, posts));
+    when(categoryPluginService.getObject(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+    assertTrue(getCategoryIds().isEmpty());
+    verify(categoryPluginService, times(20)).getObject(any());
   }
 
   @Test
   public void testGetCategoryIdsEmptyWhenNothingLinked() {
+    links(Map.of());
+
     assertTrue(getCategoryIds().isEmpty());
+    verify(noteService, never()).getViewableNoteIds(anyCollection(), eq(JOHN));
   }
 
   @Test
-  public void testGetCategoryIdsExcludesCategoryWhenLinkedNewsWasDeleted() throws Exception {
-    // Simulates an orphaned category link: the News article was deleted but
-    // its category-link metadata was never cleaned up.
-    when(categoryLinkService.getLinkedIds(ContentUtils.CONTENT_TYPE_NEWS)).thenReturn(Arrays.asList(1L));
-    when(categoryLinkService.getLinkedObjects(eq(1L), anyList(), eq(0), eq(20)))
-                                                                                .thenReturn(Collections.singletonList(new CategoryObject(ContentUtils.CONTENT_TYPE_NEWS,
-                                                                                                                                          "deletedNews",
-                                                                                                                                          0)));
-    when(noteService.getNoteById("deletedNews", identity)).thenReturn(null);
-
-    assertTrue(getCategoryIds().isEmpty());
-  }
-
-  @Test
-  public void testGetCategoryIdsExcludesCategoryWhenLinkedNewsNotVisibleToUser() throws Exception {
-    // The article still exists but this user has no access to it (e.g. a
-    // private space they aren't a member of) - it must not surface its
-    // category to them.
-    when(categoryLinkService.getLinkedIds(ContentUtils.CONTENT_TYPE_NEWS)).thenReturn(Arrays.asList(1L));
-    when(categoryLinkService.getLinkedObjects(eq(1L), anyList(), eq(0), eq(20)))
-                                                                                .thenReturn(Collections.singletonList(new CategoryObject(ContentUtils.CONTENT_TYPE_NEWS,
-                                                                                                                                          "privateNews",
-                                                                                                                                          0)));
-    when(noteService.getNoteById("privateNews", identity)).thenThrow(new IllegalAccessException());
+  public void testGetCategoryIdsExcludesCategoryWhenLinkedContentNotViewableOrDeleted() {
+    // A deleted article, or one of a private space the user isn't a member of,
+    // is not answered by the batch
+    links(Map.of(1L, List.of(news(1))));
+    viewable();
 
     assertTrue(getCategoryIds().isEmpty());
   }
 
   @Test
-  public void testGetCategoryIdsFallsBackToConversationStateWhenIdentityRegistryMisses() throws Exception {
+  public void testGetCategoryIdsSkipsNonNumericContentIds() {
+    links(Map.of(1L, List.of(new CategoryObject(ContentUtils.CONTENT_TYPE_NEWS, "abc", 0)), 2L, List.of(news(2))));
+    viewable(2);
+
+    assertEquals(Arrays.asList(2L), getCategoryIds());
+  }
+
+  @Test
+  public void testGetCategoryIdsFallsBackToConversationStateWhenIdentityRegistryMisses() {
     // IdentityRegistry is a per-node cache - a cluster node that didn't
     // handle the login (or an evicted entry) can miss for a genuinely
     // authenticated user, whose identity is still available from the
     // current request's own ConversationState.
     when(identityRegistry.getIdentity(JOHN)).thenReturn(null);
     ConversationState.setCurrent(new ConversationState(identity));
-    when(categoryLinkService.getLinkedIds(ContentUtils.CONTENT_TYPE_NOTES)).thenReturn(Arrays.asList(5L));
-    when(categoryLinkService.getLinkedObjects(eq(5L), anyList(), eq(0), eq(20)))
-                                                                                .thenReturn(Collections.singletonList(new CategoryObject(ContentUtils.CONTENT_TYPE_NOTES,
-                                                                                                                                          "note1",
-                                                                                                                                          0)));
-    when(noteService.getNoteById("note1", identity)).thenReturn(new Page());
+    links(Map.of(5L, List.of(note(1))));
+    viewable(1);
 
     assertEquals(Arrays.asList(5L), getCategoryIds());
   }
 
   @Test
-  public void testGetCategoryIdsExcludesEverythingWithoutThrowingWhenNoIdentityAvailable() throws Exception {
+  public void testGetCategoryIdsExcludesEverythingWithoutThrowingWhenNoIdentityAvailable() {
     // Neither IdentityRegistry nor ConversationState can resolve who's
-    // asking (e.g. a background/system call) - must not NPE trying to
-    // check visibility, just treat every candidate as not visible.
+    // asking (e.g. a background/system call) - nothing is checked nor returned
     when(identityRegistry.getIdentity(JOHN)).thenReturn(null);
     ConversationState.setCurrent(null);
-    when(categoryLinkService.getLinkedIds(ContentUtils.CONTENT_TYPE_NOTES)).thenReturn(Arrays.asList(5L));
-    when(categoryLinkService.getLinkedObjects(eq(5L), anyList(), eq(0), eq(20)))
-                                                                                .thenReturn(Collections.singletonList(new CategoryObject(ContentUtils.CONTENT_TYPE_NOTES,
-                                                                                                                                          "note1",
-                                                                                                                                          0)));
 
     assertTrue(getCategoryIds().isEmpty());
+    verify(noteService, never()).getViewableNoteIds(anyCollection(), eq(JOHN));
   }
 
   @Test
-  public void testGetCategoryIdsKeepsCategoryWhenLinkedNoteExists() throws Exception {
-    when(categoryLinkService.getLinkedIds(ContentUtils.CONTENT_TYPE_NOTES)).thenReturn(Arrays.asList(5L));
-    when(categoryLinkService.getLinkedObjects(eq(5L), anyList(), eq(0), eq(20)))
-                                                                                .thenReturn(Collections.singletonList(new CategoryObject(ContentUtils.CONTENT_TYPE_NOTES,
-                                                                                                                                          "note1",
-                                                                                                                                          0)));
-    when(noteService.getNoteById("note1", identity)).thenReturn(new Page());
-
-    assertEquals(Arrays.asList(5L), getCategoryIds());
-  }
-
-  @Test
-  public void testGetCategoryIdsKeepsCategoryWhenActivityResolvesToExistingNews() throws Exception {
-    // A posted article's category link is recorded under "activity" (using
-    // the activity's own id) - it only counts once resolved back to the News
-    // it actually represents.
-    CategoryObject activityLink = new CategoryObject(ActivityCategoryPlugin.OBJECT_TYPE, "activity1", 0);
-    CategoryObject resolvedNews = new CategoryObject(ContentUtils.CONTENT_TYPE_NEWS, "news1", 0);
-    when(categoryLinkService.getLinkedIds(ActivityCategoryPlugin.OBJECT_TYPE)).thenReturn(Arrays.asList(6L));
-    when(categoryLinkService.getLinkedObjects(eq(6L), anyList(), eq(0), eq(20)))
-                                                                                .thenReturn(Collections.singletonList(activityLink));
-    when(categoryPluginService.getObject(activityLink)).thenReturn(resolvedNews);
-    when(noteService.getNoteById("news1", identity)).thenReturn(new Page());
+  public void testGetCategoryIdsKeepsCategoryWhenActivityResolvesToViewableNews() {
+    CategoryObject activityLink = activity(70);
+    links(Map.of(6L, List.of(activityLink)));
+    when(categoryPluginService.getObject(activityLink)).thenReturn(news(7));
+    viewable(7);
 
     assertEquals(Arrays.asList(6L), getCategoryIds());
-  }
-
-  @Test
-  public void testGetCategoryIdsOnlyKeepsTheOneAssociatedCategoryAmongFourTopLevelCategories() throws Exception {
-    // Reproduces the reported scenario: 4 top-level categories exist
-    // (ids 1-4), only category 2 ("Knowledge Sharing") is actually linked to
-    // an existing Note - categories 1, 3 and 4 must NOT be returned, even
-    // though a raw (unvalidated) getLinkedIds lookup might otherwise surface
-    // them via an unrelated/orphaned link.
-    when(categoryLinkService.getLinkedIds(ContentUtils.CONTENT_TYPE_NOTES)).thenReturn(Arrays.asList(2L));
-    when(categoryLinkService.getLinkedObjects(eq(2L), anyList(), eq(0), eq(20)))
-                                                                                .thenReturn(Collections.singletonList(new CategoryObject(ContentUtils.CONTENT_TYPE_NOTES,
-                                                                                                                                          "note1",
-                                                                                                                                          0)));
-    when(noteService.getNoteById("note1", identity)).thenReturn(new Page());
-
-    List<Long> categoryIds = getCategoryIds();
-
-    assertEquals(Arrays.asList(2L), categoryIds);
   }
 
   @Test
   public void testGetCategoryIdsExcludesCategoryWhenActivityIsUnrelatedToContent() {
     // A plain status update (or any other app's activity) tagged with a
     // category via the generic cross-app feature must not count as "content".
-    CategoryObject activityLink = new CategoryObject(ActivityCategoryPlugin.OBJECT_TYPE, "activity1", 0);
-    when(categoryLinkService.getLinkedIds(ActivityCategoryPlugin.OBJECT_TYPE)).thenReturn(Arrays.asList(6L));
-    when(categoryLinkService.getLinkedObjects(eq(6L), anyList(), eq(0), eq(20)))
-                                                                                .thenReturn(Collections.singletonList(activityLink));
+    CategoryObject activityLink = activity(70);
+    links(Map.of(6L, List.of(activityLink)));
     when(categoryPluginService.getObject(activityLink)).thenReturn(activityLink);
 
     assertTrue(getCategoryIds().isEmpty());
