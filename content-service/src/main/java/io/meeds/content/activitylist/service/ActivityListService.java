@@ -441,7 +441,10 @@ public class ActivityListService {
   /** A newsletter sent to no user in particular is read signed out: an article open to everyone leads to its public page */
   private String getArticleUrl(ActivityListAudience audience, News article) {
     String publicPath = audience.kind() == ActivityListAudienceKind.LAST_EDITOR ? newsService.getContentLinkReaders(article, null).address() : null;
-    return publicPath == null ? NewsUtils.buildNewsArticleUrl(article, audience.username()) : publicPath;
+    if (publicPath == null) {
+      return NewsUtils.buildNewsArticleUrl(article, audience.username());
+    }
+    return StringUtils.isBlank(article.getLang()) ? publicPath : publicPath + "&lang=" + article.getLang();
   }
 
   /**

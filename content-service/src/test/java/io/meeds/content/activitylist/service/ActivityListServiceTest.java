@@ -692,6 +692,11 @@ class ActivityListServiceTest {
 
     assertEquals("restricted",
                  service.getItems(settings, ActivityListAudience.everyUserRecipient(spaceId -> true), Locale.FRENCH, LocalDate.now()).items().getFirst().title());
+
+    when(activityManager.getActivityTitle(post)).thenReturn("Hello <a data-object=\"notes:5\">Note</a>");
+    when(activityManager.isActivityViewable(post, viewerIdentity)).thenReturn(true);
+    assertEquals("Hello Note", service.getItems(settings, viewer(), Locale.FRENCH, LocalDate.now()).items().getFirst().title());
+    htmlUtils.verify(() -> HtmlUtils.transform("Hello <a data-object=\"notes:5\">Note</a>", null));
   }
 
   @Test
@@ -699,6 +704,7 @@ class ActivityListServiceTest {
     News article = article("5", NewsService.POSTED, true, "all");
     article.setId("9");
     article.setTitle("Open");
+    article.setLang("fr");
     when(newsService.getNewsArticleById("9")).thenReturn(article);
     when(newsService.canViewNews(article, VIEWER)).thenReturn(true);
     when(newsService.getContentLinkReaders(article, null)).thenReturn(new io.meeds.social.cms.model.ContentLinkReaders(true, null, null, "/portal/news-detail?newsId=9&type=article"),
@@ -706,7 +712,7 @@ class ActivityListServiceTest {
     ActivityListSettings settings = new ActivityListSettings(ActivityListType.SELECTED, List.of(), List.of(), List.of(), List.of(), null, null, null,
                                                              List.of(new io.meeds.content.activitylist.model.ActivityListSelection("news", "9")), 5, null, false, null);
 
-    assertEquals("/portal/news-detail?newsId=9&type=article",
+    assertEquals("/portal/news-detail?newsId=9&type=article&lang=fr",
                  service.getItems(settings, ActivityListAudience.lastEditor(VIEWER), Locale.FRENCH, LocalDate.now()).items().getFirst().url());
     assertTrue(service.getItems(settings, ActivityListAudience.lastEditor(VIEWER), Locale.FRENCH, LocalDate.now()).items().getFirst().url().startsWith("/portal/dw/"));
   }
