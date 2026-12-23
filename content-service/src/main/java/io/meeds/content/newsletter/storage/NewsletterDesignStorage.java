@@ -32,8 +32,10 @@ import io.meeds.content.newsletter.entity.NewsletterEntity;
 import io.meeds.content.newsletter.entity.NewsletterLiveSettingEntity;
 import io.meeds.content.newsletter.entity.NewsletterPageEntity;
 import io.meeds.content.newsletter.model.NewsletterDesign;
+import io.meeds.content.newsletter.model.NewsletterDesignLock;
 import io.meeds.content.newsletter.model.NewsletterLiveSetting;
 import io.meeds.content.newsletter.model.NewsletterPageSwap;
+import io.meeds.content.newsletter.model.NewsletterPublication;
 
 /**
  * Reads and writes a newsletter's design: its pages, the settings its live
@@ -142,6 +144,96 @@ public class NewsletterDesignStorage {
     newsletterDAO.setNodeId(newsletterId, nodeId);
   }
 
+  /**
+   * An opening's lock, in the caller's transaction
+   *
+   * @return whether the lock was taken: false when another manager's lock is
+   *         in force and its take-over is not confirmed for its opening, when
+   *         a publication runs, when the newsletter is deleted or has no
+   *         design, or when its design is no longer the page the opening read
+   */
+  public boolean openDesign(NewsletterDesignLock lock) {
+    return newsletterDAO.openDesign(lock.newsletterId(),
+                                    lock.pageName(),
+                                    lock.identityId(),
+                                    lock.opening(),
+                                    lock.takeOverOpening(),
+                                    lock.staleBefore(),
+                                    lock.now()) > 0;
+  }
+
+  /**
+   * @return whether the lock was released: false when it no longer names that
+   *         identity and that opening
+   */
+  public boolean releaseDesign(long newsletterId, long identityId, String opening) {
+    return newsletterDAO.releaseDesign(newsletterId, identityId, opening) > 0;
+  }
+
+  /**
+   * A Save's first write, in the caller's transaction: the deciding
+   * conditional update first, then the draft's names added to the record of
+   * live names, so that none stays writable once a live window names it
+   *
+   * @return whether the publication started: false when the design or its
+   *         lock is no longer as the Save read them
+   */
+  public boolean startPublication(NewsletterPublication publication) {
+    int started = newsletterDAO.startPublication(publication.newsletterId(),
+                                                 publication.identityId(),
+                                                 publication.opening(),
+                                                 publication.version(),
+                                                 publication.publishingVersion(),
+                                                 publication.staleBefore(),
+                                                 publication.now());
+    if (started == 0) {
+      return false;
+    }
+    List<NewsletterLiveSettingEntity> added =
+                                            publication.liveSettings()
+                                                       .stream()
+                                                       .filter(setting -> !isLiveSetting(publication.newsletterId(),
+                                                                                         setting.settingType(),
+                                                                                         setting.settingName()))
+                                                       .distinct()
+                                                       .map(setting -> toEntity(publication.newsletterId(), setting))
+                                                       .toList();
+    newsletterLiveSettingDAO.saveAllAndFlush(added);
+    return true;
+  }
+
+  /**
+   * A Save's last write, in the caller's transaction: the deciding
+   * conditional update first, then the record of live names reduced to the
+   * names the published page uses
+   *
+   * @return whether the publication ended: false when the design is not on
+   *         the odd version the publication ran under, or the lock no longer
+   *         names the saver and the opening
+   */
+  public boolean endPublication(NewsletterPublication publication) {
+    int ended = newsletterDAO.endPublication(publication.newsletterId(),
+                                             publication.identityId(),
+                                             publication.opening(),
+                                             publication.publishingVersion(),
+                                             publication.publishingVersion() + 1,
+                                             publication.now());
+    if (ended == 0) {
+      return false;
+    }
+    newsletterLiveSettingDAO.deleteOfNewsletter(publication.newsletterId());
+    newsletterLiveSettingDAO.saveAllAndFlush(publication.liveSettings()
+                                                        .stream()
+                                                        .distinct()
+                                                        .map(setting -> toEntity(publication.newsletterId(), setting))
+                                                        .toList());
+    return true;
+  }
+
+  private static NewsletterLiveSettingEntity toEntity(long newsletterId, NewsletterLiveSetting setting) {
+    return new NewsletterLiveSettingEntity(null, newsletterId, setting.settingType(), setting.settingName());
+  }
+
   private static NewsletterDesign toDesign(NewsletterEntity entity) {
     return new NewsletterDesign(entity.getId(),
                                 entity.getPageName(),
@@ -149,7 +241,9 @@ public class NewsletterDesignStorage {
                                 toId(entity.getTemplateId()),
                                 entity.getDesignVersion(),
                                 toId(entity.getDesignLockedBy()),
-                                entity.getDesignLockedAt());
+                                entity.getDesignLockedAt(),
+                                entity.getDesignOpening(),
+                                entity.getDesignDraftedVersion() == null ? 0 : entity.getDesignDraftedVersion());
   }
 
   private static long toId(Long id) {

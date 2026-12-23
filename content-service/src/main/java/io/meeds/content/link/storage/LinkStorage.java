@@ -59,6 +59,14 @@ public abstract class LinkStorage {
     return getLinkSetting(linkSettingName) != null;
   }
 
+  /**
+   * @param  pageReference a page reference
+   * @return               the names of the link settings recorded under it
+   */
+  public List<String> getLinkSettingNames(String pageReference) {
+    return linkSettingDAO.findNamesByPageReference(pageReference);
+  }
+
   public LinkSetting initLinkSetting(String name, String pageReference, long spaceId) {
     LinkSettingEntity linkSettingEntity = linkSettingDAO.findByName(name);
     if (linkSettingEntity == null) {

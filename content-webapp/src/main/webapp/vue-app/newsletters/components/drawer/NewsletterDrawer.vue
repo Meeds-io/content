@@ -40,9 +40,14 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
         :settings-valid="settingsValid"
         :created="!!newsletterId"
         :replace-asked="replaceAsked"
+        :replace-asked-by-builder="openAfterPick"
+        :take-over-asked="takeOverAsked"
+        :locked-by="lockedBy"
         @change="form = {...form, ...$event}"
         @continue-content="continueContent"
-        @replace="pick($event, true)"
+        @replace="pick($event, true, openAfterPick)"
+        @open-builder="openBuilder(false, $event)"
+        @take-over="openBuilder(true)"
         @next="next" />
     </template>
     <template #footer>
@@ -67,7 +72,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
   </exo-drawer>
 </template>
 <script>
-import {emptyForm, toForm, toDesign, toSave, hasRecipients, stepOfRefusal, pickRefusalKey} from '../../js/NewsletterForm.js';
+import {emptyForm, toForm, toDesign, toSave, hasRecipients, stepOfRefusal, pickRefusalKey, openRefusalKey, builderUrl} from '../../js/NewsletterForm.js';
 
 export default {
   data: () => ({
@@ -81,6 +86,14 @@ export default {
     form: {},
     design: {},
     replaceAsked: 0,
+    takeOverAsked: 0,
+    lockedBy: null,
+    // The opening of the lock the take-over question is about: a confirmation takes over that one alone
+    lockedOpening: null,
+    // Whether the replace confirmation was asked by "Open the page builder", which opens once replaced
+    openAfterPick: false,
+    // Set once the page goes to the builder: nothing unlocks the stepper any more
+    leaving: false,
     errors: {},
   }),
   computed: {
@@ -99,7 +112,7 @@ export default {
   methods: {
     // The read waits for the saves of that newsletter still running: closed during a save and opened
     // again on the same newsletter, the drawer never shows it as it was before that save
-    open(newsletterId) {
+    open(newsletterId, step) {
       this.reset();
       const use = this.uses;
       this.newsletterId = newsletterId || null;
@@ -109,7 +122,11 @@ export default {
       if (newsletterId) {
         this.loading = true;
         (this.saves[newsletterId] || Promise.resolve()).then(() => this.$newsletterService.getNewsletter(newsletterId))
-          .then(newsletter => this.during(use, () => this.show(newsletter)))
+          .then(newsletter => this.during(use, () => {
+            this.show(newsletter);
+            // The step a page address asked for, as on the way back from the page builder
+            this.step = step || 1;
+          }))
           .catch(() => this.during(use, () => {
             this.alert(this.$t('newsletters.error'), 'error');
             this.$refs.drawer.close();
@@ -125,6 +142,8 @@ export default {
       this.errors = {};
       this.loading = false;
       this.saving = false;
+      this.leaving = false;
+      this.openAfterPick = false;
       this.adding = false;
       this.newsletterId = null;
       this.step = 0;
@@ -199,6 +218,7 @@ export default {
     // a design made from another template is replaced only once the step confirmed it; else the design
     // is made from the template
     continueContent(templateId) {
+      this.openAfterPick = false;
       if (!this.settingsValid || !this.recipientsValid) {
         this.step = this.settingsValid ? 2 : 1;
         this.focusOpenStep();
@@ -219,12 +239,13 @@ export default {
         return this.pick(templateId, false);
       });
     },
-    // Makes the newsletter's design from a template, then opens the next step. It locks the stepper as
+    // Makes the newsletter's design from a template, then opens the next step, or, with `thenOpen`, the
+    // page builder on that design, the stepper staying on Content. It locks the stepper as
     // a save does, and a read of that newsletter waits for it. A design the newsletter already has is
     // replaced only with `replace`, which the confirmation gives: refused without it, the newsletter
     // is read again, and when it shows a design this drawer did not know the step asks to confirm,
     // unless that design was made from the selected template, which leaves nothing to replace
-    pick(templateId, replace) {
+    pick(templateId, replace, thenOpen) {
       if (!this.newsletterId || this.saving) {
         return Promise.resolve(false);
       }
@@ -237,6 +258,12 @@ export default {
       return pick
         .then(newsletter => {
           this.alert(this.$t('newsletters.content.picked'), 'success');
+          if (thenOpen && use === this.uses) {
+            // Picked for the page builder, which opens on that design: the stepper stays on Content
+            this.design = toDesign(newsletter);
+            this.saving = false;
+            return this.openDesign(use, false);
+          }
           return this.during(use, () => {
             this.design = toDesign(newsletter);
             this.step = 4;
@@ -255,11 +282,16 @@ export default {
               const design = toDesign(newsletter);
               if (design.hasDesign && use === this.uses) {
                 this.design = design;
-                if (design.templateId === templateId) {
+                if (design.templateId === templateId && thenOpen) {
+                  // Made meanwhile from the selected template: nothing to replace, the builder opens on it
+                  this.saving = false;
+                  return this.openDesign(use, false);
+                } else if (design.templateId === templateId) {
                   // Made meanwhile from the selected template: nothing to replace, as at Continue
                   this.step = 4;
                   this.focusOpenStep();
                 } else {
+                  this.openAfterPick = !!thenOpen;
                   this.replaceAsked++;
                 }
               } else {
@@ -274,7 +306,67 @@ export default {
               return false;
             });
         })
-        .finally(() => this.during(use, () => this.saving = false));
+        .finally(() => this.during(use, () => {
+          if (!this.leaving) {
+            this.saving = false;
+          }
+        }));
+    },
+    // Opens the page builder on the newsletter's design, in place of the stepper: the newsletter is saved
+    // first, as every step's Continue saves it, then the opening takes the design lock and makes the
+    // manager's draft, and the page goes to the builder on that draft. While another manager edits the
+    // design, the step asks to confirm taking over; the opening is then sent again with the opening of the
+    // lock the question named, and a lock that changed hands since is asked about again.
+    // The template selected in the Content step is applied first, as its Continue applies it: the design
+    // is made from it, or replaced once the step confirmed it, but the stepper stays on Content.
+    // The stepper stays locked once the page leaves
+    openBuilder(takeOver, templateId) {
+      this.openAfterPick = false;
+      if (!this.settingsValid || !this.recipientsValid) {
+        this.step = this.settingsValid ? 2 : 1;
+        this.focusOpenStep();
+        return Promise.resolve(false);
+      }
+      const use = this.uses;
+      return this.save().then(saved => {
+        if (!saved || use !== this.uses) {
+          return false;
+        } else if (templateId && !(this.design.hasDesign && templateId === this.design.templateId)) {
+          if (this.design.hasDesign) {
+            this.openAfterPick = true;
+            this.replaceAsked++;
+            return false;
+          }
+          return this.pick(templateId, false, true);
+        }
+        return this.openDesign(use, takeOver);
+      });
+    },
+    // Takes the design lock and makes the manager's draft, then goes to the builder on it
+    openDesign(use, takeOver) {
+      const id = this.newsletterId;
+      this.saving = true;
+      return this.$newsletterService.openDesign(id, takeOver ? this.lockedOpening : null)
+        .then(opening => {
+          // The stepper stays locked once the page leaves
+          this.leaving = true;
+          window.location.assign(builderUrl(id, opening, window.location.pathname));
+          return true;
+        })
+        .catch(error => {
+          this.during(use, () => {
+            this.saving = false;
+            if (error.locked) {
+              this.lockedBy = error.lockedBy || null;
+              this.lockedOpening = error.lockedOpening || null;
+              this.takeOverAsked++;
+            } else {
+              this.alert(this.$t(openRefusalKey(error.message)), 'error');
+              this.focusOpenStep();
+            }
+          });
+          return false;
+        });
     },
     show(newsletter) {
       this.form = toForm(newsletter, this.$root.isAdministrator);

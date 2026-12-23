@@ -29,6 +29,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
@@ -188,6 +189,21 @@ class ActivityListSettingsServiceTest {
                  () -> service.validateSettings(EMPTY, selected(List.of(selection(ACTIVITY_OBJECT_TYPE, "3"))), USER));
     assertThrows(IllegalArgumentException.class,
                  () -> service.validateSettings(EMPTY, selected(List.of(selection(ACTIVITY_OBJECT_TYPE, "5"))), USER));
+  }
+
+  /**
+   * The values a type does not use are returned cleared, unchecked: the
+   * selections of a list by its sources, as the sources of a list of selected
+   * items above
+   */
+  @Test
+  void theSelectionsOfAListByItsSourcesAreClearedUnchecked() throws Exception {
+    ActivityListSettings submitted = new ActivityListSettings(ActivityListType.ANY_ACTIVITY, List.of(), List.of(), List.of(), List.of(),
+                                                              ActivityListPeriod.WEEK, null, null,
+                                                              List.of(selection(ACTIVITY_OBJECT_TYPE, "2")), 3, null, true, null);
+
+    assertTrue(service.validateSettings(EMPTY, submitted, USER).selections().isEmpty());
+    verifyNoInteractions(activityManager);
   }
 
   /**

@@ -33,6 +33,7 @@ import org.exoplatform.portal.config.model.Container;
 import org.exoplatform.portal.config.model.ModelObject;
 import org.exoplatform.portal.config.model.Page;
 import org.exoplatform.portal.config.model.PortalConfig;
+import org.exoplatform.portal.config.model.TransientApplicationState;
 import org.exoplatform.portal.mop.PageType;
 import org.exoplatform.portal.mop.SiteKey;
 import org.exoplatform.portal.mop.navigation.NodeContext;
@@ -40,14 +41,17 @@ import org.exoplatform.portal.mop.navigation.NodeData;
 import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.portal.mop.service.LayoutService;
 import org.exoplatform.portal.mop.service.NavigationService;
+import org.exoplatform.portal.pom.spi.portlet.Portlet;
 
 import io.meeds.content.newsletter.constant.NewsletterMessages;
+import io.meeds.content.newsletter.model.NewsletterDraftPage;
 import io.meeds.layout.model.ApplicationSettingsContext;
 import io.meeds.layout.model.NavigationCreateModel;
 import io.meeds.layout.model.NavigationUpdateModel;
 import io.meeds.layout.model.PageCreateModel;
 import io.meeds.layout.model.PageTemplate;
 import io.meeds.layout.service.ApplicationSettingsService;
+import io.meeds.layout.service.LayoutDraftService;
 import io.meeds.layout.service.NavigationLayoutService;
 import io.meeds.layout.service.PageLayoutService;
 import io.meeds.layout.service.PageTemplateService;
@@ -93,6 +97,9 @@ public class NewsletterLayout {
 
   @Autowired
   private PageTemplateImportService  pageTemplateImportService;
+
+  @Autowired
+  private LayoutDraftService         layoutDraftService;
 
   /**
    * @return the Newsletter template content ships, 0 when it was not imported
@@ -145,21 +152,59 @@ public class NewsletterLayout {
    *                  see it, in tree order
    */
   public List<ApplicationSettingsContext> getWindows(PageKey pageKey, String username) {
-    Page page = layoutService.getPage(pageKey);
-    if (page == null) {
-      return List.of();
-    }
-    List<Application> windows = new ArrayList<>();
-    collectWindows(page.getChildren(), windows);
-    return windows.stream()
-                  .map(window -> applicationSettingsService.newContext(window,
-                                                                       pageKey,
-                                                                       pageKey.getSite(),
-                                                                       pageKey.getSite(),
-                                                                       pageKey.format(),
-                                                                       false,
-                                                                       username))
-                  .toList();
+    return getWindows(pageKey, pageKey.format(), false, username);
+  }
+
+  /**
+   * @param  livePage the newsletter's live page
+   * @param  username a manager
+   * @return          every window of that manager's draft of the page, in
+   *                  tree order, none when they hold no draft: each is
+   *                  written on the draft, and its setting recorded under
+   *                  the live page
+   */
+  public List<ApplicationSettingsContext> getDraftWindows(PageKey livePage, String username) {
+    return getWindows(LayoutDraftService.draftPageKey(livePage, username), livePage.format(), true, username);
+  }
+
+  /**
+   * @param  nodeId   the newsletter's node
+   * @param  livePage the newsletter's page
+   * @return          whether the node points at that page, the one a draft of
+   *                  the node is made from
+   */
+  public boolean isNodeOf(long nodeId, PageKey livePage) {
+    NodeData node = navigationService.getNodeById(nodeId);
+    return node != null && node.getState() != null && livePage.equals(node.getState().getPageRef());
+  }
+
+  /**
+   * Makes a manager a fresh draft of the newsletter's node and page, named
+   * and recorded as the page editor's own draft of them, the one they held
+   * deleted first. It is made as the super user and needs the module's marker
+   * for the newsletter: a manager may neither clone the live page nor add a
+   * node to the module's site.
+   *
+   * @param  nodeId        the newsletter's node
+   * @param  ownerUsername the manager the draft is made for
+   * @return               the draft node, whose state names the draft page
+   */
+  public NodeData createDraft(long nodeId, String ownerUsername) throws ObjectNotFoundException, IllegalAccessException {
+    return layoutDraftService.createDraftPageFor(nodeId, ownerUsername, userAcl.getSuperUser());
+  }
+
+  /**
+   * Deletes a manager's draft of a page of the newsletter: their co-editing
+   * revision on the node when it names the draft, the draft node, then the
+   * draft page. As the super user, inside the module's marker.
+   *
+   * @param livePage      the page drafted
+   * @param nodeId        the newsletter's node
+   * @param ownerUsername the manager the draft was made for
+   */
+  public void deleteDraft(PageKey livePage, long nodeId, String ownerUsername) throws ObjectNotFoundException,
+                                                                               IllegalAccessException {
+    layoutDraftService.deleteDraftPageOf(livePage, nodeId, ownerUsername, userAcl.getSuperUser());
   }
 
   /**
@@ -206,6 +251,82 @@ public class NewsletterLayout {
     layoutService.remove(pageKey);
   }
 
+  /**
+   * @param  nodeId   the newsletter's node
+   * @param  livePage the newsletter's live page
+   * @param  username a manager
+   * @return          the draft of the page that manager edits, null when
+   *                  they edit none: the one their co-editing revision on the
+   *                  node names, under layout's draft names for them and for
+   *                  this page only, never a page a request names
+   */
+  public PageKey getDraftPage(long nodeId, PageKey livePage, String username) {
+    PageKey draftPage = layoutDraftService.getDraftPageKey(nodeId, username);
+    return draftPage != null && draftPage.equals(LayoutDraftService.draftPageKey(livePage, username)) ? draftPage : null;
+  }
+
+  /**
+   * Reads a manager's draft of the live page once, as stored, never from a
+   * request: its tree, and each stored window with the preferences it holds
+   * at that read. The owner of a draft writes it at any time: what a Save
+   * checks and what it publishes are this one read.
+   *
+   * @param  livePage  the newsletter's live page, the settings of the
+   *                     draft's windows being recorded under it
+   * @param  draftPage the manager's draft of it
+   * @param  username  the manager
+   * @return           the draft as read, null when it is not stored
+   */
+  public NewsletterDraftPage readDraft(PageKey livePage, PageKey draftPage, String username) {
+    Page draft = pageLayoutService.getPageLayout(draftPage);
+    if (draft == null) {
+      return null;
+    }
+    List<Application> stored = new ArrayList<>();
+    collectWindows(draft.getChildren(), stored);
+    // A window with no storage id is not stored: nobody writes its preferences
+    List<Application> applications = stored.stream().filter(window -> window.getStorageId() != null).toList();
+    List<ApplicationSettingsContext> windows = applications.stream()
+                                                           .map(window -> applicationSettingsService.newContext(window,
+                                                                                                                draftPage,
+                                                                                                                draftPage.getSite(),
+                                                                                                                draftPage.getSite(),
+                                                                                                                livePage.format(),
+                                                                                                                true,
+                                                                                                                username))
+                                                           .toList();
+    return new NewsletterDraftPage(draft, applications, windows);
+  }
+
+  /**
+   * Publishes a draft into the live page in place, as the manager, as it was
+   * read: each stored window carries the preferences of its context, the
+   * ones the Save checked and the settings it gave, and layout publishes a
+   * window that carries its preferences with them, where it would read
+   * again the stored ones of a window named by its id only. A window is
+   * published with one value per preference, none read-only, as layout's
+   * own preference writers store them: a preference stored with several
+   * values keeps its first. Layout admits the windows as the publisher's own
+   * draft's. It needs the module's marker, the only moment a live page is
+   * written.
+   *
+   * @param livePage the newsletter's live page
+   * @param draft    the manager's draft of it, as read
+   * @param username the manager
+   */
+  public void publishDraft(PageKey livePage, NewsletterDraftPage draft, String username) throws ObjectNotFoundException,
+                                                                                         IllegalAccessException {
+    for (int i = 0; i < draft.applications().size(); i++) {
+      ApplicationSettingsContext window = draft.windows().get(i);
+      Portlet preferences = new Portlet();
+      if (window.getPreferences() != null) {
+        window.getPreferences().forEach(preferences::setValue);
+      }
+      draft.applications().get(i).setState(new TransientApplicationState(window.getContentId(), preferences));
+    }
+    pageLayoutService.updatePageLayout(livePage.format(), draft.page(), true, username);
+  }
+
   private void updateNode(long nodeId, String label, PageKey pageKey, String superUser) throws ObjectNotFoundException,
                                                                                          IllegalAccessException {
     NavigationUpdateModel model = new NavigationUpdateModel();
@@ -213,6 +334,24 @@ public class NewsletterLayout {
     model.setPageRef(pageKey.format());
     model.setVisible(false);
     navigationLayoutService.updateNode(nodeId, model, superUser);
+  }
+
+  private List<ApplicationSettingsContext> getWindows(PageKey pageKey, String pageReference, boolean draft, String username) {
+    Page page = layoutService.getPage(pageKey);
+    if (page == null) {
+      return List.of();
+    }
+    List<Application> windows = new ArrayList<>();
+    collectWindows(page.getChildren(), windows);
+    return windows.stream()
+                  .map(window -> applicationSettingsService.newContext(window,
+                                                                       pageKey,
+                                                                       pageKey.getSite(),
+                                                                       pageKey.getSite(),
+                                                                       pageReference,
+                                                                       draft,
+                                                                       username))
+                  .toList();
   }
 
   private void collectWindows(List<ModelObject> children, List<Application> windows) {

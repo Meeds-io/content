@@ -68,7 +68,12 @@ public class ImageAttachmentPlugin extends AttachmentPlugin {
 
   @Override
   public boolean hasEditPermission(Identity userIdentity, String settingName) throws ObjectNotFoundException {
-    return cmsService.hasEditPermission(userIdentity, OBJECT_TYPE, settingName);
+    // A name no Image setting carries is no image's to write: without the
+    // setting, the content rights answer for the content managers alone,
+    // whatever the page the name is meant for, and a file attached under it
+    // would show once a setting takes that name
+    return cmsService.isSettingNameExists(OBJECT_TYPE, settingName)
+           && cmsService.hasEditPermission(userIdentity, OBJECT_TYPE, settingName);
   }
 
   @Override

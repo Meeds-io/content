@@ -117,4 +117,12 @@ public class NewsletterEntity implements Serializable {
   @Column(name = "DESIGN_LOCKED_AT")
   private Instant designLockedAt;
 
+  /** The opening of the page builder its design lock names, null when free */
+  @Column(name = "DESIGN_OPENING")
+  private String  designOpening;
+
+  /** The design version that opening's draft was made from */
+  @Column(name = "DESIGN_DRAFTED_VERSION")
+  private Integer designDraftedVersion;
+
 }

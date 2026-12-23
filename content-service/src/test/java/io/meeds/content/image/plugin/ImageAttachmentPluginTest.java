@@ -76,10 +76,26 @@ public class ImageAttachmentPluginTest {
   @Test
   public void testHasEditPermission() throws ObjectNotFoundException {
     org.exoplatform.services.security.Identity userIdentity = Mockito.mock(org.exoplatform.services.security.Identity.class);
+    when(cmsService.isSettingNameExists(ImageAttachmentPlugin.OBJECT_TYPE, CMS_SETTING_NAME)).thenReturn(true);
     when(cmsService.hasEditPermission(userIdentity, ImageAttachmentPlugin.OBJECT_TYPE, CMS_SETTING_NAME)).thenReturn(false);
     assertFalse(imageAttachmentPlugin.hasEditPermission(userIdentity, CMS_SETTING_NAME));
     when(cmsService.hasEditPermission(userIdentity, ImageAttachmentPlugin.OBJECT_TYPE, CMS_SETTING_NAME)).thenReturn(true);
     assertTrue(imageAttachmentPlugin.hasEditPermission(userIdentity, CMS_SETTING_NAME));
+  }
+
+  /**
+   * A name no Image setting carries is written by no one, a content manager
+   * included, whom the content rights admit on any such name: a file attached
+   * under it would show once a setting takes that name
+   */
+  @Test
+  public void testANameWithNoImageSettingIsWrittenByNoOne() throws ObjectNotFoundException {
+    org.exoplatform.services.security.Identity contentManager = Mockito.mock(org.exoplatform.services.security.Identity.class);
+    Mockito.lenient()
+           .when(cmsService.hasEditPermission(contentManager, ImageAttachmentPlugin.OBJECT_TYPE, "Untitled-5-not-created-yet"))
+           .thenReturn(true);
+
+    assertFalse(imageAttachmentPlugin.hasEditPermission(contentManager, "Untitled-5-not-created-yet"));
   }
 
   @Test
