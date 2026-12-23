@@ -49,6 +49,12 @@ import org.junit.jupiter.api.Test;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
+import org.exoplatform.portal.config.model.Application;
+import org.exoplatform.portal.config.model.Container;
+import org.exoplatform.portal.config.model.ModelObject;
+import org.exoplatform.portal.config.model.TransientApplicationState;
+import org.exoplatform.portal.pom.spi.portlet.Portlet;
+
 import io.meeds.content.block.model.ContentBlockSchema;
 import io.meeds.content.block.plugin.AccordionBlockTypePlugin;
 import io.meeds.content.block.plugin.ButtonBlockTypePlugin;
@@ -68,6 +74,7 @@ import io.meeds.layout.model.LayoutModel;
 import io.meeds.layout.model.PortletInstancePreference;
 import io.meeds.layout.model.SectionTemplateDescriptor;
 import io.meeds.layout.model.SectionTemplateDescriptorList;
+import io.meeds.layout.util.EntityMapper;
 import io.meeds.layout.util.JsonUtils;
 import io.meeds.notes.model.NotePageData;
 
@@ -80,7 +87,11 @@ import io.meeds.notes.model.NotePageData;
  * matched with the one its portlet declares, its settings validated by that
  * type's schema, each image they name present among the embedded files (the
  * embedded bytes themselves are not read here). content-webapp is found from
- * the module directory the test classes are compiled in.
+ * the module directory the test classes are compiled in. A section is a
+ * single row (FlexContainer) or a grid of rows (GridContainer) whose cells fill
+ * it exactly; built as the editor's insertion builds it, it keeps every
+ * application, and a Block of content keeps its text and shows images the
+ * add-on ships.
  */
 class SectionTemplateDescriptorsTest {
 
@@ -89,6 +100,10 @@ class SectionTemplateDescriptorsTest {
   private static final String       ILLUSTRATION_ROOT = "war:/../";
 
   private static final List<String> BREAKPOINTS       = List.of("md", "lg", "xl");
+
+  private static final String       BLOCK_OF_CONTENT  = "notes/NotePageView";
+
+  private static final Pattern      IMAGE_SOURCE      = Pattern.compile("<img[^>]+src=\"/content/([^\"]+)\"");
 
   private static final List<ContentBlockTypePlugin> BLOCK_TYPES = List.of(new AccordionBlockTypePlugin(),
                                                                           new ButtonBlockTypePlugin(),
@@ -130,12 +145,18 @@ class SectionTemplateDescriptorsTest {
   void testSectionsAreReadByTheEditorAndHoldNoStoredId() {
     for (SectionTemplateDescriptor descriptor : getDescriptors()) {
       LayoutModel section = getSection(descriptor);
-      assertEquals("FlexContainer", section.getTemplate());
-      assertNotNull(section.getBackgroundColor(), descriptor.getNameId());
+      String nameId = descriptor.getNameId();
+      boolean grid = "GridContainer".equals(section.getTemplate());
+      assertTrue(grid || "FlexContainer".equals(section.getTemplate()), nameId);
+      assertNotNull(section.getBackgroundColor(), nameId);
       for (String breakpoint : BREAKPOINTS) {
-        assertEquals(12, getSpan(section, "grid-cols", breakpoint));
-        assertEquals(12, section.getChildren().stream().mapToInt(c -> getSpan(c, "grid-cell-colspan", breakpoint)).sum());
-        section.getChildren().forEach(cell -> assertEquals(1, getSpan(cell, "grid-cell-rowspan", breakpoint)));
+        assertEquals(12, getSpan(section, "grid-cols", breakpoint), nameId);
+        // A row of cells, or a grid whose cells cover its rows once
+        int rows = grid ? getSpan(section, "grid-rows", breakpoint) : 1;
+        assertFillsTheGrid(section, rows, breakpoint, nameId);
+        if (!grid) {
+          section.getChildren().forEach(cell -> assertEquals(1, getSpan(cell, "grid-cell-rowspan", breakpoint), nameId));
+        }
       }
       flatten(section).forEach(model -> {
         assertNull(model.getId(), descriptor.getNameId());
@@ -194,8 +215,13 @@ class SectionTemplateDescriptorsTest {
             assertEquals(imageIds, files.keySet(), message);
             assertFalse("upload".equals(settings.get("source")), message);
           }
-        } else if ("notes/NotePageView".equals(contentId)) {
-          assertNotNull(JsonUtils.fromJsonString(getContent(application), NotePageData.class).getPages().get(""), message);
+        } else if (BLOCK_OF_CONTENT.equals(contentId)) {
+          String html = JsonUtils.fromJsonString(getContent(application), NotePageData.class).getPages().get("");
+          assertTrue(html != null && !html.isBlank(), message);
+          Matcher image = IMAGE_SOURCE.matcher(html);
+          while (image.find()) {
+            assertTrue(Files.isRegularFile(WEBAPP.resolve("webapp").resolve(image.group(1))), message + " image " + image.group(1));
+          }
         }
       }
     }
@@ -232,6 +258,141 @@ class SectionTemplateDescriptorsTest {
     assertEquals(Map.of("en", "Watch more videos"), buttonSettings.get("label"));
     assertEquals("outline", buttonSettings.get("style"));
     assertFalse(buttonSettings.containsKey("url"), "The Button links nowhere until its editor sets a link");
+  }
+
+  @Test
+  void testSectionsAreBuiltKeepingEveryApplication() {
+    for (SectionTemplateDescriptor descriptor : getDescriptors()) {
+      LayoutModel section = getSection(descriptor);
+      section.resetStorage();
+      ModelObject built = EntityMapper.toModelObject(section);
+      assertTrue(built instanceof Container, descriptor.getNameId());
+      // An application with neither contentId nor storageId is dropped when built
+      assertEquals(flatten(section).filter(m -> m.getTemplate() == null).count(),
+                   getApplications(built).size(),
+                   descriptor.getNameId());
+      getApplications(built).stream()
+                            .map(a -> (TransientApplicationState) a.getState())
+                            .filter(state -> BLOCK_OF_CONTENT.equals(state.getContentId()))
+                            .forEach(state -> assertTrue(state.getContentState() instanceof Portlet portlet
+                                && portlet.getPreference("data.init") != null, descriptor.getNameId()));
+    }
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void testFeaturesGridIsATitleAboveSixFramedBlocksOfContentOnThreeColumns() throws IOException {
+    SectionTemplateDescriptor descriptor = getDescriptors().stream()
+                                                           .filter(d -> "featuresGrid".equals(d.getNameId()))
+                                                           .findFirst()
+                                                           .orElseThrow();
+    Properties labels = new Properties();
+    try (Reader reader = Files.newBufferedReader(WEBAPP.resolve("resources/locale/portlet/LayoutEditor_en.properties"),
+                                                 StandardCharsets.UTF_8)) {
+      labels.load(reader);
+    }
+    assertEquals("Features Grid", labels.getProperty(descriptor.getNames().get("en")));
+    LayoutModel section = getSection(descriptor);
+    Map<String, Object> grid = JsonUtils.fromJsonString(descriptor.getContent(), Map.class);
+    assertEquals("GridContainer", section.getTemplate());
+    assertEquals(12, ((Number) grid.get("colsCount")).intValue(), "the page editor lays the cells on a 12-column grid");
+    assertTrue(section.getCssClass().contains("flex-column"), "the cells stack on mobile");
+
+    List<LayoutModel> cells = section.getChildren();
+    List<Map<String, Object>> gridCells = (List<Map<String, Object>>) grid.get("children");
+    assertEquals(7, cells.size());
+    assertEquals(12, ((Number) gridCells.get(0).get("colsCount")).intValue(), "the title spans the whole width");
+    assertEquals(0, ((Number) gridCells.get(0).get("rowIndex")).intValue(), "the title comes first");
+    assertNull(cells.get(0).getBorderSize(), "the title has no border");
+    String titleHtml = getText(cells.get(0).getChildren().get(0));
+    assertFalse(titleHtml.contains("style="), "the title carries no colour of its own");
+    assertTrue(titleHtml.contains("<span class=\"secondary--text\">"), "the eyebrow takes the theme's secondary colour");
+
+    int withLink = 0;
+    for (int i = 1; i < cells.size(); i++) {
+      LayoutModel cell = cells.get(i);
+      assertEquals(4, ((Number) gridCells.get(i).get("colsCount")).intValue(), "three columns");
+      assertEquals(4, getSpan(cell, "grid-cell-colspan", "md"), "three columns from the medium breakpoint");
+      int rowIndex = ((Number) gridCells.get(i).get("rowIndex")).intValue();
+      assertTrue(rowIndex == 1 || rowIndex == 2, "two rows under the title");
+      assertEquals("1", cell.getBorderSize(), "each item is framed by its cell's border");
+      assertNotNull(cell.getBorderColor());
+      assertEquals(List.of(BLOCK_OF_CONTENT), cell.getChildren().stream().map(LayoutModel::getContentId).toList());
+      String html = getText(cell.getChildren().get(0));
+      assertTrue(html.contains("<img "), "each item has an icon");
+      assertTrue(html.contains("<h3>"), "each item has a title");
+      assertFalse(html.contains("style="), "an item's texts and link carry no colour of their own");
+      if (html.contains("<a ")) {
+        assertTrue(html.contains("<a href=\"#\" class=\"text-color\">"), "an item's link takes the section's text colour");
+        withLink++;
+      }
+    }
+    Container built = (Container) EntityMapper.toModelObject(section);
+    for (int i = 1; i < built.getChildren().size(); i++) {
+      Container builtCell = (Container) built.getChildren().get(i);
+      assertEquals("1", builtCell.getCssStyle().getBorderSize(), "the cell keeps its border once built");
+      assertNotNull(builtCell.getCssStyle().getBorderColor());
+    }
+    assertTrue(withLink > 0 && withLink < 6, "the link is optional: some items have one, some none");
+  }
+
+  /**
+   * Places the cells in their order as the browser's grid auto-placement does,
+   * each one at the first free slot from the last one placed, and checks that
+   * none overflows the grid and that they leave no slot free
+   */
+  private void assertFillsTheGrid(LayoutModel section, int rows, String breakpoint, String nameId) {
+    boolean[][] used = new boolean[rows][12];
+    int cursor = 0;
+    for (LayoutModel cell : section.getChildren()) {
+      int colspan = getSpan(cell, "grid-cell-colspan", breakpoint);
+      int rowspan = getSpan(cell, "grid-cell-rowspan", breakpoint);
+      int slot = cursor;
+      while (slot < rows * 12 && !isFree(used, slot / 12, slot % 12, rowspan, colspan)) {
+        slot++;
+      }
+      assertTrue(slot < rows * 12, () -> nameId + ": a cell overflows the " + rows + " rows at " + breakpoint);
+      for (int row = slot / 12; row < slot / 12 + rowspan; row++) {
+        for (int column = slot % 12; column < slot % 12 + colspan; column++) {
+          used[row][column] = true;
+        }
+      }
+      cursor = slot + colspan;
+    }
+    for (boolean[] row : used) {
+      for (boolean slotUsed : row) {
+        assertTrue(slotUsed, () -> nameId + ": the cells leave a slot free at " + breakpoint);
+      }
+    }
+  }
+
+  private boolean isFree(boolean[][] used, int row, int column, int rowspan, int colspan) {
+    if (row + rowspan > used.length || column + colspan > 12) {
+      return false;
+    }
+    for (int r = row; r < row + rowspan; r++) {
+      for (int c = column; c < column + colspan; c++) {
+        if (used[r][c]) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  private String getText(LayoutModel blockOfContent) {
+    assertEquals(BLOCK_OF_CONTENT, blockOfContent.getContentId());
+    return JsonUtils.fromJsonString(getContent(blockOfContent), NotePageData.class).getPages().get("");
+  }
+
+  private List<Application> getApplications(ModelObject model) {
+    List<Application> applications = new ArrayList<>();
+    if (model instanceof Application application) {
+      applications.add(application);
+    } else if (model instanceof Container container && container.getChildren() != null) {
+      container.getChildren().forEach(child -> applications.addAll(getApplications(child)));
+    }
+    return applications;
   }
 
   /**
