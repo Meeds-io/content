@@ -95,6 +95,12 @@ class ImageApplicationSettingsPluginTest {
 
   private static final long              IDENTITY_ID = 7L;
 
+  private static final String           PROPERTIES_INIT_DATA = "{\"image\":\"iVBORw0KGgoAAAAA\",\"format\":\"square\",\"altText\":\"Team\","
+      + "\"linkUrl\":\"/portal/classic/news\",\"linkTarget\":\"_blank\"}";
+
+  /** The first bytes of a PNG file, enough for its type to be recognised */
+  private static final byte[]            PNG                  = new byte[] { (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0 };
+
   @Mock
   private CMSService                     cmsService;
 
@@ -368,7 +374,7 @@ class ImageApplicationSettingsPluginTest {
   @Test
   void testFirstWriteOnAnUnkeyedWindowImportsItsInitialImage() throws Exception {
     ApplicationSettingsContext context = context(null, true);
-    context.getPreferences().put("data.init", java.util.Base64.getEncoder().encodeToString(new byte[] { 1, 2, 3 }));
+    context.getPreferences().put("data.init", java.util.Base64.getEncoder().encodeToString(PNG));
     doAnswer(invocation -> {
       storeImage(invocation.getArgument(2), "imported-file", null, null, null, null);
       return null;
@@ -396,7 +402,7 @@ class ImageApplicationSettingsPluginTest {
   @Test
   void testPropertyOnlyWriteOnAWindowWhoseImageIsOnlyInDataInit() throws Exception {
     ApplicationSettingsContext context = context(null, true);
-    context.getPreferences().put("data.init", java.util.Base64.getEncoder().encodeToString(new byte[] { 1, 2, 3 }));
+    context.getPreferences().put("data.init", java.util.Base64.getEncoder().encodeToString(PNG));
     doAnswer(invocation -> {
       storeImage(invocation.getArgument(2), "imported-file", null, null, null, null);
       return null;
@@ -430,13 +436,104 @@ class ImageApplicationSettingsPluginTest {
   @Test
   void testFirstWriteOnAnUnkeyedWindowWhoseImportFailsKeepsItsInitialImage() throws Exception {
     ApplicationSettingsContext context = context(null, true);
-    context.getPreferences().put("data.init", java.util.Base64.getEncoder().encodeToString(new byte[] { 1, 2, 3 }));
+    context.getPreferences().put("data.init", java.util.Base64.getEncoder().encodeToString(PNG));
     doThrow(new IOException("disk")).when(attachmentService).saveAttachment(any(), any(), any(), any(), anyLong());
 
     Map<String, Object> settings = Map.of("alt_text", "Team");
     IllegalStateException e = assertThrows(IllegalStateException.class, () -> plugin.apply(context, settings));
 
     assertEquals(LayoutImageService.IMAGE_NOT_SAVED, e.getMessage());
+    verify(applicationSettingsService, never()).markOwner(any(), anyMap());
+    assertEquals(1, context.getPreferences().size());
+  }
+
+  /**
+   * A window copied with its image's properties reads them before its first
+   * write, and its first write imports them with the image: a value sent back
+   * unchanged writes nothing, a changed one is merged with the others
+   */
+  @Test
+  void testWindowWhoseDataInitCarriesPropertiesReadsAndImportsThem() throws Exception {
+    ApplicationSettingsContext context = context(null, true);
+    context.getPreferences().put("data.init", PROPERTIES_INIT_DATA);
+    doAnswer(invocation -> {
+      UploadedAttachmentDetail detail = invocation.getArgument(0);
+      storeImage(invocation.getArgument(2),
+                 "imported-file",
+                 detail.getAltText(),
+                 detail.getFormat(),
+                 detail.getLinkUrl(),
+                 detail.getLinkTarget());
+      return null;
+    }).when(attachmentService).saveAttachment(any(), eq(OBJECT_TYPE), anyString(), eq(null), eq(IDENTITY_ID));
+
+    Map<String, Object> read = plugin.read(context);
+    assertEquals("", read.get("image_url"));
+    assertEquals("square", read.get("format"));
+    assertEquals("Team", read.get("alt_text"));
+    assertEquals("/portal/classic/news", read.get("link_url"));
+    assertEquals("new_tab", read.get("link_target"));
+
+    plugin.apply(context, read);
+    verify(cmsService, never()).saveSettingName(anyString(), anyString(), anyString(), anyLong(), anyLong());
+    verify(attachmentService, never()).saveAttachment(any(), any(), any(), any(), anyLong());
+
+    plugin.apply(context, Map.of("link_target", "same_tab"));
+
+    ArgumentCaptor<String> name = ArgumentCaptor.forClass(String.class);
+    verify(cmsService).saveSettingName(eq(OBJECT_TYPE), name.capture(), eq(LIVE_PAGE), eq(0L), eq(IDENTITY_ID));
+    ArgumentCaptor<UploadedAttachmentDetail> imported = ArgumentCaptor.forClass(UploadedAttachmentDetail.class);
+    verify(attachmentService).saveAttachment(imported.capture(), eq(OBJECT_TYPE), eq(name.getValue()), eq(null), eq(IDENTITY_ID));
+    assertEquals("square", imported.getValue().getFormat());
+    assertEquals("Team", imported.getValue().getAltText());
+    ArgumentCaptor<FileAttachmentResourceList> list = ArgumentCaptor.forClass(FileAttachmentResourceList.class);
+    verify(attachmentService).saveAttachments(list.capture(), eq(identity));
+    assertEquals(List.of(new FileAttachmentObject("imported-file", null, "Team", "square", "/portal/classic/news", null)),
+                 list.getValue().getAttachedFiles());
+  }
+
+  /**
+   * A window whose data.init cannot be read is a window without image: its
+   * read reports none, and a write gives it one, dropping the data.init
+   */
+  @Test
+  void testWindowWhoseDataInitCannotBeReadTakesANewImage() throws Exception {
+    ApplicationSettingsContext context = context(null, true);
+    context.getPreferences().put("data.init", "{\"format\":\"square\"}");
+
+    assertNull(plugin.read(context));
+
+    plugin.apply(context, Map.of("image_upload_id", UPLOAD_ID));
+
+    ArgumentCaptor<String> name = ArgumentCaptor.forClass(String.class);
+    verify(cmsService).saveSettingName(eq(OBJECT_TYPE), name.capture(), eq(LIVE_PAGE), eq(0L), eq(IDENTITY_ID));
+    verify(attachmentService, never()).saveAttachment(any(), any(), any(), any(), anyLong());
+    ArgumentCaptor<FileAttachmentResourceList> list = ArgumentCaptor.forClass(FileAttachmentResourceList.class);
+    verify(attachmentService).saveAttachments(list.capture(), eq(identity));
+    assertEquals(UPLOAD_ID, list.getValue().getUploadedFiles().getFirst().getUploadId());
+    Map<String, String> keys = new HashMap<>();
+    keys.put("name", name.getValue());
+    keys.put("data.init", null);
+    verify(applicationSettingsService).markOwner(context, keys);
+  }
+
+  /**
+   * A copy whose picture the import refuses, an SVG one, is a window without
+   * image: its read reports none, and a write of properties alone is refused
+   * before it creates a setting or re-keys the window
+   */
+  @Test
+  void testWindowWhosePictureTheImportRefusesTakesNoPropertyOnlyWrite() throws Exception {
+    ApplicationSettingsContext context = context(null, true);
+    String svg = java.util.Base64.getEncoder().encodeToString("<svg xmlns=\"http://www.w3.org/2000/svg\"/>".getBytes());
+    context.getPreferences().put("data.init", "{\"image\":\"" + svg + "\",\"format\":\"square\"}");
+    Map<String, Object> settings = Map.of("alt_text", "Team");
+
+    assertNull(plugin.read(context));
+    assertThrows(IllegalArgumentException.class, () -> plugin.validate(context, settings));
+    assertThrows(IllegalArgumentException.class, () -> plugin.apply(context, settings));
+
+    verify(cmsService, never()).saveSettingName(anyString(), anyString(), anyString(), anyLong(), anyLong());
     verify(applicationSettingsService, never()).markOwner(any(), anyMap());
     assertEquals(1, context.getPreferences().size());
   }
@@ -527,7 +624,7 @@ class ImageApplicationSettingsPluginTest {
   @Test
   void testReadValuesSentBackOnAWindowWhoseImageIsOnlyInDataInitWriteNothing() throws Exception {
     ApplicationSettingsContext context = context(null, true);
-    context.getPreferences().put("data.init", java.util.Base64.getEncoder().encodeToString(new byte[] { 1, 2, 3 }));
+    context.getPreferences().put("data.init", java.util.Base64.getEncoder().encodeToString(PNG));
     lenient().doAnswer(invocation -> {
       storeImage(invocation.getArgument(2), "imported-file", null, null, null, null);
       return null;

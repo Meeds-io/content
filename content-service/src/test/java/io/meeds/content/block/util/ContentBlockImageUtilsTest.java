@@ -25,7 +25,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.attribute.PosixFilePermissions;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -88,6 +90,20 @@ class ContentBlockImageUtilsTest {
     File file = new File(folder, name);
     Files.write(file.toPath(), content);
     return file;
+  }
+
+  @Test
+  void testCreateOwnerOnlyTempFileIsReadableByItsOwnerOnly() throws Exception {
+    File file = ContentBlockImageUtils.createOwnerOnlyTempFile("image", null);
+    try {
+      assertTrue(file.exists());
+      assertTrue(file.getName().startsWith("image"));
+      if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file.toPath())));
+      }
+    } finally {
+      Files.deleteIfExists(file.toPath());
+    }
   }
 
 }

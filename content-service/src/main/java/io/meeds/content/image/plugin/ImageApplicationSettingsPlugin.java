@@ -18,6 +18,10 @@
  */
 package io.meeds.content.image.plugin;
 
+import static io.meeds.content.image.util.ImagePropertiesUtils.toAltText;
+import static io.meeds.content.image.util.ImagePropertiesUtils.toColor;
+import static io.meeds.content.image.util.ImagePropertiesUtils.toFormat;
+import static io.meeds.content.image.util.ImagePropertiesUtils.toFrameSize;
 import static io.meeds.content.utils.ApplicationSettingsUtils.enumSchema;
 import static io.meeds.content.utils.ApplicationSettingsUtils.integerSchema;
 import static io.meeds.content.utils.ApplicationSettingsUtils.notAccepted;
@@ -25,8 +29,6 @@ import static io.meeds.content.utils.ApplicationSettingsUtils.objectSchema;
 import static io.meeds.content.utils.ApplicationSettingsUtils.requireKnownOptions;
 import static io.meeds.content.utils.ApplicationSettingsUtils.siteWithoutPage;
 import static io.meeds.content.utils.ApplicationSettingsUtils.stringSchema;
-import static io.meeds.content.utils.ApplicationSettingsUtils.toInt;
-import static io.meeds.content.utils.ApplicationSettingsUtils.toText;
 import static io.meeds.content.utils.ApplicationSettingsUtils.toUrl;
 import static io.meeds.content.utils.ApplicationSettingsUtils.toValue;
 
@@ -55,11 +57,12 @@ import org.exoplatform.social.attachment.model.ImageFrame;
 import org.exoplatform.social.attachment.model.ObjectAttachmentDetail;
 import org.exoplatform.social.attachment.model.ObjectAttachmentList;
 import org.exoplatform.social.attachment.model.ObjectAttachmentOperationReport;
-import org.exoplatform.social.core.attachment.util.AttachmentImagePropertiesUtils;
 import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.upload.UploadService;
 
+import io.meeds.content.image.model.ImageInitData;
 import io.meeds.content.image.service.ImageService;
+import io.meeds.content.image.util.ImagePropertiesUtils;
 import io.meeds.layout.model.ApplicationSettingsContext;
 import io.meeds.layout.model.ImageConsumption;
 import io.meeds.layout.plugin.ApplicationSettingsPlugin;
@@ -77,8 +80,9 @@ import jakarta.annotation.PostConstruct;
  * the live one: the first write on a window that does not own its setting
  * creates a copy for it, keyed on the live page, the site's home page for a
  * window of a site container, with the stored image. A window copied with no
- * setting name carries the image's bytes in its {@code data.init} preference
- * instead, which the portlet imports at the first render: the first write
+ * setting name carries the image's bytes and display properties in its
+ * {@code data.init} preference instead, which the portlet imports at the
+ * first render: the read reports those properties, and the first write
  * imports them into the setting it creates, as the render imports that
  * preference (a descriptor's {@code image-path} is the render's alone).
  */
@@ -128,36 +132,29 @@ public class ImageApplicationSettingsPlugin implements ApplicationSettingsPlugin
 
   public static final String        SAME_TAB            = "same_tab";
 
-  public static final String        BLANK_TARGET        = "_blank";
+  public static final String        BLANK_TARGET        = ImagePropertiesUtils.BLANK_TARGET;
 
-  public static final String        DEFAULT_FORMAT      = "landscape";
+  public static final String        DEFAULT_FORMAT      = ImagePropertiesUtils.DEFAULT_FORMAT;
 
-  public static final String        CUSTOM_FORMAT       = "custom";
+  public static final String        CUSTOM_FORMAT       = ImagePropertiesUtils.CUSTOM_FORMAT;
 
-  public static final int           MAX_ALT_TEXT_LENGTH = 1000;
+  public static final int           MAX_ALT_TEXT_LENGTH = ImagePropertiesUtils.MAX_ALT_TEXT_LENGTH;
 
-  public static final int           MAX_FRAME_SIZE      = AttachmentImagePropertiesUtils.MAX_FRAME_SIZE;
+  public static final int           MAX_FRAME_SIZE      = ImagePropertiesUtils.MAX_FRAME_SIZE;
 
-  public static final String        HORIZONTAL          = "horizontal";
+  public static final String        HORIZONTAL          = ImagePropertiesUtils.HORIZONTAL;
 
   public static final String        IMAGE_URL_FORMAT    = "/portal/rest/v1/social/attachments/%s/%s/%s";
 
-  public static final List<String>  DEVICE_FORMATS      = Arrays.asList("phone", "tablet", "laptop", "browser");
+  public static final List<String>  DEVICE_FORMATS      = ImagePropertiesUtils.DEVICE_FORMATS;
 
-  public static final List<String>  FORMATS             = Arrays.asList(DEFAULT_FORMAT,
-                                                                        "portrait",
-                                                                        "square",
-                                                                        CUSTOM_FORMAT,
-                                                                        "phone",
-                                                                        "tablet",
-                                                                        "laptop",
-                                                                        "browser");
+  public static final List<String>  FORMATS             = ImagePropertiesUtils.FORMATS;
 
-  public static final List<String>  ORIENTATIONS        = AttachmentImagePropertiesUtils.ORIENTATIONS;
+  public static final List<String>  ORIENTATIONS        = ImagePropertiesUtils.ORIENTATIONS;
 
-  public static final List<String>  FRAME_COLORS        = AttachmentImagePropertiesUtils.FRAME_COLORS;
+  public static final List<String>  FRAME_COLORS        = ImagePropertiesUtils.FRAME_COLORS;
 
-  public static final List<String>  ACCENT_POSITIONS    = AttachmentImagePropertiesUtils.ACCENT_POSITIONS;
+  public static final List<String>  ACCENT_POSITIONS    = ImagePropertiesUtils.ACCENT_POSITIONS;
 
   public static final List<String>  LINK_TARGETS        = Arrays.asList(NEW_TAB, SAME_TAB);
 
@@ -414,13 +411,10 @@ public class ImageApplicationSettingsPlugin implements ApplicationSettingsPlugin
                                                            image == null ? null : image.getOrientation(),
                                                            image == null || image.getFrame() == null ? null : image.getFrame().clone());
     if (settings.containsKey(FORMAT)) {
-      merged.setFormat(toValue(settings.get(FORMAT), FORMAT, FORMATS));
+      merged.setFormat(toFormat(settings.get(FORMAT), FORMAT));
     }
     if (settings.containsKey(ALT_TEXT)) {
-      String altText = toText(settings.get(ALT_TEXT), ALT_TEXT, MAX_ALT_TEXT_LENGTH);
-      if (altText.contains("<") && !altText.equals(merged.getAltText())) {
-        throw notAccepted(ALT_TEXT);
-      }
+      String altText = toAltText(settings.get(ALT_TEXT), ALT_TEXT, merged.getAltText());
       merged.setAltText(StringUtils.trimToNull(altText));
     }
     if (settings.containsKey(LINK_URL)) {
@@ -524,31 +518,21 @@ public class ImageApplicationSettingsPlugin implements ApplicationSettingsPlugin
       frame.setAccentPosition(toValue(settings.get(FRAME_ACCENT_POSITION), FRAME_ACCENT_POSITION, ACCENT_POSITIONS));
     }
     if (settings.containsKey(FRAME_RADIUS)) {
-      frame.setRadius(toInt(settings.get(FRAME_RADIUS), FRAME_RADIUS, 0, MAX_FRAME_SIZE));
+      frame.setRadius(toFrameSize(settings.get(FRAME_RADIUS), FRAME_RADIUS));
     }
     if (settings.containsKey(FRAME_MARGIN_TOP)) {
-      frame.setMarginTop(toInt(settings.get(FRAME_MARGIN_TOP), FRAME_MARGIN_TOP, 0, MAX_FRAME_SIZE));
+      frame.setMarginTop(toFrameSize(settings.get(FRAME_MARGIN_TOP), FRAME_MARGIN_TOP));
     }
     if (settings.containsKey(FRAME_MARGIN_RIGHT)) {
-      frame.setMarginRight(toInt(settings.get(FRAME_MARGIN_RIGHT), FRAME_MARGIN_RIGHT, 0, MAX_FRAME_SIZE));
+      frame.setMarginRight(toFrameSize(settings.get(FRAME_MARGIN_RIGHT), FRAME_MARGIN_RIGHT));
     }
     if (settings.containsKey(FRAME_MARGIN_BOTTOM)) {
-      frame.setMarginBottom(toInt(settings.get(FRAME_MARGIN_BOTTOM), FRAME_MARGIN_BOTTOM, 0, MAX_FRAME_SIZE));
+      frame.setMarginBottom(toFrameSize(settings.get(FRAME_MARGIN_BOTTOM), FRAME_MARGIN_BOTTOM));
     }
     if (settings.containsKey(FRAME_MARGIN_LEFT)) {
-      frame.setMarginLeft(toInt(settings.get(FRAME_MARGIN_LEFT), FRAME_MARGIN_LEFT, 0, MAX_FRAME_SIZE));
+      frame.setMarginLeft(toFrameSize(settings.get(FRAME_MARGIN_LEFT), FRAME_MARGIN_LEFT));
     }
     return new ImageFrame().equals(frame) ? null : frame;
-  }
-
-  private String toColor(Object value, String option) {
-    if ("".equals(value)) {
-      return null;
-    }
-    if (value instanceof String color && AttachmentImagePropertiesUtils.isColor(color)) {
-      return color;
-    }
-    throw notAccepted(option);
   }
 
   private int sizeOf(Integer size) {
@@ -627,15 +611,20 @@ public class ImageApplicationSettingsPlugin implements ApplicationSettingsPlugin
 
   /**
    * @return the image a window with no setting carries in its
-   *         {@code data.init} preference, with no stored property: the first
-   *         write imports it before applying the given properties, null when
-   *         the window carries none
+   *         {@code data.init} preference, with the display properties it
+   *         carries along: the first write imports it with them before
+   *         applying the given properties, null when the window carries none
+   *         or one whose content or picture its import refuses, which a
+   *         write giving the window an image drops
    */
   private ObjectAttachmentDetail getInitialImage(ApplicationSettingsContext context) {
-    if (context.getPreferences() == null || StringUtils.isBlank(context.getPreferences().get(DATA_INIT_PREFERENCE))) {
-      return null;
+    String initData = context.getPreferences() == null ? null : context.getPreferences().get(DATA_INIT_PREFERENCE);
+    ImageInitData data = ImagePropertiesUtils.parseInitData(initData);
+    try {
+      return data == null || !imageService.isImportable(initData) ? null : ImagePropertiesUtils.toAttachment(data);
+    } catch (IOException e) {
+      throw new IllegalStateException(LayoutImageService.IMAGE_NOT_SAVED, e);
     }
-    return new ObjectAttachmentDetail();
   }
 
   /**
