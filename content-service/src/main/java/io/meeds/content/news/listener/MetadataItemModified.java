@@ -29,6 +29,7 @@ import org.exoplatform.services.listener.ListenerService;
 import org.exoplatform.social.core.storage.api.ActivityStorage;
 import org.exoplatform.social.core.storage.cache.CachedActivityStorage;
 import org.exoplatform.social.metadata.model.MetadataItem;
+import org.exoplatform.social.notification.impl.SpaceWebNotificationServiceImpl;
 
 import io.meeds.content.news.model.News;
 import io.meeds.content.news.search.NewsIndexingServiceConnector;
@@ -71,7 +72,7 @@ public class MetadataItemModified extends Listener<Long, MetadataItem> {
     MetadataItem metadataItem = event.getData();
     String objectType = metadataItem.getObjectType();
     String objectId = metadataItem.getObjectId();
-    if (isNewsEvent(objectType)) {
+    if (isNewsEvent(objectType) && !isUnreadMarker(metadataItem)) {
       // Ensure to re-execute all ActivityProcessors to compute & cache
       // metadatas of the activity again
       News news = newsService.getNewsArticleById(StringUtils.substringBefore(objectId, "-"));
@@ -86,6 +87,12 @@ public class MetadataItemModified extends Listener<Long, MetadataItem> {
 
   protected boolean isNewsEvent(String objectType) {
     return StringUtils.equals(objectType, NewsUtils.NEWS_METADATA_OBJECT_TYPE);
+  }
+
+  // An unread marker is one reader's own state: it changes neither the article
+  // nor what is searched of it
+  private boolean isUnreadMarker(MetadataItem metadataItem) {
+    return StringUtils.equals(metadataItem.getMetadataTypeName(), SpaceWebNotificationServiceImpl.METADATA_TYPE_NAME);
   }
 
   private void clearCache(String activityId) {
