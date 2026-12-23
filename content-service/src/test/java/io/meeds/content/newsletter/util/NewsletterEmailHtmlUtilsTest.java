@@ -65,6 +65,25 @@ class NewsletterEmailHtmlUtilsTest {
     }
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = { "L\u2019intranet", "What's new?", "RH \u2013 Paie", "100% bio", "C++", "Team @ work", "News #1", "R&D; HR", "\"Go\"", "1 > 0", "" })
+  void testAPicturesTextAndAddressAreTheSameAfterTheCleaning(String text) {
+    for (String address : new String[] { "https://ext.example/i.png?a=b&c=d|e", "links-icon:s:1", "/portal/x.png" }) {
+      org.jsoup.nodes.Element picture = new org.jsoup.nodes.Element("img").attr("src", address).attr("alt", text);
+
+      var kept = NewsletterEmailHtmlUtils.toEmailBody("<p>" + picture.outerHtml() + "</p>", MARK, BASE).selectFirst("img");
+
+      assertEquals(address, kept.attr("src"));
+      assertEquals(text, kept.attr("alt"));
+    }
+  }
+
+  @Test
+  void testAListKeepsItsFirstNumber() {
+    assertTrue(NewsletterEmailHtmlUtils.toEmailBody("<ol start=\"3\"><li>a</li></ol>", MARK, BASE).html().contains("<ol start=\"3\">"));
+    assertFalse(NewsletterEmailHtmlUtils.toEmailBody("<ol start=\"x\"><li>a</li></ol>", MARK, BASE).html().contains("start"));
+  }
+
   @Test
   void testAPictureThatCantBeShownIsItsAlternativeText() {
     assertTrue(NewsletterEmailHtmlUtils.withoutPicture("<p><a href=\"x\"><img src=\"ref\" alt=\"1 > 0\"></a><img src=\"other\"></p>", "ref")

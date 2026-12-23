@@ -200,7 +200,7 @@ public class NewsletterCampaignService {
         Thread.currentThread().interrupt();
         newsletterCampaignWriter.releaseClaim(testId);
         return;
-      } catch (Exception e) {
+      } catch (Throwable e) { // NOSONAR a renderer of another add-on may fail with an Error, which would leave the test claimed
         LOG.warn("The newsletter test {} can't be prepared", testId, e);
         newsletterCampaignWriter.releaseClaim(testId);
       }

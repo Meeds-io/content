@@ -222,11 +222,11 @@ class NewsletterCampaignComposerTest {
   void testALinkShownByAnIconAnEmailCantShowKeepsItsName() throws Exception {
     EmailPicture icon = new EmailPicture("/links-icon/s/1", "image/svg+xml", () -> new ByteArrayInputStream(new byte[0]));
     page(cell(12, window("content/Links", "")));
-    when(emailRendererService.getRenderer("content/Links").render(any())).thenReturn(new EmailBlock("<a href=\"https://example.com\"><img src=\"/links-icon/s/1\" alt=\"Intranet\"></a>", null, List.of(icon)));
+    when(emailRendererService.getRenderer("content/Links").render(any())).thenReturn(new EmailBlock("<a href=\"https://example.com\"><img src=\"/links-icon/s/1\" alt=\"L’intranet\"></a>", null, List.of(icon)));
 
     NewsletterComposition composition = composer.compose(PAGE, "News", AUDIENCE, "editor");
 
-    assertTrue(composition.email().html().contains(">Intranet</a>"), composition.email().html());
+    assertTrue(composition.email().html().contains(">L’intranet</a>"), composition.email().html());
     assertTrue(composition.pictures().isEmpty());
   }
 

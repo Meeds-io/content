@@ -19,6 +19,7 @@
 package io.meeds.content.newsletter.util;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -68,6 +69,9 @@ public final class NewsletterEmailHtmlUtils {
   private static final Pattern      COLOR               =
                                           Pattern.compile("#[0-9a-fA-F]{3,8}|rgba?\\([\\d.,% ]{1,40}\\)");
 
+  /** Stands for a picture's address while its block is sanitized, followed by its place */
+  private static final String       PICTURE_PLACE       = "/picture/";
+
   private static final String       MAILTO              = "mailto:";
 
   private static final String       CONTENT_LINKS       = "content-link,a[data-object]";
@@ -93,7 +97,7 @@ public final class NewsletterEmailHtmlUtils {
     stored.select(REMOVED_ELEMENTS).remove();
     linkAddresses(stored, baseUrl);
     // What the platform shows on a page, then what an email does not carry of it
-    Element body = Jsoup.parseBodyFragment(sanitize(stored.html())).body();
+    Element body = sanitizeKeepingPictures(stored);
     body.select(REMOVED_ELEMENTS).remove();
     for (Element element : body.getAllElements()) {
       cleanAttributes(element);
@@ -216,6 +220,41 @@ public final class NewsletterEmailHtmlUtils {
         anchor.attr("href", address);
       }
     }
+  }
+
+  /**
+   * The sanitizer drops a picture's text that holds an apostrophe or a
+   * question mark, and an address or a reference it does not expect: both are
+   * set aside, the address being the caller's to accept. So is the first
+   * number of a list.
+   */
+  private static Element sanitizeKeepingPictures(Element stored) {
+    List<Element> pictures = stored.select("img");
+    List<String> sources = pictures.stream().map(picture -> picture.attr("src")).toList();
+    List<Optional<String>> texts = pictures.stream()
+                                           .map(picture -> Optional.ofNullable(picture.hasAttr("alt") ? picture.attr("alt") : null))
+                                           .toList();
+    for (int i = 0; i < pictures.size(); i++) {
+      pictures.get(i).attr("src", PICTURE_PLACE + i).removeAttr("alt");
+    }
+    List<String> starts = stored.select("ol").stream().map(list -> list.attr("start")).toList();
+    Element body = Jsoup.parseBodyFragment(sanitize(stored.html())).body();
+    for (Element picture : body.select("img")) {
+      int place = Integer.parseInt(StringUtils.defaultIfBlank(StringUtils.substringAfter(picture.attr("src"), PICTURE_PLACE), "-1"));
+      if (place < 0) {
+        picture.remove();
+      } else {
+        picture.attr("src", sources.get(place));
+        texts.get(place).ifPresent(text -> picture.attr("alt", text));
+      }
+    }
+    List<Element> lists = body.select("ol");
+    for (int i = 0; lists.size() == starts.size() && i < starts.size(); i++) {
+      if (starts.get(i).matches("\\d{1,6}")) {
+        lists.get(i).attr("start", starts.get(i));
+      }
+    }
+    return body;
   }
 
   private static String sanitize(String html) {

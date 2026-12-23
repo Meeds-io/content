@@ -258,6 +258,16 @@ class NewsletterCampaignServiceTest {
     verify(newsletterMailSender, never()).send(any(), anyString());
   }
 
+  @Test
+  void testAnErrorOfARendererEndsTheTestAsAnyFailure() throws Exception {
+    when(newsletterCampaignComposer.compose(any(), anyString(), any(), anyString())).thenThrow(new NoSuchMethodError("older add-on"));
+
+    service.runTest(TEST_ID);
+
+    verify(newsletterCampaignWriter, times(3)).releaseClaim(TEST_ID);
+    verify(newsletterCampaignWriter).skip(TEST_ID, CampaignSkipReason.FAILED);
+  }
+
   /** Another node prepares it: skipping it here would end a test being sent there */
   @Test
   void testATestSomeoneElsePreparesIsLeftToThem() {
