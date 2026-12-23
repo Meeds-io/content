@@ -77,6 +77,14 @@ export function hasVideo(settings) {
 
 /**
  * @param {object} settings the settings of a Video
+ * @returns {boolean} whether a cover image is stored for it
+ */
+export function hasCover(settings) {
+  return !!settings?.cover?.fileId;
+}
+
+/**
+ * @param {object} settings the settings of a Video
  * @returns {string} the path its document is read from, null when it is not a file of the service that serves the
  *          documents of this platform (VideoBlockTypePlugin)
  */

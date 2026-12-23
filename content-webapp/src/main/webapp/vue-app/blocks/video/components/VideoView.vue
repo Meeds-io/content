@@ -58,8 +58,8 @@
         style="top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;"
         loading="lazy">
       <v-btn
-        :title="$t('contentBlock.video.play')"
-        :aria-label="$t('contentBlock.video.play')"
+        :title="playLabel"
+        :aria-label="playLabel"
         class="block-video-play white z-index-one"
         width="64"
         height="64"
@@ -111,6 +111,13 @@ export default {
       }
       return this.uploaded ? this.$videoStyle.getVideoUrl(this.name, this.settings?.video?.fileId) : this.settings?.url;
     },
+    hasVideo() {
+      return this.$videoStyle.hasVideo(this.settings);
+    },
+    playLabel() {
+      // With no video yet, the button asks for one: it is named after what it does
+      return this.$t(this.hasVideo ? 'contentBlock.video.play' : 'contentBlock.video.setUp');
+    },
     coverUrl() {
       const fileId = this.settings?.cover?.fileId;
       return fileId ? this.$videoStyle.getImageUrl(this.name, fileId) : null;
@@ -129,6 +136,11 @@ export default {
   },
   methods: {
     play() {
+      if (!this.hasVideo) {
+        // No video yet: the press asks for one
+        this.$emit('set-up');
+        return;
+      }
       const video = this.$refs.video;
       if (video) {
         // The player is given its video and started by the press itself: a browser refuses a video with sound
