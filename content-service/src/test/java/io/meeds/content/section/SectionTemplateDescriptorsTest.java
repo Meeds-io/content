@@ -174,6 +174,10 @@ class SectionTemplateDescriptorsTest {
     assertEquals(1, section.getChildren().size());
     List<LayoutModel> applications = section.getChildren().get(0).getChildren();
     assertEquals(List.of("notes/NotePageView", "content/Video"), applications.stream().map(LayoutModel::getContentId).toList());
+    // The section's background shows behind its blocks, whatever the colour an editor gives it
+    List<Application> built = getApplications(EntityMapper.toModelObject(section));
+    assertEquals(2, built.size());
+    built.forEach(application -> assertEquals("#FFFFFF00", application.getCssStyle().getBackgroundColor()));
 
     NotePageData text = JsonUtils.fromJsonString(getContent(applications.get(0)), NotePageData.class);
     assertEquals(Set.of(""), text.getPages().keySet());
