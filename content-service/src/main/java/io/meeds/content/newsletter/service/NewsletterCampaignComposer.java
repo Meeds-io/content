@@ -18,6 +18,9 @@
  */
 package io.meeds.content.newsletter.service;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -147,7 +150,8 @@ public class NewsletterCampaignComposer {
         Element body = NewsletterEmailHtmlUtils.toEmailBody(block.html(), mark, baseUrl);
         resolvePictures(body, block.pictures(), pictures, baseUrl, identity);
         blocks.put(page.applications().get(i), body.html());
-        text.append(NewsletterEmailHtmlUtils.toText(body)).append("\n\n");
+        boolean ownText = StringUtils.isNotBlank(block.text()) && !NewsletterEmailHtmlUtils.hasContentLink(block.html());
+        text.append(ownText ? block.text().strip() : NewsletterEmailHtmlUtils.toText(body)).append("\n\n");
       }
     }
     return new NewsletterComposition(new NewsletterEmailContent(subject,
@@ -190,13 +194,23 @@ public class NewsletterCampaignComposer {
         }
         picture = readAttachment(path, identity);
       }
-      if (picture == null || !PICTURE_TYPES.contains(StringUtils.lowerCase(picture.mimeType()))) {
+      byte[] content = picture == null || !PICTURE_TYPES.contains(StringUtils.lowerCase(picture.mimeType())) ? null : readContent(picture);
+      if (content == null) {
         image.remove();
       } else {
         String reference = "newsletter-picture-" + UUID.randomUUID();
-        pictures.add(new EmailPicture(reference, picture.mimeType(), picture.source()));
+        pictures.add(new EmailPicture(reference, picture.mimeType(), () -> new ByteArrayInputStream(content)));
         image.attr("src", reference);
       }
+    }
+  }
+
+  private byte[] readContent(EmailPicture picture) {
+    try (InputStream content = picture.source().open()) {
+      return content.readAllBytes();
+    } catch (Exception e) {
+      LOG.warn("The content of the picture {} can't be read, it is left out of the email", picture.reference(), e);
+      return null; // NOSONAR no content, not an empty one
     }
   }
 
@@ -217,15 +231,15 @@ public class NewsletterCampaignComposer {
     }
   }
 
-  private FileItem readFile(long fileId) throws java.io.IOException {
+  private FileItem readFile(long fileId) throws IOException {
     try {
       FileItem file = fileService.getFile(fileId);
       if (file == null) {
-        throw new java.io.IOException("File " + fileId + " doesn't exist");
+        throw new IOException("File " + fileId + " doesn't exist");
       }
       return file;
     } catch (FileStorageException e) {
-      throw new java.io.IOException("File " + fileId + " can't be read", e);
+      throw new IOException("File " + fileId + " can't be read", e);
     }
   }
 

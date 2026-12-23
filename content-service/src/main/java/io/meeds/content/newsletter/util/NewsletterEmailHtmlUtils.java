@@ -104,6 +104,13 @@ public final class NewsletterEmailHtmlUtils {
   }
 
   /**
+   * @return whether a block's stored HTML links a content of the platform
+   */
+  public static boolean hasContentLink(String html) {
+    return !Jsoup.parseBodyFragment(StringUtils.defaultString(html)).select(CONTENT_LINKS).isEmpty();
+  }
+
+  /**
    * @param  target  a link's target as typed
    * @param  baseUrl the platform's address
    * @return         the address an email links: an http(s) address, a path of

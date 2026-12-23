@@ -111,7 +111,13 @@ class NewsletterCampaignServiceTest {
   private NewsletterMailSender        newsletterMailSender;
 
   @Mock
+  private NewsletterRequestRunner     newsletterRequestRunner;
+
+  @Mock
   private IdentityManager             identityManager;
+
+  /** The request running, counted from 1 */
+  private int                         request;
 
   @Spy
   private MockEnvironment             environment = new MockEnvironment();
@@ -122,6 +128,10 @@ class NewsletterCampaignServiceTest {
 
   @BeforeEach
   void setUp() throws Exception {
+    lenient().when(newsletterRequestRunner.call(any())).thenAnswer(call -> {
+      request++;
+      return call.<java.util.concurrent.Callable<?>> getArgument(0).call();
+    });
     Identity requester = new Identity("organization", "requester");
     requester.setId("7");
     lenient().when(identityManager.getOrCreateUserIdentity("requester")).thenReturn(requester);
@@ -146,12 +156,12 @@ class NewsletterCampaignServiceTest {
 
   @Test
   void testATestIsStoredThenPreparedOffTheRequest() throws Exception {
-    doNothing().when(service).prepareAndSend(TEST_ID);
+    doNothing().when(service).runTest(TEST_ID);
     when(newsletterCampaignWriter.createTest(ID, "click-1", 7, "secret", List.of("a@example.com", "b@example.com"))).thenReturn(TEST_ID);
 
     service.sendTest(ID, "click-1", List.of(" a@example.com ", "b@example.com", "A@Example.com"), "requester");
 
-    verify(service, timeout(5000)).prepareAndSend(TEST_ID);
+    verify(service, timeout(5000)).runTest(TEST_ID);
     service.shutdown();
   }
 
@@ -164,7 +174,7 @@ class NewsletterCampaignServiceTest {
     when(newsletterCampaignStorage.isRequested(ID, "click-2")).thenReturn(false, true);
     when(newsletterCampaignWriter.createTest(eq(ID), eq("click-2"), anyLong(), anyString(), anyList())).thenThrow(new IllegalStateException("unique key"));
     service.sendTest(ID, "click-2", List.of("a@example.com"), "requester");
-    verify(service, never()).prepareAndSend(anyLong());
+    verify(service, never()).runTest(anyLong());
 
     when(newsletterCampaignWriter.createTest(eq(ID), eq("click-3"), anyLong(), anyString(), anyList())).thenThrow(new IllegalStateException("database down"));
     assertThrows(IllegalStateException.class, () -> service.sendTest(ID, "click-3", List.of("a@example.com"), "requester"));
@@ -197,9 +207,9 @@ class NewsletterCampaignServiceTest {
     environment.setProperty("meeds.newsletter.test.maxAddresses", "0");
     assertRefused("newsletter.test.tooManyAddresses", IntStream.range(0, 11).mapToObj(i -> i + "@example.com").toList());
     when(newsletterCampaignWriter.createTest(anyLong(), anyString(), anyLong(), anyString(), anyList())).thenReturn(TEST_ID);
-    doNothing().when(service).prepareAndSend(TEST_ID);
+    doNothing().when(service).runTest(TEST_ID);
     service.sendTest(ID, "click-1", List.of("a@example.com", "b@example.com"), "requester");
-    verify(service, timeout(5000)).prepareAndSend(TEST_ID);
+    verify(service, timeout(5000)).runTest(TEST_ID);
     service.shutdown();
   }
 
@@ -268,6 +278,34 @@ class NewsletterCampaignServiceTest {
     verify(newsletterCampaignWriter).markSent(TEST_ID);
   }
 
+  /** A page already loaded in a request is read as it was then, whatever was saved since */
+  @Test
+  void testEachAttemptReadsThePageAndTheVersionInARequestOfItsOwn() throws Exception {
+    List<Integer> compositions = new java.util.ArrayList<>();
+    List<Integer> versions = new java.util.ArrayList<>();
+    NewsletterComposition composition = newsletterCampaignComposer.compose(PageKey.parse("portal::newsletters::nl3_abc"), "", null, "");
+    when(newsletterCampaignComposer.compose(any(), anyString(), any(), anyString())).thenAnswer(call -> {
+      compositions.add(request);
+      return composition;
+    });
+    when(newsletterDesignStorage.getDesignVersion(ID)).thenAnswer(call -> {
+      versions.add(request);
+      return versions.size() == 1 ? 2 : 4;
+    });
+
+    service.runTest(TEST_ID);
+
+    assertEquals(List.of(1, 3), compositions);
+    assertEquals(List.of(1, 2, 3, 4), versions);
+  }
+
+  /** The mutant this kills removes the annotation: a step would then run with no container and no request */
+  @Test
+  void testAStepRunsInTheContainersRequest() throws Exception {
+    assertTrue(NewsletterRequestRunner.class.getMethod("call", java.util.concurrent.Callable.class)
+                                            .isAnnotationPresent(io.meeds.common.ContainerTransactional.class));
+  }
+
   @Test
   void testADesignBeingPublishedIsWaitedFor() throws Exception {
     doNothing().when(service).pause();
@@ -286,7 +324,7 @@ class NewsletterCampaignServiceTest {
     service.runTest(TEST_ID);
 
     verify(newsletterCampaignWriter, never()).startSending(anyLong(), any(), anyList());
-    verify(newsletterPictureService, times(3)).deleteCopies(List.of(51L));
+    verify(newsletterPictureService, never()).copyPictures(anyList());
     verify(newsletterCampaignWriter).skip(TEST_ID, CampaignSkipReason.FAILED);
   }
 

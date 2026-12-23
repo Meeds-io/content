@@ -40,13 +40,13 @@ import org.exoplatform.services.log.Log;
 import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
-import io.meeds.common.ContainerTransactional;
 import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterComposition;
 import io.meeds.content.newsletter.model.NewsletterDesign;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
+import io.meeds.content.newsletter.model.NewsletterPreparedTest;
 import io.meeds.content.newsletter.model.NewsletterTest;
 import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
 import io.meeds.content.newsletter.storage.NewsletterDesignStorage;
@@ -114,6 +114,9 @@ public class NewsletterCampaignService {
   private NewsletterMailSender       newsletterMailSender;
 
   @Autowired
+  private NewsletterRequestRunner    newsletterRequestRunner;
+
+  @Autowired
   private IdentityManager            identityManager;
 
   @Autowired
@@ -162,13 +165,7 @@ public class NewsletterCampaignService {
       }
       throw e;
     }
-    getExecutor().execute(() -> prepareAndSend(testId));
-  }
-
-  /** On a thread that has no container: the annotation gives it one with its request lifecycle */
-  @ContainerTransactional
-  public void prepareAndSend(long testId) {
-    runTest(testId);
+    getExecutor().execute(() -> runTest(testId));
   }
 
   @PreDestroy
@@ -181,33 +178,40 @@ public class NewsletterCampaignService {
     }
   }
 
+  /**
+   * Runs on a bare thread. Each step is a request of its own: an attempt reads
+   * the page again rather than the one an earlier attempt loaded, and what is
+   * checked before the email is frozen is read after the composition.
+   */
   void runTest(long testId) {
     boolean taken = false;
     while (newsletterCampaignWriter.claim(testId, MAX_ATTEMPTS)) {
       taken = true;
-      NewsletterTest test = newsletterCampaignStorage.getTest(testId);
-      NewsletterEmailContent email;
       try {
-        email = prepare(test);
+        NewsletterPreparedTest prepared = newsletterRequestRunner.call(() -> prepare(testId));
+        NewsletterEmailContent email = newsletterRequestRunner.call(() -> freeze(prepared));
+        newsletterRequestRunner.call(() -> {
+          send(prepared.test(), email);
+          return null;
+        });
+        return;
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
         newsletterCampaignWriter.releaseClaim(testId);
         return;
       } catch (Exception e) {
-        LOG.warn("The test {} of newsletter {} can't be composed", testId, test.newsletterId(), e);
+        LOG.warn("The newsletter test {} can't be prepared", testId, e);
         newsletterCampaignWriter.releaseClaim(testId);
-        continue;
       }
-      send(test, email);
-      return;
     }
     if (taken) {
       newsletterCampaignWriter.skip(testId, CampaignSkipReason.FAILED);
     }
   }
 
-  /** Composes the design as last saved, copies its pictures and freezes both, or leaves no copy */
-  private NewsletterEmailContent prepare(NewsletterTest test) throws Exception {
+  /** Composes the design as last saved */
+  private NewsletterPreparedTest prepare(long testId) throws Exception {
+    NewsletterTest test = newsletterCampaignStorage.getTest(testId);
     int version = awaitPublishedDesign(test.newsletterId());
     Newsletter newsletter = newsletterStorage.getNewsletter(test.newsletterId());
     NewsletterDesign design = newsletterDesignStorage.getDesign(test.newsletterId());
@@ -217,17 +221,24 @@ public class NewsletterCampaignService {
     String editor = newsletterRecipientsService.getLastEditor(newsletter, getUsername(test.requesterId()));
     requireManager(test.newsletterId(), editor);
     PageKey livePage = new PageKey(SiteKey.portal(newsletterSiteService.getSiteName()), design.pageName());
-    NewsletterComposition composition =
-                                      newsletterCampaignComposer.compose(livePage,
-                                                                         newsletter.emailSubject(),
-                                                                         newsletterRecipientsService.getPageAudienceAccess(livePage, editor),
-                                                                         editor);
-    List<Long> fileIds = newsletterPictureService.copyPictures(composition.pictures());
+    return new NewsletterPreparedTest(test,
+                            version,
+                            editor,
+                            newsletterCampaignComposer.compose(livePage,
+                                                               newsletter.emailSubject(),
+                                                               newsletterRecipientsService.getPageAudienceAccess(livePage, editor),
+                                                               editor));
+  }
+
+  /** Copies the pictures and freezes the email with them, or leaves no copy */
+  private NewsletterEmailContent freeze(NewsletterPreparedTest prepared) throws Exception {
+    NewsletterTest test = prepared.test();
+    requireManager(test.newsletterId(), prepared.editor());
+    List<Long> fileIds = newsletterPictureService.copyPictures(prepared.composition().pictures());
     boolean frozen = false;
     try {
-      NewsletterEmailContent email = withPictureAddresses(test, composition, fileIds);
-      requireManager(test.newsletterId(), editor);
-      if (newsletterDesignStorage.getDesignVersion(test.newsletterId()) != version) {
+      NewsletterEmailContent email = withPictureAddresses(test, prepared.composition(), fileIds);
+      if (newsletterDesignStorage.getDesignVersion(test.newsletterId()) != prepared.designVersion()) {
         throw new IllegalStateException(String.format("The design of newsletter %s was saved while it was composed", test.newsletterId()));
       }
       frozen = newsletterCampaignWriter.startSending(test.id(), email, fileIds);

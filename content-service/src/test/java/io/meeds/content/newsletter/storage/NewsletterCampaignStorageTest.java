@@ -25,6 +25,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.Test;
@@ -142,6 +143,19 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
     newsletter.setCreatedDate(Instant.now());
     newsletter.setUpdatedDate(Instant.now());
     return newsletterDAO.save(newsletter).getId();
+  }
+
+  @Test
+  public void testAnEmailWhosePictureIsRefusedIsNotFrozen() {
+    long id = createTest(createNewsletter("campaign-storage-6"), "request-1");
+    newsletterCampaignWriter.claim(id, 3);
+    restartTransaction();
+
+    assertThrows(RuntimeException.class, () -> newsletterCampaignWriter.startSending(id, EMAIL, Arrays.asList(51L, null)));
+
+    restartTransaction();
+    assertEquals(CampaignStatus.PREPARING, newsletterStorage.getCampaign(id).status());
+    assertFalse(newsletterCampaignStorage.hasPicture(id, 51));
   }
 
   /** A write failing midway leaves nothing: the address the engine refuses takes the test with it */

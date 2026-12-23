@@ -202,6 +202,7 @@ class NewsletterCampaignComposerTest {
         + "<img src=\"https://platform.example/portal/other.png\"><img src=\"cid:x\">")));
     when(attachmentService.getAttachment("wikiPage", "5", "42", EDITOR)).thenReturn(attachment("42", "image/png"));
     when(attachmentService.getAttachment("wikiPage", "5", "43", EDITOR)).thenReturn(attachment("43", "image/JPEG"));
+    when(fileService.getFile(43)).thenReturn(new FileItem(43L, "b", "image/jpeg", "x", 1, null, "", false, new ByteArrayInputStream(new byte[] { 3 })));
     when(attachmentService.getAttachment("wikiPage", "5", "44", EDITOR)).thenThrow(new IllegalAccessException("refused"));
     when(attachmentService.getAttachment("wikiPage", "5", "45", EDITOR)).thenReturn(attachment("45", "image/svg+xml"));
     when(fileService.getFile(42)).thenReturn(new FileItem(42L, "a", "image/png", "x", 2, null, "", false, new ByteArrayInputStream(new byte[] { 1, 2 })));
@@ -216,6 +217,27 @@ class NewsletterCampaignComposerTest {
     assertFalse(html.contains("attachments"), html);
     assertArrayEquals(new byte[] { 1, 2 }, composition.pictures().get(0).source().open().readAllBytes());
     verify(attachmentService, never()).getAttachment(anyString(), anyString(), anyString());
+  }
+
+  @Test
+  void testAPictureWhoseFileIsGoneIsLeftOutAlone() throws Exception {
+    page(cell(12, window("a/A", "<p>Kept</p><img src=\"/portal/rest/v1/social/attachments/wikiPage/5/42\">")));
+    when(attachmentService.getAttachment("wikiPage", "5", "42", EDITOR)).thenReturn(attachment("42", "image/png"));
+
+    NewsletterComposition composition = composer.compose(PAGE, "News", AUDIENCE, "editor");
+
+    assertEquals("Kept", composition.email().text());
+    assertTrue(composition.pictures().isEmpty());
+    assertFalse(composition.email().html().contains("<img"));
+  }
+
+  @Test
+  void testABlocksOwnTextIsKeptButOneWithAContentLink() throws Exception {
+    page(cell(12, window("a/A", "")), cell(12, window("a/B", "")));
+    when(emailRendererService.getRenderer("a/A").render(any())).thenReturn(new EmailBlock("<p>Html</p>", "Own text", null));
+    when(emailRendererService.getRenderer("a/B").render(any())).thenReturn(new EmailBlock("<p><a data-object=\"news:7\">Secret</a></p>", "Secret", null));
+
+    assertEquals("Own text\n\n(Access is restricted)", composer.compose(PAGE, "News", AUDIENCE, "editor").email().text());
   }
 
   @Test
