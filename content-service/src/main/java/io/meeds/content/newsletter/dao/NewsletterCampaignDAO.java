@@ -18,14 +18,17 @@
  */
 package io.meeds.content.newsletter.dao;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import io.meeds.content.newsletter.constant.CampaignKind;
+import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.CampaignStatus;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
 
@@ -46,5 +49,60 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
   List<Object[]> countByNewsletterIds(@Param("newsletterIds") Collection<Long> newsletterIds,
                                       @Param("kind") CampaignKind kind,
                                       @Param("status") CampaignStatus status);
+
+  NewsletterCampaignEntity findByNewsletterIdAndRequestId(Long newsletterId, String requestId);
+
+  /**
+   * Takes the preparation of a campaign nobody prepares: of two callers, one
+   *
+   * @return 1 when taken, 0 when it is not Preparing, is taken, or has spent
+   *         its attempts
+   */
+  @Modifying
+  @Query("""
+      UPDATE NewsletterCampaign c SET c.claimDate = :now, c.attempts = c.attempts + 1
+      WHERE c.id = :id AND c.status = :preparing AND c.claimDate IS NULL AND c.attempts < :maxAttempts
+      """)
+  int claim(@Param("id") long id,
+            @Param("preparing") CampaignStatus preparing,
+            @Param("now") Instant now,
+            @Param("maxAttempts") int maxAttempts);
+
+  /** Leaves a preparation that failed to a next attempt */
+  @Modifying
+  @Query("UPDATE NewsletterCampaign c SET c.claimDate = NULL WHERE c.id = :id AND c.status = :preparing")
+  int releaseClaim(@Param("id") long id, @Param("preparing") CampaignStatus preparing);
+
+  /**
+   * Freezes what a preparation composed and starts its sending
+   *
+   * @return 1, or 0 when it is no longer being prepared: nothing is written
+   */
+  @Modifying
+  @Query("""
+      UPDATE NewsletterCampaign c
+      SET c.status = :sending, c.emailSubject = :subject, c.emailHtml = :html, c.emailText = :text
+      WHERE c.id = :id AND c.status = :preparing AND c.claimDate IS NOT NULL
+      """)
+  int startSending(@Param("id") long id,
+                   @Param("preparing") CampaignStatus preparing,
+                   @Param("sending") CampaignStatus sending,
+                   @Param("subject") String subject,
+                   @Param("html") String html,
+                   @Param("text") String text);
+
+  @Modifying
+  @Query("UPDATE NewsletterCampaign c SET c.status = :sent, c.sentDate = :now WHERE c.id = :id AND c.status = :sending")
+  int markSent(@Param("id") long id,
+               @Param("sending") CampaignStatus sending,
+               @Param("sent") CampaignStatus sent,
+               @Param("now") Instant now);
+
+  @Modifying
+  @Query("UPDATE NewsletterCampaign c SET c.status = :skipped, c.skipReason = :reason WHERE c.id = :id AND c.status IN :unfinished")
+  int skip(@Param("id") long id,
+           @Param("unfinished") Collection<CampaignStatus> unfinished,
+           @Param("skipped") CampaignStatus skipped,
+           @Param("reason") CampaignSkipReason reason);
 
 }

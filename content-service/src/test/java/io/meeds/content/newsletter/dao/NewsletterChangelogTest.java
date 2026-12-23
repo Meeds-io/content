@@ -48,7 +48,9 @@ import org.w3c.dom.NodeList;
 
 import io.meeds.content.newsletter.entity.NewsletterAudienceEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignAudienceEntity;
+import io.meeds.content.newsletter.entity.NewsletterCampaignEmailEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
+import io.meeds.content.newsletter.entity.NewsletterCampaignFileEntity;
 import io.meeds.content.newsletter.entity.NewsletterEmailEntity;
 import io.meeds.content.newsletter.entity.NewsletterEntity;
 import io.meeds.content.newsletter.entity.NewsletterLiveSettingEntity;
@@ -85,7 +87,7 @@ class NewsletterChangelogTest {
   private static final String       FIRST_CHANGESET      = "1.0.0-exip-8.0.0.64-01";
 
   /** The column types the newsletter changelog uses, spelled as it spells them */
-  private static final Pattern      ALLOWED_TYPE         = Pattern.compile("BIGINT|INT|BOOLEAN|DATE|TIMESTAMP|VARCHAR\\(\\d+\\)");
+  private static final Pattern      ALLOWED_TYPE         = Pattern.compile("BIGINT|INT|BOOLEAN|DATE|TIMESTAMP|LONGTEXT|VARCHAR\\(\\d+\\)");
 
   /** Raw SQL, whose column types no attribute check reads */
   private static final List<String> RAW_SQL_ELEMENTS     = List.of("sql", "sqlfile", "createprocedure");
@@ -99,6 +101,8 @@ class NewsletterChangelogTest {
                                                                    "NEWSLETTER_EMAILS",
                                                                    "NEWSLETTER_CAMPAIGNS",
                                                                    "NEWSLETTER_CAMPAIGN_AUDIENCE",
+                                                                   "NEWSLETTER_CAMPAIGN_EMAILS",
+                                                                   "NEWSLETTER_CAMPAIGN_FILES",
                                                                    "NEWSLETTER_PAGES",
                                                                    "NEWSLETTER_LIVE_SETTINGS",
                                                                    "NEWSLETTER_SITE");
@@ -126,7 +130,7 @@ class NewsletterChangelogTest {
                                                                    "DESIGN_DRAFTED_VERSION");
 
   /** The changesets the newsletter changelog holds */
-  private static final int          CHANGESETS           = 19;
+  private static final int          CHANGESETS           = 24;
 
   private Connection                connection;
 
@@ -208,15 +212,17 @@ class NewsletterChangelogTest {
   void testTablesHoldEveryColumnTheEntitiesMap() throws Exception {
     liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
 
-    Map<Class<?>, Integer> mappedColumns = Map.of(NewsletterEntity.class, 20,
+    Map<Class<?>, Integer> mappedColumns = new java.util.HashMap<>(Map.of(NewsletterEntity.class, 20,
                                                   NewsletterAudienceEntity.class, 4,
                                                   NewsletterManagingSpaceEntity.class, 3,
                                                   NewsletterEmailEntity.class, 5,
-                                                  NewsletterCampaignEntity.class, 9,
+                                                  NewsletterCampaignEntity.class, 17,
                                                   NewsletterCampaignAudienceEntity.class, 4,
                                                   NewsletterPageEntity.class, 5,
                                                   NewsletterLiveSettingEntity.class, 4,
-                                                  NewsletterSiteEntity.class, 2);
+                                                  NewsletterSiteEntity.class, 2));
+    mappedColumns.put(NewsletterCampaignEmailEntity.class, 4);
+    mappedColumns.put(NewsletterCampaignFileEntity.class, 4);
     for (Map.Entry<Class<?>, Integer> entity : mappedColumns.entrySet()) {
       String table = entity.getKey().getAnnotation(Table.class).name();
       int mapped = 0;
