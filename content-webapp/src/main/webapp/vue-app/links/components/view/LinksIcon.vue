@@ -37,7 +37,8 @@
     <v-icon
       v-else
       :size="iconSize"
-      class="icon-default-color">
+      :color="color"
+      :class="!color && 'icon-default-color'">
       {{ icon || 'fa-globe' }}
     </v-icon>
   </component>
@@ -54,6 +55,11 @@ export default {
       default: null,
     },
     icon: {
+      type: String,
+      default: null,
+    },
+    // The icon's own, none for the page's: an image is never recolored
+    color: {
       type: String,
       default: null,
     },

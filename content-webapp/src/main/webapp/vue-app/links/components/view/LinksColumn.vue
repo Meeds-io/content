@@ -26,18 +26,30 @@
     :dense="!largeIcon"
     class="px-0"
     flat>
+    <div
+      v-if="look.showIcon && look.style !== 'NONE'"
+      :class="shape.classes"
+      :style="{...shape.style, width: `${tileSize}px`, height: `${tileSize}px`}"
+      class="d-flex flex-shrink-0 align-center justify-center border-box-sizing my-1 me-3">
+      <links-icon
+        :icon-size="look.iconSize"
+        :icon-url="iconUrl"
+        :icon="icon"
+        :color="iconColor" />
+    </div>
     <links-icon
-      v-if="showIcon"
-      :icon-size="iconSize"
+      v-else-if="look.showIcon"
+      :icon-size="look.iconSize"
       :icon-url="iconUrl"
       :icon="icon"
+      :color="iconColor"
       class="me-2"
       list />
-    <v-list-item-content v-if="showName || showDescription">
+    <v-list-item-content v-if="showText">
       <v-list-item-title
-        v-if="showName && name"
+        v-if="showName"
         class="text-color text-start text-wrap"
-        :class="showDescription && description && 'text-truncate' || 'text-truncate-2'">
+        :class="showDescription && 'text-truncate' || 'text-truncate-2'">
         {{ name }}
         <v-icon
           v-if="!link.sameTab"
@@ -47,7 +59,7 @@
         </v-icon>
       </v-list-item-title>
       <v-list-item-subtitle
-        v-if="showDescription && description"
+        v-if="showDescription"
         :class="largeIcon && 'text-truncate-2' || 'text-truncate'"
         class="text-start text-wrap">
         {{ description }}
@@ -56,59 +68,19 @@
   </v-list-item>
 </template>
 <script>
+import linkItem from '../../js/linkItem.js';
+
 export default {
+  mixins: [linkItem],
   props: {
-    link: {
-      type: Object,
-      default: null,
-    },
-    showName: {
-      type: Boolean,
-      default: false,
-    },
-    showDescription: {
-      type: Boolean,
-      default: false,
-    },
-    showIcon: {
-      type: Boolean,
-      default: false,
-    },
     largeIcon: {
       type: Boolean,
       default: false,
     },
-    iconSize: {
-      type: Number,
-      default: () => 0,
-    },
   },
   computed: {
-    name() {
-      return this.$t(this.link?.name?.[this.$root.language] || this.link?.name?.[this.$root.defaultLanguage]);
-    },
-    description() {
-      return this.$t(this.link?.description?.[this.$root.language] || this.link?.description?.[this.$root.defaultLanguage]);
-    },
-    url() {
-      return this.$utils.toLinkUrl(this.link?.url, {
-        urls: true,
-        email: true,
-        phone: true,
-      });
-    },
-    target() {
-      return this.link?.sameTab && '_self' || '_blank';
-    },
-    iconUrl() {
-      if (this.link?.iconSrc) {
-        return this.$utils.convertImageDataAsSrc(this.link.iconSrc);
-      } else {
-        return this.link?.iconUrl;
-      }
-    },
-    icon() {
-      return this.link?.icon;
+    tileSize() {
+      return this.$itemLook.getItemSize(this.look);
     },
   },
 };
