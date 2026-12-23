@@ -101,6 +101,9 @@ class NewsletterCampaignComposerTest {
   private AttachmentService          attachmentService;
 
   @Mock
+  private io.meeds.social.cms.service.ContentLinkPluginService contentLinkPluginService;
+
+  @Mock
   private FileService                fileService;
 
   @Mock
@@ -263,6 +266,33 @@ class NewsletterCampaignComposerTest {
     when(emailRendererService.getRenderer("a/B").render(any())).thenReturn(new EmailBlock("<p><a data-object=\"news:7\">Secret</a></p>", "Secret", null));
 
     assertEquals("Own text\n\n(Access is restricted)", composer.compose(PAGE, "News", AUDIENCE, "editor", DEADLINE).email().text());
+  }
+
+  /** The email may be read by anyone it is sent to: a title is shown only when it opens for them too */
+  @Test
+  void testAContentLinkShowsItsTitleOnlyWhenItOpensWithNoSignIn() throws Exception {
+    page(cell(12, window("a/A", "<p><content-link>/news:7</content-link> <a data-object=\"news:7\">Old</a> <content-link>/notes:5</content-link> "
+        + "<content-link>/task:1</content-link> <content-link>/document:9</content-link> <content-link>/news:8</content-link></p>")));
+    io.meeds.social.cms.plugin.ContentLinkPlugin news = mock(io.meeds.social.cms.plugin.ContentLinkPlugin.class);
+    io.meeds.social.cms.plugin.ContentLinkPlugin others = mock(io.meeds.social.cms.plugin.ContentLinkPlugin.class);
+    when(contentLinkPluginService.getPlugin("news")).thenReturn(news);
+    when(contentLinkPluginService.getPlugin("notes")).thenReturn(others);
+    when(contentLinkPluginService.getPlugin("document")).thenReturn(others);
+    when(contentLinkPluginService.getPlugin("task")).thenThrow(new IllegalStateException("no plugin"));
+    when(news.getReaders("7", Locale.FRENCH)).thenReturn(new io.meeds.social.cms.model.ContentLinkReaders(true, null, "Open <b>", "/portal/news-detail?newsId=7&type=article"));
+    when(news.getReaders("8", Locale.FRENCH)).thenReturn(new io.meeds.social.cms.model.ContentLinkReaders(true, null, " ", "/portal/news-detail?newsId=8&type=article"));
+    when(others.getReaders("5", Locale.FRENCH)).thenReturn(new io.meeds.social.cms.model.ContentLinkReaders(true, null, "Secret note", null));
+    when(others.getReaders("9", Locale.FRENCH)).thenThrow(new IllegalStateException("storage"));
+
+    NewsletterComposition composition = composer.compose(PAGE, "News", AUDIENCE, "editor", DEADLINE);
+
+    String open = "Open <b> (https://platform.example/portal/news-detail?newsId=7&type=article)";
+    String address = "/portal/news-detail?newsId=8&type=article";
+    assertEquals(open + " " + open + " (Access is restricted) (Access is restricted) (Access is restricted) " + address + " (https://platform.example" + address + ")",
+                 composition.email().text());
+    assertTrue(composition.email().html().contains(">Open &lt;b&gt;</a>"), composition.email().html());
+    assertFalse(composition.email().html().contains("Secret"));
+    verify(news, org.mockito.Mockito.times(1)).getReaders("7", Locale.FRENCH);
   }
 
   @Test

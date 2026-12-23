@@ -21,12 +21,14 @@ package io.meeds.content.newsletter.service;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -57,6 +59,7 @@ import org.exoplatform.social.attachment.AttachmentService;
 import org.exoplatform.social.attachment.model.ObjectAttachmentDetail;
 
 import io.meeds.content.newsletter.model.NewsletterComposition;
+import io.meeds.content.newsletter.model.NewsletterContentLink;
 import io.meeds.content.newsletter.model.NewsletterDraftPage;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.util.NewsletterEmailHtmlUtils;
@@ -68,6 +71,9 @@ import io.meeds.layout.model.EmailRenderContext;
 import io.meeds.layout.plugin.EmailRendererPlugin;
 import io.meeds.layout.service.EmailRendererService;
 import io.meeds.layout.service.LayoutDescriptionService;
+import io.meeds.social.cms.model.ContentLinkReaders;
+import io.meeds.social.cms.plugin.ContentLinkPlugin;
+import io.meeds.social.cms.service.ContentLinkPluginService;
 
 /**
  * Composes a newsletter's live page into one email: its sections and columns
@@ -81,6 +87,8 @@ public class NewsletterCampaignComposer {
   private static final Log          LOG                     = ExoLogger.getLogger(NewsletterCampaignComposer.class);
 
   static final String               CONTENT_LINK_BUNDLE     = "locale.portlet.Portlets";
+
+  static final String               CONTENT_LINK_TYPES_BUNDLE = "locale.portlet.ContentLink";
 
   static final String               RESTRICTED_ACCESS_KEY   = "contentLink.restrictedAccess";
 
@@ -109,6 +117,9 @@ public class NewsletterCampaignComposer {
 
   @Autowired
   private AttachmentService         attachmentService;
+
+  @Autowired
+  private ContentLinkPluginService  contentLinkPluginService;
 
   @Autowired
   private FileService               fileService;
@@ -145,7 +156,8 @@ public class NewsletterCampaignComposer {
     Locale locale = localeConfigService.getDefaultLocaleConfig().getLocale();
     String baseUrl = StringUtils.removeEnd(CommonsUtils.getCurrentDomain(), "/");
     Identity identity = userAcl.getUserIdentity(editor);
-    String mark = getRestrictedMark(locale);
+    Map<String, NewsletterContentLink> resolvedLinks = new HashMap<>();
+    Function<String, NewsletterContentLink> contentLinks = name -> resolvedLinks.computeIfAbsent(name, n -> resolveContentLink(n, locale));
 
     List<EmailPicture> pictures = new ArrayList<>();
     String[] texts = new String[page.applications().size()];
@@ -164,7 +176,7 @@ public class NewsletterCampaignComposer {
       EmailBlock block = renderer.render(new EmailRenderContext(window.getPreferences(), locale, baseUrl, audienceAccess, identity));
       if (isShown(block)) {
         items.addAll(block.items());
-        texts[i] = addBlock(page.applications().get(i), block, blocks, pictures, mark, baseUrl, identity);
+        texts[i] = addBlock(page.applications().get(i), block, blocks, pictures, contentLinks, baseUrl, identity);
       }
     }
     for (int i : lastWindows) {
@@ -176,7 +188,7 @@ public class NewsletterCampaignComposer {
       }
       EmailBlock block = renderer.render(new EmailRenderContext(window.getPreferences(), locale, baseUrl, audienceAccess, identity, items, deadline));
       if (isShown(block)) {
-        texts[i] = addBlock(page.applications().get(i), block, blocks, pictures, mark, baseUrl, identity);
+        texts[i] = addBlock(page.applications().get(i), block, blocks, pictures, contentLinks, baseUrl, identity);
       }
     }
     String text = Stream.of(texts).filter(StringUtils::isNotBlank).collect(Collectors.joining("\n\n"));
@@ -207,10 +219,10 @@ public class NewsletterCampaignComposer {
                           EmailBlock block,
                           Map<Application, String> blocks,
                           List<EmailPicture> pictures,
-                          String mark,
+                          Function<String, NewsletterContentLink> contentLinks,
                           String baseUrl,
                           Identity identity) {
-    Element body = NewsletterEmailHtmlUtils.toEmailBody(block.html(), mark, baseUrl);
+    Element body = NewsletterEmailHtmlUtils.toEmailBody(block.html(), contentLinks, baseUrl);
     resolvePictures(body, block.pictures(), pictures, baseUrl, identity);
     blocks.put(window, body.html());
     boolean ownText = StringUtils.isNotBlank(block.text()) && !NewsletterEmailHtmlUtils.hasContentLink(block.html());
@@ -339,6 +351,30 @@ public class NewsletterCampaignComposer {
         + "\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:" + WIDTH
         + "px;background-color:#ffffff\"><tr><td style=\"padding:16px;font-family:Helvetica,Arial,sans-serif;font-size:14px;"
         + "line-height:1.5;color:#20282c\">" + content + "</td></tr></table></td></tr></table></body></html>";
+  }
+
+  /**
+   * The title of a content that opens with no sign-in, at that address; the
+   * mark for any other: whoever holds a test's email may read it
+   */
+  private NewsletterContentLink resolveContentLink(String name, Locale locale) {
+    ContentLinkPlugin plugin = null;
+    try {
+      plugin = contentLinkPluginService.getPlugin(StringUtils.substringBefore(name, ":"));
+      ContentLinkReaders readers = plugin == null ? ContentLinkReaders.UNKNOWN : plugin.getReaders(StringUtils.substringAfter(name, ":"), locale);
+      if (StringUtils.isNotBlank(readers.address())) {
+        return new NewsletterContentLink(readers.title(), readers.address());
+      }
+    } catch (Exception e) {
+      LOG.debug("The readers of the content {} can't be read, its link is shown as restricted", name, e);
+    }
+    return new NewsletterContentLink(getRestrictedMark(plugin, locale), null);
+  }
+
+  private String getRestrictedMark(ContentLinkPlugin plugin, Locale locale) {
+    String typeKey = plugin == null || plugin.getExtension() == null ? null : plugin.getExtension().getPrivateTitleKey();
+    ResourceBundle typeBundle = StringUtils.isBlank(typeKey) ? null : resourceBundleService.getResourceBundle(CONTENT_LINK_TYPES_BUNDLE, locale);
+    return typeBundle != null && typeBundle.containsKey(typeKey) ? typeBundle.getString(typeKey) : getRestrictedMark(locale);
   }
 
   private String getRestrictedMark(Locale locale) {

@@ -20,6 +20,7 @@ package io.meeds.content.newsletter.util;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -35,6 +36,7 @@ import org.jsoup.select.NodeVisitor;
 
 import org.exoplatform.commons.utils.HTMLSanitizer;
 
+import io.meeds.content.newsletter.model.NewsletterContentLink;
 import io.meeds.content.utils.ApplicationSettingsUtils;
 
 /**
@@ -94,8 +96,18 @@ public final class NewsletterEmailHtmlUtils {
    *                 is not accepted keeps its content only
    */
   public static Element toEmailBody(String html, String mark, String baseUrl) {
+    return toEmailBody(html, _ -> new NewsletterContentLink(mark, null), baseUrl);
+  }
+
+  /**
+   * As {@link #toEmailBody(String, String, String)}, each content link shown as
+   * its answer says
+   *
+   * @param contentLinks answers for the {@code type:id} a link names, any text
+   */
+  public static Element toEmailBody(String html, Function<String, NewsletterContentLink> contentLinks, String baseUrl) {
     Element stored = Jsoup.parseBodyFragment(StringUtils.defaultString(html)).body();
-    stored.select(CONTENT_LINKS).forEach(link -> link.replaceWith(new TextNode(mark)));
+    stored.select(CONTENT_LINKS).forEach(link -> link.replaceWith(toNode(contentLinks.apply(getContentName(link)))));
     stored.select(REMOVED_ELEMENTS).remove();
     linkAddresses(stored, baseUrl);
     // What the platform shows on a page, then what an email does not carry of it
@@ -211,6 +223,15 @@ public final class NewsletterEmailHtmlUtils {
 
   private static boolean isBlock(Node node) {
     return BLOCK_ELEMENTS.contains("," + node.nodeName() + ",");
+  }
+
+  private static String getContentName(Element link) {
+    return link.hasAttr("data-object") ? link.attr("data-object").strip() : StringUtils.removeStart(link.text().strip(), "/");
+  }
+
+  private static Node toNode(NewsletterContentLink link) {
+    return link.address() == null ? new TextNode(link.text())
+                                  : new Element("a").attr("href", link.address()).text(StringUtils.defaultIfBlank(link.text(), link.address()));
   }
 
   private static void linkAddresses(Element body, String baseUrl) {
