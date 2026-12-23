@@ -68,7 +68,11 @@ import io.meeds.layout.service.PageLayoutService;
 @Profile("layout")
 public class NewsletterBuilderService {
 
-  /** Broadcast once a Save published a newsletter's design: the saver as its source, the newsletter's id as its data */
+  /**
+   * Broadcast once a Save published a newsletter's design and committed: the
+   * saver as its source, the reference of the newsletter's live page as its
+   * data, the page whose name carries the newsletter's id
+   */
   public static final String      DESIGN_SAVED_EVENT = "newsletter.design.saved";
 
   private static final Log        LOG                = ExoLogger.getLogger(NewsletterBuilderService.class);
@@ -351,7 +355,7 @@ public class NewsletterBuilderService {
     newsletterDesignContent.deleteUnusedContent(newsletterId, livePage, previousWindows, username);
     deleteDraftRecord(newsletterId, opening);
     try {
-      listenerService.broadcast(DESIGN_SAVED_EVENT, username, newsletterId);
+      listenerService.broadcast(DESIGN_SAVED_EVENT, username, livePage.format());
     } catch (Exception e) {
       LOG.warn("A listener of the saved design of newsletter {} failed", newsletterId, e);
     }

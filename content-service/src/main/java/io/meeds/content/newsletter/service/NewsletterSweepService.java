@@ -22,8 +22,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,9 +62,6 @@ public class NewsletterSweepService {
 
   /** The most records, designs or pages one run of the Sweep reads per turn kind */
   static final int                SWEEP_LIMIT     = 100;
-
-  /** A page of a newsletter: {@code nl<id>_}, then layout's suffix */
-  private static final Pattern    NEWSLETTER_PAGE = Pattern.compile("^" + NewsletterLayout.NAME_PREFIX + "(\\d+)_.+");
 
   private static final Log        LOG             = ExoLogger.getLogger(NewsletterSweepService.class);
 
@@ -229,20 +224,8 @@ public class NewsletterSweepService {
     return page.getName().contains(LayoutDraftService.DRAFT_NAME_MARKER);
   }
 
-  /**
-   * @return the newsletter a page of the module's site belongs to, up to the
-   *         first {@code _} of its name, 0 for a page of no newsletter
-   */
   private static long getNewsletterId(PageKey page) {
-    Matcher matcher = NEWSLETTER_PAGE.matcher(page.getName());
-    if (!matcher.matches()) {
-      return 0;
-    }
-    try {
-      return Long.parseLong(matcher.group(1));
-    } catch (NumberFormatException e) {
-      return 0;
-    }
+    return NewsletterLayout.getNewsletterId(page.getName());
   }
 
 }
