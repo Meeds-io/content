@@ -68,6 +68,11 @@ public class LinkEmailRendererPlugin implements EmailRendererPlugin {
     return setting == null ? null : setting.getPageReference();
   }
 
+  @Override
+  public List<String> getSettingNames(String pageReference) {
+    return linkService.getLinkSettingNames(pageReference);
+  }
+
   /**
    * Creates the setting, then imports the window's {@code data.init} links, as
    * {@code LinkPortlet} does at a first render

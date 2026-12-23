@@ -387,4 +387,15 @@
     </rollback>
   </changeSet>
 
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-19" dbms="mysql,postgresql,hsqldb">
+    <addColumn tableName="NEWSLETTER_NEWSLETTERS">
+      <column name="DESIGN_OPENING" type="VARCHAR(36)" />
+      <column name="DESIGN_DRAFTED_VERSION" type="INT" />
+    </addColumn>
+    <rollback>
+      <dropColumn tableName="NEWSLETTER_NEWSLETTERS" columnName="DESIGN_DRAFTED_VERSION" />
+      <dropColumn tableName="NEWSLETTER_NEWSLETTERS" columnName="DESIGN_OPENING" />
+    </rollback>
+  </changeSet>
+
 </databaseChangeLog>

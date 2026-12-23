@@ -35,6 +35,9 @@ public final class NewsletterMessages {
   /** The template is unknown, disabled or not offered for newsletters. */
   public static final String INVALID_TEMPLATE      = "newsletter.invalidTemplate";
 
+  /** A window of the design holds a value its application does not accept. */
+  public static final String INVALID_DESIGN        = "newsletter.invalidDesign";
+
   /** No address made from the name could be given to the newsletter. */
   public static final String ADDRESS_NOT_AVAILABLE = "newsletter.addressNotAvailable";
 

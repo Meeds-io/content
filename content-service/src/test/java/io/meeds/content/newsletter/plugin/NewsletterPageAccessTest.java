@@ -91,7 +91,7 @@ class NewsletterPageAccessTest {
   void setUp() {
     lenient().when(newsletterSiteService.isModuleSite("portal", "newsletters")).thenReturn(true);
     lenient().when(newsletterService.canManage(3L, "manager")).thenReturn(true);
-    lenient().when(newsletterDesignService.getDesign(3L)).thenReturn(new NewsletterDesign(3L, "nl3_abc", 7L, 1L, 0, 0L, (Instant) null));
+    lenient().when(newsletterDesignService.getDesign(3L)).thenReturn(new NewsletterDesign(3L, "nl3_abc", 7L, 1L, 0, 0L, (Instant) null, null, 0));
     plugin.init();
   }
 

@@ -90,6 +90,13 @@ class LinkEmailRendererPluginTest {
   }
 
   @Test
+  void testTheSettingsRecordedUnderAPageAreThoseTheLinksServiceLists() {
+    when(linkService.getLinkSettingNames(PAGE)).thenReturn(List.of("first", "second"));
+
+    assertEquals(List.of("first", "second"), plugin.getSettingNames(PAGE));
+  }
+
+  @Test
   void testSettingIsCreatedUnderTheModulesNameKeyedOnThePage() throws Exception {
     String name = plugin.createSetting(context(Map.of()));
 

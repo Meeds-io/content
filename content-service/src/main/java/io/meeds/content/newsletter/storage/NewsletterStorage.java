@@ -234,6 +234,8 @@ public class NewsletterStorage {
                                                    null,
                                                    0,
                                                    null,
+                                                   null,
+                                                   null,
                                                    null);
     entity = newsletterDAO.saveAndFlush(entity);
     long newsletterId = entity.getId();

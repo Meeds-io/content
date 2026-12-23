@@ -75,6 +75,8 @@ public class NewsletterStorageTest extends AbstractSpringConfigurationTest { // 
                                                                       null,
                                                                       0,
                                                                       null,
+                                                                      null,
+                                                                      null,
                                                                       null));
     restartTransaction();
 
@@ -180,6 +182,8 @@ public class NewsletterStorageTest extends AbstractSpringConfigurationTest { // 
                                                    null,
                                                    null,
                                                    0,
+                                                   null,
+                                                   null,
                                                    null,
                                                    null))
                         .getId();

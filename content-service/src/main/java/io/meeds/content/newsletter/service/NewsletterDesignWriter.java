@@ -24,7 +24,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import io.meeds.common.ContainerTransactional;
+import io.meeds.content.newsletter.model.NewsletterDesignLock;
 import io.meeds.content.newsletter.model.NewsletterPageSwap;
+import io.meeds.content.newsletter.model.NewsletterPublication;
 import io.meeds.content.newsletter.storage.NewsletterDesignStorage;
 
 /**
@@ -59,6 +61,43 @@ public class NewsletterDesignWriter {
   @ContainerTransactional(atomic = true)
   public void setNodeId(long newsletterId, long nodeId) {
     newsletterDesignStorage.setNodeId(newsletterId, nodeId);
+  }
+
+  /**
+   * @return whether the opening took the design lock, which then names it
+   *         with the design version its draft is made from
+   */
+  @ContainerTransactional(atomic = true)
+  public boolean openDesign(NewsletterDesignLock lock) {
+    return newsletterDesignStorage.openDesign(lock);
+  }
+
+  /**
+   * @return whether the design lock was released: only while it names that
+   *         identity and that opening
+   */
+  @ContainerTransactional(atomic = true)
+  public boolean releaseDesign(long newsletterId, long identityId, String opening) {
+    return newsletterDesignStorage.releaseDesign(newsletterId, identityId, opening);
+  }
+
+  /**
+   * @return whether the publication started: the design version odd, the lock
+   *         renewed and the draft's names recorded as live together, or none
+   */
+  @ContainerTransactional(atomic = true)
+  public boolean startPublication(NewsletterPublication publication) {
+    return newsletterDesignStorage.startPublication(publication);
+  }
+
+  /**
+   * @return whether the publication ended: the design version even, its last
+   *         editor recorded, the lock released and the record of live names
+   *         reduced together, or none
+   */
+  @ContainerTransactional(atomic = true)
+  public boolean endPublication(NewsletterPublication publication) {
+    return newsletterDesignStorage.endPublication(publication);
   }
 
 }

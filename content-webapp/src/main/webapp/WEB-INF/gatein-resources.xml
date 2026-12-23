@@ -1176,6 +1176,27 @@
   </module>
 
   <module>
+    <name>NewsletterBuilderLayoutEditorExtension</name>
+    <load-group>layout-editor-group</load-group>
+    <script>
+      <minify>false</minify>
+      <path>/js/newsletterBuilder.bundle.js</path>
+    </script>
+    <depends>
+      <module>vue</module>
+    </depends>
+    <depends>
+      <module>vuetify</module>
+    </depends>
+    <depends>
+      <module>eXoVueI18n</module>
+    </depends>
+    <depends>
+      <module>extensionRegistry</module>
+    </depends>
+  </module>
+
+  <module>
     <name>ContentBlockLayoutEditorExtension</name>
     <load-group>layout-editor-group</load-group>
     <script>
