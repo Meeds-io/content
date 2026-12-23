@@ -45,7 +45,7 @@
     </v-card>
     <div
       v-if="showText"
-      :class="bordered && !look.mobile ? 'mt-4' : 'mt-2'"
+      :class="bordered && !olderShape && !look.mobile ? 'mt-4' : 'mt-2'"
       class="full-width px-1 text-center">
       <div
         v-if="showName"
