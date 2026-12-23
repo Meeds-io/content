@@ -23,9 +23,10 @@
     <v-hover v-model="hover" :disabled="!canEdit">
       <div class="block-video-application position-relative">
         <block-video-view
-          v-if="$root.hasVideo"
+          v-if="hasPlayer"
           :name="$root.name"
-          :settings="$root.settings" />
+          :settings="$root.settings"
+          @set-up="editSettings" />
         <div
           v-else-if="canEdit"
           class="block-video-empty d-flex align-center justify-center pa-4">
@@ -41,7 +42,7 @@
         </div>
         <v-fab-transition hide-on-leave>
           <v-btn
-            v-if="canEdit && hover && $root.hasVideo"
+            v-if="canEdit && hover && hasPlayer"
             :title="$t('contentBlock.video.editSettings')"
             :aria-label="$t('contentBlock.video.editSettings')"
             class="block-video-edit position-absolute t-0 r-0 z-index-one white"
@@ -69,6 +70,10 @@ export default {
   computed: {
     canEdit() {
       return !this.previewMode && this.$root.canEdit;
+    },
+    hasPlayer() {
+      // A Video with a cover and no video yet shows its player to its editor only
+      return this.$root.hasVideo || (this.canEdit && this.$root.hasCoverOnly);
     },
     canView() {
       return this.canEdit || (this.$root.initialized && this.$root.hasVideo);

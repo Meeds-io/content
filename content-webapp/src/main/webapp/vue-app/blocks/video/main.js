@@ -18,7 +18,7 @@
  */
 import './initComponents.js';
 import './services.js';
-import {hasVideo} from './js/VideoStyle.js';
+import {hasCover, hasVideo} from './js/VideoStyle.js';
 
 const lang = eXo.env.portal.language;
 const url = `/social/i18n/locale.portlet.ContentBlocks?lang=${lang}`;
@@ -44,6 +44,10 @@ export function init(appId, name, canEdit, imageUploadLimit, videoUploadLimit, p
         computed: {
           hasVideo() {
             return hasVideo(this.settings);
+          },
+          // A cover with no video yet: its editor sees the player and chooses the video from it
+          hasCoverOnly() {
+            return !this.hasVideo && hasCover(this.settings);
           },
         },
         created() {
