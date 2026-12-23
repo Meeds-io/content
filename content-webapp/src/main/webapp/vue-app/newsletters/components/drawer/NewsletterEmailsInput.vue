@@ -18,10 +18,10 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
 -->
 <template>
   <div>
-    <div id="newsletterEmailsLabel" class="font-weight-bold mb-2">{{ $t('newsletters.emails.label') }}</div>
+    <div :id="`${id}Label`" class="font-weight-bold mb-2">{{ $t('newsletters.emails.label') }}</div>
     <v-text-field
-      id="newsletterEmailsInput"
-      aria-labelledby="newsletterEmailsLabel"
+      :id="`${id}Input`"
+      :aria-labelledby="`${id}Label`"
       :value="typed"
       :disabled="disabled"
       :placeholder="$t('newsletters.emails.placeholder')"
@@ -59,6 +59,11 @@ const ASCII = /^[\x21-\x7e]+$/;
 
 export default {
   props: {
+    // Starts the ids of its field and label: the page may hold two of them
+    id: {
+      type: String,
+      default: 'newsletterEmails',
+    },
     value: {
       type: Array,
       default: () => [],

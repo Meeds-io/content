@@ -104,6 +104,16 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
       :editable="created && !saving">
       {{ $t('newsletters.step.sending') }}
     </newsletter-step-header>
+    <v-stepper-content
+      :step="4"
+      :inert="step !== 4"
+      class="pa-0 ma-0 no-border">
+      <newsletter-sending-step
+        v-if="created"
+        :has-design="design.hasDesign"
+        :saving="saving"
+        @send-test="$emit('send-test')" />
+    </v-stepper-content>
   </v-stepper>
 </template>
 <script>
