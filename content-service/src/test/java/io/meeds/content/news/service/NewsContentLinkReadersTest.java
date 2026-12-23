@@ -84,4 +84,20 @@ class NewsContentLinkReadersTest {
     return newsService.getContentLinkReaders(news, "Title");
   }
 
+  @Test
+  void testADeletedArticleAndOneWhoseSpaceIsGoneAreUnknown() {
+    readers("posted", true, "all");
+    News news = new News();
+    news.setId("7");
+    news.setPublicationState("posted");
+    news.setPublished(true);
+    news.setAudience("all");
+    assertEquals(ContentLinkReaders.UNKNOWN, newsService.getContentLinkReaders(news, "Title"));
+    news.setSpaceId("404");
+    assertEquals(ContentLinkReaders.UNKNOWN, newsService.getContentLinkReaders(news, "Title"));
+    news.setSpaceId("5");
+    news.setDeleted(true);
+    assertEquals(ContentLinkReaders.UNKNOWN, newsService.getContentLinkReaders(news, "Title"));
+  }
+
 }

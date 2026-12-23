@@ -24,6 +24,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import io.meeds.common.ContainerTransactional;
+import org.exoplatform.services.log.ExoLogger;
+import org.exoplatform.services.log.Log;
+
 import io.meeds.content.newsletter.service.NewsletterCampaignService;
 import io.meeds.content.newsletter.service.NewsletterSweepService;
 import io.meeds.spring.kernel.ClusterTaskScheduler;
@@ -38,6 +41,8 @@ import io.meeds.spring.kernel.ClusterTaskScheduler;
  */
 @Component
 public class NewsletterScheduleJob {
+
+  private static final Log LOG = ExoLogger.getLogger(NewsletterScheduleJob.class);
 
   /** The property setting the job's cadence */
   public static final String                     CRON_PROPERTY = "meeds.newsletter.schedule.cron";
@@ -62,7 +67,11 @@ public class NewsletterScheduleJob {
    * call it directly, so that no container is built for them
    */
   void runSweep() {
-    newsletterCampaignService.ifAvailable(NewsletterCampaignService::runScheduled);
+    try {
+      newsletterCampaignService.ifAvailable(NewsletterCampaignService::runScheduled);
+    } catch (RuntimeException e) {
+      LOG.warn("The newsletters' tests are left to the next run", e);
+    }
     newsletterSweepService.ifAvailable(NewsletterSweepService::sweep);
   }
 

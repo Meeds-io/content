@@ -97,7 +97,10 @@ public class ActivityListEmailRendererPlugin implements EmailRendererPlugin {
     if (result.hasMore() && StringUtils.isNotBlank(settings.seeAllUrl())) {
       html.append(String.format("<p><a href=\"%s\">%s</a></p>", escape(settings.seeAllUrl()), escape(getLabel(SEE_ALL_KEY, "See All", context.locale()))));
     }
-    return new EmailBlock(html.toString(), null, items.stream().map(ActivityListItem::title).filter(StringUtils::isNotBlank).toList(), null);
+    return new EmailBlock(html.toString(), null, items.stream()
+                                                      .filter(item -> StringUtils.isNotBlank(item.title()) && !item.title().equals(item.url()))
+                                                      .map(ActivityListItem::title)
+                                                      .toList(), null);
   }
 
   private String renderItem(ActivityListItem item, Locale locale) {

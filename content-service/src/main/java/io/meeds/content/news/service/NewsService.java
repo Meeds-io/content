@@ -28,7 +28,6 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import io.meeds.social.cms.model.ContentLinkReaders;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
@@ -120,6 +119,7 @@ import io.meeds.content.news.utils.EntityBuilder;
 import io.meeds.content.news.utils.NewsUtils;
 import io.meeds.content.news.utils.NewsUtils.NewsObjectType;
 import io.meeds.notes.model.NotePageProperties;
+import io.meeds.social.cms.model.ContentLinkReaders;
 import io.meeds.social.category.model.CategoryObject;
 import io.meeds.social.category.service.CategoryLinkService;
 import io.meeds.social.report.service.ActivityReportService;
@@ -129,6 +129,9 @@ import lombok.SneakyThrows;
 public class NewsService {
 
   public static final String       NEWS_ARTICLES_ROOT_NOTE_PAGE_NAME      = "Articles";
+
+  /** An article's page on the site everyone may open, never a space's nor another site's */
+  private static final String        PUBLIC_ARTICLE_PATH = "/portal/news-detail?newsId=%s&type=article";
 
   private static final String      HTML_AT_SYMBOL_PATTERN                 = "@";
 
@@ -148,9 +151,6 @@ public class NewsService {
   public static final String       PUBLISHER                              = "publisher";
 
   /** The Constant POSTED. */
-  /** An article's page on the site everyone may open, never a space's nor another site's */
-  private static final String        PUBLIC_ARTICLE_PATH = "/portal/news-detail?newsId=%s&type=article";
-
   public static final String       POSTED                                 = "posted";
 
   public static final String       MISSING_DRAFT_ID_MESSAGE               = "news.create.missingDraftId";
@@ -1457,7 +1457,11 @@ public class NewsService {
    *         other
    */
   public ContentLinkReaders getContentLinkReaders(News news, String title) {
-    if (news == null || StringUtils.isNotEmpty(news.getPublicationState()) && !POSTED.equals(news.getPublicationState())) {
+    if (news == null
+        || news.isDeleted()
+        || StringUtils.isBlank(news.getSpaceId())
+        || spaceService.getSpaceById(news.getSpaceId()) == null
+        || StringUtils.isNotEmpty(news.getPublicationState()) && !POSTED.equals(news.getPublicationState())) {
       return ContentLinkReaders.UNKNOWN;
     }
     boolean published = news.isPublished() && POSTED.equals(news.getPublicationState());

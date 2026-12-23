@@ -68,6 +68,20 @@ class NewsletterScheduleJobTest {
     verify(newsletterSweepService).sweep();
   }
 
+  @Test
+  void aRunOfTheJobTakesTheTestsThenTheSweepEvenWhenTheTestsFail() {
+    io.meeds.content.newsletter.service.NewsletterCampaignService campaignService = org.mockito.Mockito.mock(io.meeds.content.newsletter.service.NewsletterCampaignService.class);
+    doAnswer(invocation -> {
+      invocation.<Consumer<io.meeds.content.newsletter.service.NewsletterCampaignService>> getArgument(0).accept(campaignService);
+      throw new IllegalStateException("a read fails");
+    }).when(campaignProvider).ifAvailable(any());
+
+    job.runSweep();
+
+    verify(campaignService).runScheduled();
+    verify(sweepProvider).ifAvailable(any());
+  }
+
   /**
    * The framework calls the method: kills the mutants removing
    * {@code @Scheduled}, naming no scheduler (every node would run it) or

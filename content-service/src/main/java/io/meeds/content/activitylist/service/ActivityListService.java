@@ -54,6 +54,7 @@ import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.core.space.spi.SpaceService;
 import org.exoplatform.social.metadata.model.MetadataItem;
 
+import io.meeds.content.activitylist.constant.ActivityListAudienceKind;
 import io.meeds.content.activitylist.constant.ActivityListType;
 import io.meeds.content.activitylist.model.ActivityListAudience;
 import io.meeds.content.activitylist.model.ActivityListCandidate;
@@ -69,6 +70,7 @@ import io.meeds.content.news.plugin.NewsCategoryPlugin;
 import io.meeds.content.news.service.NewsService;
 import io.meeds.content.news.service.NewsTargetingService;
 import io.meeds.content.news.utils.NewsUtils;
+import io.meeds.social.html.model.HtmlTransformerContext;
 import io.meeds.social.html.utils.HtmlUtils;
 
 /**
@@ -385,8 +387,8 @@ public class ActivityListService {
     }
     String activityId = activity == null ? null : activity.getId();
     String url = article == null ? LinkProvider.getSingleActivityUrl(activityId)
-                                 : NewsUtils.buildNewsArticleUrl(article, audience.username());
-    String title = article == null ? getActivityTitle(activity) : StringUtils.trimToEmpty(article.getTitle());
+                                 : getArticleUrl(audience, article);
+    String title = article == null ? getActivityTitle(audience, activity, locale) : StringUtils.trimToEmpty(article.getTitle());
     Integer reactionsCount = null;
     Integer commentsCount = null;
     if (settings.showNumbers()) {
@@ -436,8 +438,23 @@ public class ActivityListService {
     return article == null ? newsService.getNewsArticleById(newsId) : article;
   }
 
-  private String getActivityTitle(ExoSocialActivity activity) {
+  /** A newsletter sent to no user in particular is read signed out: an article open to everyone leads to its public page */
+  private String getArticleUrl(ActivityListAudience audience, News article) {
+    String publicPath = audience.kind() == ActivityListAudienceKind.LAST_EDITOR ? newsService.getContentLinkReaders(article, null).address() : null;
+    return publicPath == null ? NewsUtils.buildNewsArticleUrl(article, audience.username()) : publicPath;
+  }
+
+  /**
+   * For a newsletter, a title made for no reader: every content its text links
+   * is shown as restricted, a title stored beside the link included, and the
+   * activity linking itself recurses into nothing
+   */
+  private String getActivityTitle(ActivityListAudience audience, ExoSocialActivity activity, Locale locale) {
     String content = activityManager.getActivityTitle(activity);
+    if (audience.kind() != ActivityListAudienceKind.VIEWER) {
+      content = HtmlUtils.transform(content, new HtmlTransformerContext(true, locale));
+      return content == null ? "" : StringUtils.abbreviate(Jsoup.parse(content).text(), MAX_ITEM_TITLE_LENGTH);
+    }
     // Same text as the activity's content link: a mention of the activity
     // itself is not transformed, which would recurse
     if (!StringUtils.contains(content, String.format("%s:%s", ACTIVITY_OBJECT_TYPE, activity.getId()))) {

@@ -302,4 +302,17 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
     assertEquals(1, newsletterCampaignDAO.count());
   }
 
+  /** The campaign is deleted last: refused by what still names it, nothing else is deleted either */
+  @Test
+  public void testATestWhoseDeletionIsRefusedKeepsAllItHolds() {
+    long id = createTest(createNewsletter("campaign-storage-13"), "request-1");
+    newsletterCampaignAudienceDAO.save(new io.meeds.content.newsletter.entity.NewsletterCampaignAudienceEntity(null, id, io.meeds.content.newsletter.constant.NewsletterAudienceKind.ALL_USERS, null));
+    restartTransaction();
+
+    assertThrows(RuntimeException.class, () -> newsletterCampaignWriter.delete(id));
+
+    restartTransaction();
+    assertEquals(2, newsletterCampaignEmailDAO.count());
+  }
+
 }
