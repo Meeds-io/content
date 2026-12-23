@@ -258,6 +258,11 @@ class SectionTemplateDescriptorsTest {
     assertEquals(Map.of("en", "Watch more videos"), buttonSettings.get("label"));
     assertEquals("outline", buttonSettings.get("style"));
     assertFalse(buttonSettings.containsKey("url"), "The Button links nowhere until its editor sets a link");
+    // A transparent application shows the section's background, whatever colour the editor gives it
+    flatten(section).filter(m -> m.getContentId() != null)
+                    .forEach(application -> assertEquals("#FFFFFF00",
+                                                         application.getBackgroundColor(),
+                                                         application.getContentId()));
   }
 
   @Test
