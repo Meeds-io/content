@@ -20,6 +20,7 @@ package io.meeds.content.newsletter.model;
 
 import java.io.Serializable;
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * A newsletter's design: its current page and node, the template it was last
@@ -58,6 +59,9 @@ public record NewsletterDesign(long newsletterId,
    */
   public static final String SWEEP_OPENING_PREFIX = "sweep-";
 
+  /** The length of an opening, the lock's column's: a UUID's */
+  public static final int    OPENING_LENGTH       = 36;
+
   /**
    * @param  staleBefore a lock taken or renewed before this date is no longer
    *                       in force
@@ -75,6 +79,16 @@ public record NewsletterDesign(long newsletterId,
    */
   public boolean isLockedBySweep(Instant staleBefore) {
     return isLocked(staleBefore) && designOpening != null && designOpening.startsWith(SWEEP_OPENING_PREFIX);
+  }
+
+  /**
+   * @return a new opening of the Sweep: its prefix, then 30 hexadecimal
+   *         digits of a random UUID, {@value #OPENING_LENGTH} characters as
+   *         every opening the lock's column holds
+   */
+  public static String newSweepOpening() {
+    String random = UUID.randomUUID().toString().replace("-", "");
+    return SWEEP_OPENING_PREFIX + random.substring(0, OPENING_LENGTH - SWEEP_OPENING_PREFIX.length());
   }
 
 }

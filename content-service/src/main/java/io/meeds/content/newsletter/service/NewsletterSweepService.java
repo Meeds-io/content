@@ -22,7 +22,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -101,9 +100,9 @@ public class NewsletterSweepService {
   private UserACL                 userAcl;
 
   /**
-   * One run of the Sweep: the pages pending or retired for a day, the pages
-   * of a newsletter whose record is gone, the publications that stopped, then
-   * the drafts whose owner holds no lock in force.
+   * One run of the Sweep: the pages pending or retired for a day, the
+   * publications that stopped, the drafts whose owner holds no lock in force,
+   * then the pages of a newsletter whose record is gone.
    */
   public void sweep() {
     Instant now = Instant.now();
@@ -192,7 +191,7 @@ public class NewsletterSweepService {
     if (design == null || design.nodeId() == 0 || design.isLocked(staleBefore)) {
       return;
     }
-    String opening = NewsletterDesign.SWEEP_OPENING_PREFIX + UUID.randomUUID();
+    String opening = NewsletterDesign.newSweepOpening();
     long sweeperId = Long.parseLong(identityManager.getOrCreateUserIdentity(userAcl.getSuperUser()).getId());
     if (!newsletterDesignWriter.sweepLock(design, staleBefore, sweeperId, opening, Instant.now())) {
       return;

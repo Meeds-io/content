@@ -53,7 +53,6 @@ import jakarta.annotation.PostConstruct;
 @Component
 public class NewsletterPagePermissionPlugin implements PagePermissionPlugin {
 
-
   static final String             DRAFT_SEPARATOR = "_draft_";
 
   @Autowired

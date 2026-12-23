@@ -227,6 +227,25 @@ public class NewsletterSweepStorageTest extends AbstractSpringConfigurationTest 
     assertTrue(swept.isLockedBySweep(staleBefore));
   }
 
+  /**
+   * The opening the Sweep builds fits the lock's column, as stored by the
+   * engine: kills the mutant building it from the whole UUID, which the
+   * column refuses, so that no draft would ever be swept
+   */
+  @Test
+  public void testTheSweepsOwnOpeningFitsTheLocksColumn() {
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    long id = newsletter(2, 0L, null, null);
+    String opening = NewsletterDesign.newSweepOpening();
+
+    assertEquals(NewsletterDesign.OPENING_LENGTH, opening.length());
+    assertTrue(newsletterDesignWriter.sweepLock(newsletterDesignStorage.getDesign(id), now.minusSeconds(7200), SWEEPER, opening, now));
+    restartTransaction();
+    assertEquals(opening, newsletterDesignStorage.getDesign(id).designOpening());
+    assertTrue(newsletterDesignStorage.getDesign(id).isLockedBySweep(now.minusSeconds(7200)));
+    assertTrue(newsletterDesignWriter.releaseDesign(id, SWEEPER, opening));
+  }
+
   @Test
   public void testTheSweepNeverTakesALockInForce() {
     Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
