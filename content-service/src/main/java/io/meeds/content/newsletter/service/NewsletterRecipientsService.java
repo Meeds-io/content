@@ -166,7 +166,7 @@ public class NewsletterRecipientsService {
    *                  Internal users always do; an entry whose group or space
    *                  no longer exists names no one; one whose users cannot be
    *                  read is taken as naming one, the recipients' check then
-   *                  deciding
+   *                  leaving out the content of each space it cannot read
    */
   boolean hasUserRecipient(List<NewsletterAudience> audience) {
     for (NewsletterAudience entry : audience) {
@@ -191,28 +191,42 @@ public class NewsletterRecipientsService {
    * @return true when no enabled user the entry names is outside the space:
    *         each is a member of it or a platform administrator, who opens any
    *         space's content. All users and internal users are never all
-   *         inside one space; an entry or a space that cannot be read leaves
-   *         the space's content out.
+   *         inside one space; an entry whose group or space no longer exists
+   *         names no one, so none is outside; an entry or a space that cannot
+   *         be read leaves the space's content out.
    */
   boolean noRecipientOutside(NewsletterAudience entry, long spaceId) {
-    Space space = spaceId > 0 ? spaceService.getSpaceById(spaceId) : null;
-    if (space == null || entry == null || entry.kind() == null) {
+    if (spaceId <= 0 || entry == null || entry.kind() == null) {
       return false;
     }
-    return switch (entry.kind()) {
-    case GUESTS -> noMemberOutside(SpaceUtils.PLATFORM_EXTERNALS_GROUP, space);
-    case GROUP -> StringUtils.isNotBlank(entry.reference()) && noMemberOutside(entry.reference(), space);
-    case SPACE -> isInside(entry.reference(), space);
-    default -> false;
-    };
+    try {
+      Space space = spaceService.getSpaceById(spaceId);
+      if (space == null) {
+        return false;
+      }
+      return switch (entry.kind()) {
+      case GUESTS -> noMemberOutside(SpaceUtils.PLATFORM_EXTERNALS_GROUP, space);
+      case GROUP -> StringUtils.isNotBlank(entry.reference()) && noMemberOutside(entry.reference(), space);
+      case SPACE -> isInside(entry.reference(), space);
+      default -> false;
+      };
+    } catch (RuntimeException e) {
+      // Asked item by item once the page's answer is returned: a failure
+      // here would fail the list it is asked for
+      LOG.warn("Space {} or a space of the newsletter's audience can't be read: its content is left out of the newsletter", spaceId, e);
+      return false;
+    }
   }
 
   private boolean isInside(String audienceSpaceId, Space space) {
     if (StringUtils.equals(audienceSpaceId, String.valueOf(space.getSpaceId()))) {
       return true;
+    } else if (!StringUtils.isNumeric(audienceSpaceId)) {
+      return false;
     }
-    Space audienceSpace = StringUtils.isNumeric(audienceSpaceId) ? spaceService.getSpaceById(Long.parseLong(audienceSpaceId)) : null;
-    return audienceSpace != null && noMemberOutside(audienceSpace.getGroupId(), space);
+    Space audienceSpace = spaceService.getSpaceById(Long.parseLong(audienceSpaceId));
+    // A space that no longer exists has no member
+    return audienceSpace == null || noMemberOutside(audienceSpace.getGroupId(), space);
   }
 
   /**
@@ -260,14 +274,17 @@ public class NewsletterRecipientsService {
   }
 
   private boolean noMemberOutside(String groupId, Space space) {
-    if (StringUtils.equals(groupId, space.getGroupId())) {
+    if (StringUtils.isBlank(groupId)) {
+      return false;
+    } else if (StringUtils.equals(groupId, space.getGroupId())) {
       // Whoever holds a membership in the space's own group is a member of it
       return true;
     }
     try {
       Group group = organizationService.getGroupHandler().findGroupById(groupId);
       if (group == null) {
-        return false;
+        // Nobody holds a membership in a group that no longer exists
+        return true;
       }
       String[] spaceMembers = space.getMembers();
       Set<String> members = spaceMembers == null ? Set.of() : new HashSet<>(Arrays.asList(spaceMembers));

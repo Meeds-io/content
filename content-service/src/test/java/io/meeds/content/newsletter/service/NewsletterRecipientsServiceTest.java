@@ -152,11 +152,49 @@ class NewsletterRecipientsServiceTest {
   @Test
   void anEntryOrASpaceThatCannotBeReadLeavesTheContentOut() throws Exception {
     assertFalse(service.noRecipientOutside(entry(NewsletterAudienceKind.GROUP, GROUP), 9L), "unknown space");
-    assertFalse(service.noRecipientOutside(entry(NewsletterAudienceKind.GROUP, "/gone"), SALES_ID), "unknown group");
     assertFalse(service.noRecipientOutside(entry(NewsletterAudienceKind.GROUP, " "), SALES_ID), "blank group");
-    assertFalse(service.noRecipientOutside(entry(NewsletterAudienceKind.SPACE, "8"), SALES_ID), "unknown audience space");
+    assertFalse(service.noRecipientOutside(entry(NewsletterAudienceKind.SPACE, "sales"), SALES_ID), "audience space with no id");
+    when(spaceService.getSpaceById(6L)).thenReturn(space(6L, null, "paul"));
+    assertFalse(service.noRecipientOutside(entry(NewsletterAudienceKind.SPACE, "6"), SALES_ID), "audience space with no group");
     when(groupHandler.findGroupById(GROUP)).thenThrow(new IllegalStateException("organization down"));
     assertFalse(service.noRecipientOutside(entry(NewsletterAudienceKind.GROUP, GROUP), SALES_ID), "unreadable group");
+  }
+
+  /**
+   * The check is asked item by item once the page's answer is returned, where
+   * nothing handles a failure: a space that cannot be read, the item's or one
+   * of the audience, leaves the content out and throws nothing
+   */
+  @Test
+  void aSpaceWhoseReadFailsLeavesTheContentOutAndThrowsNothing() throws Exception {
+    group(GROUP, "mary");
+    when(spaceService.getSpaceById(9L)).thenThrow(new IllegalStateException("space storage down"));
+
+    assertFalse(service.noRecipientOutside(entry(NewsletterAudienceKind.GROUP, GROUP), 9L), "unreadable space");
+    assertFalse(service.noRecipientOutside(entry(NewsletterAudienceKind.SPACE, "9"), SALES_ID), "unreadable audience space");
+    RecipientsAccess access = service.getRecipientsAccess(List.of(entry(NewsletterAudienceKind.SPACE, "9")));
+    assertFalse(access.noUserRecipientOutside(SALES_ID), "through the answer");
+    assertFalse(access.noUserRecipientOutside(9L), "through the answer, the unreadable space itself");
+  }
+
+  /**
+   * A group or a space that no longer exists names no one, here as when the
+   * audience is asked whether it names a user: it keeps no space's content
+   * out of a newsletter whose other entries are all inside that space
+   */
+  @Test
+  void anEntryWhoseGroupOrSpaceNoLongerExistsHasNoUserOutside() throws Exception {
+    assertTrue(service.noRecipientOutside(entry(NewsletterAudienceKind.GROUP, "/gone"), SALES_ID), "group that no longer exists");
+    assertTrue(service.noRecipientOutside(entry(NewsletterAudienceKind.SPACE, "8"), SALES_ID), "audience space that no longer exists");
+
+    RecipientsAccess access = service.getRecipientsAccess(List.of(entry(NewsletterAudienceKind.GROUP, "/gone"),
+                                                                  entry(NewsletterAudienceKind.SPACE, String.valueOf(SALES_ID))));
+    assertTrue(access.noUserRecipientOutside(SALES_ID));
+
+    group(GROUP, "mary", "paul");
+    assertFalse(service.getRecipientsAccess(List.of(entry(NewsletterAudienceKind.GROUP, "/gone"), entry(NewsletterAudienceKind.GROUP, GROUP)))
+                       .noUserRecipientOutside(SALES_ID),
+                "another entry's user outside still leaves the content out");
   }
 
   @Test
