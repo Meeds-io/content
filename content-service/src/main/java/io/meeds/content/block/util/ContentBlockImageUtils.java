@@ -22,7 +22,10 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -61,6 +64,23 @@ public class ContentBlockImageUtils {
 
   private ContentBlockImageUtils() {
     // Utils class
+  }
+
+  /**
+   * Creates a temporary file only its owner can read and write, where the
+   * file system supports POSIX permissions
+   *
+   * @param  prefix      the file name's prefix
+   * @param  suffix      the file name's suffix, {@code .tmp} when null
+   * @return             the created file
+   * @throws IOException when the file cannot be created
+   */
+  public static File createOwnerOnlyTempFile(String prefix, String suffix) throws IOException {
+    FileAttribute<?>[] attributes = new FileAttribute<?>[0];
+    if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+      attributes = new FileAttribute<?>[] { PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")) };
+    }
+    return Files.createTempFile(prefix, suffix, attributes).toFile();
   }
 
   /**
