@@ -188,7 +188,7 @@ public class LinkEmailRendererPlugin implements EmailRendererPlugin {
   private FileItem getIcon(String settingName, long linkId) {
     try {
       return linkService.getLinkIconFile(settingName, linkId);
-    } catch (IOException e) {
+    } catch (IOException | RuntimeException e) {
       LOG.warn("The icon of link {} can't be read, it is left out of the email", linkId, e);
       return null;
     }

@@ -331,6 +331,28 @@ class NewsletterCampaignServiceTest {
   }
 
   @Test
+  void testAnErrorAtOneAddressKeepsTheTestFromNoOtherAndNeverSkipsIt() throws Exception {
+    when(newsletterCampaignWriter.claim(TEST_ID, 3)).thenReturn(true, false);
+    lenient().doThrow(new NoClassDefFoundError("mail")).when(newsletterMailSender).send(any(), eq("b@example.com"));
+
+    service.runTest(TEST_ID);
+
+    verify(newsletterMailSender).send(any(), eq("a@example.com"));
+    verify(newsletterCampaignWriter).markSent(TEST_ID);
+    verify(newsletterCampaignWriter, never()).skip(anyLong(), any());
+  }
+
+  @Test
+  void testAnErrorRecordingTheEndNeverSkipsTheTest() throws Exception {
+    when(newsletterCampaignWriter.claim(TEST_ID, 3)).thenReturn(true, false);
+    when(newsletterCampaignWriter.markSent(TEST_ID)).thenThrow(new NoClassDefFoundError("persistence"));
+
+    service.runTest(TEST_ID);
+
+    verify(newsletterCampaignWriter, never()).skip(anyLong(), any());
+  }
+
+  @Test
   void testAPictureWithNoCopyLeavesTheEmailAlone() throws Exception {
     when(newsletterPictureService.copyPictures(anyList())).thenReturn(java.util.Collections.singletonList(null));
 

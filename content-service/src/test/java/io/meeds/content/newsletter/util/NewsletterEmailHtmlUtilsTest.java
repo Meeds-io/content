@@ -78,6 +78,32 @@ class NewsletterEmailHtmlUtilsTest {
     }
   }
 
+  /** Swept over every character an address may hold: what the links rule accepts, the sanitizer never unlinks */
+  @Test
+  void testEveryAcceptedAddressIsStillLinkedAfterTheCleaning() {
+    int accepted = 0;
+    for (String base : new String[] { "https://ext.example/a%sb", "https://ext.example/s?f=a%sb", "https://ext.example/p#a%sb", "/portal/a%sb", "ext.example/a%sb" }) {
+      for (char character = '!'; character < 0x250; character++) {
+        String target = String.format(base, character);
+        if (character != '%' && NewsletterEmailHtmlUtils.toLinkAddress(target, BASE) != null) {
+          accepted++;
+          var body = NewsletterEmailHtmlUtils.toEmailBody(new org.jsoup.nodes.Element("a").attr("href", target).text("Report").outerHtml(), MARK, BASE);
+          assertTrue(body.selectFirst("a[href]") != null, target + " is unlinked");
+        }
+      }
+    }
+    assertTrue(accepted > 300, String.valueOf(accepted));
+    assertEquals("https://ext.example/s?f=a%7Cb",
+                 NewsletterEmailHtmlUtils.toEmailBody("<a href=\"https://ext.example/s?f=a|b\">Report</a>", MARK, BASE).selectFirst("a").attr("href"));
+  }
+
+  @Test
+  void testWhatAnObsoleteElementHoldsAsTextIsNotKept() {
+    assertEquals("", NewsletterEmailHtmlUtils.toEmailBody("<noframes><img src=/picture/zz></noframes><noembed><img src=/picture/0>"
+        + "<a data-object='news:7' href='/x'>Secret</a></noembed><xmp><img src=/picture/9></xmp>", MARK, BASE).html().strip());
+    assertEquals(0, NewsletterEmailHtmlUtils.toEmailBody("<plaintext><img src=/picture/9>", MARK, BASE).select("img").size());
+  }
+
   @Test
   void testAListKeepsItsFirstNumber() {
     assertTrue(NewsletterEmailHtmlUtils.toEmailBody("<ol start=\"3\"><li>a</li></ol>", MARK, BASE).html().contains("<ol start=\"3\">"));

@@ -220,7 +220,7 @@ public class NewsletterCampaignService {
         send(test, email);
         return null;
       });
-    } catch (Exception e) {
+    } catch (Throwable e) { // NOSONAR an Error too leaves the emails that left as they are
       LOG.warn("The end of the sending of newsletter test {} can't be recorded", test.id(), e);
     }
   }
@@ -275,7 +275,7 @@ public class NewsletterCampaignService {
       try {
         newsletterMailSender.send(email, address);
         sent++;
-      } catch (Exception e) {
+      } catch (Throwable e) { // NOSONAR an Error too leaves the emails that left as they are
         LOG.warn("The test {} of newsletter {} can't be sent to one of its addresses", test.id(), test.newsletterId(), e);
       }
     }

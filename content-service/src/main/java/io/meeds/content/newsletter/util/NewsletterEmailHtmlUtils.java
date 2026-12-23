@@ -45,7 +45,7 @@ public final class NewsletterEmailHtmlUtils {
 
   /** What an email neither runs nor shows, removed with its content */
   private static final String       REMOVED_ELEMENTS    = "script,style,meta,base,link,title,form,input,button,select,textarea,iframe,"
-      + "frame,map,area,object,embed,applet,video,audio,svg,template,noscript";
+      + "frame,map,area,object,embed,applet,video,audio,svg,template,noscript,noembed,noframes,xmp,plaintext";
 
   private static final List<String> REMOVED_ATTRIBUTES  = List.of("rel",
                                                                   "target",
@@ -68,6 +68,8 @@ public final class NewsletterEmailHtmlUtils {
 
   private static final Pattern      COLOR               =
                                           Pattern.compile("#[0-9a-fA-F]{3,8}|rgba?\\([\\d.,% ]{1,40}\\)");
+
+  private static final String       ENCODED_CHARACTERS  = "^`{|}";
 
   /** Stands for a picture's address while its block is sanitized, followed by its place */
   private static final String       PICTURE_PLACE       = "/picture/";
@@ -217,9 +219,18 @@ public final class NewsletterEmailHtmlUtils {
       if (address == null) {
         anchor.unwrap();
       } else {
-        anchor.attr("href", address);
+        anchor.attr("href", encodeUnexpected(address));
       }
     }
+  }
+
+  /** The characters of an accepted address that the sanitizer drops the whole link for, written as the same address encoded */
+  private static String encodeUnexpected(String address) {
+    StringBuilder encoded = new StringBuilder();
+    for (char character : address.toCharArray()) {
+      encoded.append(ENCODED_CHARACTERS.indexOf(character) < 0 ? String.valueOf(character) : String.format("%%%02X", (int) character));
+    }
+    return encoded.toString();
   }
 
   /**
@@ -240,8 +251,9 @@ public final class NewsletterEmailHtmlUtils {
     List<String> starts = stored.select("ol").stream().map(list -> list.attr("start")).toList();
     Element body = Jsoup.parseBodyFragment(sanitize(stored.html())).body();
     for (Element picture : body.select("img")) {
-      int place = Integer.parseInt(StringUtils.defaultIfBlank(StringUtils.substringAfter(picture.attr("src"), PICTURE_PLACE), "-1"));
-      if (place < 0) {
+      String number = StringUtils.removeStart(picture.attr("src"), PICTURE_PLACE);
+      int place = number.matches("\\d{1,6}") ? Integer.parseInt(number) : pictures.size();
+      if (place >= pictures.size()) {
         picture.remove();
       } else {
         picture.attr("src", sources.get(place));
