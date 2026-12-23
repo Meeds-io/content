@@ -26,9 +26,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import org.exoplatform.portal.config.model.Page;
-import org.exoplatform.portal.config.model.PortalConfig;
-import org.exoplatform.portal.mop.page.PageKey;
+import org.exoplatform.portal.config.UserPortalConfigService;
 import org.exoplatform.portal.mop.service.LayoutService;
 import org.exoplatform.services.resources.ResourceBundleService;
 import org.exoplatform.services.security.Identity;
@@ -56,7 +54,10 @@ public class LinkHiddenApplicationPlugin implements HiddenApplicationPlugin {
   private ResourceBundleService resourceBundleService;
 
   @Autowired
-  private LayoutService         layoutService;
+  private LayoutService           layoutService;
+
+  @Autowired
+  private UserPortalConfigService portalConfigService;
 
   @Override
   public String getApplicationType() {
@@ -69,42 +70,19 @@ public class LinkHiddenApplicationPlugin implements HiddenApplicationPlugin {
     if (linkSetting == null) {
       return null;
     }
-    return new HiddenApplication(getApplicationType(),
-                                 name,
-                                 getTitle(linkSetting.getHeader(), language),
-                                 getListedPageReference(name, linkSetting.getPageReference()),
-                                 linkSetting.isAllowHide());
-  }
-
-  /**
-   * A window in a site's layout shows on every page of the site, while its
-   * setting records one page, which doesn't hold it: it is listed with no
-   * page, as social's listing expects for a window that is not on a page. A
-   * window that neither its page nor its site's layout holds keeps its page,
-   * so that the listing drops it.
-   */
-  private String getListedPageReference(String name, String pageReference) {
-    PageKey pageKey = toPageKey(pageReference);
-    if (pageKey == null) {
-      return pageReference;
-    }
-    Page page = layoutService.getPage(pageKey);
-    if (page != null && PageContentBlockUtils.hasWidgetWithSettingName(layoutService, page, name)) {
-      return pageReference;
-    }
-    PortalConfig site = layoutService.getPortalConfig(pageKey.getSite());
-    boolean inSiteLayout = site != null
-                           && site.getPortalLayout() != null
-                           && PageContentBlockUtils.hasWidgetWithSettingName(layoutService, site.getPortalLayout(), name);
-    return inSiteLayout ? null : pageReference;
-  }
-
-  private PageKey toPageKey(String pageReference) {
-    try {
-      return StringUtils.isBlank(pageReference) ? null : PageKey.parse(pageReference);
-    } catch (RuntimeException e) {
-      return null;
-    }
+    // A window in a site's layout, shown on every page, is listed with no page
+    String pageReference = PageContentBlockUtils.getListedPageReference(layoutService,
+                                                                        linkSetting.getPageReference(),
+                                                                        portalConfigService.getMetaPortal(),
+                                                                        name);
+    HiddenApplication application = new HiddenApplication(getApplicationType(),
+                                                          name,
+                                                          getTitle(linkSetting.getHeader(), language),
+                                                          pageReference,
+                                                          linkSetting.isAllowHide());
+    // Else its page is its own: a page no longer holding it means it was removed
+    application.setOwnPage(pageReference != null);
+    return application;
   }
 
   @Override

@@ -50,7 +50,11 @@ export function saveSettings(settings) {
     if (resp?.ok) {
       return resp.json();
     } else {
-      throw new Error('Error saving links setting');
+      return resp.json()
+        .catch(() => null)
+        .then(error => {
+          throw new Error(error?.message || 'Error saving links setting');
+        });
     }
   });
 }
