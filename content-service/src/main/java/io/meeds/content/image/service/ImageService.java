@@ -210,7 +210,7 @@ public class ImageService {
       LOG.debug("No image to import into setting {}: its data can't be read", settingName);
       return;
     }
-    File tempFile = File.createTempFile("image", null);
+    File tempFile = ContentBlockImageUtils.createOwnerOnlyTempFile("image", null);
     try {
       String imageType = writePicture(data, tempFile);
       if (imageType == null) {
@@ -236,7 +236,7 @@ public class ImageService {
     if (data == null) {
       return false;
     }
-    File tempFile = File.createTempFile("image", null);
+    File tempFile = ContentBlockImageUtils.createOwnerOnlyTempFile("image", null);
     try {
       return writePicture(data, tempFile) != null;
     } finally {
