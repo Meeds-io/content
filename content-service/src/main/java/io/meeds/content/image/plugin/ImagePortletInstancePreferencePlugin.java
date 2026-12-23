@@ -18,36 +18,35 @@
  */
 package io.meeds.content.image.plugin;
 
-import static io.meeds.content.image.plugin.ImageAttachmentPlugin.OBJECT_TYPE;
-
 import java.util.Collections;
 import java.util.List;
 
-import org.apache.commons.codec.binary.Base64;
-import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-import org.exoplatform.commons.file.model.FileItem;
-import org.exoplatform.commons.file.services.FileService;
 import org.exoplatform.container.ExoContainerContext;
 import org.exoplatform.portal.config.model.Application;
 import org.exoplatform.portal.pom.spi.portlet.Portlet;
 import org.exoplatform.portal.pom.spi.portlet.Preference;
-import org.exoplatform.social.attachment.AttachmentService;
 
+import io.meeds.content.image.service.ImageService;
 import io.meeds.layout.model.PortletInstanceContext;
 import io.meeds.layout.model.PortletInstancePreference;
 import io.meeds.layout.plugin.PortletInstancePreferencePlugin;
 import io.meeds.layout.service.PortletInstanceService;
-import io.meeds.social.cms.model.CMSSetting;
-import io.meeds.social.cms.service.CMSService;
 
 import jakarta.annotation.PostConstruct;
 import lombok.SneakyThrows;
 
+/**
+ * Exports an Image window by value: its copy, whatever the context, carries
+ * no setting name, only the {@code data.init} preference the portlet imports
+ * at its first render, holding the picture and its display properties (a
+ * window not imported yet passes its own {@code data.init} on as it is). The
+ * portlet stores nothing else in its preferences.
+ */
 @Component
 @Profile("layout")
 public class ImagePortletInstancePreferencePlugin implements PortletInstancePreferencePlugin {
@@ -57,13 +56,7 @@ public class ImagePortletInstancePreferencePlugin implements PortletInstancePref
   private static final String    DATA_INIT_PREFERENCE_NAME   = "data.init";
 
   @Autowired
-  private AttachmentService      attachmentService;
-
-  @Autowired
-  private CMSService             cmsService;
-
-  @Autowired
-  private FileService            fileService;
+  private ImageService           imageService;
 
   @Autowired(required = false)
   private PortletInstanceService portletInstanceService;
@@ -86,45 +79,19 @@ public class ImagePortletInstancePreferencePlugin implements PortletInstancePref
   public List<PortletInstancePreference> generatePreferences(Application application,
                                                              Portlet preferences,
                                                              PortletInstanceContext portletInstanceContext) {
-    String settingName = getCmsSettingName(preferences);
-    if (StringUtils.isBlank(settingName)) {
-      if (preferences != null && preferences.getPreference(DATA_INIT_PREFERENCE_NAME) != null) {
-        return Collections.singletonList(new PortletInstancePreference(DATA_INIT_PREFERENCE_NAME,
-                                                                       preferences.getPreference(DATA_INIT_PREFERENCE_NAME)
-                                                                                  .getValue()));
-      } else {
-        return Collections.emptyList();
-      }
-    }
-    Long fileId = getImageFileId(settingName);
-    if (fileId == null) {
-      return Collections.emptyList();
-    }
-    FileItem file = fileService.getFile(fileId);
-    if (file == null) {
-      return Collections.emptyList();
-    } else {
-      String imageContent = Base64.encodeBase64String(file.getAsByte());
-      return Collections.singletonList(new PortletInstancePreference(DATA_INIT_PREFERENCE_NAME, imageContent));
-    }
+    String settingName = getPreference(preferences, CMS_SETTING_PREFERENCE_NAME);
+    String initData = StringUtils.isBlank(settingName) ? getPreference(preferences, DATA_INIT_PREFERENCE_NAME)
+                                                       : imageService.exportImage(settingName);
+    return initData == null ? Collections.emptyList()
+                            : Collections.singletonList(new PortletInstancePreference(DATA_INIT_PREFERENCE_NAME, initData));
   }
 
-  private Long getImageFileId(String settingName) {
-    CMSSetting setting = cmsService.getSetting(OBJECT_TYPE, settingName);
-    List<String> fileIds = attachmentService.getAttachmentFileIds(OBJECT_TYPE, setting.getName());
-    if (CollectionUtils.isEmpty(fileIds)) {
-      return null;
-    } else {
-      return Long.parseLong(fileIds.getFirst());
-    }
-  }
-
-  private String getCmsSettingName(Portlet preferences) {
+  private String getPreference(Portlet preferences, String name) {
     if (preferences == null) {
       return null;
     }
-    Preference settingNamePreference = preferences.getPreference(CMS_SETTING_PREFERENCE_NAME);
-    return settingNamePreference == null ? null : settingNamePreference.getValue();
+    Preference preference = preferences.getPreference(name);
+    return preference == null ? null : preference.getValue();
   }
 
 }
