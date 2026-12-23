@@ -360,6 +360,25 @@ class LinkApplicationSettingsPluginTest {
     verify(applicationSettingsService, never()).markOwner(any(), anyMap());
   }
 
+  /** The tools save Allow hiding as read, which keeps the users' choices: only a change of the option clears them */
+  @Test
+  void testAWriteOfOtherOptionsKeepsAllowHidingAsRead() throws Exception {
+    LinkSetting live = liveSetting(LIVE_PAGE);
+    live.setAllowHide(true);
+    when(linkService.hasLinkSetting(LIVE_SETTING)).thenReturn(true);
+    when(linkService.hasAccessPermission(LIVE_SETTING, identity)).thenReturn(true);
+    when(linkService.getLinkSettingByName(LIVE_SETTING, null, true)).thenReturn(live);
+    lenient().when(linkService.getLinks(LIVE_SETTING, null, true)).thenReturn(new ArrayList<>(List.of(storedLink(7, 99))));
+    when(applicationSettingsService.isOwner(any())).thenReturn(true);
+
+    plugin.apply(context(true, Map.of("name", LIVE_SETTING)), Map.of("show_name", false));
+
+    ArgumentCaptor<LinkSetting> setting = ArgumentCaptor.forClass(LinkSetting.class);
+    verify(linkService).saveLinkSetting(setting.capture(), anyList(), eq(identity));
+    assertTrue(setting.getValue().isAllowHide());
+    assertFalse(setting.getValue().isShowName());
+  }
+
   @Test
   void testOwnedWindowNamingAnotherPagesSettingIsCopied() throws Exception {
     mockSource("portal::classic::other", storedLink(7, 0));

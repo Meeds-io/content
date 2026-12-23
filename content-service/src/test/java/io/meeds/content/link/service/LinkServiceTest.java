@@ -637,6 +637,21 @@ public class LinkServiceTest extends AbstractSpringConfigurationTest { // NOSONA
     assertTrue(linkService.getLinkSettingByName(name).isFormerLook());
   }
 
+  /** Filled with no fill is a look an editor may store: only a list saved before the looks is read as an older one */
+  @Test
+  @SneakyThrows
+  public void testAListAnEditorStoresWithNoFillIsNeverReadAsAnOlderOne() {
+    String settingName = "linkNoFillSetting";
+    initLinkSetting(settingName, "testNoFillList");
+    LinkSetting noFill = styledSetting(settingName, LinkStyleUtils.NO_FILL_COLOR, "8");
+    noFill.setType(LinkDisplayType.CARD);
+    noFill.setStyle(LinkStyle.FILLED);
+    linkService.saveLinkSetting(noFill, List.of(coloredLink("")), registerAdministratorUser(USERNAME));
+    assertEquals(LinkStyle.FILLED, linkService.getStoredLinkSetting(settingName).getStyle());
+    assertEquals(LinkStyleUtils.NO_FILL_COLOR, linkService.getStoredLinkSetting(settingName).getColor());
+    assertFalse(linkService.getLinkSettingByName(settingName).isFormerLook());
+  }
+
   /** The export of a list saved before the looks carries no look: the list made from it draws as its source */
   @Test
   @SneakyThrows

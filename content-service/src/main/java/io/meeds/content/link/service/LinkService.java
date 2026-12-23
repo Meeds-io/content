@@ -696,10 +696,6 @@ public class LinkService {
            && hiddenApplicationService.isHidden(LINK_APPLICATION_TYPE, linkSetting.getName(), username);
   }
 
-  /**
-   * Sets the look of the links: a value that is not accepted, which a
-   * template's data may carry, takes its default
-   */
   private void saveNewListHeader(LinkSetting linkSetting) {
     String language = localeConfigService.getDefaultLocaleConfig().getLocale().toLanguageTag();
     try {
@@ -774,6 +770,10 @@ public class LinkService {
     target.setListInRow(source.getListInRow());
   }
 
+  /**
+   * Sets the look of the links: a value that is not accepted, which a
+   * template's data may carry, takes its default
+   */
   private void setLinkColors(List<Link> links) {
     links.forEach(link -> link.setColor(LinkStyleUtils.getColor(link.getColor())));
   }

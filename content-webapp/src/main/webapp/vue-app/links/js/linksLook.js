@@ -40,7 +40,6 @@ export const COLUMN_ALIGNMENT = {hAlign: 'START', vAlign: 'CENTER'};
 
 // The cards of a list of Cards saved before the looks
 const OLDER_CARD_SIZE = 168;
-const OLDER_ICON_SPACING = 56;
 
 // What a name or a description inside adds to a card
 const NAMED_CARD_WIDTH = 130;
@@ -75,9 +74,9 @@ export function toSettings({layout, ownColors, ...values}) {
   };
 }
 
-// The size in pixels of a card whose name is below it, or that has none
+// The size in pixels of a card whose name is below it, or that has none: an older card keeps its size, the name below included
 export function getCardSize(look, itemLook) {
-  return look.olderCards ? look.iconSize + OLDER_ICON_SPACING : itemLook.getItemSize(look);
+  return look.olderCards ? OLDER_CARD_SIZE : itemLook.getItemSize(look);
 }
 
 // The width and the height in pixels of a card that holds its name

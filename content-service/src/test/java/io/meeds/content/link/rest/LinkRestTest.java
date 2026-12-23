@@ -77,6 +77,7 @@ import io.meeds.content.link.constant.LinkDisplayType;
 import io.meeds.content.link.constant.LinkHoverEffect;
 import io.meeds.content.link.constant.LinkNamePosition;
 import io.meeds.content.link.constant.LinkStyle;
+import io.meeds.content.link.model.LinkData;
 import io.meeds.content.link.model.LinkSetting;
 import io.meeds.content.link.rest.model.LinkRestEntity;
 import io.meeds.content.link.rest.model.LinkSettingRestEntity;
@@ -186,7 +187,7 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
     response = saveLink(false, true);
     response.andExpect(status().isOk());
 
-    LinkSettingRestEntity saved = getLinkSetting(getLink(false, true));
+    LinkSettingRestEntity saved = getLinkSetting(getLink(false, true));
     assertEquals("32-0-8-120", saved.getRadius());
     assertEquals(LinkStyle.TINT, saved.getStyle());
     assertTrue(saved.getBorder());
@@ -400,6 +401,24 @@ public class LinkRestTest extends AbstractSpringConfigurationTest { // NOSONAR
             .andExpect(content().contentTypeCompatibleWith(MediaType.valueOf(SVG_MIME_TYPE)));
     byte[] bytes = response.andReturn().getResponse().getContentAsByteArray();
     assertEquals(SVG_CONTENT, new String(bytes, StandardCharsets.UTF_8));
+  }
+
+  /** The drawer sends back the look it read: a list saved before the looks keeps its older cards through a REST save */
+  @Test
+  @SneakyThrows
+  public void testASaveOfAListSavedBeforeTheLooksKeepsItsOlderCards() {
+    initLinkSetting(LINK_SETTING_NAME, "testSaveOlderList", true);
+    LinkData stored = JsonUtils.fromJsonString("{\"linkSetting\":{\"type\":\"CARD\"},\"links\":[{\"url\":\"/a\",\"name\":{},\"description\":{}}]}",
+                                               LinkData.class);
+    linkService.saveLinkData(LINK_SETTING_NAME, stored, null);
+    registerAdministratorUser(USERNAME);
+    LinkSettingRestEntity read = getLinkSetting(getLink(false, true));
+    assertTrue(read.isFormerLook());
+
+    read.setSeeMore("/more");
+    saveLink(read, false, true).andExpect(status().isOk());
+    assertNull(linkService.getStoredLinkSetting(LINK_SETTING_NAME).getStyle());
+    assertTrue(getLinkSetting(getLink(false, true)).isFormerLook());
   }
 
   private String getUrl() {

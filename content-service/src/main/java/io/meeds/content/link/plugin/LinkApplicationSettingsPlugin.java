@@ -238,9 +238,9 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
                                   + LinkStyleUtils.getIconSize(LinkDisplayType.CARD) + " in CARD, "
                                   + LinkStyleUtils.getIconSize(LinkDisplayType.ROW) + " in ROW and "
                                   + LinkStyleUtils.getIconSize(LinkDisplayType.COLUMN) + " in COLUMN, hover_effect SHINE in CARD and NONE elsewhere, style FILLED"
-                                  + " in CARD and NONE elsewhere. The first change of a list made before these options also sets radius "
-                                  + LinkStyleUtils.NEW_LIST_RADIUS + ", border, link_colors and display_in_row true, h_align START and"
-                                  + " v_align CENTER"));
+                                  + " in CARD and NONE elsewhere. The first change of a list made before these options that holds no link"
+                                  + " also sets radius " + LinkStyleUtils.NEW_LIST_RADIUS + ", border, link_colors and display_in_row"
+                                  + " true, h_align START and v_align CENTER; one that holds links keeps the rest of its look"));
     properties.put(HEADER, translationsSchema(MAX_TEXT_LENGTH, "Header per language tag, replacing every language; {} removes the header"));
     properties.put(SHOW_ICON, booleanSchema("Shows the link icons"));
     properties.put(ICON_SIZE,
@@ -257,8 +257,9 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     properties.put(STYLE,
                    enumSchema(enumNames(LinkStyle.class),
                               "How each card, each link of a ROW or each icon of a COLUMN is drawn: NONE the colored icon alone, FILLED"
-                                  + " filled with the color, the icon turning white, grey or black, TINT a soft tint of the color, OUTLINE a"
-                                  + " border of the color"));
+                                  + " filled with the color, the icon turning white or black, or keeping the page's icon color, the theme's or"
+                                  + " the one the layout editor sets, where it stays readable on a light fill, TINT a soft tint of the color,"
+                                  + " OUTLINE a border of the color"));
     properties.put(BORDER, booleanSchema("CARD type with the FILLED style only: a light ring around each link"));
     properties.put(HOVER_EFFECT,
                    enumSchema(enumNames(LinkHoverEffect.class),
@@ -268,8 +269,8 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
                    booleanSchema("true: each link takes its own color, color being the one of a link without any; false: every link takes"
                        + " color"));
     properties.put(COLOR,
-                   stringSchema("Color of the links, as link_colors says, #RRGGBB or #RRGGBBAA; an empty text restores the branding's"
-                       + " icon color"));
+                   stringSchema("Color of the links, as link_colors says, #RRGGBB or #RRGGBBAA; an empty text restores the page's icon"
+                       + " color, the one the layout editor sets or else the theme's"));
     properties.put(NAME_POSITION,
                    enumSchema(enumNames(LinkNamePosition.class),
                               "CARD type only: the name and the description inside the card or below it; always below a circle"));
