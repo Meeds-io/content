@@ -21,9 +21,11 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
     <v-btn
       id="newsletterSendTestButton"
       :disabled="saving || !hasDesign"
-      class="btn"
-      outlined
+      class="px-0"
+      color="primary"
+      text
       @click="$emit('send-test')">
+      <v-icon size="16" class="me-2">far fa-paper-plane</v-icon>
       {{ $t('newsletters.builder.sendTest') }}
     </v-btn>
   </div>

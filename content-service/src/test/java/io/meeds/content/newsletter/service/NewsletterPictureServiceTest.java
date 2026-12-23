@@ -99,7 +99,8 @@ class NewsletterPictureServiceTest {
   }
 
   @Test
-  void testAPictureOfAnotherCampaignOrOfOneNoLongerServedOpensNothing() {
+  void testAPictureOfAnotherCampaignOrOfOneNoLongerServedOpensNothing() throws Exception {
+    lenient().when(fileService.getFile(11)).thenReturn(file);
     lenient().when(newsletterCampaignStorage.getPicturesSecret(4)).thenReturn(null);
     assertThrows(ObjectNotFoundException.class, () -> service.getPicture(token(4, secret, 9)));
 

@@ -30,9 +30,20 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
       class="elevation-12"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="newsletterTestTitle">
+      aria-labelledby="newsletterTestTitle"
+      aria-describedby="newsletterTestHint">
       <v-card-title class="pb-2">
         <span id="newsletterTestTitle" class="text-title">{{ $t('newsletters.builder.sendTest') }}</span>
+        <v-spacer />
+        <v-btn
+          id="newsletterTestCloseButton"
+          :aria-label="$t('newsletters.test.close')"
+          :title="$t('newsletters.test.close')"
+          :disabled="sending"
+          icon
+          @click="dialog = false">
+          <v-icon size="18">fa-times</v-icon>
+        </v-btn>
       </v-card-title>
       <v-card-text>
         <newsletter-emails-input
@@ -42,7 +53,9 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
           :value="addresses"
           :error="error"
           :disabled="sending"
+          inside
           @input="change" />
+        <div id="newsletterTestHint" class="text-subtitle">{{ $t('newsletters.test.hint') }}</div>
       </v-card-text>
       <v-card-actions>
         <v-spacer />
