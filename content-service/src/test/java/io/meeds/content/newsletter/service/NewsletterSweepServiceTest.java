@@ -154,7 +154,7 @@ class NewsletterSweepServiceTest {
     AtomicBoolean marked = new AtomicBoolean();
     doAnswer(invocation -> {
       marked.set(newsletterPageMarker.isMarked(ID));
-      return null;
+      return true;
     }).when(newsletterLayout).deletePage(OLD_PAGE);
     when(newsletterDesignWriter.deletePageLeftSince(1L, before)).thenReturn(true);
 
