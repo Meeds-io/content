@@ -88,7 +88,7 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
   public void testTheEmailIsFrozenWithItsPicturesByTheOneWhoPreparesIt() {
     long id = createTest(createNewsletter("campaign-storage-3"), "request-1");
     assertFalse(newsletterCampaignWriter.startSending(id, EMAIL, List.of(51L)));
-    assertEquals(0, newsletterCampaignStorage.getPictureFileId(id, 0));
+    assertFalse(newsletterCampaignStorage.hasPicture(id, 51));
 
     newsletterCampaignWriter.claim(id, 3);
     assertNull(newsletterCampaignStorage.getPicturesSecret(id));
@@ -98,8 +98,8 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
     assertFalse(newsletterCampaignWriter.startSending(id, EMAIL, List.of(53L)));
     restartTransaction();
     assertEquals("secret", newsletterCampaignStorage.getPicturesSecret(id));
-    assertEquals(52, newsletterCampaignStorage.getPictureFileId(id, 1));
-    assertEquals(0, newsletterCampaignStorage.getPictureFileId(id, 2));
+    assertTrue(newsletterCampaignStorage.hasPicture(id, 52));
+    assertFalse(newsletterCampaignStorage.hasPicture(id, 53));
     restartTransaction();
     NewsletterCampaignEntity stored = newsletterCampaignDAO.findById(id).orElseThrow();
     assertEquals(EMAIL, new NewsletterEmailContent(stored.getEmailSubject(), stored.getEmailHtml(), stored.getEmailText()));

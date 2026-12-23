@@ -35,6 +35,15 @@ import io.meeds.content.newsletter.entity.NewsletterEntity;
 public interface NewsletterDAO extends JpaRepository<NewsletterEntity, Long> {
 
   /**
+   * Read by a preparation while a Save may publish: a query, never the entity
+   * its thread has already loaded
+   *
+   * @return the design's version, null when no newsletter has that id
+   */
+  @Query("SELECT n.designVersion FROM Newsletter n WHERE n.id = :id")
+  Integer findDesignVersion(@Param("id") long id);
+
+  /**
    * @param  address an address
    * @return         whether a newsletter holds it, a deleted one included: an
    *                 address is never reused

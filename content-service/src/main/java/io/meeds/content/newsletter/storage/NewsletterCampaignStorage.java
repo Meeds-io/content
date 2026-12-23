@@ -153,11 +153,10 @@ public class NewsletterCampaignStorage {
   }
 
   /**
-   * @return the file of a campaign's picture, 0 when it has none of that index
+   * @return whether the file is the copy of one of the campaign's pictures
    */
-  public long getPictureFileId(long id, int index) {
-    NewsletterCampaignFileEntity file = newsletterCampaignFileDAO.findByCampaignIdAndFileIndex(id, index);
-    return file == null ? 0 : file.getFileId();
+  public boolean hasPicture(long id, long fileId) {
+    return newsletterCampaignFileDAO.existsByCampaignIdAndFileId(id, fileId);
   }
 
 }

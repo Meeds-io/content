@@ -41,6 +41,18 @@ public final class NewsletterMessages {
   /** No address made from the name could be given to the newsletter. */
   public static final String ADDRESS_NOT_AVAILABLE = "newsletter.addressNotAvailable";
 
+  /** A test names no address. */
+  public static final String TEST_NO_ADDRESS       = "newsletter.test.noAddress";
+
+  /** A test names more addresses than one accepts. */
+  public static final String TEST_TOO_MANY_ADDRESSES = "newsletter.test.tooManyAddresses";
+
+  /** A test names no request, or one longer than a request is. */
+  public static final String TEST_INVALID_REQUEST  = "newsletter.test.invalidRequest";
+
+  /** Who saved the design last no longer manages the newsletter: a manager saves it first. */
+  public static final String TEST_SAVE_FIRST       = "newsletter.test.saveFirst";
+
   private NewsletterMessages() {
     // Constants class
   }

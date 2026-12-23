@@ -24,6 +24,6 @@ import io.meeds.content.newsletter.entity.NewsletterCampaignFileEntity;
 
 public interface NewsletterCampaignFileDAO extends JpaRepository<NewsletterCampaignFileEntity, Long> {
 
-  NewsletterCampaignFileEntity findByCampaignIdAndFileIndex(Long campaignId, int fileIndex);
+  boolean existsByCampaignIdAndFileId(Long campaignId, Long fileId);
 
 }
