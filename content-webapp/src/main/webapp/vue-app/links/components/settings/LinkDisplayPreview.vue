@@ -22,6 +22,7 @@
   <v-card
     class="d-flex align-center justify-center tinted-surface-background-color"
     flat>
+    <!-- Taller than its cards, so that Top, Middle and Bottom show where the list goes -->
     <v-card
       :min-height="isCards ? 300 : 72"
       width="340"
@@ -51,7 +52,6 @@ export default {
     },
   },
   computed: {
-    // Taller than its cards, so that Top, Middle and Bottom show where the list goes
     isCards() {
       return !this.settings?.type || this.settings.type === 'CARD';
     },
