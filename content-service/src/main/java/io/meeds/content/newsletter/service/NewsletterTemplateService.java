@@ -201,7 +201,11 @@ public class NewsletterTemplateService {
   private void discardPendingPage(long newsletterId, PageKey pageKey, String username) {
     try {
       List<ApplicationSettingsContext> windows = newsletterLayout.getWindows(pageKey, username);
-      newsletterLayout.deletePage(pageKey);
+      if (!newsletterLayout.deletePage(pageKey)) {
+        // Already gone, its windows unread: its record stays for the Sweep,
+        // which deletes the content recorded under the page
+        return;
+      }
       newsletterDesignWriter.deletePendingPage(pageKey.getName());
       newsletterDesignContent.deleteUnusedContent(newsletterId, pageKey, windows, username);
     } catch (RuntimeException e) {

@@ -56,7 +56,9 @@ import io.meeds.content.activitylist.constant.ActivityListAudienceKind;
 import io.meeds.content.activitylist.model.ActivityListAudience;
 import io.meeds.content.activitylist.model.ActivityListResult;
 import io.meeds.content.activitylist.model.ActivityListSettings;
+import io.meeds.layout.model.AudienceAccess;
 import io.meeds.layout.service.LayoutAclService;
+import io.meeds.layout.service.PageAudienceService;
 import io.meeds.layout.service.PageLayoutService;
 
 @ExtendWith(MockitoExtension.class)
@@ -83,6 +85,9 @@ class ActivityListWindowServiceTest {
   @Mock
   private UserACL                     userAcl;
 
+  @Mock
+  private PageAudienceService         pageAudienceService;
+
   @InjectMocks
   private ActivityListWindowService   service;
 
@@ -107,6 +112,31 @@ class ActivityListWindowServiceTest {
     assertSame(result, service.getWindowItems(PAGE_REF, 7L, USER, Locale.FRENCH));
     assertEquals(ActivityListAudienceKind.VIEWER, audience.getValue().kind());
     assertEquals(USER, audience.getValue().username());
+  }
+
+  /**
+   * On a page sent to recipients, the list is computed for whom layout
+   * answers: every user recipient, through the answer's own check of a space,
+   * or the one who answers for its content
+   */
+  @Test
+  void theItemsOfAPageSentToRecipientsAreComputedForWhomLayoutAnswers() throws Exception {
+    when(pageLayoutService.getPageApplicationLayout(PAGE_KEY, 7L, USER)).thenReturn(window("content/ActivityList", Map.of()));
+    ActivityListSettings settings = org.mockito.Mockito.mock(ActivityListSettings.class);
+    when(activityListSettingsService.readSettings(Map.of())).thenReturn(settings);
+    ArgumentCaptor<ActivityListAudience> audience = ArgumentCaptor.forClass(ActivityListAudience.class);
+    when(activityListService.getItems(eq(settings), audience.capture(), eq(Locale.ENGLISH), any())).thenReturn(ActivityListResult.empty());
+    when(pageAudienceService.getAudienceAccess(PAGE_KEY, USER)).thenReturn(AudienceAccess.everyUserRecipient(spaceId -> spaceId == 4L),
+                                                                         AudienceAccess.editor("mary"));
+
+    service.getWindowItems(PAGE_REF, 7L, USER, Locale.ENGLISH);
+    assertEquals(ActivityListAudienceKind.EVERY_USER_RECIPIENT, audience.getValue().kind());
+    assertTrue(audience.getValue().recipientsAccess().noUserRecipientOutside(4L));
+    assertFalse(audience.getValue().recipientsAccess().noUserRecipientOutside(5L));
+
+    service.getWindowItems(PAGE_REF, 7L, USER, Locale.ENGLISH);
+    assertEquals(ActivityListAudienceKind.LAST_EDITOR, audience.getValue().kind());
+    assertEquals("mary", audience.getValue().username());
   }
 
   @Test

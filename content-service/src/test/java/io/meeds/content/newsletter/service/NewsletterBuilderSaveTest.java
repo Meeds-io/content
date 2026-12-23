@@ -253,7 +253,7 @@ class NewsletterBuilderSaveTest {
     order.verify(newsletterDesignWriter).endPublication(publication.getValue());
     order.verify(newsletterLayout).deleteDraft(LIVE_PAGE, NODE, USER);
     order.verify(imageRenderer).deleteSetting("previous", aclIdentity);
-    order.verify(listenerService).broadcast(NewsletterBuilderService.DESIGN_SAVED_EVENT, USER, ID);
+    order.verify(listenerService).broadcast(NewsletterBuilderService.DESIGN_SAVED_EVENT, USER, LIVE_PAGE.format());
 
     NewsletterPublication started = publication.getValue();
     assertEquals(ID, started.newsletterId());
@@ -573,7 +573,7 @@ class NewsletterBuilderSaveTest {
   @Test
   void testAListenerOfTheSavedDesignThatFailsDoesNotFailTheSave() throws Exception {
     doThrow(new IllegalStateException("listener failed")).when(listenerService)
-                                                         .broadcast(NewsletterBuilderService.DESIGN_SAVED_EVENT, USER, ID);
+                                                         .broadcast(NewsletterBuilderService.DESIGN_SAVED_EVENT, USER, LIVE_PAGE.format());
 
     newsletterBuilderService.saveDesign(ID, OPENING, USER);
 

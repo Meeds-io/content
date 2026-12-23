@@ -19,12 +19,15 @@
 package io.meeds.content.newsletter.service;
 
 import java.time.Instant;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import io.meeds.common.ContainerTransactional;
+import io.meeds.content.newsletter.model.NewsletterDesign;
 import io.meeds.content.newsletter.model.NewsletterDesignLock;
+import io.meeds.content.newsletter.model.NewsletterLiveSetting;
 import io.meeds.content.newsletter.model.NewsletterPageSwap;
 import io.meeds.content.newsletter.model.NewsletterPublication;
 import io.meeds.content.newsletter.storage.NewsletterDesignStorage;
@@ -98,6 +101,33 @@ public class NewsletterDesignWriter {
   @ContainerTransactional(atomic = true)
   public boolean endPublication(NewsletterPublication publication) {
     return newsletterDesignStorage.endPublication(publication);
+  }
+
+  /**
+   * @return whether the record of a page pending or retired since before
+   *         that date was deleted
+   */
+  @ContainerTransactional(atomic = true)
+  public boolean deletePageLeftSince(long recordId, Instant before) {
+    return newsletterDesignStorage.deletePageLeftSince(recordId, before);
+  }
+
+  /**
+   * @return whether the Sweep ended a publication that stopped, on the page
+   *         and the version read: the version even and the record of live
+   *         names rewritten together, or none
+   */
+  @ContainerTransactional(atomic = true)
+  public boolean endStoppedPublication(NewsletterDesign read, Instant staleBefore, List<NewsletterLiveSetting> liveSettings) {
+    return newsletterDesignStorage.endStoppedPublication(read, staleBefore, liveSettings);
+  }
+
+  /**
+   * @return whether the Sweep took a design lock that is not in force, as read
+   */
+  @ContainerTransactional(atomic = true)
+  public boolean sweepLock(NewsletterDesign read, Instant staleBefore, long sweeperId, String opening, Instant now) {
+    return newsletterDesignStorage.sweepLock(read, staleBefore, sweeperId, opening, now);
   }
 
 }

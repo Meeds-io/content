@@ -153,6 +153,23 @@ public class NewsletterDesignContent {
   }
 
   /**
+   * @param  windows the windows of a page, as stored
+   * @return         the settings they name, through the applications that key
+   *                 their content: the record of live names a live page has
+   */
+  public List<NewsletterLiveSetting> getNamedSettings(List<ApplicationSettingsContext> windows) {
+    List<NewsletterLiveSetting> settings = new ArrayList<>();
+    for (ApplicationSettingsContext window : windows) {
+      EmailRendererPlugin renderer = emailRendererService.getRenderer(window.getContentId());
+      String name = getSettingName(window);
+      if (renderer != null && renderer.getSettingType() != null && StringUtils.isNotBlank(name)) {
+        settings.add(new NewsletterLiveSetting(renderer.getSettingType(), name));
+      }
+    }
+    return settings;
+  }
+
+  /**
    * Gives a draft its own content: each setting its windows name is copied,
    * as the requester, under a new name recorded under the live page, and the
    * copy's name written on the window, so that the applications' editors
