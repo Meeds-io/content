@@ -38,6 +38,7 @@ import org.exoplatform.portal.mop.PageType;
 import org.exoplatform.portal.mop.SiteKey;
 import org.exoplatform.portal.mop.navigation.NodeContext;
 import org.exoplatform.portal.mop.navigation.NodeData;
+import org.exoplatform.portal.mop.page.PageContext;
 import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.portal.mop.service.LayoutService;
 import org.exoplatform.portal.mop.service.NavigationService;
@@ -249,6 +250,14 @@ public class NewsletterLayout {
 
   public void deletePage(PageKey pageKey) {
     layoutService.remove(pageKey);
+  }
+
+  /**
+   * @param  siteName the module's site
+   * @return          the keys of its pages, the managers' drafts included
+   */
+  public List<PageKey> getPages(String siteName) {
+    return layoutService.findPages(SiteKey.portal(siteName)).stream().map(PageContext::getKey).toList();
   }
 
   /**

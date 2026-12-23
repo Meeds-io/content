@@ -58,6 +58,7 @@ import org.exoplatform.portal.config.model.ModelObject;
 import org.exoplatform.portal.config.model.Page;
 import org.exoplatform.portal.config.model.PersistentApplicationState;
 import org.exoplatform.portal.config.model.TransientApplicationState;
+import org.exoplatform.portal.mop.SiteKey;
 import org.exoplatform.portal.mop.navigation.NodeContext;
 import org.exoplatform.portal.mop.navigation.NodeData;
 import org.exoplatform.portal.mop.navigation.NodeState;
@@ -251,6 +252,18 @@ class NewsletterLayoutTest {
     when(applicationSettingsService.newContext(block, PAGE, PAGE.getSite(), PAGE.getSite(), PAGE.format(), false, "mary")).thenReturn(blockContext);
 
     assertEquals(List.of(imageContext, blockContext), newsletterLayout.getWindows(PAGE, "mary"));
+  }
+
+  @Test
+  void testThePagesOfTheSiteAreListedDraftsIncluded() {
+    PageKey draft = PageKey.parse("portal::newsletters::nl3_abc_draft_mary");
+    PageContext live = mock(PageContext.class);
+    PageContext drafted = mock(PageContext.class);
+    when(live.getKey()).thenReturn(PAGE);
+    when(drafted.getKey()).thenReturn(draft);
+    when(layoutService.findPages(SiteKey.portal("newsletters"))).thenReturn(List.of(live, drafted));
+
+    assertEquals(List.of(PAGE, draft), newsletterLayout.getPages("newsletters"));
   }
 
   /**

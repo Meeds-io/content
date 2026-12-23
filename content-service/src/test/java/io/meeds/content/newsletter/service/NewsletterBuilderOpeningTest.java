@@ -308,6 +308,46 @@ class NewsletterBuilderOpeningTest {
   }
 
   /**
+   * The Sweep's lock in force refuses the opening as a conflict to try again,
+   * never as another manager's lock to take over, before any write; once the
+   * statement meets it, the same refusal
+   */
+  @Test
+  void testTheSweepsLockInForceRefusesTheOpeningWithNoTakeOver() throws Exception {
+    String sweepOpening = NewsletterDesign.SWEEP_OPENING_PREFIX + "run";
+    designRead = design(4, HOLDER_ID, Instant.now(), sweepOpening);
+
+    assertSame(NewsletterDesignConflictException.class,
+               assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, null, USER)).getClass());
+    verifyNothingOpened();
+
+    designRead = design(4, 0L, null, null);
+    when(newsletterDesignWriter.openDesign(any())).thenReturn(false);
+    when(newsletterDesignStorage.getDesign(ID)).thenReturn(designRead, design(4, HOLDER_ID, Instant.now(), sweepOpening));
+    assertSame(NewsletterDesignConflictException.class,
+               assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, null, USER)).getClass());
+    verify(newsletterLayout, never()).createDraft(anyLong(), anyString());
+  }
+
+  /**
+   * An opening confirming the take-over of an opening of the Sweep's sends
+   * no take-over to the lock's statement: the Sweep's lock is never taken
+   * over, even once it is stale
+   */
+  @Test
+  void testATakeOverOfTheSweepsOpeningIsNeverSent() throws Exception {
+    String sweepOpening = NewsletterDesign.SWEEP_OPENING_PREFIX + "run";
+    designRead = design(4, HOLDER_ID, Instant.now().minus(3, ChronoUnit.HOURS), sweepOpening);
+    when(newsletterDesignWriter.openDesign(any())).thenReturn(false);
+
+    assertThrows(NewsletterDesignConflictException.class, () -> newsletterBuilderService.openDesign(ID, sweepOpening, USER));
+
+    ArgumentCaptor<NewsletterDesignLock> lock = ArgumentCaptor.forClass(NewsletterDesignLock.class);
+    verify(newsletterDesignWriter).openDesign(lock.capture());
+    assertNull(lock.getValue().takeOverOpening());
+  }
+
+  /**
    * A take-over is confirmed for the opening the refusal named: once the lock
    * changed hands, the confirmation takes nothing, and the refusal names the
    * new holder and their opening, before any write

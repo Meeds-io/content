@@ -52,6 +52,9 @@ public record NewsletterDesign(long newsletterId,
                                int designDraftedVersion)
     implements Serializable {
 
+  /** The prefix of the openings under which the Sweep takes a design lock */
+  public static final String SWEEP_OPENING_PREFIX = "sweep-";
+
   /**
    * @param  staleBefore a lock taken or renewed before this date is no longer
    *                       in force
@@ -59,6 +62,16 @@ public record NewsletterDesign(long newsletterId,
    */
   public boolean isLocked(Instant staleBefore) {
     return designLockedBy > 0 && designLockedAt != null && !designLockedAt.isBefore(staleBefore);
+  }
+
+  /**
+   * @param  staleBefore a lock taken or renewed before this date is no longer
+   *                       in force
+   * @return             whether the lock in force is the Sweep's, which no
+   *                     opening takes over: it is released within the run
+   */
+  public boolean isLockedBySweep(Instant staleBefore) {
+    return isLocked(staleBefore) && designOpening != null && designOpening.startsWith(SWEEP_OPENING_PREFIX);
   }
 
 }
