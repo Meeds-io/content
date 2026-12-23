@@ -64,8 +64,8 @@ public class NewsletterCampaignWriter {
    * writes nothing
    */
   @ContainerTransactional(atomic = true)
-  public boolean startSending(long id, NewsletterEmailContent email, List<Long> fileIds) {
-    return newsletterCampaignStorage.startSending(id, email, fileIds);
+  public boolean startSending(long id, int designVersion, NewsletterEmailContent email, List<Long> fileIds) {
+    return newsletterCampaignStorage.startSending(id, designVersion, email, fileIds);
   }
 
   @ContainerTransactional(atomic = true)

@@ -30,6 +30,7 @@ import static org.mockito.Mockito.when;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 
@@ -121,7 +122,10 @@ class NewsletterPictureServiceTest {
     assertEquals("newsletter", written.getValue().getFileInfo().getNameSpace());
     assertEquals(3, written.getValue().getAsByte().length);
 
-    assertThrows(IOException.class, () -> service.copyPictures(List.of(picture, broken)));
+    assertEquals(Arrays.asList(9L, null, 9L), service.copyPictures(List.of(picture, broken, picture)));
+
+    when(fileService.writeFile(any())).thenReturn(file).thenThrow(new IOException("disk full"));
+    assertThrows(IOException.class, () -> service.copyPictures(List.of(picture, broken, picture)));
     verify(fileService).deleteFile(9);
   }
 

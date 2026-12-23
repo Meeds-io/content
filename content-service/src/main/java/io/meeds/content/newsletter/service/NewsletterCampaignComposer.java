@@ -18,9 +18,7 @@
  */
 package io.meeds.content.newsletter.service;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -71,7 +69,7 @@ import io.meeds.layout.service.LayoutDescriptionService;
 /**
  * Composes a newsletter's live page into one email: its sections and columns
  * as nested tables styled inline, each window by its application's renderer,
- * and the text part made from that HTML. It writes nothing.
+ * and the text part, a block's own or made from its HTML. It writes nothing.
  */
 @Component
 @Profile("layout")
@@ -176,8 +174,8 @@ public class NewsletterCampaignComposer {
 
   /**
    * Leaves in the HTML the external pictures, and those of the platform the
-   * user may read, each under a reference of its own. A picture that can't be
-   * read is left out alone.
+   * user may read, each under a reference of its own. One they may not read, or
+   * of a type an email does not show, is its alternative text.
    */
   private void resolvePictures(Element body,
                                List<EmailPicture> blockPictures,
@@ -194,23 +192,13 @@ public class NewsletterCampaignComposer {
         }
         picture = readAttachment(path, identity);
       }
-      byte[] content = picture == null || !PICTURE_TYPES.contains(StringUtils.lowerCase(picture.mimeType())) ? null : readContent(picture);
-      if (content == null) {
-        image.remove();
+      if (picture == null || !PICTURE_TYPES.contains(StringUtils.lowerCase(picture.mimeType()))) {
+        NewsletterEmailHtmlUtils.replaceByAltText(image);
       } else {
         String reference = "newsletter-picture-" + UUID.randomUUID();
-        pictures.add(new EmailPicture(reference, picture.mimeType(), () -> new ByteArrayInputStream(content)));
+        pictures.add(new EmailPicture(reference, picture.mimeType(), picture.source()));
         image.attr("src", reference);
       }
-    }
-  }
-
-  private byte[] readContent(EmailPicture picture) {
-    try (InputStream content = picture.source().open()) {
-      return content.readAllBytes();
-    } catch (Exception e) {
-      LOG.warn("The content of the picture {} can't be read, it is left out of the email", picture.reference(), e);
-      return null; // NOSONAR no content, not an empty one
     }
   }
 

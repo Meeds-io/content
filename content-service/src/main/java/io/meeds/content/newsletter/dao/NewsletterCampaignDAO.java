@@ -76,20 +76,27 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
   /**
    * Freezes what a preparation composed and starts its sending
    *
-   * @return 1, or 0 when it is no longer being prepared: nothing is written
+   * @return 1, or 0 when it is no longer being prepared or the design was
+   *         saved since the version it was composed from: nothing is written
    */
   @Modifying
   @Query("""
       UPDATE NewsletterCampaign c
       SET c.status = :sending, c.emailSubject = :subject, c.emailHtml = :html, c.emailText = :text
       WHERE c.id = :id AND c.status = :preparing AND c.claimDate IS NOT NULL
+        AND (SELECT n.designVersion FROM Newsletter n WHERE n.id = c.newsletterId) = :designVersion
       """)
   int startSending(@Param("id") long id,
                    @Param("preparing") CampaignStatus preparing,
                    @Param("sending") CampaignStatus sending,
                    @Param("subject") String subject,
                    @Param("html") String html,
-                   @Param("text") String text);
+                   @Param("text") String text,
+                   @Param("designVersion") int designVersion);
+
+  /** Read by whoever holds a picture's address: the secret alone, never the email */
+  @Query("SELECT c.secret FROM NewsletterCampaign c WHERE c.id = :id AND c.status IN :statuses")
+  String findSecret(@Param("id") long id, @Param("statuses") Collection<CampaignStatus> statuses);
 
   @Modifying
   @Query("UPDATE NewsletterCampaign c SET c.status = :sent, c.sentDate = :now WHERE c.id = :id AND c.status = :sending")

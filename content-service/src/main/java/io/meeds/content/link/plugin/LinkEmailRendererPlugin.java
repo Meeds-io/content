@@ -31,6 +31,8 @@ import org.springframework.web.util.HtmlUtils;
 
 import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.commons.file.model.FileItem;
+import org.exoplatform.services.log.ExoLogger;
+import org.exoplatform.services.log.Log;
 import org.exoplatform.services.security.Identity;
 
 import io.meeds.content.link.model.Link;
@@ -58,6 +60,8 @@ public class LinkEmailRendererPlugin implements EmailRendererPlugin {
   public static final String  DATA_INIT_PREFERENCE = "data.init";
 
   public static final String  NAME_PREFERENCE      = "name";
+
+  private static final Log    LOG                  = ExoLogger.getLogger(LinkEmailRendererPlugin.class);
 
   private static final int    ICON_SIZE            = 24;
 
@@ -90,7 +94,7 @@ public class LinkEmailRendererPlugin implements EmailRendererPlugin {
    * of each: its icon, its name and its description
    */
   @Override
-  public EmailBlock render(EmailRenderContext context) throws IOException {
+  public EmailBlock render(EmailRenderContext context) {
     String name = context.preferences().get(NAME_PREFERENCE);
     String language = context.locale().toLanguageTag();
     LinkSetting setting;
@@ -156,12 +160,12 @@ public class LinkEmailRendererPlugin implements EmailRendererPlugin {
     linkService.deleteLinkSetting(settingName, identity);
   }
 
-  private String renderLink(LinkSetting setting, Link link, List<EmailPicture> pictures) throws IOException {
+  private String renderLink(LinkSetting setting, Link link, List<EmailPicture> pictures) {
     String label = StringUtils.defaultIfBlank(getLabel(link.getName()), link.getUrl());
     StringBuilder content = new StringBuilder();
-    FileItem icon = setting.isShowIcon() ? linkService.getLinkIconFile(setting.getName(), link.getId()) : null;
+    FileItem icon = setting.isShowIcon() ? getIcon(setting.getName(), link.getId()) : null;
     if (icon != null) {
-      String reference = String.format("links-icon:%s:%s", setting.getName(), link.getId());
+      String reference = String.format("/links-icon/%s/%s", setting.getName(), link.getId());
       pictures.add(new EmailPicture(reference, icon.getFileInfo().getMimetype(), icon::getAsStream));
       int size = setting.getIconSize() > 0 ? setting.getIconSize() : ICON_SIZE;
       content.append(String.format("<img src=\"%s\" alt=\"%s\" width=\"%d\" height=\"%d\" style=\"vertical-align:middle;border:0\"> ",
@@ -178,6 +182,16 @@ public class LinkEmailRendererPlugin implements EmailRendererPlugin {
                          HtmlUtils.htmlEscape(StringUtils.defaultString(link.getUrl())),
                          content,
                          StringUtils.isBlank(description) ? "" : "<br>" + HtmlUtils.htmlEscape(description));
+  }
+
+  /** An icon that can't be read is left out alone: its link shows its name */
+  private FileItem getIcon(String settingName, long linkId) {
+    try {
+      return linkService.getLinkIconFile(settingName, linkId);
+    } catch (IOException e) {
+      LOG.warn("The icon of link {} can't be read, it is left out of the email", linkId, e);
+      return null;
+    }
   }
 
   /** The service answers one label for a language, keyed by the language it found */

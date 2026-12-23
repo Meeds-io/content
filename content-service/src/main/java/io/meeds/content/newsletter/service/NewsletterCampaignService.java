@@ -18,8 +18,11 @@
  */
 package io.meeds.content.newsletter.service;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -52,6 +55,7 @@ import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
 import io.meeds.content.newsletter.storage.NewsletterDesignStorage;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
 import io.meeds.content.newsletter.util.NewsletterEmailAddressUtils;
+import io.meeds.content.newsletter.util.NewsletterEmailHtmlUtils;
 
 import jakarta.annotation.PreDestroy;
 
@@ -190,10 +194,7 @@ public class NewsletterCampaignService {
       try {
         NewsletterPreparedTest prepared = newsletterRequestRunner.call(() -> prepare(testId));
         NewsletterEmailContent email = newsletterRequestRunner.call(() -> freeze(prepared));
-        newsletterRequestRunner.call(() -> {
-          send(prepared.test(), email);
-          return null;
-        });
+        sendOnce(prepared.test(), email);
         return;
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
@@ -209,6 +210,21 @@ public class NewsletterCampaignService {
     }
   }
 
+  /**
+   * Nothing past this point prepares the test again or ends it as failed for
+   * an error of its own: emails may have left, whose pictures stay served
+   */
+  private void sendOnce(NewsletterTest test, NewsletterEmailContent email) {
+    try {
+      newsletterRequestRunner.call(() -> {
+        send(test, email);
+        return null;
+      });
+    } catch (Exception e) {
+      LOG.warn("The end of the sending of newsletter test {} can't be recorded", test.id(), e);
+    }
+  }
+
   /** Composes the design as last saved */
   private NewsletterPreparedTest prepare(long testId) throws Exception {
     NewsletterTest test = newsletterCampaignStorage.getTest(testId);
@@ -221,13 +237,12 @@ public class NewsletterCampaignService {
     String editor = newsletterRecipientsService.getLastEditor(newsletter, getUsername(test.requesterId()));
     requireManager(test.newsletterId(), editor);
     PageKey livePage = new PageKey(SiteKey.portal(newsletterSiteService.getSiteName()), design.pageName());
-    return new NewsletterPreparedTest(test,
-                            version,
-                            editor,
-                            newsletterCampaignComposer.compose(livePage,
-                                                               newsletter.emailSubject(),
-                                                               newsletterRecipientsService.getPageAudienceAccess(livePage, editor),
-                                                               editor));
+    NewsletterComposition composition =
+                                      newsletterCampaignComposer.compose(livePage,
+                                                                         newsletter.emailSubject(),
+                                                                         newsletterRecipientsService.getPageAudienceAccess(livePage, editor),
+                                                                         editor);
+    return new NewsletterPreparedTest(test, version, editor, composition);
   }
 
   /** Copies the pictures and freezes the email with them, or leaves no copy */
@@ -238,12 +253,12 @@ public class NewsletterCampaignService {
     boolean frozen = false;
     try {
       NewsletterEmailContent email = withPictureAddresses(test, prepared.composition(), fileIds);
-      if (newsletterDesignStorage.getDesignVersion(test.newsletterId()) != prepared.designVersion()) {
-        throw new IllegalStateException(String.format("The design of newsletter %s was saved while it was composed", test.newsletterId()));
-      }
-      frozen = newsletterCampaignWriter.startSending(test.id(), email, fileIds);
+      frozen = newsletterCampaignWriter.startSending(test.id(),
+                                                     prepared.designVersion(),
+                                                     email,
+                                                     fileIds.stream().filter(Objects::nonNull).toList());
       if (!frozen) {
-        throw new IllegalStateException(String.format("Test %s is no longer being prepared", test.id()));
+        throw new IllegalStateException(String.format("Test %s is no longer being prepared, or its design was saved meanwhile", test.id()));
       }
       return email;
     } finally {
@@ -298,8 +313,10 @@ public class NewsletterCampaignService {
     String baseUrl = StringUtils.removeEnd(CommonsUtils.getCurrentDomain(), "/");
     String html = composition.email().html();
     for (int i = 0; i < fileIds.size(); i++) {
-      html = html.replace(composition.pictures().get(i).reference(),
-                          baseUrl + newsletterPictureService.getPath(test.id(), test.secret(), fileIds.get(i)));
+      String reference = composition.pictures().get(i).reference();
+      html = fileIds.get(i) == null ? NewsletterEmailHtmlUtils.withoutPicture(html, reference)
+                                    : html.replace(reference,
+                                                   baseUrl + newsletterPictureService.getPath(test.id(), test.secret(), fileIds.get(i)));
     }
     return new NewsletterEmailContent(composition.email().subject(), html, composition.email().text());
   }
@@ -310,7 +327,7 @@ public class NewsletterCampaignService {
   }
 
   private List<String> toAddresses(List<String> values) {
-    java.util.Map<String, String> addresses = new java.util.LinkedHashMap<>();
+    Map<String, String> addresses = new LinkedHashMap<>();
     if (values != null) {
       for (String value : values) {
         String address = StringUtils.trimToEmpty(value);

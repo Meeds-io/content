@@ -218,4 +218,20 @@ class LinkEmailRendererPluginTest {
     return new EmailRenderContext(preferences, Locale.ENGLISH, "https://platform.example", null, MANAGER);
   }
 
+  @Test
+  void testAnIconThatCantBeReadLeavesItsLinkWithItsName() throws Exception {
+    LinkSetting setting = new LinkSetting();
+    setting.setName(NAME);
+    Link link = link(5, "Intranet", "https://example.com");
+    when(linkService.getLinkSettingByName(NAME, "en", MANAGER)).thenReturn(setting);
+    when(linkService.getLinks(NAME, "en", true)).thenReturn(List.of(link));
+    when(linkService.isLinkTargetAvailable(setting, link.getUrl(), MANAGER)).thenReturn(true);
+    when(linkService.getLinkIconFile(NAME, 5)).thenThrow(new java.io.IOException("storage"));
+
+    EmailBlock block = plugin.render(renderContext(Map.of("name", NAME)));
+
+    assertTrue(block.html().contains(">Intranet</a>"), block.html());
+    assertTrue(block.pictures().isEmpty());
+  }
+
 }

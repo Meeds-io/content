@@ -25,11 +25,14 @@ import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Attribute;
+import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.nodes.Node;
 import org.jsoup.nodes.TextNode;
 import org.jsoup.select.NodeTraversor;
 import org.jsoup.select.NodeVisitor;
+
+import org.exoplatform.commons.utils.HTMLSanitizer;
 
 import io.meeds.content.utils.ApplicationSettingsUtils;
 
@@ -41,7 +44,7 @@ public final class NewsletterEmailHtmlUtils {
 
   /** What an email neither runs nor shows, removed with its content */
   private static final String       REMOVED_ELEMENTS    = "script,style,meta,base,link,title,form,input,button,select,textarea,iframe,"
-      + "frame,object,embed,applet,video,audio,svg,template,noscript";
+      + "frame,map,area,object,embed,applet,video,audio,svg,template,noscript";
 
   private static final List<String> REMOVED_ATTRIBUTES  = List.of("rel",
                                                                   "target",
@@ -56,11 +59,11 @@ public final class NewsletterEmailHtmlUtils {
                                                                   "action",
                                                                   "formaction");
 
-  private static final Pattern      STYLE_WITH_ADDRESS  = Pattern.compile("(?i)url\\s*\\(|expression\\s*\\(|@import|\\\\");
+  private static final Pattern      STYLE_WITH_ADDRESS  = Pattern.compile("(?i)(url|image|image-set|src)\\s*\\(|expression\\s*\\(|@import|\\\\");
 
   private static final Pattern      SCHEME              = Pattern.compile("^[a-zA-Z][a-zA-Z\\d+.-]*:.*", Pattern.DOTALL);
 
-  private static final Pattern      HOST_START          = Pattern.compile("^[a-zA-Z\\d-]+(\\.[a-zA-Z\\d-]+)+([/:].*)?$", Pattern.DOTALL);
+  private static final Pattern      HOST_START          = Pattern.compile("^[a-zA-Z\\d-]+(\\.[a-zA-Z\\d-]+)*\\.[a-zA-Z][a-zA-Z\\d-]*([/:].*)?$", Pattern.DOTALL);
 
   private static final Pattern      COLOR               =
                                           Pattern.compile("#[0-9a-fA-F]{3,8}|rgba?\\([\\d.,% ]{1,40}\\)");
@@ -85,22 +88,35 @@ public final class NewsletterEmailHtmlUtils {
    *                 is not accepted keeps its content only
    */
   public static Element toEmailBody(String html, String mark, String baseUrl) {
-    Element body = Jsoup.parseBodyFragment(StringUtils.defaultString(html)).body();
-    body.select(CONTENT_LINKS).forEach(link -> link.replaceWith(new TextNode(mark)));
+    Element stored = Jsoup.parseBodyFragment(StringUtils.defaultString(html)).body();
+    stored.select(CONTENT_LINKS).forEach(link -> link.replaceWith(new TextNode(mark)));
+    stored.select(REMOVED_ELEMENTS).remove();
+    linkAddresses(stored, baseUrl);
+    // What the platform shows on a page, then what an email does not carry of it
+    Element body = Jsoup.parseBodyFragment(sanitize(stored.html())).body();
     body.select(REMOVED_ELEMENTS).remove();
     for (Element element : body.getAllElements()) {
       cleanAttributes(element);
     }
-    for (Element anchor : body.select("a")) {
-      String address = toLinkAddress(anchor.attr("href"), baseUrl);
-      if (address == null) {
-        anchor.unwrap();
-      } else {
-        anchor.attr("href", address);
-        anchor.attr("rel", "noopener noreferrer");
-      }
-    }
+    body.select("a").forEach(anchor -> anchor.attr("rel", "noopener noreferrer"));
     return body;
+  }
+
+  /**
+   * @param  html      a composed email
+   * @param  reference the source of a picture that can't be shown
+   * @return           the email, that picture replaced by its alternative text
+   */
+  public static String withoutPicture(String html, String reference) {
+    Document document = Jsoup.parse(html);
+    document.outputSettings().prettyPrint(false);
+    document.select("img").stream().filter(image -> image.attr("src").equals(reference)).forEach(NewsletterEmailHtmlUtils::replaceByAltText);
+    return document.outerHtml();
+  }
+
+  /** Its alternative text stands for a picture that is not shown: a link shown by its icon alone stays visible */
+  public static void replaceByAltText(Element image) {
+    image.replaceWith(new TextNode(image.attr("alt")));
   }
 
   /**
@@ -189,6 +205,25 @@ public final class NewsletterEmailHtmlUtils {
 
   private static boolean isBlock(Node node) {
     return BLOCK_ELEMENTS.contains("," + node.nodeName() + ",");
+  }
+
+  private static void linkAddresses(Element body, String baseUrl) {
+    for (Element anchor : body.select("a")) {
+      String address = toLinkAddress(anchor.attr("href"), baseUrl);
+      if (address == null) {
+        anchor.unwrap();
+      } else {
+        anchor.attr("href", address);
+      }
+    }
+  }
+
+  private static String sanitize(String html) {
+    try {
+      return HTMLSanitizer.sanitize(html);
+    } catch (Exception e) {
+      throw new IllegalStateException("A block of the newsletter can't be sanitized", e);
+    }
   }
 
   private static boolean isUrl(String value) {

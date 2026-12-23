@@ -202,7 +202,6 @@ class NewsletterCampaignComposerTest {
         + "<img src=\"https://platform.example/portal/other.png\"><img src=\"cid:x\">")));
     when(attachmentService.getAttachment("wikiPage", "5", "42", EDITOR)).thenReturn(attachment("42", "image/png"));
     when(attachmentService.getAttachment("wikiPage", "5", "43", EDITOR)).thenReturn(attachment("43", "image/JPEG"));
-    when(fileService.getFile(43)).thenReturn(new FileItem(43L, "b", "image/jpeg", "x", 1, null, "", false, new ByteArrayInputStream(new byte[] { 3 })));
     when(attachmentService.getAttachment("wikiPage", "5", "44", EDITOR)).thenThrow(new IllegalAccessException("refused"));
     when(attachmentService.getAttachment("wikiPage", "5", "45", EDITOR)).thenReturn(attachment("45", "image/svg+xml"));
     when(fileService.getFile(42)).thenReturn(new FileItem(42L, "a", "image/png", "x", 2, null, "", false, new ByteArrayInputStream(new byte[] { 1, 2 })));
@@ -220,15 +219,15 @@ class NewsletterCampaignComposerTest {
   }
 
   @Test
-  void testAPictureWhoseFileIsGoneIsLeftOutAlone() throws Exception {
-    page(cell(12, window("a/A", "<p>Kept</p><img src=\"/portal/rest/v1/social/attachments/wikiPage/5/42\">")));
-    when(attachmentService.getAttachment("wikiPage", "5", "42", EDITOR)).thenReturn(attachment("42", "image/png"));
+  void testALinkShownByAnIconAnEmailCantShowKeepsItsName() throws Exception {
+    EmailPicture icon = new EmailPicture("/links-icon/s/1", "image/svg+xml", () -> new ByteArrayInputStream(new byte[0]));
+    page(cell(12, window("content/Links", "")));
+    when(emailRendererService.getRenderer("content/Links").render(any())).thenReturn(new EmailBlock("<a href=\"https://example.com\"><img src=\"/links-icon/s/1\" alt=\"Intranet\"></a>", null, List.of(icon)));
 
     NewsletterComposition composition = composer.compose(PAGE, "News", AUDIENCE, "editor");
 
-    assertEquals("Kept", composition.email().text());
+    assertTrue(composition.email().html().contains(">Intranet</a>"), composition.email().html());
     assertTrue(composition.pictures().isEmpty());
-    assertFalse(composition.email().html().contains("<img"));
   }
 
   @Test
@@ -242,10 +241,10 @@ class NewsletterCampaignComposerTest {
 
   @Test
   void testARenderersOwnPictureIsKeptUnderAReferenceOfItsOwn() throws Exception {
-    EmailPicture icon = new EmailPicture("links-icon:s:1", "image/png", () -> new ByteArrayInputStream(new byte[0]));
+    EmailPicture icon = new EmailPicture("/links-icon/s/1", "image/png", () -> new ByteArrayInputStream(new byte[0]));
     page(cell(12, window("content/Links", "")), cell(12, window("content/Links2", "")));
-    when(emailRendererService.getRenderer("content/Links").render(any())).thenReturn(new EmailBlock("<img src=\"links-icon:s:1\">", null, List.of(icon)));
-    when(emailRendererService.getRenderer("content/Links2").render(any())).thenReturn(new EmailBlock("<img src=\"links-icon:s:1\">", null, List.of()));
+    when(emailRendererService.getRenderer("content/Links").render(any())).thenReturn(new EmailBlock("<img src=\"/links-icon/s/1\">", null, List.of(icon)));
+    when(emailRendererService.getRenderer("content/Links2").render(any())).thenReturn(new EmailBlock("<img src=\"/links-icon/s/1\">", null, List.of()));
 
     NewsletterComposition composition = composer.compose(PAGE, "News", AUDIENCE, "editor");
 

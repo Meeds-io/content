@@ -42,7 +42,33 @@ class NewsletterEmailHtmlUtilsTest {
         <p onclick="x()" class="a" id="b" data-x="1" style="color:red;background:url(https://evil.example/a;b.png);margin:0">Kept</p>
         """, MARK, BASE).html();
 
-    assertEquals("<p style=\"color:red;margin:0;\">Kept</p>", html.strip());
+    assertEquals("<p style=\"color:red;margin:0\">Kept</p>", html.strip());
+  }
+
+  @Test
+  void testWhatOnlySomeReadersInterpretIsNotKept() {
+    assertEquals("", NewsletterEmailHtmlUtils.toEmailBody("<map name=m><area href=\"javascript:alert(1)\"><area href=\"/portal/x\"></map>", MARK, BASE).html());
+    assertEquals("a b", NewsletterEmailHtmlUtils.toEmailBody("a<!--[if mso]><img src=\"http://evil.example/x.png\"><![endif]-->b", MARK, BASE).html());
+    String styled = NewsletterEmailHtmlUtils.toEmailBody("<p style=\"color:red;background:image-set('https://evil.example/x.png' 1x)\">a</p>", MARK, BASE).html();
+    assertFalse(styled.contains("evil"), styled);
+  }
+
+  @Test
+  void testTheFormattingAnEditorWritesIsKept() {
+    String html = NewsletterEmailHtmlUtils.toEmailBody("<h2 style=\"text-align:center\">Title</h2><p><strong>a</strong> <em>b</em> <u>c</u> "
+        + "<span style=\"color:#ff0000;background-color:#ffff00;font-size:18px\">d</span></p><ul><li>e</li></ul><blockquote>f</blockquote>"
+        + "<table border=\"1\" style=\"width:100%\"><tbody><tr><td colspan=\"2\" style=\"padding:4px\">g</td></tr></tbody></table>", MARK, BASE).html();
+
+    for (String kept : new String[] { "<h2", "text-align:center", "<strong>a</strong>", "<em>b</em>", "<u>c</u>", "color:#ff0000", "background-color:#ffff00",
+      "font-size:18px", "<li>e</li>", "<blockquote>", "<table", "width:100%", "colspan=\"2\"", "padding:4px" }) {
+      assertTrue(html.replace(": ", ":").contains(kept), kept + " in " + html);
+    }
+  }
+
+  @Test
+  void testAPictureThatCantBeShownIsItsAlternativeText() {
+    assertTrue(NewsletterEmailHtmlUtils.withoutPicture("<p><a href=\"x\"><img src=\"ref\" alt=\"1 > 0\"></a><img src=\"other\"></p>", "ref")
+                                       .contains("<p><a href=\"x\">1 &gt; 0</a><img src=\"other\"></p>"));
   }
 
   @Test
@@ -70,7 +96,7 @@ class NewsletterEmailHtmlUtilsTest {
 
   @ParameterizedTest
   @ValueSource(strings = { "", " ", "javascript:alert(1)", "data:text/html,x", "//evil.example", "./page", "#anchor", "tel:+33123456789",
-    "+33 1 23 45 67 89", "call example.com now", "mailto:a@example.com,b@example.com", "ftp://example.com" })
+    "+33 1 23 45 67 89", "call example.com now", "mailto:a@example.com,b@example.com", "01.23.45.67.89", "1.5", "ftp://example.com" })
   void testAnyOtherTargetStaysUnlinked(String target) {
     assertNull(NewsletterEmailHtmlUtils.toLinkAddress(target, BASE));
     assertEquals("Label", NewsletterEmailHtmlUtils.toEmailBody("<a href=\"" + target + "\">Label</a>", MARK, BASE).html());

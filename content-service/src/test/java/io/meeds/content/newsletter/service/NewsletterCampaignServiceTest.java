@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -146,7 +147,7 @@ class NewsletterCampaignServiceTest {
     lenient().when(newsletterDesignStorage.getDesignVersion(ID)).thenReturn(2);
     lenient().when(newsletterCampaignStorage.getTest(TEST_ID)).thenReturn(new NewsletterTest(TEST_ID, ID, 7, "secret", List.of("a@example.com", "b@example.com")));
     lenient().when(newsletterCampaignWriter.claim(TEST_ID, 3)).thenReturn(true, true, true, false);
-    lenient().when(newsletterCampaignWriter.startSending(anyLong(), any(), anyList())).thenReturn(true);
+    lenient().when(newsletterCampaignWriter.startSending(anyLong(), anyInt(), any(), anyList())).thenReturn(true);
     lenient().when(newsletterCampaignComposer.compose(any(), anyString(), nullable(io.meeds.layout.model.AudienceAccess.class), anyString()))
              .thenReturn(new NewsletterComposition(new NewsletterEmailContent("This week", "<img src=\"ref-1\">", "text"),
                                                    List.of(new EmailPicture("ref-1", "image/png", null))));
@@ -218,7 +219,7 @@ class NewsletterCampaignServiceTest {
     service.runTest(TEST_ID);
 
     ArgumentCaptor<NewsletterEmailContent> email = ArgumentCaptor.forClass(NewsletterEmailContent.class);
-    verify(newsletterCampaignWriter).startSending(eq(TEST_ID), email.capture(), eq(List.of(51L)));
+    verify(newsletterCampaignWriter).startSending(eq(TEST_ID), eq(2), email.capture(), eq(List.of(51L)));
     assertTrue(email.getValue().html().endsWith("/content/rest/newsletters/p/token\">"), email.getValue().html());
     assertFalse(email.getValue().html().contains("ref-1"));
     verify(newsletterCampaignComposer).compose(eq(PageKey.parse("portal::newsletters::nl3_abc")), eq("This week"), any(), eq("editor"));
@@ -269,7 +270,7 @@ class NewsletterCampaignServiceTest {
 
   @Test
   void testADesignSavedDuringTheCompositionIsComposedAgainAndItsCopiesDeleted() throws Exception {
-    when(newsletterDesignStorage.getDesignVersion(ID)).thenReturn(2, 4, 4, 4);
+    when(newsletterCampaignWriter.startSending(anyLong(), anyInt(), any(), anyList())).thenReturn(false, true);
 
     service.runTest(TEST_ID);
 
@@ -290,13 +291,14 @@ class NewsletterCampaignServiceTest {
     });
     when(newsletterDesignStorage.getDesignVersion(ID)).thenAnswer(call -> {
       versions.add(request);
-      return versions.size() == 1 ? 2 : 4;
+      return 2;
     });
+    when(newsletterCampaignWriter.startSending(anyLong(), anyInt(), any(), anyList())).thenReturn(false, true);
 
     service.runTest(TEST_ID);
 
     assertEquals(List.of(1, 3), compositions);
-    assertEquals(List.of(1, 2, 3, 4), versions);
+    assertEquals(List.of(1, 3), versions);
   }
 
   /** The mutant this kills removes the annotation: a step would then run with no container and no request */
@@ -304,6 +306,30 @@ class NewsletterCampaignServiceTest {
   void testAStepRunsInTheContainersRequest() throws Exception {
     assertTrue(NewsletterRequestRunner.class.getMethod("call", java.util.concurrent.Callable.class)
                                             .isAnnotationPresent(io.meeds.common.ContainerTransactional.class));
+  }
+
+  /** The pictures of an email that left are served while its test is not skipped */
+  @Test
+  void testATestWhoseEndCantBeRecordedIsNeitherSkippedNorSentAgain() throws Exception {
+    when(newsletterCampaignWriter.markSent(TEST_ID)).thenThrow(new IllegalStateException("database down"));
+
+    service.runTest(TEST_ID);
+
+    verify(newsletterCampaignWriter, never()).skip(anyLong(), any());
+    verify(newsletterCampaignWriter, never()).releaseClaim(anyLong());
+    verify(newsletterMailSender, times(2)).send(any(), anyString());
+  }
+
+  @Test
+  void testAPictureWithNoCopyLeavesTheEmailAlone() throws Exception {
+    when(newsletterPictureService.copyPictures(anyList())).thenReturn(java.util.Collections.singletonList(null));
+
+    service.runTest(TEST_ID);
+
+    ArgumentCaptor<NewsletterEmailContent> email = ArgumentCaptor.forClass(NewsletterEmailContent.class);
+    verify(newsletterCampaignWriter).startSending(eq(TEST_ID), eq(2), email.capture(), eq(List.of()));
+    assertFalse(email.getValue().html().contains("<img"), email.getValue().html());
+    verify(newsletterCampaignWriter).markSent(TEST_ID);
   }
 
   @Test
@@ -323,7 +349,7 @@ class NewsletterCampaignServiceTest {
 
     service.runTest(TEST_ID);
 
-    verify(newsletterCampaignWriter, never()).startSending(anyLong(), any(), anyList());
+    verify(newsletterCampaignWriter, never()).startSending(anyLong(), anyInt(), any(), anyList());
     verify(newsletterPictureService, never()).copyPictures(anyList());
     verify(newsletterCampaignWriter).skip(TEST_ID, CampaignSkipReason.FAILED);
   }

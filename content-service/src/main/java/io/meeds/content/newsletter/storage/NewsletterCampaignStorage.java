@@ -113,17 +113,21 @@ public class NewsletterCampaignStorage {
   }
 
   /**
-   * @param  fileIds the copies of its pictures, in the order of their index
-   * @return         whether it was still being prepared: nothing is written
-   *                 otherwise
+   * @param  designVersion the design's version the email was composed from
+   * @param  fileIds       the copies of its pictures, in the order of their
+   *                         index
+   * @return               whether it was still being prepared from the
+   *                       design's current version: nothing is written
+   *                       otherwise
    */
-  public boolean startSending(long id, NewsletterEmailContent email, List<Long> fileIds) {
+  public boolean startSending(long id, int designVersion, NewsletterEmailContent email, List<Long> fileIds) {
     if (newsletterCampaignDAO.startSending(id,
                                            CampaignStatus.PREPARING,
                                            CampaignStatus.SENDING,
                                            email.subject(),
                                            email.html(),
-                                           email.text()) == 0) {
+                                           email.text(),
+                                           designVersion) == 0) {
       return false;
     }
     for (int i = 0; i < fileIds.size(); i++) {
@@ -145,11 +149,7 @@ public class NewsletterCampaignStorage {
    *         being sent or sent, null for any other
    */
   public String getPicturesSecret(long id) {
-    return newsletterCampaignDAO.findById(id)
-                                .filter(campaign -> campaign.getStatus() == CampaignStatus.SENDING
-                                                    || campaign.getStatus() == CampaignStatus.SENT)
-                                .map(NewsletterCampaignEntity::getSecret)
-                                .orElse(null);
+    return newsletterCampaignDAO.findSecret(id, List.of(CampaignStatus.SENDING, CampaignStatus.SENT));
   }
 
   /**

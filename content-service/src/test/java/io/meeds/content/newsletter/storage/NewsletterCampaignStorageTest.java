@@ -27,9 +27,17 @@ import static org.junit.Assert.assertTrue;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+
+import org.exoplatform.container.ExoContainerContext;
 
 import io.meeds.content.AbstractSpringConfigurationTest;
 import io.meeds.content.newsletter.constant.CampaignSkipReason;
@@ -41,6 +49,7 @@ import io.meeds.content.newsletter.entity.NewsletterEntity;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.model.NewsletterTest;
 import io.meeds.content.newsletter.service.NewsletterCampaignWriter;
+import io.meeds.content.newsletter.service.NewsletterRequestRunner;
 
 /**
  * Each move of a test runs on the test database the changelog created: it
@@ -56,6 +65,9 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
 
   @Autowired
   private NewsletterCampaignWriter  newsletterCampaignWriter;
+
+  @Autowired
+  private NewsletterRequestRunner   newsletterRequestRunner;
 
   @Autowired
   private NewsletterStorage         newsletterStorage;
@@ -88,15 +100,15 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
   @Test
   public void testTheEmailIsFrozenWithItsPicturesByTheOneWhoPreparesIt() {
     long id = createTest(createNewsletter("campaign-storage-3"), "request-1");
-    assertFalse(newsletterCampaignWriter.startSending(id, EMAIL, List.of(51L)));
+    assertFalse(newsletterCampaignWriter.startSending(id, 0, EMAIL, List.of(51L)));
     assertFalse(newsletterCampaignStorage.hasPicture(id, 51));
 
     newsletterCampaignWriter.claim(id, 3);
     assertNull(newsletterCampaignStorage.getPicturesSecret(id));
     restartTransaction();
-    assertTrue(newsletterCampaignWriter.startSending(id, EMAIL, List.of(51L, 52L)));
+    assertTrue(newsletterCampaignWriter.startSending(id, 0, EMAIL, List.of(51L, 52L)));
 
-    assertFalse(newsletterCampaignWriter.startSending(id, EMAIL, List.of(53L)));
+    assertFalse(newsletterCampaignWriter.startSending(id, 0, EMAIL, List.of(53L)));
     restartTransaction();
     assertEquals("secret", newsletterCampaignStorage.getPicturesSecret(id));
     assertTrue(newsletterCampaignStorage.hasPicture(id, 52));
@@ -112,13 +124,13 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
     long sent = createTest(newsletterId, "request-1");
     assertFalse(newsletterCampaignWriter.markSent(sent));
     newsletterCampaignWriter.claim(sent, 3);
-    newsletterCampaignWriter.startSending(sent, EMAIL, List.of());
+    newsletterCampaignWriter.startSending(sent, 0, EMAIL, List.of());
     assertTrue(newsletterCampaignWriter.markSent(sent));
     assertFalse(newsletterCampaignWriter.skip(sent, CampaignSkipReason.FAILED));
 
     long skipped = createTest(newsletterId, "request-2");
     newsletterCampaignWriter.claim(skipped, 3);
-    newsletterCampaignWriter.startSending(skipped, EMAIL, List.of(51L));
+    newsletterCampaignWriter.startSending(skipped, 0, EMAIL, List.of(51L));
     assertTrue(newsletterCampaignWriter.skip(skipped, CampaignSkipReason.FAILED));
     assertFalse(newsletterCampaignWriter.markSent(skipped));
     restartTransaction();
@@ -151,7 +163,7 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
     newsletterCampaignWriter.claim(id, 3);
     restartTransaction();
 
-    assertThrows(RuntimeException.class, () -> newsletterCampaignWriter.startSending(id, EMAIL, Arrays.asList(51L, null)));
+    assertThrows(RuntimeException.class, () -> newsletterCampaignWriter.startSending(id, 0, EMAIL, Arrays.asList(51L, null)));
 
     restartTransaction();
     assertEquals(CampaignStatus.PREPARING, newsletterStorage.getCampaign(id).status());
@@ -169,6 +181,65 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
 
     restartTransaction();
     assertFalse(newsletterCampaignStorage.isRequested(newsletterId, "request-1"));
+  }
+
+  @Test
+  public void testAnEmailComposedFromAnOlderDesignIsNotFrozen() {
+    long id = createTest(createNewsletter("campaign-storage-7"), "request-1");
+    newsletterCampaignWriter.claim(id, 3);
+
+    assertFalse(newsletterCampaignWriter.startSending(id, 2, EMAIL, List.of(51L)));
+    assertTrue(newsletterCampaignWriter.startSending(id, 0, EMAIL, List.of(51L)));
+  }
+
+  /** Two calls of one click at once: one test, whose loser then reads it stored, as the service does */
+  @Test
+  public void testTwoCallsOfOneRequestStoreOneTest() throws Exception {
+    long newsletterId = createNewsletter("campaign-storage-8");
+    restartTransaction();
+    CountDownLatch start = new CountDownLatch(1);
+    try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+      Callable<Boolean> call = () -> {
+        ExoContainerContext.setCurrentContainer(getContainer());
+        start.await();
+        return newsletterRequestRunner.call(() -> {
+          try {
+            newsletterCampaignWriter.createTest(newsletterId, "request-1", 7, "secret", List.of("a@example.com"));
+            return true;
+          } catch (RuntimeException e) {
+            assertTrue(newsletterCampaignStorage.isRequested(newsletterId, "request-1"));
+            return false;
+          }
+        });
+      };
+      Future<Boolean> first = executor.submit(call);
+      Future<Boolean> second = executor.submit(call);
+      start.countDown();
+      assertTrue(first.get(30, TimeUnit.SECONDS) ^ second.get(30, TimeUnit.SECONDS));
+    }
+    restartTransaction();
+    assertEquals(1, newsletterCampaignDAO.findAll().stream().filter(c -> c.getNewsletterId() == newsletterId).count());
+  }
+
+  /** A step on a bare thread reads what was committed since the step before it, never the row that one loaded */
+  @Test
+  public void testAStepReadsWhatWasCommittedSinceTheOneBefore() throws Exception {
+    long id = createTest(createNewsletter("campaign-storage-9"), "request-1");
+    restartTransaction();
+    try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+      List<CampaignStatus> statuses = executor.submit(() -> {
+        ExoContainerContext.setCurrentContainer(getContainer());
+        CampaignStatus before = newsletterRequestRunner.call(() -> newsletterStorage.getCampaign(id).status());
+        Thread other = new Thread(() -> {
+          ExoContainerContext.setCurrentContainer(getContainer());
+          newsletterCampaignWriter.skip(id, CampaignSkipReason.FAILED);
+        });
+        other.start();
+        other.join();
+        return List.of(before, newsletterRequestRunner.call(() -> newsletterStorage.getCampaign(id).status()));
+      }).get(30, TimeUnit.SECONDS);
+      assertEquals(List.of(CampaignStatus.PREPARING, CampaignStatus.SKIPPED), statuses);
+    }
   }
 
 }

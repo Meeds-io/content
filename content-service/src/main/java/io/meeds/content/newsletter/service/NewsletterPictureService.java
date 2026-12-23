@@ -18,6 +18,8 @@
  */
 package io.meeds.content.newsletter.service;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -32,6 +34,7 @@ import javax.crypto.spec.SecretKeySpec;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 import org.exoplatform.commons.exception.ObjectNotFoundException;
@@ -50,6 +53,7 @@ import io.meeds.layout.model.EmailPicture;
  * sign-in at an address signed with the campaign's secret.
  */
 @Service
+@Profile("layout")
 public class NewsletterPictureService {
 
   public static final String        FILE_NAMESPACE = "newsletter";
@@ -84,28 +88,19 @@ public class NewsletterPictureService {
   }
 
   /**
-   * Copies pictures, all of them or none
+   * Copies pictures, one read at a time. One that can't be read has no copy;
+   * a copy that can't be written leaves none.
    *
-   * @return           the copies' file ids, in the pictures' order
-   * @throws Exception when one can't be copied
+   * @return           the copies' file ids, in the pictures' order, null for a
+   *                   picture that can't be read
+   * @throws Exception when a copy can't be written
    */
   public List<Long> copyPictures(List<EmailPicture> pictures) throws Exception { // NOSONAR FileItem declares it
     List<Long> fileIds = new ArrayList<>();
     try {
       for (EmailPicture picture : pictures) {
-        try (InputStream content = picture.source().open()) {
-          byte[] bytes = content.readAllBytes();
-          FileItem copy = fileService.writeFile(new FileItem(null,
-                                                             picture.reference(),
-                                                             picture.mimeType(),
-                                                             FILE_NAMESPACE,
-                                                             bytes.length,
-                                                             new Date(),
-                                                             null,
-                                                             false,
-                                                             new java.io.ByteArrayInputStream(bytes)));
-          fileIds.add(copy.getFileInfo().getId());
-        }
+        byte[] content = readContent(picture);
+        fileIds.add(content == null ? null : writeCopy(picture, content));
       }
       return fileIds;
     } catch (Exception e) {
@@ -114,8 +109,33 @@ public class NewsletterPictureService {
     }
   }
 
+  private long writeCopy(EmailPicture picture, byte[] content) throws Exception {
+    FileItem copy = fileService.writeFile(new FileItem(null,
+                                                       picture.reference(),
+                                                       picture.mimeType(),
+                                                       FILE_NAMESPACE,
+                                                       content.length,
+                                                       new Date(),
+                                                       null,
+                                                       false,
+                                                       new ByteArrayInputStream(content)));
+    return copy.getFileInfo().getId();
+  }
+
+  private byte[] readContent(EmailPicture picture) {
+    try (InputStream content = picture.source().open()) {
+      return content.readAllBytes();
+    } catch (IOException | RuntimeException e) {
+      LOG.warn("A picture of a newsletter can't be read, it is left out of the email", e);
+      return null; // NOSONAR no content, not an empty one
+    }
+  }
+
   public void deleteCopies(List<Long> fileIds) {
     for (Long fileId : fileIds) {
+      if (fileId == null) {
+        continue;
+      }
       try {
         fileService.deleteFile(fileId);
       } catch (RuntimeException e) {

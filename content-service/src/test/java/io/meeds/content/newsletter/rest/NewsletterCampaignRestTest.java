@@ -112,7 +112,7 @@ class NewsletterCampaignRestTest {
 
   /** A mail reader has no session; a test needs one */
   @Test
-  void testOnlyThePictureIsReadWithNoSignIn() throws Exception {
+  void testATestIsDeclaredForSignedInUsersAndThePictureForAnyone() throws Exception {
     assertNull(NewsletterCampaignRest.class.getMethod("getPicture", String.class).getAnnotation(Secured.class));
     assertArrayEquals(new String[] { "users" },
                       NewsletterCampaignRest.class.getMethod("sendTest", long.class, NewsletterTestRestEntity.class).getAnnotation(Secured.class).value());
