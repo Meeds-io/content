@@ -27,9 +27,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -39,9 +41,24 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import javax.xml.parsers.DocumentBuilderFactory;
+
 import org.junit.jupiter.api.Test;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
 import io.meeds.content.block.model.ContentBlockSchema;
+import io.meeds.content.block.plugin.AccordionBlockTypePlugin;
+import io.meeds.content.block.plugin.ButtonBlockTypePlugin;
+import io.meeds.content.block.plugin.CardsGridBlockTypePlugin;
+import io.meeds.content.block.plugin.ComparisonTableBlockTypePlugin;
+import io.meeds.content.block.plugin.ContentBlockTypePlugin;
+import io.meeds.content.block.plugin.ImageSlideshowBlockTypePlugin;
+import io.meeds.content.block.plugin.ImageWallBlockTypePlugin;
+import io.meeds.content.block.plugin.KeyFiguresBlockTypePlugin;
+import io.meeds.content.block.plugin.LanguageSwitcherBlockTypePlugin;
+import io.meeds.content.block.plugin.ResourceListBlockTypePlugin;
+import io.meeds.content.block.plugin.TabsBlockTypePlugin;
 import io.meeds.content.block.plugin.VideoBlockTypePlugin;
 import io.meeds.content.block.service.ContentBlockCopyService;
 import io.meeds.content.block.util.ContentBlockSettingsUtils;
@@ -57,14 +74,31 @@ import io.meeds.notes.model.NotePageData;
  * running platform only: a label not found leaves its key as the name, an
  * image not found interrupts the import of its template, a grid class not
  * found reads as 1, and a block refuses its content at its first render.
+ * Each block is read as ContentBlockCopyService#importBlock reads it: its type
+ * matched with the one its portlet declares, its settings validated by that
+ * type's schema, each image they name present among the embedded files (the
+ * embedded bytes themselves are not read here). content-webapp is found from
+ * the module directory the test classes are compiled in.
  */
 class SectionTemplateDescriptorsTest {
 
-  private static final Path         WEBAPP            = Path.of("..", "content-webapp", "src", "main");
+  private static final Path         WEBAPP            = moduleDirectory().resolve("../content-webapp/src/main").normalize();
 
   private static final String       ILLUSTRATION_ROOT = "war:/../";
 
   private static final List<String> BREAKPOINTS       = List.of("md", "lg", "xl");
+
+  private static final List<ContentBlockTypePlugin> BLOCK_TYPES = List.of(new AccordionBlockTypePlugin(),
+                                                                          new ButtonBlockTypePlugin(),
+                                                                          new CardsGridBlockTypePlugin(),
+                                                                          new ComparisonTableBlockTypePlugin(),
+                                                                          new ImageSlideshowBlockTypePlugin(),
+                                                                          new ImageWallBlockTypePlugin(),
+                                                                          new KeyFiguresBlockTypePlugin(),
+                                                                          new LanguageSwitcherBlockTypePlugin(),
+                                                                          new ResourceListBlockTypePlugin(),
+                                                                          new TabsBlockTypePlugin(),
+                                                                          new VideoBlockTypePlugin());
 
   @Test
   void testTemplatesAreNamedDescribedAndIllustrated() throws IOException {
@@ -125,6 +159,76 @@ class SectionTemplateDescriptorsTest {
     assertEquals(Map.of("source", "url", "format", "16:9"), getVideoSettings(applications.get(1)));
   }
 
+  @Test
+  @SuppressWarnings("unchecked")
+  void testEveryBlockIsReadByItsApplicationAsShipped() throws Exception {
+    assertEquals(ContentBlockCopyService.BLOCK_PORTLET_NAMES.size(), BLOCK_TYPES.size());
+    Map<String, String> portletBlockTypes = getPortletBlockTypes();
+    for (SectionTemplateDescriptor descriptor : getDescriptors()) {
+      for (LayoutModel application : flatten(getSection(descriptor)).filter(m -> m.getContentId() != null).toList()) {
+        String contentId = application.getContentId();
+        String portletName = contentId.substring(contentId.indexOf('/') + 1);
+        String message = descriptor.getNameId() + ": " + contentId;
+        if (contentId.startsWith("content/") && ContentBlockCopyService.BLOCK_PORTLET_NAMES.contains(portletName)) {
+          Map<String, Object> block = JsonUtils.fromJsonString(getContent(application), Map.class);
+          assertEquals(portletBlockTypes.get(portletName), block.get(ContentBlockCopyService.TYPE), message);
+          ContentBlockTypePlugin blockType = BLOCK_TYPES.stream()
+                                                        .filter(t -> t.getType().equals(block.get(ContentBlockCopyService.TYPE)))
+                                                        .findFirst()
+                                                        .orElseThrow(() -> new AssertionError(message));
+          assertTrue(block.get(ContentBlockCopyService.SETTINGS) instanceof Map, message);
+          Map<String, Object> settings = (Map<String, Object>) block.get(ContentBlockCopyService.SETTINGS);
+          assertEquals(settings, ContentBlockSettingsUtils.validate(blockType.getSchema(), settings), message);
+          Map<?, ?> files = block.get(ContentBlockCopyService.FILES) instanceof Map<?, ?> embedded ? embedded : Map.of();
+          for (Map<String, Object> image : ContentBlockSettingsUtils.getImages(blockType.getSchema(), settings)) {
+            Object id = image.get(ContentBlockSettingsUtils.IMAGE_UPLOAD_ID);
+            assertTrue(id != null && files.get(id) instanceof Map, message + " image " + id);
+          }
+          if (VideoBlockTypePlugin.TYPE.equals(blockType.getType())) {
+            // A template keeps no uploaded video
+            assertTrue(files.isEmpty(), message);
+            assertFalse("upload".equals(settings.get("source")), message);
+          }
+        } else if ("notes/NotePageView".equals(contentId)) {
+          assertNotNull(JsonUtils.fromJsonString(getContent(application), NotePageData.class).getPages().get(""), message);
+        }
+      }
+    }
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void testTextAndVideoPutsAVideoToSetUpBesideAText() throws IOException {
+    SectionTemplateDescriptor descriptor = getDescriptors().stream()
+                                                           .filter(d -> "textAndVideo".equals(d.getNameId()))
+                                                           .findFirst()
+                                                           .orElseThrow();
+    Properties labels = new Properties();
+    try (Reader reader = Files.newBufferedReader(WEBAPP.resolve("resources/locale/portlet/LayoutEditor_en.properties"),
+                                                 StandardCharsets.UTF_8)) {
+      labels.load(reader);
+    }
+    assertEquals("Text and Video", labels.getProperty(descriptor.getNames().get("en")));
+    assertEquals("A text and a video side by side, with an optional button.",
+                 labels.getProperty(descriptor.getDescriptions().get("en")));
+    LayoutModel section = getSection(descriptor);
+    assertEquals(2, section.getChildren().size());
+    section.getChildren().forEach(cell -> assertEquals(6, getSpan(cell, "grid-cell-colspan", "md")));
+    List<LayoutModel> videoCell = section.getChildren().get(0).getChildren();
+    assertEquals(List.of("content/Video"), videoCell.stream().map(LayoutModel::getContentId).toList());
+    // The video is the editor's to choose
+    assertEquals(Map.of(), getVideoSettings(videoCell.get(0)));
+    List<LayoutModel> textCell = section.getChildren().get(1).getChildren();
+    assertEquals(List.of("notes/NotePageView", "content/Button"), textCell.stream().map(LayoutModel::getContentId).toList());
+    NotePageData text = JsonUtils.fromJsonString(getContent(textCell.get(0)), NotePageData.class);
+    assertTrue(text.getPages().get("").contains("<h2>See the platform in 2 minutes</h2>"));
+    Map<String, Object> button = JsonUtils.fromJsonString(getContent(textCell.get(1)), Map.class);
+    Map<String, Object> buttonSettings = (Map<String, Object>) button.get(ContentBlockCopyService.SETTINGS);
+    assertEquals(Map.of("en", "Watch more videos"), buttonSettings.get("label"));
+    assertEquals("outline", buttonSettings.get("style"));
+    assertFalse(buttonSettings.containsKey("url"), "The Button links nowhere until its editor sets a link");
+  }
+
   @SuppressWarnings("unchecked")
   private Map<String, Object> getVideoSettings(LayoutModel application) {
     ContentBlockSchema schema = new VideoBlockTypePlugin().getSchema();
@@ -149,6 +253,40 @@ class SectionTemplateDescriptorsTest {
   private Stream<LayoutModel> flatten(LayoutModel model) {
     return Stream.concat(Stream.of(model),
                          model.getChildren() == null ? Stream.empty() : model.getChildren().stream().flatMap(this::flatten));
+  }
+
+  private Map<String, String> getPortletBlockTypes() throws Exception {
+    Map<String, String> portletBlockTypes = new HashMap<>();
+    NodeList portlets = DocumentBuilderFactory.newInstance()
+                                              .newDocumentBuilder()
+                                              .parse(WEBAPP.resolve("webapp/WEB-INF/portlet.xml").toFile())
+                                              .getElementsByTagName("portlet");
+    for (int i = 0; i < portlets.getLength(); i++) {
+      Element portlet = (Element) portlets.item(i);
+      NodeList initParams = portlet.getElementsByTagName("init-param");
+      for (int j = 0; j < initParams.getLength(); j++) {
+        Element initParam = (Element) initParams.item(j);
+        if ("block-type".equals(initParam.getElementsByTagName("name").item(0).getTextContent().trim())) {
+          portletBlockTypes.put(portlet.getElementsByTagName("portlet-name").item(0).getTextContent().trim(),
+                                initParam.getElementsByTagName("value").item(0).getTextContent().trim());
+        }
+      }
+    }
+    return portletBlockTypes;
+  }
+
+  /**
+   * @return the content-service directory, two levels above the
+   *         target/test-classes directory this class is loaded from, whatever
+   *         the directory the test runs in
+   */
+  private static Path moduleDirectory() {
+    try {
+      return Path.of(SectionTemplateDescriptorsTest.class.getProtectionDomain().getCodeSource().getLocation().toURI())
+                 .resolve("../..");
+    } catch (URISyntaxException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   private LayoutModel getSection(SectionTemplateDescriptor descriptor) {
