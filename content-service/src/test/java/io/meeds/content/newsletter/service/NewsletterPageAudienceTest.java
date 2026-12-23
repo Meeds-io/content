@@ -100,6 +100,8 @@ class NewsletterPageAudienceTest {
   void setUp() throws Exception {
     lenient().when(newsletterSiteService.getSiteName()).thenReturn("newsletters");
     lenient().doReturn(recipients).when(plugin).getRecipientsAccess(AUDIENCE);
+    // The audience names users, but where a case says it names none
+    lenient().doReturn(true).when(plugin).hasUserRecipient(AUDIENCE);
     Identity mary = mock(Identity.class);
     lenient().when(mary.getId()).thenReturn(String.valueOf(MARY_ID));
     lenient().when(identityManager.getOrCreateUserIdentity(MARY)).thenReturn(mary);
@@ -139,6 +141,23 @@ class NewsletterPageAudienceTest {
     lenient().when(john.getRemoteId()).thenReturn("john");
     lenient().when(identityManager.getIdentity("12")).thenReturn(john);
     assertEquals(AudienceAccess.editor(MARY), plugin.getPageAudienceAccess(MARYS, MARY), "the editing manager, not the last editor");
+  }
+
+  /**
+   * A newsletter whose audience entries hold no enabled user is sent to email
+   * addresses only: it answers like a Public one
+   */
+  @Test
+  void aNewsletterSentToNoUserShowsWhatTheOneWhoAnswersForItCanOpen() throws Exception {
+    design(MARY_ID, Instant.now());
+    details(NewsletterAudienceType.GROUPS, 12L);
+    Identity john = mock(Identity.class);
+    lenient().when(john.getRemoteId()).thenReturn("john");
+    lenient().when(identityManager.getIdentity("12")).thenReturn(john);
+    doReturn(false).when(plugin).hasUserRecipient(AUDIENCE);
+
+    assertEquals(AudienceAccess.editor(MARY), plugin.getPageAudienceAccess(MARYS, MARY), "the editing manager");
+    assertEquals(AudienceAccess.editor("john"), plugin.getPageAudienceAccess(LIVE_PAGE, MARY), "the last editor");
   }
 
   @Test

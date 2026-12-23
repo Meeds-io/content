@@ -50,6 +50,14 @@ public class NewsletterScheduleJob {
   @Scheduled(cron = "${" + CRON_PROPERTY + ":30 * * * * ?}", scheduler = ClusterTaskScheduler.NAME)
   @ContainerTransactional
   public void run() {
+    runSweep();
+  }
+
+  /**
+   * The run's work: {@link #run()} runs it inside its transaction; the tests
+   * call it directly, so that no container is built for them
+   */
+  void runSweep() {
     newsletterSweepService.ifAvailable(NewsletterSweepService::sweep);
   }
 

@@ -60,7 +60,7 @@ class NewsletterScheduleJobTest {
       return null;
     }).when(sweepProvider).ifAvailable(any());
 
-    job.run();
+    job.runSweep();
 
     verify(newsletterSweepService).sweep();
   }

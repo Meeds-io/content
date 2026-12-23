@@ -151,12 +151,40 @@ public class NewsletterRecipientsService {
       return draft ? null : AudienceAccess.everyUserRecipient(NO_SPACE);
     }
     Newsletter newsletter = details.newsletter();
-    if (newsletter.audienceType() == NewsletterAudienceType.PUBLIC) {
-      // What the one who answers for its content can open: the editing
-      // manager in the builder, the last one who saved it on the live page
+    if (newsletter.audienceType() == NewsletterAudienceType.PUBLIC || !hasUserRecipient(details.audience())) {
+      // Public, or sent to email addresses only: what the one who answers for
+      // its content can open, the editing manager in the builder, the last
+      // one who saved it on the live page
       return AudienceAccess.editor(draft ? username : getLastEditor(newsletter, username));
     }
     return AudienceAccess.everyUserRecipient(getRecipientsAccess(details.audience()));
+  }
+
+  /**
+   * @param  audience the newsletter's audience entries
+   * @return          whether one of them names an enabled user: All users and
+   *                  Internal users always do; an entry whose group or space
+   *                  no longer exists names no one; one whose users cannot be
+   *                  read is taken as naming one, the recipients' check then
+   *                  deciding
+   */
+  boolean hasUserRecipient(List<NewsletterAudience> audience) {
+    for (NewsletterAudience entry : audience) {
+      if (entry == null || entry.kind() == null) {
+        continue;
+      }
+      boolean named = switch (entry.kind()) {
+      case ALL_USERS, INTERNAL -> true;
+      case GUESTS -> hasEnabledMember(SpaceUtils.PLATFORM_EXTERNALS_GROUP);
+      case GROUP -> StringUtils.isNotBlank(entry.reference()) && hasEnabledMember(entry.reference());
+      case SPACE -> spaceHasEnabledMember(entry.reference());
+      default -> false;
+      };
+      if (named) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -185,6 +213,50 @@ public class NewsletterRecipientsService {
     }
     Space audienceSpace = StringUtils.isNumeric(audienceSpaceId) ? spaceService.getSpaceById(Long.parseLong(audienceSpaceId)) : null;
     return audienceSpace != null && noMemberOutside(audienceSpace.getGroupId(), space);
+  }
+
+  /**
+   * @return whether the group holds an enabled user, read by pages up to the
+   *         first; a group that cannot be read is taken as holding one
+   */
+  private boolean hasEnabledMember(String groupId) {
+    if (StringUtils.isBlank(groupId)) {
+      return true;
+    }
+    try {
+      Group group = organizationService.getGroupHandler().findGroupById(groupId);
+      if (group == null) {
+        return false;
+      }
+      ListAccess<Membership> memberships = organizationService.getMembershipHandler().findAllMembershipsByGroup(group);
+      int size = memberships.getSize();
+      for (int offset = 0; offset < size; offset += MEMBERSHIPS_PAGE) {
+        for (Membership membership : memberships.load(offset, Math.min(MEMBERSHIPS_PAGE, size - offset))) {
+          if (organizationService.getUserHandler().findUserByName(membership.getUserName()) != null) {
+            return true;
+          }
+        }
+      }
+      return false;
+    } catch (Exception e) { // NOSONAR the organization's handlers declare Exception
+      LOG.warn("The users of group '{}' can't be read: the newsletter is taken as sent to users", groupId, e);
+      return true;
+    }
+  }
+
+  /**
+   * @return whether the space of that id holds an enabled user: a space that
+   *         no longer exists holds none; one that cannot be read is taken as
+   *         holding one
+   */
+  private boolean spaceHasEnabledMember(String spaceId) {
+    try {
+      Space space = StringUtils.isNumeric(spaceId) ? spaceService.getSpaceById(Long.parseLong(spaceId)) : null;
+      return space != null && hasEnabledMember(space.getGroupId());
+    } catch (RuntimeException e) {
+      LOG.warn("Space {} can't be read: the newsletter is taken as sent to users", spaceId, e);
+      return true;
+    }
   }
 
   private boolean noMemberOutside(String groupId, Space space) {

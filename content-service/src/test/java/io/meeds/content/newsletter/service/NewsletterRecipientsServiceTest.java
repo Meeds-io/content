@@ -187,6 +187,31 @@ class NewsletterRecipientsServiceTest {
     assertFalse(service.getRecipientsAccess(List.of()).noUserRecipientOutside(SALES_ID), "no recipient entry");
   }
 
+  /**
+   * An audience names a user when one of its entries holds an enabled user:
+   * All users and Internal users always do; a Guests group with no external
+   * user, a group of disabled users and a space with none do not; an entry
+   * that cannot be read is taken as naming one
+   */
+  @Test
+  void anAudienceNamesAUserOnlyWhenAnEntryHoldsAnEnabledOne() throws Exception {
+    group(SpaceUtils.PLATFORM_EXTERNALS_GROUP);
+    group(GROUP, "disabled");
+    lenient().when(userHandler.findUserByName("disabled")).thenReturn(null);
+    assertFalse(service.hasUserRecipient(List.of(entry(NewsletterAudienceKind.GUESTS, null), entry(NewsletterAudienceKind.GROUP, GROUP))));
+    assertFalse(service.hasUserRecipient(List.of(entry(NewsletterAudienceKind.GROUP, "/gone"))), "a group that does not exist");
+
+    group("/spaces/sales", "mary");
+    assertTrue(service.hasUserRecipient(List.of(entry(NewsletterAudienceKind.GROUP, GROUP), entry(NewsletterAudienceKind.SPACE, String.valueOf(SALES_ID)))));
+    assertTrue(service.hasUserRecipient(List.of(entry(NewsletterAudienceKind.ALL_USERS, null))));
+    assertTrue(service.hasUserRecipient(List.of(entry(NewsletterAudienceKind.INTERNAL, null))));
+    assertFalse(service.hasUserRecipient(List.of(entry(NewsletterAudienceKind.SPACE, "8"))), "a space that does not exist");
+    when(spaceService.getSpaceById(9L)).thenThrow(new IllegalStateException("space storage down"));
+    assertTrue(service.hasUserRecipient(List.of(entry(NewsletterAudienceKind.SPACE, "9"))), "a space that cannot be read");
+    when(groupHandler.findGroupById("/platform/broken")).thenThrow(new IllegalStateException("organization down"));
+    assertTrue(service.hasUserRecipient(List.of(entry(NewsletterAudienceKind.GROUP, "/platform/broken"))), "a group that cannot be read");
+  }
+
   @SuppressWarnings("unchecked")
   private ListAccess<Membership> group(String groupId, String... usernames) throws Exception {
     Group group = mock(Group.class);
