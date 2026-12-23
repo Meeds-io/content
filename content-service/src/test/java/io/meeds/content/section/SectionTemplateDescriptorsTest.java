@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
@@ -32,6 +33,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -43,12 +45,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import javax.imageio.ImageIO;
 import javax.xml.parsers.DocumentBuilderFactory;
 
 import org.junit.jupiter.api.Test;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
+import org.exoplatform.commons.utils.HTMLSanitizer;
 import org.exoplatform.portal.config.model.Application;
 import org.exoplatform.portal.config.model.Container;
 import org.exoplatform.portal.config.model.ModelObject;
@@ -70,6 +74,8 @@ import io.meeds.content.block.plugin.TabsBlockTypePlugin;
 import io.meeds.content.block.plugin.VideoBlockTypePlugin;
 import io.meeds.content.block.service.ContentBlockCopyService;
 import io.meeds.content.block.util.ContentBlockSettingsUtils;
+import io.meeds.content.image.model.ImageInitData;
+import io.meeds.content.image.util.ImagePropertiesUtils;
 import io.meeds.layout.model.LayoutModel;
 import io.meeds.layout.model.PortletInstancePreference;
 import io.meeds.layout.model.SectionTemplateDescriptor;
@@ -185,6 +191,71 @@ class SectionTemplateDescriptorsTest {
 
     // The video is the editor's to choose: the template holds its format only
     assertEquals(Map.of("source", "url", "format", "16:9"), getVideoSettings(applications.get(1)));
+  }
+
+  @Test
+  void testCustomerStoryIsAPhotoBesideAQuoteAndAButton() {
+    LayoutModel section = getCustomerStory();
+    // The columns are side by side from the large tablet width, stacked below it
+    assertTrue(section.getCssClass().contains("d-flex flex-column d-md-grid"));
+    assertEquals(2, section.getChildren().size());
+    List<LayoutModel> photoCell = section.getChildren().get(0).getChildren();
+    List<LayoutModel> quoteCell = section.getChildren().get(1).getChildren();
+    assertEquals(List.of("content/Image"), photoCell.stream().map(LayoutModel::getContentId).toList());
+    assertEquals(List.of("notes/NotePageView", "content/Button"), quoteCell.stream().map(LayoutModel::getContentId).toList());
+    // An application without a background of its own is painted white
+    Stream.concat(photoCell.stream(), quoteCell.stream())
+          .forEach(application -> assertEquals("#FFFFFF00", application.getBackgroundColor(), application.getContentId()));
+    // Every margin is its own, for a page's default ones not to move them apart, on a scale where 20 is no margin.
+    // The quote takes back the 24px the Block of content keeps around its text, to start where the photo and the
+    // button do
+    assertEquals(List.of(20, 20, 20, 20), getMargins(photoCell.get(0)));
+    assertEquals(List.of(-4, 20, -4, -4), getMargins(quoteCell.get(0)));
+    assertEquals(List.of(20, 20, 20, 20), getMargins(quoteCell.get(1)));
+    assertEquals(Map.of("en", "Read the story"),
+                 getBlockSettings(quoteCell.get(1), new ButtonBlockTypePlugin().getSchema()).get("label"));
+  }
+
+  @Test
+  void testCustomerStoryPhotoIsASquareImage() throws Exception {
+    // As the Image application reads it at the first render of the section
+    ImageInitData photo =
+                        ImagePropertiesUtils.parseInitData(getContent(getCustomerStory().getChildren().get(0).getChildren().get(0)));
+    assertEquals("square", photo.getFormat());
+    assertEquals("Photo or logo of the customer", photo.getAltText());
+    var image = ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(photo.getImage())));
+    assertNotNull(image);
+    assertEquals(image.getWidth(), image.getHeight());
+  }
+
+  @Test
+  void testCustomerStoryQuoteIsShownAsItIsStored() throws Exception {
+    LayoutModel quote = getCustomerStory().getChildren().get(1).getChildren().get(0);
+    // The content read in every language that has none of its own
+    String content = JsonUtils.fromJsonString(getContent(quote), NotePageData.class).getPages().get("");
+    String shown = HTMLSanitizer.sanitize(content);
+    for (String kept : List.of("font-size:64px;line-height:1",
+                               "font-size:22px",
+                               "class=\"primary--text\"",
+                               "class=\"text-subtitle\"",
+                               "<strong>Jane Doe</strong>")) {
+      assertTrue(content.contains(kept), kept);
+      assertTrue(shown.contains(kept), shown);
+    }
+  }
+
+  private LayoutModel getCustomerStory() {
+    return getSection(getDescriptors().stream()
+                                      .filter(d -> "customerStory".equals(d.getNameId()))
+                                      .findFirst()
+                                      .orElseThrow());
+  }
+
+  private List<Integer> getMargins(LayoutModel application) {
+    return Arrays.asList(application.getMarginTop(),
+                         application.getMarginRight(),
+                         application.getMarginBottom(),
+                         application.getMarginLeft());
   }
 
   @Test
