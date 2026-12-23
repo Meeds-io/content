@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
@@ -145,6 +146,8 @@ class NewsletterTemplateServiceTest {
     lenient().when(newsletterLayout.getTemplate(1L)).thenReturn(template(false, true));
     lenient().when(newsletterSiteService.getOrCreateSite()).thenReturn(SITE);
     lenient().when(newsletterLayout.createPage(SITE, ID, "Weekly", 1L)).thenReturn(NEW_PAGE);
+    // A page to delete is stored, unless a test says it is already gone
+    lenient().when(newsletterLayout.deletePage(any())).thenReturn(true);
     lenient().when(userAcl.getUserIdentity(USER)).thenReturn(aclIdentity);
     org.exoplatform.social.core.identity.model.Identity socialIdentity = new org.exoplatform.social.core.identity.model.Identity("9");
     lenient().when(identityManager.getOrCreateUserIdentity(USER)).thenReturn(socialIdentity);
@@ -548,6 +551,25 @@ class NewsletterTemplateServiceTest {
     order.verify(newsletterDesignWriter).deletePendingPage("nl3_new");
     order.verify(imageRenderer).deleteSetting("given", aclIdentity);
     verify(newsletterLayout, never()).deletePage(OLD_PAGE);
+  }
+
+  /**
+   * The Sweep may delete a page a pick has just made, with the content
+   * recorded under it at that moment: the pick's discard then finds no page
+   * and no window, and leaves the pending record, so that the Sweep's turn
+   * for pages left deletes what the pick recorded under the page meanwhile
+   */
+  @Test
+  void testAPendingPageAlreadyGoneLeavesItsRecordToTheSweep() throws Exception {
+    when(newsletterDesignStorage.getDesign(ID)).thenReturn(design("nl3_old", 4, 0L, null));
+    when(newsletterLayout.getWindows(NEW_PAGE, USER)).thenReturn(List.of());
+    when(newsletterDesignWriter.swapPage(any())).thenReturn(false);
+    when(newsletterLayout.deletePage(NEW_PAGE)).thenReturn(false);
+
+    assertThrows(NewsletterDesignConflictException.class, () -> newsletterTemplateService.pickTemplate(ID, 1L, true, USER));
+    verify(newsletterDesignWriter).recordPendingPage(ID, "nl3_new");
+    verify(newsletterLayout).deletePage(NEW_PAGE);
+    verify(newsletterDesignWriter, never()).deletePendingPage(nullable(String.class));
   }
 
   @Test

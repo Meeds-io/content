@@ -19,8 +19,10 @@
 package io.meeds.content.newsletter.dao;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -55,5 +57,38 @@ public interface NewsletterPageDAO extends JpaRepository<NewsletterPageEntity, L
   @Modifying
   @Query("DELETE FROM NewsletterPage p WHERE p.pageName = :pageName AND p.state = :state")
   int deleteInState(@Param("pageName") String pageName, @Param("state") NewsletterPageState state);
+
+  /**
+   * @param  states   page states
+   * @param  before   a date
+   * @param  pageable the page of results
+   * @return          the records in one of those states since before that
+   *                  date, oldest record first
+   */
+  @Query("SELECT p FROM NewsletterPage p WHERE p.state IN :states AND p.since < :before ORDER BY p.id ASC")
+  List<NewsletterPageEntity> findInStatesSince(@Param("states") Collection<NewsletterPageState> states,
+                                               @Param("before") Instant before,
+                                               Pageable pageable);
+
+  /**
+   * Deletes a page's record while it is still in one of those states since
+   * before that date
+   *
+   * @return 1 when the record was deleted, else 0
+   */
+  @Modifying
+  @Query("DELETE FROM NewsletterPage p WHERE p.id = :id AND p.state IN :states AND p.since < :before")
+  int deleteInStatesSince(@Param("id") Long id,
+                          @Param("states") Collection<NewsletterPageState> states,
+                          @Param("before") Instant before);
+
+  boolean existsByPageName(String pageName);
+
+  /**
+   * @param  pageNames pages of the module's site
+   * @return           those a newsletter records, in any state
+   */
+  @Query("SELECT DISTINCT p.pageName FROM NewsletterPage p WHERE p.pageName IN :pageNames")
+  List<String> findRecordedPageNames(@Param("pageNames") Collection<String> pageNames);
 
 }

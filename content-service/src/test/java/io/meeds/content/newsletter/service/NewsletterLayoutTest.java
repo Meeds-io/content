@@ -19,6 +19,7 @@
 package io.meeds.content.newsletter.service;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -29,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -58,6 +60,7 @@ import org.exoplatform.portal.config.model.ModelObject;
 import org.exoplatform.portal.config.model.Page;
 import org.exoplatform.portal.config.model.PersistentApplicationState;
 import org.exoplatform.portal.config.model.TransientApplicationState;
+import org.exoplatform.portal.mop.SiteKey;
 import org.exoplatform.portal.mop.navigation.NodeContext;
 import org.exoplatform.portal.mop.navigation.NodeData;
 import org.exoplatform.portal.mop.navigation.NodeState;
@@ -251,6 +254,52 @@ class NewsletterLayoutTest {
     when(applicationSettingsService.newContext(block, PAGE, PAGE.getSite(), PAGE.getSite(), PAGE.format(), false, "mary")).thenReturn(blockContext);
 
     assertEquals(List.of(imageContext, blockContext), newsletterLayout.getWindows(PAGE, "mary"));
+  }
+
+  /**
+   * The page is read once and removed as read: the portal's removal by key
+   * reads it again and throws when another actor, the Sweep or a pick,
+   * deleted it between the two reads
+   */
+  @Test
+  void testAStoredPageIsDeletedAsRead() {
+    Page page = mock(Page.class);
+    when(layoutService.getPage(PAGE)).thenReturn(page);
+
+    assertTrue(newsletterLayout.deletePage(PAGE));
+
+    verify(layoutService).remove(page);
+    verify(layoutService, never()).remove(any(PageKey.class));
+  }
+
+  /**
+   * The portal's removal of a page throws on one it does not find
+   * (LayoutServiceImpl#remove(PageKey) reads the page, then its key): a page
+   * left by an interrupted pick may already be gone when the Sweep or a later
+   * pick deletes it, and is then nothing to delete
+   */
+  @Test
+  void testAPageThatIsNoLongerStoredIsNothingToDelete() {
+    when(layoutService.getPage(PAGE)).thenReturn(null);
+    lenient().doThrow(new NullPointerException("page is null")).when(layoutService).remove(PAGE);
+    lenient().doThrow(new NullPointerException("page is null")).when(layoutService).remove((Page) null);
+
+    assertFalse(assertDoesNotThrow(() -> newsletterLayout.deletePage(PAGE)));
+
+    verify(layoutService, never()).remove(any(PageKey.class));
+    verify(layoutService, never()).remove(nullable(Page.class));
+  }
+
+  @Test
+  void testThePagesOfTheSiteAreListedDraftsIncluded() {
+    PageKey draft = PageKey.parse("portal::newsletters::nl3_abc_draft_mary");
+    PageContext live = mock(PageContext.class);
+    PageContext drafted = mock(PageContext.class);
+    when(live.getKey()).thenReturn(PAGE);
+    when(drafted.getKey()).thenReturn(draft);
+    when(layoutService.findPages(SiteKey.portal("newsletters"))).thenReturn(List.of(live, drafted));
+
+    assertEquals(List.of(PAGE, draft), newsletterLayout.getPages("newsletters"));
   }
 
   /**

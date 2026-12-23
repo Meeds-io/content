@@ -68,7 +68,11 @@ import io.meeds.layout.service.PageLayoutService;
 @Profile("layout")
 public class NewsletterBuilderService {
 
-  /** Broadcast once a Save published a newsletter's design: the saver as its source, the newsletter's id as its data */
+  /**
+   * Broadcast once a Save published a newsletter's design and committed: the
+   * saver as its source, the reference of the newsletter's live page as its
+   * data, the page whose name carries the newsletter's id
+   */
   public static final String      DESIGN_SAVED_EVENT = "newsletter.design.saved";
 
   private static final Log        LOG                = ExoLogger.getLogger(NewsletterBuilderService.class);
@@ -141,8 +145,11 @@ public class NewsletterBuilderService {
    *                                               page changed since it was
    *                                               read or the newsletter's
    *                                               node does not point at it
-   *                                               yet, or when another opening
-   *                                               replaced this one meanwhile
+   *                                               yet, when another opening
+   *                                               replaced this one meanwhile,
+   *                                               or while the Sweep holds the
+   *                                               lock, which no opening takes
+   *                                               over
    * @throws NewsletterRendererNotReadyException when an application of the
    *                                               page cannot be called yet
    */
@@ -160,7 +167,11 @@ public class NewsletterBuilderService {
     Instant now = Instant.now();
     Instant staleBefore = now.minus(NewsletterTemplateService.LOCK_STALE_AFTER);
     long identityId = Long.parseLong(identityManager.getOrCreateUserIdentity(username).getId());
-    if (isLockedByAnother(design, identityId, staleBefore) && !Objects.equals(design.designOpening(), takeOverOpening)) {
+    // The Sweep's lock is never taken over: it is released within its run
+    String takeOver = takeOverOpening == null || takeOverOpening.startsWith(NewsletterDesign.SWEEP_OPENING_PREFIX) ? null : takeOverOpening;
+    if (design.isLockedBySweep(staleBefore)) {
+      throw sweeping(newsletterId);
+    } else if (isLockedByAnother(design, identityId, staleBefore) && !Objects.equals(design.designOpening(), takeOver)) {
       throw lockedByAnother(design);
     }
     PageKey livePage = new PageKey(SiteKey.portal(newsletterSiteService.getSiteName()), design.pageName());
@@ -171,13 +182,15 @@ public class NewsletterBuilderService {
                                                                    design.pageName(),
                                                                    identityId,
                                                                    opening,
-                                                                   takeOverOpening,
+                                                                   takeOver,
                                                                    staleBefore,
                                                                    now))) {
       NewsletterDesign current = newsletterDesignStorage.getDesign(newsletterId);
-      if (current != null
-          && isLockedByAnother(current, identityId, staleBefore)
-          && !Objects.equals(current.designOpening(), takeOverOpening)) {
+      if (current != null && current.isLockedBySweep(staleBefore)) {
+        throw sweeping(newsletterId);
+      } else if (current != null
+                 && isLockedByAnother(current, identityId, staleBefore)
+                 && !Objects.equals(current.designOpening(), takeOver)) {
         throw lockedByAnother(current);
       }
       throw new NewsletterDesignConflictException(String.format("The design of newsletter %s can't be opened now", newsletterId));
@@ -342,7 +355,7 @@ public class NewsletterBuilderService {
     newsletterDesignContent.deleteUnusedContent(newsletterId, livePage, previousWindows, username);
     deleteDraftRecord(newsletterId, opening);
     try {
-      listenerService.broadcast(DESIGN_SAVED_EVENT, username, newsletterId);
+      listenerService.broadcast(DESIGN_SAVED_EVENT, username, livePage.format());
     } catch (Exception e) {
       LOG.warn("A listener of the saved design of newsletter {} failed", newsletterId, e);
     }
@@ -468,6 +481,10 @@ public class NewsletterBuilderService {
 
   private boolean isLockedByAnother(NewsletterDesign design, long identityId, Instant staleBefore) {
     return design.isLocked(staleBefore) && design.designLockedBy() != identityId;
+  }
+
+  private NewsletterDesignConflictException sweeping(long newsletterId) {
+    return new NewsletterDesignConflictException(String.format("The Sweep holds the design lock of newsletter %s", newsletterId));
   }
 
   private NewsletterDesignLockedException lockedByAnother(NewsletterDesign design) {

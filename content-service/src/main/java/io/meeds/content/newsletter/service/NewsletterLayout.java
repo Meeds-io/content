@@ -38,6 +38,7 @@ import org.exoplatform.portal.mop.PageType;
 import org.exoplatform.portal.mop.SiteKey;
 import org.exoplatform.portal.mop.navigation.NodeContext;
 import org.exoplatform.portal.mop.navigation.NodeData;
+import org.exoplatform.portal.mop.page.PageContext;
 import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.portal.mop.service.LayoutService;
 import org.exoplatform.portal.mop.service.NavigationService;
@@ -247,8 +248,32 @@ public class NewsletterLayout {
     return Long.parseLong(node.getId());
   }
 
-  public void deletePage(PageKey pageKey) {
-    layoutService.remove(pageKey);
+  /**
+   * Deletes a page of the module's site, read once. One that is no longer
+   * stored, as a page left by an interrupted template pick may be, is nothing
+   * to delete: the portal's removal by key fails on a page it does not find.
+   * The page read is removed as read, which the portal takes as done once
+   * another deletion of that page is committed; two deletions of one page
+   * running at once, the Sweep's and a pick's, can still fail one of them,
+   * which its caller logs.
+   *
+   * @return whether the page was stored when read, and is removed
+   */
+  public boolean deletePage(PageKey pageKey) {
+    Page page = layoutService.getPage(pageKey);
+    if (page == null) {
+      return false;
+    }
+    layoutService.remove(page);
+    return true;
+  }
+
+  /**
+   * @param  siteName the module's site
+   * @return          the keys of its pages, the managers' drafts included
+   */
+  public List<PageKey> getPages(String siteName) {
+    return layoutService.findPages(SiteKey.portal(siteName)).stream().map(PageContext::getKey).toList();
   }
 
   /**

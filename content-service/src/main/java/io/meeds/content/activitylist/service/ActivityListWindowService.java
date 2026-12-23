@@ -41,7 +41,9 @@ import io.meeds.content.activitylist.constant.ActivityListConstants;
 import io.meeds.content.activitylist.model.ActivityListAudience;
 import io.meeds.content.activitylist.model.ActivityListResult;
 import io.meeds.content.activitylist.util.ActivityListPreferenceUtils;
+import io.meeds.layout.model.AudienceAccess;
 import io.meeds.layout.service.LayoutAclService;
+import io.meeds.layout.service.PageAudienceService;
 import io.meeds.layout.service.PageLayoutService;
 import io.meeds.social.util.JsonUtils;
 
@@ -70,6 +72,9 @@ public class ActivityListWindowService {
 
   @Autowired
   private UserACL                     userAcl;
+
+  @Autowired
+  private PageAudienceService         pageAudienceService;
 
   /**
    * @param  pageReference           the page storing the window
@@ -180,13 +185,20 @@ public class ActivityListWindowService {
   }
 
   /**
-   * The audience a window's list is computed for: the viewer, on every page.
-   * A newsletter page will show its managers what its recipients get once
-   * layout answers whose recipients a page is built for; that answer, not
-   * available yet, is the one to ask here.
+   * The audience a window's list is computed for: on a page sent to
+   * recipients, a newsletter's, what layout answers for that page and that
+   * viewer (every user recipient, or the one who answers for its content);
+   * on every other page, the viewer. While a module's plugin fails, layout
+   * answers what all users open, on any page it could have answered for.
    */
-  private ActivityListAudience getAudience(PageKey pageKey, String username) { // NOSONAR pageKey names the newsletter page
-    return ActivityListAudience.viewer(username);
+  private ActivityListAudience getAudience(PageKey pageKey, String username) {
+    AudienceAccess access = pageAudienceService.getAudienceAccess(pageKey, username);
+    if (access == null) {
+      return ActivityListAudience.viewer(username);
+    } else if (access.isEveryUserRecipient()) {
+      return ActivityListAudience.everyUserRecipient(access.recipientsAccess()::noUserRecipientOutside);
+    }
+    return ActivityListAudience.lastEditor(access.editor());
   }
 
   private Map<String, String> getWindowPreferences(PageKey pageKey,

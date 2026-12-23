@@ -19,9 +19,12 @@
 package io.meeds.content.newsletter.storage;
 
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
 import io.meeds.content.newsletter.constant.NewsletterPageState;
@@ -34,6 +37,7 @@ import io.meeds.content.newsletter.entity.NewsletterPageEntity;
 import io.meeds.content.newsletter.model.NewsletterDesign;
 import io.meeds.content.newsletter.model.NewsletterDesignLock;
 import io.meeds.content.newsletter.model.NewsletterLiveSetting;
+import io.meeds.content.newsletter.model.NewsletterPageRecord;
 import io.meeds.content.newsletter.model.NewsletterPageSwap;
 import io.meeds.content.newsletter.model.NewsletterPublication;
 
@@ -43,6 +47,12 @@ import io.meeds.content.newsletter.model.NewsletterPublication;
  */
 @Component
 public class NewsletterDesignStorage {
+
+  /** How many page names one read of their records names at most */
+  static final int                              RECORDED_PAGES_CHUNK = 500;
+
+  /** The states of a page the Sweep deletes once they are a day old */
+  private static final Set<NewsletterPageState> LEFT_PAGE_STATES = Set.of(NewsletterPageState.PENDING, NewsletterPageState.RETIRED);
 
   @Autowired
   private NewsletterDAO            newsletterDAO;
@@ -168,6 +178,115 @@ public class NewsletterDesignStorage {
    */
   public boolean releaseDesign(long newsletterId, long identityId, String opening) {
     return newsletterDAO.releaseDesign(newsletterId, identityId, opening) > 0;
+  }
+
+  /**
+   * @param  before a date
+   * @param  limit  the most records returned
+   * @return        the records of pages pending or retired since before that
+   *                date, oldest first
+   */
+  public List<NewsletterPageRecord> getPagesLeftSince(Instant before, int limit) {
+    return newsletterPageDAO.findInStatesSince(LEFT_PAGE_STATES, before, PageRequest.of(0, limit))
+                            .stream()
+                            .map(entity -> new NewsletterPageRecord(entity.getId(),
+                                                                    entity.getNewsletterId(),
+                                                                    entity.getPageName(),
+                                                                    entity.getState(),
+                                                                    entity.getSince()))
+                            .toList();
+  }
+
+  /**
+   * @return whether the record was deleted: only while its page is still
+   *         pending or retired since before that date
+   */
+  public boolean deletePageLeftSince(long recordId, Instant before) {
+    return newsletterPageDAO.deleteInStatesSince(recordId, LEFT_PAGE_STATES, before) > 0;
+  }
+
+  /**
+   * @param  pageName a page of the module's site
+   * @return          whether a newsletter records that page, in any state
+   */
+  public boolean isRecordedPage(String pageName) {
+    return newsletterPageDAO.existsByPageName(pageName);
+  }
+
+  /**
+   * @param  pageNames pages of the module's site
+   * @return           those a newsletter records, in any state, read by
+   *                   chunks of {@value #RECORDED_PAGES_CHUNK} names
+   */
+  public Set<String> getRecordedPageNames(List<String> pageNames) {
+    Set<String> recorded = new HashSet<>();
+    for (int i = 0; i < pageNames.size(); i += RECORDED_PAGES_CHUNK) {
+      recorded.addAll(newsletterPageDAO.findRecordedPageNames(pageNames.subList(i, Math.min(pageNames.size(), i + RECORDED_PAGES_CHUNK))));
+    }
+    return recorded;
+  }
+
+  /**
+   * @param  staleBefore a lock taken or renewed before this date is no longer
+   *                       in force
+   * @param  limit       the most designs returned
+   * @return             the designs whose version is odd while no lock is in
+   *                     force: a publication that stopped
+   */
+  public List<NewsletterDesign> getStoppedPublications(Instant staleBefore, int limit) {
+    return newsletterDAO.findStoppedPublications(staleBefore, PageRequest.of(0, limit))
+                        .stream()
+                        .map(NewsletterDesignStorage::toDesign)
+                        .toList();
+  }
+
+  /**
+   * Ends a publication that stopped, in the caller's transaction: the design
+   * version made even while it is still the odd one read, on the page read,
+   * and no lock is in force, then the record of live names rewritten with
+   * the given ones
+   *
+   * @param  read         the design as read: its page and its odd version
+   * @param  liveSettings the settings the page's windows name, as stored
+   * @return              whether the publication was ended
+   */
+  public boolean endStoppedPublication(NewsletterDesign read, Instant staleBefore, List<NewsletterLiveSetting> liveSettings) {
+    long newsletterId = read.newsletterId();
+    int oddVersion = read.designVersion();
+    if (newsletterDAO.endStoppedPublication(newsletterId, read.pageName(), oddVersion, oddVersion + 1, staleBefore) == 0) {
+      return false;
+    }
+    newsletterLiveSettingDAO.deleteOfNewsletter(newsletterId);
+    newsletterLiveSettingDAO.saveAllAndFlush(liveSettings.stream().distinct().map(setting -> toEntity(newsletterId, setting)).toList());
+    return true;
+  }
+
+  /**
+   * Takes a design lock that is not in force for the Sweep, under its own
+   * opening, while it is still as read: free, or naming the holder, the
+   * opening and the date read
+   *
+   * @param  read        the design as read
+   * @param  staleBefore a lock taken or renewed before this date is no longer
+   *                       in force
+   * @param  sweeperId   the identity the Sweep takes the lock as
+   * @param  opening     the Sweep's opening
+   * @param  now         the Sweep's date
+   * @return             whether the Sweep took the lock
+   */
+  public boolean sweepLock(NewsletterDesign read, Instant staleBefore, long sweeperId, String opening, Instant now) {
+    if (read.designLockedBy() == 0 && read.designLockedAt() == null && read.designOpening() == null) {
+      return newsletterDAO.sweepFreeLock(read.newsletterId(), sweeperId, opening, now) > 0;
+    }
+    // A lock read neither free nor whole matches no stored lock
+    return newsletterDAO.sweepStaleLock(read.newsletterId(),
+                                        read.designLockedBy(),
+                                        read.designOpening(),
+                                        read.designLockedAt(),
+                                        staleBefore,
+                                        sweeperId,
+                                        opening,
+                                        now) > 0;
   }
 
   /**

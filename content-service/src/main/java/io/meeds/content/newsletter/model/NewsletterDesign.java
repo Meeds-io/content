@@ -20,6 +20,7 @@ package io.meeds.content.newsletter.model;
 
 import java.io.Serializable;
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * A newsletter's design: its current page and node, the template it was last
@@ -53,12 +54,41 @@ public record NewsletterDesign(long newsletterId,
     implements Serializable {
 
   /**
+   * The prefix of the openings under which the Sweep takes a design lock;
+   * the opening's statement states it, as {@code 'sweep-%'}
+   */
+  public static final String SWEEP_OPENING_PREFIX = "sweep-";
+
+  /** The length of an opening, the lock's column's: a UUID's */
+  public static final int    OPENING_LENGTH       = 36;
+
+  /**
    * @param  staleBefore a lock taken or renewed before this date is no longer
    *                       in force
    * @return             whether a design lock is in force
    */
   public boolean isLocked(Instant staleBefore) {
     return designLockedBy > 0 && designLockedAt != null && !designLockedAt.isBefore(staleBefore);
+  }
+
+  /**
+   * @param  staleBefore a lock taken or renewed before this date is no longer
+   *                       in force
+   * @return             whether the lock in force is the Sweep's, which no
+   *                     opening takes over: it is released within the run
+   */
+  public boolean isLockedBySweep(Instant staleBefore) {
+    return isLocked(staleBefore) && designOpening != null && designOpening.startsWith(SWEEP_OPENING_PREFIX);
+  }
+
+  /**
+   * @return a new opening of the Sweep: its prefix, then 30 hexadecimal
+   *         digits of a random UUID, {@value #OPENING_LENGTH} characters as
+   *         every opening the lock's column holds
+   */
+  public static String newSweepOpening() {
+    String random = UUID.randomUUID().toString().replace("-", "");
+    return SWEEP_OPENING_PREFIX + random.substring(0, OPENING_LENGTH - SWEEP_OPENING_PREFIX.length());
   }
 
 }
