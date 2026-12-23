@@ -23,7 +23,7 @@
     class="d-flex align-center justify-center tinted-surface-background-color"
     flat>
     <v-card
-      min-height="72"
+      :min-height="isCards ? 300 : 72"
       width="340"
       max-width="100%"
       class="d-flex flex-column flex-grow-0 align-center justify-center overflow-hidden pa-4 layout-drawer-application"
@@ -51,6 +51,10 @@ export default {
     },
   },
   computed: {
+    // Taller than its cards, so that Top, Middle and Bottom show where the list goes
+    isCards() {
+      return !this.settings?.type || this.settings.type === 'CARD';
+    },
     isColumn() {
       return this.settings?.type === 'COLUMN';
     },

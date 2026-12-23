@@ -31,9 +31,10 @@
     <v-card
       :width="size"
       :height="size"
-      :class="[shape.classes, hoverClass]"
-      :style="shape.style"
+      :class="[cardShape.classes, hoverClass]"
+      :style="cardShape.style"
       class="links-card-shape d-flex flex-shrink-0 align-center justify-center border-box-sizing"
+      :outlined="look.olderCards"
       flat>
       <links-icon
         v-if="look.showIcon"
@@ -73,9 +74,10 @@
     :min-height="height"
     :height="height"
     :max-height="height"
+    :outlined="look.olderCards"
     flat
-    :class="[margin, shape.classes, hoverClass]"
-    :style="shape.style"
+    :class="[margin, cardShape.classes, hoverClass]"
+    :style="cardShape.style"
     class="links-card-item links-card-shape flex-shrink-0">
     <links-card-content
       :link="link"
@@ -89,6 +91,10 @@ import {getCardSize, getNamedCardSize} from '../../js/linksLook.js';
 export default {
   mixins: [linkItem],
   computed: {
+    // A card saved before the looks keeps its faint outline, with none of the new fill or ring
+    cardShape() {
+      return this.look.olderCards ? {classes: [], style: {borderRadius: this.shape.style.borderRadius}} : this.shape;
+    },
     size() {
       return getCardSize(this.look, this.$itemLook);
     },
