@@ -18,6 +18,9 @@
  */
 package io.meeds.content.image.plugin;
 
+import io.meeds.layout.model.EmailRenderContext;
+import org.exoplatform.social.attachment.model.ObjectAttachmentDetail;
+import java.util.Locale;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -156,6 +159,36 @@ class ImageEmailRendererPluginTest {
 
   private EmailRendererSettingContext context(Map<String, String> preferences) {
     return new EmailRendererSettingContext(NAME, preferences, PAGE, 5, MANAGER, 7);
+  }
+
+  @Test
+  void testTheImageIsRenderedAtItsAttachmentAddressInsideItsLink() throws Exception {
+    ObjectAttachmentDetail image = new ObjectAttachmentDetail();
+    image.setId("42");
+    image.setAltText("A \"quoted\" <banner>");
+    when(imageService.getImage(NAME, MANAGER)).thenReturn(image);
+
+    String html = plugin.render(renderContext(Map.of("name", NAME))).html();
+
+    assertEquals("<img src=\"/portal/rest/v1/social/attachments/imagePortlet/" + NAME
+        + "/42\" alt=\"A &quot;quoted&quot; &lt;banner&gt;\" style=\"display:block;max-width:100%;height:auto;border:0\">", html);
+
+    image.setLinkUrl("https://example.com/?a=1&b=2");
+    assertEquals("<a href=\"https://example.com/?a=1&amp;b=2\">" + html + "</a>",
+                 plugin.render(renderContext(Map.of("name", NAME))).html());
+  }
+
+  @Test
+  void testAnImageTheUserMayNotReadOrNoneRendersNoBlock() throws Exception {
+    when(imageService.getImage(NAME, MANAGER)).thenThrow(new IllegalAccessException("refused"));
+
+    assertNull(plugin.render(renderContext(Map.of("name", NAME))));
+    assertNull(plugin.render(renderContext(Map.of("name", "empty"))));
+    assertNull(plugin.render(renderContext(Map.of())));
+  }
+
+  private EmailRenderContext renderContext(Map<String, String> preferences) {
+    return new EmailRenderContext(preferences, Locale.ENGLISH, "https://platform.example", null, MANAGER);
   }
 
 }

@@ -18,20 +18,28 @@
  */
 package io.meeds.content.link.plugin;
 
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 
 import org.exoplatform.commons.exception.ObjectNotFoundException;
+import org.exoplatform.commons.file.model.FileItem;
 import org.exoplatform.services.security.Identity;
 
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkData;
 import io.meeds.content.link.model.LinkSetting;
 import io.meeds.content.link.service.LinkService;
+import io.meeds.layout.model.EmailBlock;
+import io.meeds.layout.model.EmailPicture;
+import io.meeds.layout.model.EmailRenderContext;
 import io.meeds.layout.model.EmailRendererSettingContext;
 import io.meeds.layout.plugin.EmailRendererPlugin;
 import io.meeds.social.util.JsonUtils;
@@ -48,6 +56,10 @@ public class LinkEmailRendererPlugin implements EmailRendererPlugin {
   public static final String  APPLICATION_KEY      = "content/Links";
 
   public static final String  DATA_INIT_PREFERENCE = "data.init";
+
+  public static final String  NAME_PREFERENCE      = "name";
+
+  private static final int    ICON_SIZE            = 24;
 
   @Autowired
   private LinkService         linkService;
@@ -71,6 +83,38 @@ public class LinkEmailRendererPlugin implements EmailRendererPlugin {
   @Override
   public List<String> getSettingNames(String pageReference) {
     return linkService.getLinkSettingNames(pageReference);
+  }
+
+  /**
+   * The links the user can reach, one per line, with what the setting shows
+   * of each: its icon, its name and its description
+   */
+  @Override
+  public EmailBlock render(EmailRenderContext context) throws IOException {
+    String name = context.preferences().get(NAME_PREFERENCE);
+    String language = context.locale().toLanguageTag();
+    LinkSetting setting;
+    try {
+      setting = StringUtils.isBlank(name) ? null : linkService.getLinkSettingByName(name, language, context.identity());
+    } catch (IllegalAccessException e) {
+      return null;
+    }
+    if (setting == null) {
+      return null;
+    }
+    List<EmailPicture> pictures = new ArrayList<>();
+    StringBuilder rows = new StringBuilder();
+    for (Link link : linkService.getLinks(name, language, true)) {
+      if (linkService.isLinkTargetAvailable(setting, link.getUrl(), context.identity())) {
+        rows.append(renderLink(setting, link, pictures));
+      }
+    }
+    if (rows.isEmpty()) {
+      return null;
+    }
+    String header = getLabel(setting.getHeader());
+    String title = StringUtils.isBlank(header) ? "" : String.format("<h3>%s</h3>", HtmlUtils.htmlEscape(header));
+    return new EmailBlock(title + rows, null, pictures);
   }
 
   /**
@@ -110,6 +154,35 @@ public class LinkEmailRendererPlugin implements EmailRendererPlugin {
   @Override
   public void deleteSetting(String settingName, Identity identity) throws IllegalAccessException, ObjectNotFoundException {
     linkService.deleteLinkSetting(settingName, identity);
+  }
+
+  private String renderLink(LinkSetting setting, Link link, List<EmailPicture> pictures) throws IOException {
+    String label = StringUtils.defaultIfBlank(getLabel(link.getName()), link.getUrl());
+    StringBuilder content = new StringBuilder();
+    FileItem icon = setting.isShowIcon() ? linkService.getLinkIconFile(setting.getName(), link.getId()) : null;
+    if (icon != null) {
+      String reference = String.format("links-icon:%s:%s", setting.getName(), link.getId());
+      pictures.add(new EmailPicture(reference, icon.getFileInfo().getMimetype(), icon::getAsStream));
+      int size = setting.getIconSize() > 0 ? setting.getIconSize() : ICON_SIZE;
+      content.append(String.format("<img src=\"%s\" alt=\"%s\" width=\"%d\" height=\"%d\" style=\"vertical-align:middle;border:0\"> ",
+                                   HtmlUtils.htmlEscape(reference),
+                                   setting.isShowName() ? "" : HtmlUtils.htmlEscape(label),
+                                   size,
+                                   size));
+    }
+    if (setting.isShowName() || icon == null) {
+      content.append(HtmlUtils.htmlEscape(label));
+    }
+    String description = setting.isShowDescription() ? getLabel(link.getDescription()) : null;
+    return String.format("<p style=\"margin:0 0 12px\"><a href=\"%s\">%s</a>%s</p>",
+                         HtmlUtils.htmlEscape(StringUtils.defaultString(link.getUrl())),
+                         content,
+                         StringUtils.isBlank(description) ? "" : "<br>" + HtmlUtils.htmlEscape(description));
+  }
+
+  /** The service answers one label for a language, keyed by the language it found */
+  private String getLabel(Map<String, String> labels) {
+    return labels == null ? null : labels.values().stream().filter(StringUtils::isNotBlank).findFirst().orElse(null);
   }
 
   private String getFreeSettingName(EmailRendererSettingContext context) {
