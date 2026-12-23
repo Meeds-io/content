@@ -38,6 +38,7 @@ import io.meeds.content.newsletter.entity.NewsletterEntity;
 import io.meeds.content.newsletter.entity.NewsletterLiveSettingEntity;
 import io.meeds.content.newsletter.entity.NewsletterPageEntity;
 import io.meeds.content.newsletter.model.NewsletterDesign;
+import io.meeds.content.newsletter.model.NewsletterDesignLock;
 import io.meeds.content.newsletter.model.NewsletterLiveSetting;
 import io.meeds.content.newsletter.model.NewsletterPageRecord;
 import io.meeds.content.newsletter.service.NewsletterDesignWriter;
@@ -135,13 +136,15 @@ public class NewsletterSweepStorageTest extends AbstractSpringConfigurationTest 
                                                new NewsletterLiveSetting("contentBlock", "block"),
                                                new NewsletterLiveSetting("contentBlock", "block"));
 
-    assertFalse("another version than the one read", newsletterDesignWriter.endStoppedPublication(id, 3, staleBefore, live));
-    assertTrue(newsletterDesignWriter.endStoppedPublication(id, 5, staleBefore, live));
+    assertFalse("another version than the one read", newsletterDesignWriter.endStoppedPublication(read(id, 3), staleBefore, live));
+    assertFalse("another page than the one read",
+                newsletterDesignWriter.endStoppedPublication(onPage(read(id, 5), "nl0_picked"), staleBefore, live));
+    assertTrue(newsletterDesignWriter.endStoppedPublication(read(id, 5), staleBefore, live));
     restartTransaction();
     assertEquals(6, newsletterDesignStorage.getDesign(id).designVersion());
     assertEquals(List.of(new NewsletterLiveSetting("imagePortlet", "previous"), new NewsletterLiveSetting("contentBlock", "block")),
                  newsletterDesignStorage.getLiveSettings(id));
-    assertFalse("ended once", newsletterDesignWriter.endStoppedPublication(id, 5, staleBefore, live));
+    assertFalse("ended once", newsletterDesignWriter.endStoppedPublication(read(id, 5), staleBefore, live));
   }
 
   @Test
@@ -153,8 +156,8 @@ public class NewsletterSweepStorageTest extends AbstractSpringConfigurationTest 
     newsletterLiveSettingDAO.saveAndFlush(new NewsletterLiveSettingEntity(null, held, "imagePortlet", "kept"));
     restartTransaction();
 
-    assertFalse("a lock in force", newsletterDesignWriter.endStoppedPublication(held, 5, staleBefore, List.of()));
-    assertFalse("an even version", newsletterDesignWriter.endStoppedPublication(even, 4, staleBefore, List.of()));
+    assertFalse("a lock in force", newsletterDesignWriter.endStoppedPublication(read(held, 5), staleBefore, List.of()));
+    assertFalse("an even version", newsletterDesignWriter.endStoppedPublication(read(even, 4), staleBefore, List.of()));
     restartTransaction();
     assertEquals(5, newsletterDesignStorage.getDesign(held).designVersion());
     assertEquals(4, newsletterDesignStorage.getDesign(even).designVersion());
@@ -226,6 +229,53 @@ public class NewsletterSweepStorageTest extends AbstractSpringConfigurationTest 
     assertTrue(newsletterDesignWriter.releaseDesign(id, SWEEPER, "sweep-a"));
     restartTransaction();
     assertNull(newsletterDesignStorage.getDesign(id).designOpening());
+  }
+
+  @Test
+  public void testNoOpeningTakesTheSweepsLockInForceEvenAsTheIdentityTheSweepHoldsItAs() {
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    Instant staleBefore = now.minusSeconds(7200);
+    long id = newsletter(2, 0L, null, null);
+    assertTrue(newsletterDesignWriter.sweepLock(newsletterDesignStorage.getDesign(id), staleBefore, SWEEPER, "sweep-a", now));
+
+    assertFalse(newsletterDesignWriter.openDesign(new NewsletterDesignLock(id, "nl0_current", SWEEPER, "opening-x", null, staleBefore, now)));
+    restartTransaction();
+    assertEquals("sweep-a", newsletterDesignStorage.getDesign(id).designOpening());
+
+    // Its own lock under an opening of its own, any identity takes again
+    long own = newsletter(2, SWEEPER, "opening-y", now);
+    assertTrue(newsletterDesignWriter.openDesign(new NewsletterDesignLock(own, "nl0_current", SWEEPER, "opening-z", null, staleBefore, now)));
+    // The Sweep's lock once stale, anyone takes
+    long stale = newsletter(2, SWEEPER, "sweep-b", staleBefore.minusSeconds(1));
+    assertTrue(newsletterDesignWriter.openDesign(new NewsletterDesignLock(stale, "nl0_current", SWEEPER, "opening-w", null, staleBefore, now)));
+  }
+
+  private NewsletterDesign read(long id, int version) {
+    return withVersion(newsletterDesignStorage.getDesign(id), version);
+  }
+
+  private NewsletterDesign withVersion(NewsletterDesign design, int version) {
+    return new NewsletterDesign(design.newsletterId(),
+                                design.pageName(),
+                                design.nodeId(),
+                                design.templateId(),
+                                version,
+                                design.designLockedBy(),
+                                design.designLockedAt(),
+                                design.designOpening(),
+                                design.designDraftedVersion());
+  }
+
+  private NewsletterDesign onPage(NewsletterDesign design, String pageName) {
+    return new NewsletterDesign(design.newsletterId(),
+                                pageName,
+                                design.nodeId(),
+                                design.templateId(),
+                                design.designVersion(),
+                                design.designLockedBy(),
+                                design.designLockedAt(),
+                                design.designOpening(),
+                                design.designDraftedVersion());
   }
 
   private NewsletterDesign withLock(NewsletterDesign design, long lockedBy, String opening, Instant lockedAt) {

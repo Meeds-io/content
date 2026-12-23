@@ -47,11 +47,12 @@ import io.meeds.layout.service.LayoutDraftService;
 /**
  * The Sweep: removes what an interrupted template pick, a Save that stopped
  * or a manager who left the page builder without saving leaves in the
- * module's site. Each turn decides by one conditional statement in its own
- * transaction, then deletes through layout, as the super user inside the
- * module's marker; a turn that fails is logged and the next goes on. Pages
- * and drafts it deletes take the content no page uses any more with them;
- * no other content is deleted.
+ * module's site. Each turn runs in its own transaction and decides by one
+ * conditional statement, but for a page whose record is gone, which it
+ * decides by a read; it then deletes through layout, as the super user
+ * inside the module's marker. A turn that fails is logged and the next goes
+ * on. Pages and drafts it deletes take the content no page uses any more
+ * with them; no other content is deleted.
  */
 @Service
 @Profile("layout")
@@ -133,7 +134,9 @@ public class NewsletterSweepService {
 
   /**
    * Deletes a page of a newsletter that no record names at its turn, then the
-   * content recorded under it
+   * content recorded under it. The turn decides by a read: a page a template
+   * pick has just made and not recorded yet can be deleted, and that pick
+   * then fails; nothing records a page's age to tell it from a page left.
    */
   void sweepUnrecordedPage(PageKey page) {
     long newsletterId = getNewsletterId(page);
@@ -144,8 +147,9 @@ public class NewsletterSweepService {
 
   /**
    * Ends a publication that stopped: the version made even, while it is the
-   * odd one read and no lock is in force, with the record of live names
-   * rewritten from the live page as stored
+   * odd one read on the page read and no lock is in force, with the record of
+   * live names rewritten from that page as stored; a pick that swapped the
+   * page meanwhile keeps the version as it is
    */
   void endStoppedPublication(NewsletterDesign design, Instant staleBefore) {
     List<NewsletterLiveSetting> liveSettings = List.of();
@@ -153,7 +157,7 @@ public class NewsletterSweepService {
       PageKey livePage = new PageKey(SiteKey.portal(newsletterSiteService.getSiteName()), design.pageName());
       liveSettings = newsletterDesignContent.getNamedSettings(newsletterLayout.getWindows(livePage, userAcl.getSuperUser()));
     }
-    if (newsletterDesignWriter.endStoppedPublication(design.newsletterId(), design.designVersion(), staleBefore, liveSettings)) {
+    if (newsletterDesignWriter.endStoppedPublication(design, staleBefore, liveSettings)) {
       LOG.info("The publication of newsletter {} that stopped on version {} was ended", design.newsletterId(), design.designVersion());
     }
   }

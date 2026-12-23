@@ -113,12 +113,13 @@ public class NewsletterDesignWriter {
   }
 
   /**
-   * @return whether the Sweep ended a publication that stopped: the version
-   *         even and the record of live names rewritten together, or none
+   * @return whether the Sweep ended a publication that stopped, on the page
+   *         and the version read: the version even and the record of live
+   *         names rewritten together, or none
    */
   @ContainerTransactional(atomic = true)
-  public boolean endStoppedPublication(long newsletterId, int oddVersion, Instant staleBefore, List<NewsletterLiveSetting> liveSettings) {
-    return newsletterDesignStorage.endStoppedPublication(newsletterId, oddVersion, staleBefore, liveSettings);
+  public boolean endStoppedPublication(NewsletterDesign read, Instant staleBefore, List<NewsletterLiveSetting> liveSettings) {
+    return newsletterDesignStorage.endStoppedPublication(read, staleBefore, liveSettings);
   }
 
   /**

@@ -210,7 +210,7 @@ class NewsletterSweepServiceTest {
 
     sweepService.endStoppedPublication(design, staleBefore);
 
-    verify(newsletterDesignWriter).endStoppedPublication(ID, 5, staleBefore, named);
+    verify(newsletterDesignWriter).endStoppedPublication(design, staleBefore, named);
   }
 
   @Test
@@ -315,6 +315,55 @@ class NewsletterSweepServiceTest {
                                         .stream()
                                         .filter(invocation -> invocation.getMethod().getName().equals("restartTransaction"))
                                         .count());
+  }
+
+  /**
+   * One turn's action is the next turn's input: two drafts of a newsletter
+   * in one run, the second turn reading the lock again after the first
+   * released it, each under an opening of its own
+   */
+  @Test
+  void eachTurnReadsTheLockAgainAfterThePreviousTurnReleasedIt() {
+    PageKey johns = PageKey.parse("portal::newsletters::nl3_live_draft_john");
+    PageKey pauls = PageKey.parse("portal::newsletters::nl3_live_draft_paul");
+    when(newsletterLayout.getPages(SITE)).thenReturn(List.of(johns, pauls));
+    NewsletterDesign stale = design(2, 7L, "opening-a", Instant.now().minus(3, ChronoUnit.HOURS));
+    NewsletterDesign released = design(2, 0L, null, null);
+    when(newsletterDesignStorage.getDesign(ID)).thenReturn(stale, released);
+    ArgumentCaptor<String> openings = ArgumentCaptor.forClass(String.class);
+    when(newsletterDesignWriter.sweepLock(any(), any(), eq(SWEEPER), openings.capture(), any())).thenReturn(true);
+
+    sweepService.sweep();
+
+    InOrder inOrder = inOrder(newsletterDesignWriter, newsletterDesignContent);
+    inOrder.verify(newsletterDesignWriter).sweepLock(eq(stale), any(), eq(SWEEPER), anyString(), any());
+    inOrder.verify(newsletterDesignContent).discardDraft(ID, LIVE_PAGE, NODE, "john", ROOT);
+    inOrder.verify(newsletterDesignWriter).releaseDesign(eq(ID), eq(SWEEPER), anyString());
+    inOrder.verify(newsletterDesignWriter).sweepLock(eq(released), any(), eq(SWEEPER), anyString(), any());
+    inOrder.verify(newsletterDesignContent).discardDraft(ID, LIVE_PAGE, NODE, "paul", ROOT);
+    assertEquals(2, openings.getAllValues().stream().distinct().count());
+  }
+
+  /**
+   * A read that throws in a turn, whichever turn, leaves that one and the
+   * next goes on, each turn's transaction restarted
+   */
+  @Test
+  void aReadThatThrowsLeavesItsTurnAndTheNextGoesOn() {
+    NewsletterDesign stopped = design(5, 0L, null, null);
+    when(newsletterDesignStorage.getStoppedPublications(any(), eq(NewsletterSweepService.SWEEP_LIMIT))).thenReturn(List.of(stopped));
+    when(newsletterLayout.getWindows(LIVE_PAGE, ROOT)).thenThrow(new IllegalStateException("windows"));
+    PageKey gone = PageKey.parse("portal::newsletters::nl3_gone");
+    when(newsletterLayout.getPages(SITE)).thenReturn(List.of(DRAFT_PAGE, OLD_PAGE, gone));
+    when(newsletterDesignStorage.getDesign(ID)).thenThrow(new IllegalStateException("design"));
+    when(newsletterDesignStorage.isRecordedPage("nl3_old")).thenThrow(new IllegalStateException("record"));
+
+    sweepService.sweep();
+
+    verify(newsletterDesignWriter, never()).endStoppedPublication(any(), any(), any());
+    verify(newsletterLayout).deletePage(gone);
+    verify(newsletterLayout, never()).deletePage(OLD_PAGE);
+    verify(sweepService, times(4)).restartTransaction();
   }
 
   private NewsletterDesign design(int version, long lockedBy, String opening, Instant lockedAt) {

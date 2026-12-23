@@ -21,15 +21,19 @@ package io.meeds.content.newsletter.job;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 
 import java.time.LocalDateTime;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.support.CronExpression;
 
@@ -41,13 +45,21 @@ import io.meeds.spring.kernel.ClusterTaskScheduler;
 class NewsletterScheduleJobTest {
 
   @Mock
-  private NewsletterSweepService newsletterSweepService;
+  private NewsletterSweepService                 newsletterSweepService;
+
+  @Mock
+  private ObjectProvider<NewsletterSweepService> sweepProvider;
 
   @InjectMocks
-  private NewsletterScheduleJob  job;
+  private NewsletterScheduleJob                  job;
 
   @Test
-  void aRunOfTheJobRunsTheSweep() {
+  void aRunOfTheJobRunsTheSweepWhereItExists() {
+    doAnswer(invocation -> {
+      invocation.<Consumer<NewsletterSweepService>> getArgument(0).accept(newsletterSweepService);
+      return null;
+    }).when(sweepProvider).ifAvailable(any());
+
     job.run();
 
     verify(newsletterSweepService).sweep();

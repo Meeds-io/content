@@ -19,11 +19,14 @@
 package io.meeds.content.newsletter.plugin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
@@ -160,12 +163,29 @@ class NewsletterPageAudiencePluginTest {
     assertNull(plugin.getAudienceAccess(LIVE_PAGE, null), "no requester");
   }
 
+  /** A page whose name is no newsletter's is answered before any read */
   @Test
-  void aRequesterWhoDoesNotManageTheNewsletterGetsNoAnswer() throws Exception {
-    design(0L, null);
+  void aPageOfNoNewsletterIsAnsweredWithoutAnyRead() {
+    assertNull(plugin.getAudienceAccess(PageKey.parse("portal::dw::highlights"), MARY));
+    assertNull(plugin.getAudienceAccess(null, MARY));
+    verifyNoInteractions(newsletterSiteService, newsletterDesignStorage, newsletterService);
+  }
+
+  /**
+   * One who no longer manages the newsletter, as the AI introduction written
+   * as a former manager asks, gets on the live page only what all users open,
+   * never the page's own permissions; on a draft, nothing
+   */
+  @Test
+  void aRequesterWhoDoesNotManageTheNewsletterGetsOnlyWhatAllUsersOpen() throws Exception {
+    design(MARY_ID, Instant.now());
     when(newsletterService.getNewsletter(ID, MARY)).thenThrow(new ObjectNotFoundException("not managed"));
 
-    assertNull(plugin.getAudienceAccess(LIVE_PAGE, MARY));
+    AudienceAccess access = plugin.getAudienceAccess(LIVE_PAGE, MARY);
+    assertNotNull(access, "never the page's own permissions");
+    assertTrue(access.isEveryUserRecipient());
+    assertFalse(access.recipientsAccess().noUserRecipientOutside(4L));
+    assertNull(plugin.getAudienceAccess(MARYS, MARY), "a draft");
   }
 
   @Test

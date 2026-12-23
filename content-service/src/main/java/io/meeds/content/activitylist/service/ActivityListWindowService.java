@@ -188,7 +188,8 @@ public class ActivityListWindowService {
    * The audience a window's list is computed for: on a page sent to
    * recipients, a newsletter's, what layout answers for that page and that
    * viewer (every user recipient, or the one who answers for its content);
-   * on every other page, the viewer.
+   * on every other page, the viewer. While a module's plugin fails, layout
+   * answers what all users open, on any page it could have answered for.
    */
   private ActivityListAudience getAudience(PageKey pageKey, String username) {
     AudienceAccess access = pageAudienceService.getAudienceAccess(pageKey, username);

@@ -225,17 +225,18 @@ public class NewsletterDesignStorage {
 
   /**
    * Ends a publication that stopped, in the caller's transaction: the design
-   * version made even while it is still the odd one read and no lock is in
-   * force, then the record of live names rewritten with the given ones
+   * version made even while it is still the odd one read, on the page read,
+   * and no lock is in force, then the record of live names rewritten with
+   * the given ones
    *
-   * @param  liveSettings the settings the live page's windows name, as stored
+   * @param  read         the design as read: its page and its odd version
+   * @param  liveSettings the settings the page's windows name, as stored
    * @return              whether the publication was ended
    */
-  public boolean endStoppedPublication(long newsletterId,
-                                       int oddVersion,
-                                       Instant staleBefore,
-                                       List<NewsletterLiveSetting> liveSettings) {
-    if (newsletterDAO.endStoppedPublication(newsletterId, oddVersion, oddVersion + 1, staleBefore) == 0) {
+  public boolean endStoppedPublication(NewsletterDesign read, Instant staleBefore, List<NewsletterLiveSetting> liveSettings) {
+    long newsletterId = read.newsletterId();
+    int oddVersion = read.designVersion();
+    if (newsletterDAO.endStoppedPublication(newsletterId, read.pageName(), oddVersion, oddVersion + 1, staleBefore) == 0) {
       return false;
     }
     newsletterLiveSettingDAO.deleteOfNewsletter(newsletterId);

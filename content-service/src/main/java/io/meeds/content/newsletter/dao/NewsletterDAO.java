@@ -126,9 +126,10 @@ public interface NewsletterDAO extends JpaRepository<NewsletterEntity, Long> {
    * An opening's deciding statement: the identity takes the design lock of a
    * newsletter whose design is still the page it read, under a new opening
    * that records the design version its draft is made from. On an even design
-   * version the lock is taken when it is free or the identity's own, and
-   * another's only once the take-over of that very opening is confirmed; a
-   * stale lock is taken whoever holds it, whatever the version.
+   * version the lock is taken when it is free or the identity's own, but for
+   * the Sweep's, whatever identity the Sweep holds it as, and another's only
+   * once the take-over of that very opening is confirmed; a stale lock is
+   * taken whoever holds it, whatever the version.
    *
    * @param  newsletterId    the newsletter
    * @param  pageName        the design's page as the opening read it
@@ -151,7 +152,9 @@ public interface NewsletterDAO extends JpaRepository<NewsletterEntity, Long> {
         AND n.pageName = :pageName
         AND (n.designLockedAt < :staleBefore
              OR (MOD(n.designVersion, 2) = 0
-                 AND (n.designLockedBy IS NULL OR n.designLockedBy = :identityId OR n.designOpening = :takeOverOpening)))
+                 AND (n.designLockedBy IS NULL
+                      OR (n.designLockedBy = :identityId AND (n.designOpening IS NULL OR n.designOpening NOT LIKE 'sweep-%'))
+                      OR n.designOpening = :takeOverOpening)))
       """)
   int openDesign(@Param("newsletterId") Long newsletterId,
                  @Param("pageName") String pageName,
@@ -261,7 +264,8 @@ public interface NewsletterDAO extends JpaRepository<NewsletterEntity, Long> {
 
   /**
    * The Sweep ends a publication that stopped: the design version becomes
-   * even, only while it is still the odd one read and no lock is in force
+   * even, only while it is still the odd one read on the page read and no
+   * lock is in force
    *
    * @return 1 when the version was made even, else 0
    */
@@ -270,11 +274,13 @@ public interface NewsletterDAO extends JpaRepository<NewsletterEntity, Long> {
       UPDATE Newsletter n
       SET n.designVersion = :evenVersion
       WHERE n.id = :newsletterId
+        AND n.pageName = :pageName
         AND n.designVersion = :oddVersion
         AND MOD(n.designVersion, 2) = 1
         AND (n.designLockedAt IS NULL OR n.designLockedAt < :staleBefore)
       """)
   int endStoppedPublication(@Param("newsletterId") Long newsletterId,
+                            @Param("pageName") String pageName,
                             @Param("oddVersion") int oddVersion,
                             @Param("evenVersion") int evenVersion,
                             @Param("staleBefore") Instant staleBefore);

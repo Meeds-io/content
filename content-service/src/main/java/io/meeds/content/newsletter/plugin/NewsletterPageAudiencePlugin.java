@@ -42,6 +42,7 @@ import io.meeds.content.newsletter.service.NewsletterSiteService;
 import io.meeds.content.newsletter.service.NewsletterTemplateService;
 import io.meeds.content.newsletter.storage.NewsletterDesignStorage;
 import io.meeds.layout.model.AudienceAccess;
+import io.meeds.layout.model.RecipientsAccess;
 import io.meeds.layout.plugin.PageAudiencePlugin;
 import io.meeds.layout.service.LayoutDraftService;
 
@@ -50,12 +51,18 @@ import io.meeds.layout.service.LayoutDraftService;
  * every user recipient can open, or, for a Public newsletter, what the one
  * who answers for its content can open. It answers only for a newsletter's
  * live page, and for the requester's draft of it while the design lock in
- * force names the requester, and only to a requester who manages the
- * newsletter; to anyone else, nothing.
+ * force names the requester. A requester who manages the newsletter gets
+ * that view; one who no longer does, as the AI introduction written as a
+ * former manager asks, gets on the live page only what is open to all
+ * users, never the page's own permissions, which open every space to its
+ * administrators. To anyone else, nothing.
  */
 @Service
 @Profile("layout")
 public class NewsletterPageAudiencePlugin implements PageAudiencePlugin {
+
+  /** Every user recipient inside no space: only what is open to all users is listed */
+  private static final RecipientsAccess NO_SPACE = spaceId -> false;
 
   @Autowired
   private NewsletterSiteService       newsletterSiteService;
@@ -74,13 +81,17 @@ public class NewsletterPageAudiencePlugin implements PageAudiencePlugin {
 
   @Override
   public AudienceAccess getAudienceAccess(PageKey pageKey, String username) {
-    String siteName = newsletterSiteService.getSiteName();
-    if (pageKey == null || StringUtils.isBlank(username) || StringUtils.isBlank(siteName)
-        || !SiteKey.portal(siteName).equals(pageKey.getSite())) {
+    // A page whose name is no newsletter's is answered before any read: the
+    // plugin is asked for every page that shows a list
+    long newsletterId = pageKey == null ? 0 : NewsletterLayout.getNewsletterId(pageKey.getName());
+    if (newsletterId <= 0 || StringUtils.isBlank(username)) {
       return null;
     }
-    long newsletterId = NewsletterLayout.getNewsletterId(pageKey.getName());
-    NewsletterDesign design = newsletterId > 0 ? newsletterDesignStorage.getDesign(newsletterId) : null;
+    String siteName = newsletterSiteService.getSiteName();
+    if (StringUtils.isBlank(siteName) || !SiteKey.portal(siteName).equals(pageKey.getSite())) {
+      return null;
+    }
+    NewsletterDesign design = newsletterDesignStorage.getDesign(newsletterId);
     if (design == null || StringUtils.isBlank(design.pageName())) {
       return null;
     }
@@ -95,7 +106,8 @@ public class NewsletterPageAudiencePlugin implements PageAudiencePlugin {
     try {
       details = newsletterService.getNewsletter(newsletterId, username);
     } catch (ObjectNotFoundException e) {
-      return null;
+      // No recipient's view to one who does not manage it: what all users open
+      return draft ? null : AudienceAccess.everyUserRecipient(NO_SPACE);
     }
     Newsletter newsletter = details.newsletter();
     if (newsletter.audienceType() == NewsletterAudienceType.PUBLIC) {

@@ -52,7 +52,10 @@ public record NewsletterDesign(long newsletterId,
                                int designDraftedVersion)
     implements Serializable {
 
-  /** The prefix of the openings under which the Sweep takes a design lock */
+  /**
+   * The prefix of the openings under which the Sweep takes a design lock;
+   * the opening's statement states it, as {@code 'sweep-%'}
+   */
   public static final String SWEEP_OPENING_PREFIX = "sweep-";
 
   /**

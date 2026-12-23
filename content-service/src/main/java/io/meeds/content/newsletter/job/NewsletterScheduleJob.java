@@ -18,8 +18,8 @@
  */
 package io.meeds.content.newsletter.job;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -31,17 +31,18 @@ import io.meeds.spring.kernel.ClusterTaskScheduler;
  * The newsletter module's schedule job: on one node of a cluster at a time,
  * at the cadence {@value #CRON_PROPERTY} sets. A cron the scheduler refuses
  * stops the start of the module's context, as every refused scheduled cron
- * does; no default replaces it. It runs the Sweep.
+ * does; no default replaces it. It runs the Sweep, which exists only where
+ * the layout add-on runs: the job is registered whether it runs or not, so
+ * that its cadence is checked at every start.
  */
 @Component
-@Profile("layout")
 public class NewsletterScheduleJob {
 
   /** The property setting the job's cadence */
-  public static final String     CRON_PROPERTY = "meeds.newsletter.schedule.cron";
+  public static final String                     CRON_PROPERTY = "meeds.newsletter.schedule.cron";
 
   @Autowired
-  private NewsletterSweepService newsletterSweepService;
+  private ObjectProvider<NewsletterSweepService> newsletterSweepService;
 
   /**
    * One run of the job; each of its turns has its own transaction
@@ -49,7 +50,7 @@ public class NewsletterScheduleJob {
   @Scheduled(cron = "${" + CRON_PROPERTY + ":30 * * * * ?}", scheduler = ClusterTaskScheduler.NAME)
   @ContainerTransactional
   public void run() {
-    newsletterSweepService.sweep();
+    newsletterSweepService.ifAvailable(NewsletterSweepService::sweep);
   }
 
 }
