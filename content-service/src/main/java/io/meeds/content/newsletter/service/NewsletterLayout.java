@@ -21,8 +21,6 @@ package io.meeds.content.newsletter.service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
@@ -77,9 +75,6 @@ public class NewsletterLayout {
   /** The descriptor of the Newsletter template content ships */
   public static final String         DEFAULT_TEMPLATE       = "newsletter";
 
-  /** A page of a newsletter, a manager's draft of one included: {@code nl<id>_}, then layout's suffix */
-  private static final Pattern       NEWSLETTER_PAGE        = Pattern.compile("^" + NAME_PREFIX + "(\\d+)_.+");
-
   @Autowired
   private PageLayoutService          pageLayoutService;
 
@@ -110,24 +105,6 @@ public class NewsletterLayout {
   /**
    * @return the Newsletter template content ships, 0 when it was not imported
    */
-  /**
-   * @param  pageName a page of the module's site
-   * @return          the newsletter it belongs to, up to the first {@code _}
-   *                  of its name, a manager's draft of a page included; 0 for
-   *                  a page of no newsletter
-   */
-  public static long getNewsletterId(String pageName) {
-    Matcher matcher = NEWSLETTER_PAGE.matcher(pageName == null ? "" : pageName);
-    if (!matcher.matches()) {
-      return 0;
-    }
-    try {
-      return Long.parseLong(matcher.group(1));
-    } catch (NumberFormatException e) {
-      return 0;
-    }
-  }
-
   public long getDefaultTemplateId() {
     return pageTemplateImportService.getImportedPageTemplateId(DEFAULT_TEMPLATE);
   }

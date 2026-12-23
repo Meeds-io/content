@@ -39,7 +39,9 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -140,8 +142,9 @@ class NewsletterSweepServiceTest {
 
     verify(newsletterLayout).deletePage(new PageKey(LIVE_PAGE.getSite(), "nl3_b"));
     verify(newsletterLayout, never()).deletePage(new PageKey(LIVE_PAGE.getSite(), "nl3_a"));
-    // A restart after each of the three turns, the failing one included
-    verify(sweepService, times(3)).restartTransaction();
+    // A restart after each of the three turns, the failing one included,
+    // and after the selection of the site's pages
+    verify(sweepService, times(4)).restartTransaction();
   }
 
   @Test
@@ -310,7 +313,7 @@ class NewsletterSweepServiceTest {
     verify(sweepService).sweepDraft(eq(DRAFT_PAGE), any());
     verify(sweepService, never()).sweepUnrecordedPage(DRAFT_PAGE);
     verify(sweepService).sweepUnrecordedPage(OLD_PAGE);
-    assertEquals(2, mockingDetails(sweepService)
+    assertEquals(3, mockingDetails(sweepService)
                                         .getInvocations()
                                         .stream()
                                         .filter(invocation -> invocation.getMethod().getName().equals("restartTransaction"))
@@ -363,7 +366,31 @@ class NewsletterSweepServiceTest {
     verify(newsletterDesignWriter, never()).endStoppedPublication(any(), any(), any());
     verify(newsletterLayout).deletePage(gone);
     verify(newsletterLayout, never()).deletePage(OLD_PAGE);
-    verify(sweepService, times(4)).restartTransaction();
+    verify(sweepService, times(5)).restartTransaction();
+  }
+
+  /**
+   * The pages a record names take no turn, read for all of them at once; the
+   * other pages and the drafts take one turn each, up to the run's limit
+   */
+  @Test
+  void aPageItsRecordNamesTakesNoTurnAndEachKindStopsAtTheLimit() {
+    List<PageKey> pages = new ArrayList<>(List.of(LIVE_PAGE, PageKey.parse("portal::newsletters::home")));
+    for (int i = 0; i < NewsletterSweepService.SWEEP_LIMIT + 5; i++) {
+      pages.add(PageKey.parse("portal::newsletters::nl3_gone" + i));
+      pages.add(PageKey.parse("portal::newsletters::nl3_gone" + i + "_draft_john"));
+    }
+    when(newsletterLayout.getPages(SITE)).thenReturn(pages);
+    when(newsletterDesignStorage.getRecordedPageNames(any())).thenReturn(Set.of(LIVE_PAGE.getName()));
+    when(newsletterDesignStorage.getDesign(ID)).thenReturn(design(2, 7L, "opening-a", Instant.now()));
+
+    sweepService.sweep();
+
+    verify(sweepService, never()).sweepUnrecordedPage(LIVE_PAGE);
+    verify(sweepService, never()).sweepUnrecordedPage(PageKey.parse("portal::newsletters::home"));
+    verify(sweepService, times(NewsletterSweepService.SWEEP_LIMIT)).sweepUnrecordedPage(any());
+    verify(sweepService, times(NewsletterSweepService.SWEEP_LIMIT)).sweepDraft(any(), any());
+    verify(sweepService, times(2 * NewsletterSweepService.SWEEP_LIMIT + 1)).restartTransaction();
   }
 
   private NewsletterDesign design(int version, long lockedBy, String opening, Instant lockedAt) {

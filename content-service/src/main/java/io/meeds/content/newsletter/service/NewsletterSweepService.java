@@ -21,6 +21,7 @@ package io.meeds.content.newsletter.service;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.apache.commons.lang3.StringUtils;
@@ -42,6 +43,7 @@ import io.meeds.content.newsletter.model.NewsletterLiveSetting;
 import io.meeds.content.newsletter.model.NewsletterPageRecord;
 import io.meeds.content.newsletter.storage.NewsletterDesignStorage;
 import io.meeds.content.newsletter.storage.NewsletterDraftStorage;
+import io.meeds.content.newsletter.util.NewsletterPageUtils;
 import io.meeds.layout.service.LayoutDraftService;
 
 /**
@@ -61,7 +63,12 @@ public class NewsletterSweepService {
   /** A page pending or retired for this long is deleted */
   public static final Duration    LEFT_PAGE_AGE   = Duration.ofDays(1);
 
-  /** The most records, designs or pages one run of the Sweep reads per turn kind */
+  /**
+   * The most turns of each kind one run of the Sweep takes: pages left,
+   * stopped publications, drafts and pages no record names; the site's pages
+   * are listed whole, in one read, and the records of its newsletters' pages
+   * read for all of them at once
+   */
   static final int                SWEEP_LIMIT     = 100;
 
   private static final Log        LOG             = ExoLogger.getLogger(NewsletterSweepService.class);
@@ -112,13 +119,23 @@ public class NewsletterSweepService {
       return;
     }
     List<PageKey> pages = newsletterLayout.getPages(siteName);
-    for (PageKey page : pages) {
-      if (isDraft(page)) {
-        turn(() -> sweepDraft(page, staleBefore), String.format("the draft %s", page.format()));
-      } else {
-        turn(() -> sweepUnrecordedPage(page), String.format("the page %s", page.format()));
-      }
-    }
+    pages.stream()
+         .filter(page -> isDraft(page) && getNewsletterId(page) > 0)
+         .limit(SWEEP_LIMIT)
+         .forEach(page -> turn(() -> sweepDraft(page, staleBefore), String.format("the draft %s", page.format())));
+    List<String> newsletterPages = pages.stream()
+                                        .filter(page -> !isDraft(page) && getNewsletterId(page) > 0)
+                                        .map(PageKey::getName)
+                                        .toList();
+    // A page a record names is left out at once; each other one is read
+    // again at its turn
+    Set<String> recorded = newsletterDesignStorage.getRecordedPageNames(newsletterPages);
+    // Each page's turn reads its record again, in a transaction of its own
+    restartTransaction();
+    pages.stream()
+         .filter(page -> !isDraft(page) && getNewsletterId(page) > 0 && !recorded.contains(page.getName()))
+         .limit(SWEEP_LIMIT)
+         .forEach(page -> turn(() -> sweepUnrecordedPage(page), String.format("the page %s", page.format())));
   }
 
   /**
@@ -229,7 +246,7 @@ public class NewsletterSweepService {
   }
 
   private static long getNewsletterId(PageKey page) {
-    return NewsletterLayout.getNewsletterId(page.getName());
+    return NewsletterPageUtils.getNewsletterId(page.getName());
   }
 
 }

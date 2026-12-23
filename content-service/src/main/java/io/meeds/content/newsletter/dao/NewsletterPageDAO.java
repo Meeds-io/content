@@ -84,4 +84,11 @@ public interface NewsletterPageDAO extends JpaRepository<NewsletterPageEntity, L
 
   boolean existsByPageName(String pageName);
 
+  /**
+   * @param  pageNames pages of the module's site
+   * @return           those a newsletter records, in any state
+   */
+  @Query("SELECT DISTINCT p.pageName FROM NewsletterPage p WHERE p.pageName IN :pageNames")
+  List<String> findRecordedPageNames(@Param("pageNames") Collection<String> pageNames);
+
 }

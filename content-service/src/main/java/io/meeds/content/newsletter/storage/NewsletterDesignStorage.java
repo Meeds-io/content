@@ -19,6 +19,7 @@
 package io.meeds.content.newsletter.storage;
 
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -46,6 +47,9 @@ import io.meeds.content.newsletter.model.NewsletterPublication;
  */
 @Component
 public class NewsletterDesignStorage {
+
+  /** How many page names one read of their records names at most */
+  static final int                              RECORDED_PAGES_CHUNK = 500;
 
   /** The states of a page the Sweep deletes once they are a day old */
   private static final Set<NewsletterPageState> LEFT_PAGE_STATES = Set.of(NewsletterPageState.PENDING, NewsletterPageState.RETIRED);
@@ -207,6 +211,19 @@ public class NewsletterDesignStorage {
    */
   public boolean isRecordedPage(String pageName) {
     return newsletterPageDAO.existsByPageName(pageName);
+  }
+
+  /**
+   * @param  pageNames pages of the module's site
+   * @return           those a newsletter records, in any state, read by
+   *                   chunks of {@value #RECORDED_PAGES_CHUNK} names
+   */
+  public Set<String> getRecordedPageNames(List<String> pageNames) {
+    Set<String> recorded = new HashSet<>();
+    for (int i = 0; i < pageNames.size(); i += RECORDED_PAGES_CHUNK) {
+      recorded.addAll(newsletterPageDAO.findRecordedPageNames(pageNames.subList(i, Math.min(pageNames.size(), i + RECORDED_PAGES_CHUNK))));
+    }
+    return recorded;
   }
 
   /**

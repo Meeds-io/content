@@ -31,6 +31,7 @@ import io.meeds.content.newsletter.service.NewsletterDesignService;
 import io.meeds.content.newsletter.service.NewsletterPageMarker;
 import io.meeds.content.newsletter.service.NewsletterService;
 import io.meeds.content.newsletter.service.NewsletterSiteService;
+import io.meeds.content.newsletter.util.NewsletterPageUtils;
 import io.meeds.portal.plugin.PagePermissionPlugin;
 
 import jakarta.annotation.PostConstruct;
@@ -52,7 +53,6 @@ import jakarta.annotation.PostConstruct;
 @Component
 public class NewsletterPagePermissionPlugin implements PagePermissionPlugin {
 
-  static final String             PAGE_PREFIX     = "nl";
 
   static final String             DRAFT_SEPARATOR = "_draft_";
 
@@ -167,15 +167,7 @@ public class NewsletterPagePermissionPlugin implements PagePermissionPlugin {
    *         {@code _}), 0 for a name carrying none
    */
   static long getNewsletterId(String pageName) {
-    if (pageName == null || !pageName.startsWith(PAGE_PREFIX)) {
-      return 0;
-    }
-    int end = pageName.indexOf('_');
-    String id = end < 0 ? pageName.substring(PAGE_PREFIX.length()) : pageName.substring(PAGE_PREFIX.length(), end);
-    if (id.isEmpty() || id.length() > 18 || !StringUtils.isNumeric(id)) {
-      return 0;
-    }
-    return Long.parseLong(id);
+    return NewsletterPageUtils.getNewsletterId(pageName);
   }
 
 }

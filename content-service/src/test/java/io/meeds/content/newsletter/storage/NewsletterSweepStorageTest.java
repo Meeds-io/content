@@ -25,7 +25,9 @@ import static org.junit.Assert.assertTrue;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -106,6 +108,23 @@ public class NewsletterSweepStorageTest extends AbstractSpringConfigurationTest 
     assertTrue(newsletterDesignStorage.isRecordedPage("nl1_retired"));
     assertTrue(newsletterDesignStorage.isRecordedPage("nl1_current"));
     assertFalse(newsletterDesignStorage.isRecordedPage("nl1_gone"));
+  }
+
+  @Test
+  public void testTheRecordedPagesAmongNamesAreReadByChunks() {
+    long n1 = newsletter(2, 0L, null, null);
+    page(n1, "nl1_current", NewsletterPageState.CURRENT, Instant.now());
+    page(n1, "nl1_retired", NewsletterPageState.RETIRED, Instant.now());
+    page(n1, "nl1_not_asked", NewsletterPageState.PENDING, Instant.now());
+    List<String> names = new ArrayList<>();
+    for (int i = 0; i < NewsletterDesignStorage.RECORDED_PAGES_CHUNK + 50; i++) {
+      names.add("nl1_unrecorded" + i);
+    }
+    names.add(3, "nl1_current");
+    names.add("nl1_retired");
+
+    assertEquals(Set.of("nl1_current", "nl1_retired"), newsletterDesignStorage.getRecordedPageNames(names));
+    assertTrue(newsletterDesignStorage.getRecordedPageNames(List.of()).isEmpty());
   }
 
   @Test

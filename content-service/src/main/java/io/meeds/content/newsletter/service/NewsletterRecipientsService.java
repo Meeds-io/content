@@ -18,6 +18,7 @@
  */
 package io.meeds.content.newsletter.service;
 
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -27,38 +28,69 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
+import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.commons.utils.ListAccess;
+import org.exoplatform.portal.mop.SiteKey;
+import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 import org.exoplatform.services.organization.Group;
 import org.exoplatform.services.organization.Membership;
 import org.exoplatform.services.organization.OrganizationService;
+import org.exoplatform.social.core.identity.model.Identity;
+import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.social.core.space.SpaceUtils;
 import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.core.space.spi.SpaceService;
 
+import io.meeds.content.newsletter.constant.NewsletterAudienceType;
+import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAudience;
+import io.meeds.content.newsletter.model.NewsletterDesign;
+import io.meeds.content.newsletter.model.NewsletterDetails;
+import io.meeds.content.newsletter.util.NewsletterPageUtils;
+import io.meeds.layout.model.AudienceAccess;
 import io.meeds.layout.model.RecipientsAccess;
+import io.meeds.layout.service.LayoutDraftService;
 
 /**
- * Whether every user recipient of a newsletter is a member of a space: what
- * a space alone opens is listed in the newsletter only then.
+ * For whom a newsletter's page is shown to a requester, and whether every
+ * user recipient of a newsletter is a member of a space: what a space alone
+ * opens is listed in the newsletter only then. It answers layout's page
+ * audience, so it exists only where the layout add-on runs.
  */
 @Service
+@Profile("layout")
 public class NewsletterRecipientsService {
 
   /** How many memberships of a group are read at once */
-  static final int            MEMBERSHIPS_PAGE = 100;
+  static final int                      MEMBERSHIPS_PAGE = 100;
 
-  private static final Log    LOG              = ExoLogger.getLogger(NewsletterRecipientsService.class);
+  /** Every user recipient inside no space: only what is open to all users is listed */
+  private static final RecipientsAccess NO_SPACE         = spaceId -> false;
+
+  private static final Log              LOG              = ExoLogger.getLogger(NewsletterRecipientsService.class);
 
   @Autowired
-  private SpaceService        spaceService;
+  private SpaceService                  spaceService;
 
   @Autowired
-  private OrganizationService organizationService;
+  private OrganizationService           organizationService;
+
+  @Autowired
+  private NewsletterSiteService         newsletterSiteService;
+
+  @Autowired
+  private NewsletterDesignService       newsletterDesignService;
+
+  @Autowired
+  private NewsletterService             newsletterService;
+
+  @Autowired
+  private IdentityManager               identityManager;
 
   /**
    * @param  audience the newsletter's audience entries
@@ -71,6 +103,60 @@ public class NewsletterRecipientsService {
     Map<Long, Boolean> answers = new ConcurrentHashMap<>();
     return spaceId -> answers.computeIfAbsent(spaceId,
                                               id -> !entries.isEmpty() && entries.stream().allMatch(entry -> noRecipientOutside(entry, id)));
+  }
+
+  /**
+   * For whom a page of the module's site is shown: a newsletter's live page,
+   * and the requester's draft of it while the design lock in force names the
+   * requester. A requester who manages the newsletter gets what its
+   * recipients get: the items every user recipient can open, or, for a
+   * Public newsletter, what the one who answers for its content can open
+   * (the editing manager in the builder, the last one who saved it on the
+   * live page, whether or not they still manage it, until the next Save).
+   * One who no longer manages it gets on the live page only what is open to
+   * all users, never the page's own permissions, which open every space to
+   * its administrators. Any other page or requester gets no answer.
+   *
+   * @param  pageKey  a page, or a draft of one
+   * @param  username the requester
+   * @return          the answer, null for none
+   */
+  public AudienceAccess getPageAudienceAccess(PageKey pageKey, String username) {
+    // A page whose name is no newsletter's is answered before any read: it is
+    // asked for every page that shows a list
+    long newsletterId = pageKey == null ? 0 : NewsletterPageUtils.getNewsletterId(pageKey.getName());
+    if (newsletterId <= 0 || StringUtils.isBlank(username)) {
+      return null;
+    }
+    String siteName = newsletterSiteService.getSiteName();
+    if (StringUtils.isBlank(siteName) || !SiteKey.portal(siteName).equals(pageKey.getSite())) {
+      return null;
+    }
+    NewsletterDesign design = newsletterDesignService.getDesign(newsletterId);
+    if (design == null || StringUtils.isBlank(design.pageName())) {
+      return null;
+    }
+    PageKey livePage = new PageKey(pageKey.getSite(), design.pageName());
+    boolean draft = LayoutDraftService.draftPageKey(livePage, username).equals(pageKey);
+    if (!draft && !livePage.equals(pageKey)) {
+      return null;
+    } else if (draft && !isLockedBy(design, username)) {
+      return null;
+    }
+    NewsletterDetails details;
+    try {
+      details = newsletterService.getNewsletter(newsletterId, username);
+    } catch (ObjectNotFoundException e) {
+      // No recipient's view to one who does not manage it: what all users open
+      return draft ? null : AudienceAccess.everyUserRecipient(NO_SPACE);
+    }
+    Newsletter newsletter = details.newsletter();
+    if (newsletter.audienceType() == NewsletterAudienceType.PUBLIC) {
+      // What the one who answers for its content can open: the editing
+      // manager in the builder, the last one who saved it on the live page
+      return AudienceAccess.editor(draft ? username : getLastEditor(newsletter, username));
+    }
+    return AudienceAccess.everyUserRecipient(getRecipientsAccess(details.audience()));
   }
 
   /**
@@ -136,4 +222,19 @@ public class NewsletterRecipientsService {
     }
   }
 
+  private boolean isLockedBy(NewsletterDesign design, String username) {
+    Identity identity = identityManager.getOrCreateUserIdentity(username);
+    return identity != null
+           && design.isLocked(Instant.now().minus(NewsletterTemplateService.LOCK_STALE_AFTER))
+           && StringUtils.equals(identity.getId(), String.valueOf(design.designLockedBy()));
+  }
+
+  /**
+   * @return the last manager who saved the design, the requester before the
+   *         first Save
+   */
+  private String getLastEditor(Newsletter newsletter, String username) {
+    Identity lastEditor = newsletter.lastEditorId() > 0 ? identityManager.getIdentity(String.valueOf(newsletter.lastEditorId())) : null;
+    return lastEditor == null || StringUtils.isBlank(lastEditor.getRemoteId()) ? username : lastEditor.getRemoteId();
+  }
 }
