@@ -1,0 +1,149 @@
+/**
+ * This file is part of the Meeds project (https://meeds.io/).
+ *
+ * Copyright (C) 2020 - 2026 Meeds Association contact@meeds.io
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 3 of the License, or (at your option) any later version.
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
+ */
+package io.meeds.content.activitylist.plugin;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import org.exoplatform.services.resources.ResourceBundleService;
+import org.exoplatform.services.security.Identity;
+
+import io.meeds.content.activitylist.constant.ActivityListAudienceKind;
+import io.meeds.content.activitylist.model.ActivityListAudience;
+import io.meeds.content.activitylist.model.ActivityListItem;
+import io.meeds.content.activitylist.model.ActivityListResult;
+import io.meeds.content.activitylist.model.ActivityListSettings;
+import io.meeds.content.activitylist.service.ActivityListService;
+import io.meeds.content.activitylist.service.ActivityListSettingsService;
+import io.meeds.layout.model.AudienceAccess;
+import io.meeds.layout.model.EmailBlock;
+import io.meeds.layout.model.EmailRenderContext;
+
+@ExtendWith(MockitoExtension.class)
+class ActivityListEmailRendererPluginTest {
+
+  private static final ZoneId             ZONE        = ZoneId.of("Pacific/Kiritimati");
+
+  private static final Map<String, String> PREFERENCES = Map.of("limit", "2");
+
+  @Mock
+  private ActivityListService             activityListService;
+
+  @Mock
+  private ActivityListSettingsService     activityListSettingsService;
+
+  @Mock
+  private ResourceBundleService           resourceBundleService;
+
+  @InjectMocks
+  private ActivityListEmailRendererPlugin plugin;
+
+  @BeforeEach
+  void setUp() {
+    lenient().when(activityListService.getZone()).thenReturn(ZONE);
+  }
+
+  @Test
+  void testTheItemsAreRenderedWithTheirNumbersAndTheirTitlesTold() {
+    settings("Latest & <news>", "/portal/news");
+    result(true, item("Travel <policy>", "/portal/x?a=1&b=2", 24, 8), item(null, "/portal/post", null, null));
+
+    EmailBlock block = plugin.render(context(AudienceAccess.editor("editor")));
+
+    assertTrue(block.html().startsWith("<h3>Latest &amp; &lt;news&gt;</h3>"), block.html());
+    assertTrue(block.html().contains("<a href=\"/portal/x?a=1&amp;b=2\">Travel &lt;policy&gt;</a>"), block.html());
+    assertTrue(block.html().contains("24 reactions, 8 comments"), block.html());
+    assertTrue(block.html().contains(">/portal/post</a></p>"), block.html());
+    assertTrue(block.html().endsWith("<p><a href=\"/portal/news\">See All</a></p>"), block.html());
+    assertEquals(List.of("Travel <policy>"), block.items());
+  }
+
+  @Test
+  void testSeeAllIsShownOnlyWhenMoreIsListed() {
+    settings(null, "/portal/news");
+    result(false, item("One", "/a", 1, 1));
+    EmailBlock block = plugin.render(context(AudienceAccess.editor("editor")));
+    assertFalse(block.html().contains("See All") || block.html().contains("<h3>"), block.html());
+  }
+
+  /** Never as a viewer: a list a user recipient could not open would reach them */
+  @Test
+  void testTheListIsTheEmailsAudiencesOnTheDayOfTheNewslettersZone() {
+    settings(null, null);
+    result(false);
+    plugin.render(context(AudienceAccess.everyUserRecipient(spaceId -> spaceId == 5)));
+    plugin.render(context(AudienceAccess.editor("editor")));
+
+    ArgumentCaptor<ActivityListAudience> audience = ArgumentCaptor.forClass(ActivityListAudience.class);
+    ArgumentCaptor<LocalDate> day = ArgumentCaptor.forClass(LocalDate.class);
+    verify(activityListService, org.mockito.Mockito.times(2)).getItems(any(), audience.capture(), eq(Locale.ENGLISH), day.capture());
+    ActivityListAudience everyone = audience.getAllValues().get(0);
+    assertEquals(ActivityListAudienceKind.EVERY_USER_RECIPIENT, everyone.kind());
+    assertTrue(everyone.recipientsAccess().noUserRecipientOutside(5));
+    assertFalse(everyone.recipientsAccess().noUserRecipientOutside(6));
+    assertEquals(ActivityListAudience.lastEditor("editor"), audience.getAllValues().get(1));
+    assertEquals(LocalDate.now(ZONE), day.getValue());
+  }
+
+  @Test
+  void testNothingToListOrNoAudienceShowsNothing() {
+    settings("Title", null);
+    result(false);
+    assertNull(plugin.render(context(AudienceAccess.editor("editor"))));
+    assertNull(plugin.render(context(null)));
+  }
+
+  private void settings(String title, String seeAllUrl) {
+    when(activityListSettingsService.readSettings(PREFERENCES)).thenReturn(new ActivityListSettings(null, null, null, null, null, null, null, null, null, 2, title, true, seeAllUrl));
+  }
+
+  private void result(boolean hasMore, ActivityListItem... items) {
+    when(activityListService.getItems(any(), any(), any(), any())).thenReturn(new ActivityListResult(List.of(items), hasMore, false));
+  }
+
+  private ActivityListItem item(String title, String url, Integer reactions, Integer comments) {
+    return new ActivityListItem("activity", "1", "1", title, url, reactions, comments);
+  }
+
+  private EmailRenderContext context(AudienceAccess access) {
+    return new EmailRenderContext(PREFERENCES, Locale.ENGLISH, "https://platform.example", access, new Identity("editor"));
+  }
+
+}

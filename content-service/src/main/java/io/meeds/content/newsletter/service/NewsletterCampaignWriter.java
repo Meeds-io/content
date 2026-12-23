@@ -50,13 +50,26 @@ public class NewsletterCampaignWriter {
   }
 
   @ContainerTransactional(atomic = true)
-  public boolean claim(long id, int maxAttempts) {
-    return newsletterCampaignStorage.claim(id, maxAttempts, Instant.now());
+  public int claim(long id, int maxAttempts, Instant staleBefore) {
+    return newsletterCampaignStorage.claim(id, maxAttempts, Instant.now(), staleBefore);
   }
 
   @ContainerTransactional(atomic = true)
-  public void releaseClaim(long id) {
-    newsletterCampaignStorage.releaseClaim(id);
+  public void releaseClaim(long id, int attempt) {
+    newsletterCampaignStorage.releaseClaim(id, attempt);
+  }
+
+  @ContainerTransactional(atomic = true)
+  public boolean skipSpent(long id, int maxAttempts, Instant staleBefore) {
+    return newsletterCampaignStorage.skipSpent(id, maxAttempts, staleBefore);
+  }
+
+  /**
+   * @return the files of its pictures, which nothing serves any more
+   */
+  @ContainerTransactional(atomic = true)
+  public List<Long> delete(long id) {
+    return newsletterCampaignStorage.delete(id);
   }
 
   /**
@@ -64,8 +77,8 @@ public class NewsletterCampaignWriter {
    * writes nothing
    */
   @ContainerTransactional(atomic = true)
-  public boolean startSending(long id, int designVersion, NewsletterEmailContent email, List<Long> fileIds) {
-    return newsletterCampaignStorage.startSending(id, designVersion, email, fileIds);
+  public boolean startSending(long id, int attempt, int designVersion, NewsletterEmailContent email, List<Long> fileIds) {
+    return newsletterCampaignStorage.startSending(id, attempt, designVersion, email, fileIds);
   }
 
   @ContainerTransactional(atomic = true)

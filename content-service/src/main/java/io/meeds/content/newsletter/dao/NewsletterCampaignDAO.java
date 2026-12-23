@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -53,7 +54,8 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
   NewsletterCampaignEntity findByNewsletterIdAndRequestId(Long newsletterId, String requestId);
 
   /**
-   * Takes the preparation of a campaign nobody prepares: of two callers, one
+   * Takes the preparation of a campaign nobody prepares, or whose preparation
+   * stopped: of two callers, one
    *
    * @return 1 when taken, 0 when it is not Preparing, is taken, or has spent
    *         its attempts
@@ -61,17 +63,70 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
   @Modifying
   @Query("""
       UPDATE NewsletterCampaign c SET c.claimDate = :now, c.attempts = c.attempts + 1
-      WHERE c.id = :id AND c.status = :preparing AND c.claimDate IS NULL AND c.attempts < :maxAttempts
+      WHERE c.id = :id AND c.status = :preparing AND c.attempts < :maxAttempts
+        AND (c.claimDate IS NULL OR c.claimDate < :staleBefore)
       """)
   int claim(@Param("id") long id,
             @Param("preparing") CampaignStatus preparing,
             @Param("now") Instant now,
+            @Param("staleBefore") Instant staleBefore,
             @Param("maxAttempts") int maxAttempts);
+
+  /** The number of a campaign's last attempt, which names its claim */
+  @Query("SELECT c.attempts FROM NewsletterCampaign c WHERE c.id = :id")
+  int findAttempts(@Param("id") long id);
+
+  /** The campaigns nobody prepares, or whose preparation stopped, with attempts left; oldest first */
+  @Query("""
+      SELECT c.id FROM NewsletterCampaign c
+      WHERE c.kind = :kind AND c.status = :preparing AND c.attempts < :maxAttempts
+        AND (c.claimDate IS NULL OR c.claimDate < :staleBefore)
+      ORDER BY c.id ASC
+      """)
+  List<Long> findUnprepared(@Param("kind") CampaignKind kind,
+                            @Param("preparing") CampaignStatus preparing,
+                            @Param("maxAttempts") int maxAttempts,
+                            @Param("staleBefore") Instant staleBefore,
+                            Pageable pageable);
+
+  /** The campaigns whose attempts are spent and that nobody prepares any more */
+  @Query("""
+      SELECT c.id FROM NewsletterCampaign c
+      WHERE c.kind = :kind AND c.status = :preparing AND c.attempts >= :maxAttempts
+        AND (c.claimDate IS NULL OR c.claimDate < :staleBefore)
+      ORDER BY c.id ASC
+      """)
+  List<Long> findSpent(@Param("kind") CampaignKind kind,
+                       @Param("preparing") CampaignStatus preparing,
+                       @Param("maxAttempts") int maxAttempts,
+                       @Param("staleBefore") Instant staleBefore,
+                       Pageable pageable);
+
+  /** Ends a campaign whose attempts are spent, unless its last one still runs */
+  @Modifying
+  @Query("""
+      UPDATE NewsletterCampaign c SET c.status = :skipped, c.skipReason = :reason
+      WHERE c.id = :id AND c.status = :preparing AND c.attempts >= :maxAttempts
+        AND (c.claimDate IS NULL OR c.claimDate < :staleBefore)
+      """)
+  int skipSpent(@Param("id") long id,
+                @Param("preparing") CampaignStatus preparing,
+                @Param("skipped") CampaignStatus skipped,
+                @Param("reason") CampaignSkipReason reason,
+                @Param("maxAttempts") int maxAttempts,
+                @Param("staleBefore") Instant staleBefore);
+
+  @Query("SELECT c.id FROM NewsletterCampaign c WHERE c.kind = :kind AND c.createdDate < :before ORDER BY c.id ASC")
+  List<Long> findCreatedBefore(@Param("kind") CampaignKind kind, @Param("before") Instant before, Pageable pageable);
+
+  @Modifying
+  @Query("DELETE FROM NewsletterCampaign c WHERE c.id = :id")
+  int deleteCampaign(@Param("id") long id);
 
   /** Leaves a preparation that failed to a next attempt */
   @Modifying
-  @Query("UPDATE NewsletterCampaign c SET c.claimDate = NULL WHERE c.id = :id AND c.status = :preparing")
-  int releaseClaim(@Param("id") long id, @Param("preparing") CampaignStatus preparing);
+  @Query("UPDATE NewsletterCampaign c SET c.claimDate = NULL WHERE c.id = :id AND c.status = :preparing AND c.attempts = :attempt")
+  int releaseClaim(@Param("id") long id, @Param("preparing") CampaignStatus preparing, @Param("attempt") int attempt);
 
   /**
    * Freezes what a preparation composed and starts its sending
@@ -83,7 +138,7 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
   @Query("""
       UPDATE NewsletterCampaign c
       SET c.status = :sending, c.emailSubject = :subject, c.emailHtml = :html, c.emailText = :text
-      WHERE c.id = :id AND c.status = :preparing AND c.claimDate IS NOT NULL
+      WHERE c.id = :id AND c.status = :preparing AND c.claimDate IS NOT NULL AND c.attempts = :attempt
         AND (SELECT n.designVersion FROM Newsletter n WHERE n.id = c.newsletterId) = :designVersion
       """)
   int startSending(@Param("id") long id,
@@ -92,7 +147,8 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
                    @Param("subject") String subject,
                    @Param("html") String html,
                    @Param("text") String text,
-                   @Param("designVersion") int designVersion);
+                   @Param("designVersion") int designVersion,
+                   @Param("attempt") int attempt);
 
   /** Read by whoever holds a picture's address: the secret alone, never the email */
   @Query("SELECT c.secret FROM NewsletterCampaign c WHERE c.id = :id AND c.status IN :statuses")
@@ -106,9 +162,9 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
                @Param("now") Instant now);
 
   @Modifying
-  @Query("UPDATE NewsletterCampaign c SET c.status = :skipped, c.skipReason = :reason WHERE c.id = :id AND c.status IN :unfinished")
+  @Query("UPDATE NewsletterCampaign c SET c.status = :skipped, c.skipReason = :reason WHERE c.id = :id AND c.status = :sending")
   int skip(@Param("id") long id,
-           @Param("unfinished") Collection<CampaignStatus> unfinished,
+           @Param("sending") CampaignStatus sending,
            @Param("skipped") CampaignStatus skipped,
            @Param("reason") CampaignSkipReason reason);
 

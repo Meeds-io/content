@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -33,6 +34,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.ByteArrayInputStream;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -82,6 +84,8 @@ class NewsletterCampaignComposerTest {
 
   private static final AudienceAccess AUDIENCE = AudienceAccess.editor("editor");
 
+  private static final Instant       DEADLINE = Instant.now().plusSeconds(3600);
+
   private static final Identity      EDITOR   = new Identity("editor");
 
   @Mock
@@ -108,6 +112,7 @@ class NewsletterCampaignComposerTest {
   @Mock
   private UserACL                    userAcl;
 
+  @Spy
   @InjectMocks
   private NewsletterCampaignComposer composer;
 
@@ -143,7 +148,7 @@ class NewsletterCampaignComposerTest {
     section.setCssStyle(style);
     page(section);
 
-    NewsletterComposition composition = composer.compose(PAGE, "Weekly & <news>", AUDIENCE, "editor");
+    NewsletterComposition composition = composer.compose(PAGE, "Weekly & <news>", AUDIENCE, "editor", DEADLINE);
 
     String html = composition.email().html();
     assertTrue(html.indexOf("Left") < html.indexOf("Right"), html);
@@ -165,21 +170,42 @@ class NewsletterCampaignComposerTest {
     page(section("grid-cols-xl-12", cell(6, window("a/A", "<p>1</p>")), cell(6, window("a/B", "<p>2</p>")), cell(12, window("a/C", "<p>3</p>"))),
          section("grid-cols-xl-12", cell(12, window("a/None", null))));
 
-    String html = composer.compose(PAGE, "News", AUDIENCE, "editor").email().html();
+    String html = composer.compose(PAGE, "News", AUDIENCE, "editor", DEADLINE).email().html();
 
     assertTrue(html.matches("(?s).*<p>2</p></div></td></tr><tr><td[^>]*><div[^>]*><p>3</p>.*"), html);
     assertEquals(1, html.split("border-collapse", -1).length - 1, html);
   }
 
   @Test
-  void testAnApplicationWithNoRendererOrNotReadyIsLeftOut() throws Exception {
+  void testAnApplicationWithNoRendererOrStillStartingAtTheDeadlineIsLeftOut() throws Exception {
     page(cell(12, window("a/Shown", "<p>Shown</p>")), cell(12, window("a/Unknown", null)), cell(12, window("a/Starting", "<p>Starting</p>")));
     when(emailRendererService.getRenderer("a/Unknown")).thenReturn(null);
     EmailRendererPlugin starting = emailRendererService.getRenderer("a/Starting");
     when(starting.isReady()).thenReturn(false);
 
-    assertEquals("Shown", composer.compose(PAGE, "News", AUDIENCE, "editor").email().text());
+    assertEquals("Shown", composer.compose(PAGE, "News", AUDIENCE, "editor", Instant.now().minusSeconds(1)).email().text());
     verify(starting, never()).render(any());
+  }
+
+  /** The introduction comes first on the page and is written last, from what the others list */
+  @Test
+  void testABlockWrittenFromTheOthersIsRenderedLastInItsPlaceOnceItsAddOnIsReady() throws Exception {
+    page(cell(12, window("ai-agent/AiIntroduction", "")), cell(12, window("content/ActivityList", "")), cell(12, window("content/ActivityList2", "")));
+    EmailRendererPlugin introduction = emailRendererService.getRenderer("ai-agent/AiIntroduction");
+    when(introduction.isReady()).thenReturn(false, false, true);
+    lenient().when(introduction.isWrittenFromItems()).thenReturn(true);
+    when(introduction.render(any())).thenReturn(new EmailBlock("<p>Intro</p>", null, null));
+    when(emailRendererService.getRenderer("content/ActivityList").render(any())).thenReturn(new EmailBlock("<p>List</p>", null, List.of("One"), null));
+    when(emailRendererService.getRenderer("content/ActivityList2").render(any())).thenReturn(new EmailBlock("<p>List 2</p>", null, List.of("Two"), null));
+    doNothing().when(composer).pause();
+
+    NewsletterComposition composition = composer.compose(PAGE, "News", AUDIENCE, "editor", DEADLINE);
+
+    assertEquals("Intro\n\nList\n\nList 2", composition.email().text());
+    ArgumentCaptor<EmailRenderContext> context = ArgumentCaptor.forClass(EmailRenderContext.class);
+    verify(introduction).render(context.capture());
+    assertEquals(List.of("One", "Two"), context.getValue().items());
+    assertEquals(DEADLINE, context.getValue().deadline());
   }
 
   @Test
@@ -187,10 +213,10 @@ class NewsletterCampaignComposerTest {
     page(cell(12, window("a/A", "<p>1</p>")));
     when(emailRendererService.getRenderer("a/A").render(any())).thenThrow(new IllegalStateException("storage down"));
 
-    assertThrows(IllegalStateException.class, () -> composer.compose(PAGE, "News", AUDIENCE, "editor"));
+    assertThrows(IllegalStateException.class, () -> composer.compose(PAGE, "News", AUDIENCE, "editor", DEADLINE));
 
     when(newsletterLayout.readLivePage(PAGE, "editor")).thenReturn(null);
-    assertThrows(IllegalStateException.class, () -> composer.compose(PAGE, "News", AUDIENCE, "editor"));
+    assertThrows(IllegalStateException.class, () -> composer.compose(PAGE, "News", AUDIENCE, "editor", DEADLINE));
   }
 
   @Test
@@ -206,7 +232,7 @@ class NewsletterCampaignComposerTest {
     when(attachmentService.getAttachment("wikiPage", "5", "45", EDITOR)).thenReturn(attachment("45", "image/svg+xml"));
     when(fileService.getFile(42)).thenReturn(new FileItem(42L, "a", "image/png", "x", 2, null, "", false, new ByteArrayInputStream(new byte[] { 1, 2 })));
 
-    NewsletterComposition composition = composer.compose(PAGE, "News", AUDIENCE, "editor");
+    NewsletterComposition composition = composer.compose(PAGE, "News", AUDIENCE, "editor", DEADLINE);
 
     String html = composition.email().html();
     assertEquals(2, composition.pictures().size());
@@ -224,7 +250,7 @@ class NewsletterCampaignComposerTest {
     page(cell(12, window("content/Links", "")));
     when(emailRendererService.getRenderer("content/Links").render(any())).thenReturn(new EmailBlock("<a href=\"https://example.com\"><img src=\"/links-icon/s/1\" alt=\"L’intranet\"></a>", null, List.of(icon)));
 
-    NewsletterComposition composition = composer.compose(PAGE, "News", AUDIENCE, "editor");
+    NewsletterComposition composition = composer.compose(PAGE, "News", AUDIENCE, "editor", DEADLINE);
 
     assertTrue(composition.email().html().contains(">L’intranet</a>"), composition.email().html());
     assertTrue(composition.pictures().isEmpty());
@@ -236,7 +262,7 @@ class NewsletterCampaignComposerTest {
     when(emailRendererService.getRenderer("a/A").render(any())).thenReturn(new EmailBlock("<p>Html</p>", "Own text", null));
     when(emailRendererService.getRenderer("a/B").render(any())).thenReturn(new EmailBlock("<p><a data-object=\"news:7\">Secret</a></p>", "Secret", null));
 
-    assertEquals("Own text\n\n(Access is restricted)", composer.compose(PAGE, "News", AUDIENCE, "editor").email().text());
+    assertEquals("Own text\n\n(Access is restricted)", composer.compose(PAGE, "News", AUDIENCE, "editor", DEADLINE).email().text());
   }
 
   @Test
@@ -246,7 +272,7 @@ class NewsletterCampaignComposerTest {
     when(emailRendererService.getRenderer("content/Links").render(any())).thenReturn(new EmailBlock("<img src=\"/links-icon/s/1\">", null, List.of(icon)));
     when(emailRendererService.getRenderer("content/Links2").render(any())).thenReturn(new EmailBlock("<img src=\"/links-icon/s/1\">", null, List.of()));
 
-    NewsletterComposition composition = composer.compose(PAGE, "News", AUDIENCE, "editor");
+    NewsletterComposition composition = composer.compose(PAGE, "News", AUDIENCE, "editor", DEADLINE);
 
     assertEquals(1, composition.pictures().size());
     assertEquals(1, composition.email().html().split("<img ", -1).length - 1);

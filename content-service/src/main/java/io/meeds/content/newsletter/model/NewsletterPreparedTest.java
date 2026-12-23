@@ -22,9 +22,10 @@ package io.meeds.content.newsletter.model;
  * A test composed and not frozen yet
  *
  * @param test          the test
+ * @param attempt       the attempt that composed it
  * @param designVersion the design's version it was composed from
  * @param editor        the user its contents were read as
  * @param composition   the email, its pictures not copied yet
  */
-public record NewsletterPreparedTest(NewsletterTest test, int designVersion, String editor, NewsletterComposition composition) {
+public record NewsletterPreparedTest(NewsletterTest test, int attempt, int designVersion, String editor, NewsletterComposition composition) {
 }

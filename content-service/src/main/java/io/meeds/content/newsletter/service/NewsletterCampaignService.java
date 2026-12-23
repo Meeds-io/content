@@ -18,11 +18,16 @@
  */
 package io.meeds.content.newsletter.service;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -36,6 +41,7 @@ import org.springframework.stereotype.Service;
 
 import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.commons.utils.CommonsUtils;
+import org.exoplatform.container.component.RequestLifeCycle;
 import org.exoplatform.portal.mop.SiteKey;
 import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.services.log.ExoLogger;
@@ -72,7 +78,21 @@ public class NewsletterCampaignService {
 
   public static final String        THREADS_PROPERTY        = "meeds.newsletter.prepare.threads";
 
+  /** How long all the attempts of one preparation wait for the AI introduction */
+  public static final String        AI_TIMEOUT_PROPERTY     = "meeds.newsletter.ai.timeoutSeconds";
+
+  public static final String        RETENTION_PROPERTY      = "meeds.newsletter.deliveries.retentionDays";
+
   static final int                  MAX_ATTEMPTS            = 3;
+
+  /** The most tests of each kind one run of the schedule job takes */
+  static final int                  RUN_LIMIT               = 100;
+
+  private static final int          DEFAULT_AI_TIMEOUT      = 120;
+
+  private static final int          DEFAULT_RETENTION_DAYS  = 30;
+
+  private static final Duration     STALE_MARGIN            = Duration.ofMinutes(10);
 
   private static final Log          LOG                     = ExoLogger.getLogger(NewsletterCampaignService.class);
 
@@ -126,6 +146,8 @@ public class NewsletterCampaignService {
   @Autowired
   private Environment                environment;
 
+  private final Set<Long>            queued                  = ConcurrentHashMap.newKeySet();
+
   private final AtomicInteger        threadNumber            = new AtomicInteger();
 
   private ThreadPoolExecutor         executor;
@@ -169,7 +191,62 @@ public class NewsletterCampaignService {
       }
       throw e;
     }
-    getExecutor().execute(() -> runTest(testId));
+    queue(testId);
+  }
+
+  /**
+   * One run of the schedule job for the tests: those nobody prepares any more
+   * are queued again on this node, those whose attempts are spent end, and the
+   * old ones are deleted with their pictures. Each has its own transaction.
+   */
+  public void runScheduled() {
+    Instant staleBefore = getStaleBefore();
+    turn(() -> newsletterCampaignStorage.getUnpreparedTests(MAX_ATTEMPTS, staleBefore, RUN_LIMIT).forEach(this::queue), "the tests to prepare again");
+    for (Long id : newsletterCampaignStorage.getSpentTests(MAX_ATTEMPTS, staleBefore, RUN_LIMIT)) {
+      turn(() -> newsletterCampaignWriter.skipSpent(id, MAX_ATTEMPTS, staleBefore), "the end of test " + id);
+    }
+    Instant purgeBefore = Instant.now().minus(getIntProperty(RETENTION_PROPERTY, DEFAULT_RETENTION_DAYS, 100000), ChronoUnit.DAYS);
+    for (Long id : newsletterCampaignStorage.getTestsCreatedBefore(purgeBefore, RUN_LIMIT)) {
+      turn(() -> newsletterPictureService.deleteCopies(newsletterCampaignWriter.delete(id)), "the purge of test " + id);
+    }
+  }
+
+  void restartTransaction() {
+    RequestLifeCycle.restartTransaction();
+  }
+
+  private void turn(Runnable work, String what) {
+    try {
+      work.run();
+    } catch (RuntimeException e) {
+      LOG.warn("The newsletters' schedule job left {} to its next run", what, e);
+    } finally {
+      restartTransaction();
+    }
+  }
+
+  /** Once per node at a time: the job may find a test this node has queued and not taken yet */
+  private void queue(long testId) {
+    if (queued.add(testId)) {
+      try {
+        getExecutor().execute(() -> {
+          queued.remove(testId);
+          runTest(testId);
+        });
+      } catch (RuntimeException e) {
+        queued.remove(testId);
+        throw e;
+      }
+    }
+  }
+
+  private int getAiTimeoutSeconds() {
+    return getIntProperty(AI_TIMEOUT_PROPERTY, DEFAULT_AI_TIMEOUT, 100000);
+  }
+
+  /** A preparation taken before that date has stopped: none lasts longer */
+  private Instant getStaleBefore() {
+    return Instant.now().minusSeconds(getAiTimeoutSeconds()).minus(STALE_MARGIN);
   }
 
   @PreDestroy
@@ -188,25 +265,28 @@ public class NewsletterCampaignService {
    * checked before the email is frozen is read after the composition.
    */
   void runTest(long testId) {
+    Instant deadline = Instant.now().plusSeconds(getAiTimeoutSeconds());
     boolean taken = false;
-    while (newsletterCampaignWriter.claim(testId, MAX_ATTEMPTS)) {
+    int attempt;
+    while ((attempt = newsletterCampaignWriter.claim(testId, MAX_ATTEMPTS, getStaleBefore())) > 0) {
       taken = true;
+      int current = attempt;
       try {
-        NewsletterPreparedTest prepared = newsletterRequestRunner.call(() -> prepare(testId));
+        NewsletterPreparedTest prepared = newsletterRequestRunner.call(() -> prepare(testId, current, deadline));
         NewsletterEmailContent email = newsletterRequestRunner.call(() -> freeze(prepared));
         sendOnce(prepared.test(), email);
         return;
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
-        newsletterCampaignWriter.releaseClaim(testId);
+        newsletterCampaignWriter.releaseClaim(testId, current);
         return;
       } catch (Throwable e) { // NOSONAR a renderer of another add-on may fail with an Error, which would leave the test claimed
         LOG.warn("The newsletter test {} can't be prepared", testId, e);
-        newsletterCampaignWriter.releaseClaim(testId);
+        newsletterCampaignWriter.releaseClaim(testId, current);
       }
     }
     if (taken) {
-      newsletterCampaignWriter.skip(testId, CampaignSkipReason.FAILED);
+      newsletterCampaignWriter.skipSpent(testId, MAX_ATTEMPTS, getStaleBefore());
     }
   }
 
@@ -226,7 +306,7 @@ public class NewsletterCampaignService {
   }
 
   /** Composes the design as last saved */
-  private NewsletterPreparedTest prepare(long testId) throws Exception {
+  private NewsletterPreparedTest prepare(long testId, int attempt, Instant deadline) throws Exception {
     NewsletterTest test = newsletterCampaignStorage.getTest(testId);
     int version = awaitPublishedDesign(test.newsletterId());
     Newsletter newsletter = newsletterStorage.getNewsletter(test.newsletterId());
@@ -241,8 +321,9 @@ public class NewsletterCampaignService {
                                       newsletterCampaignComposer.compose(livePage,
                                                                          newsletter.emailSubject(),
                                                                          newsletterRecipientsService.getPageAudienceAccess(livePage, editor),
-                                                                         editor);
-    return new NewsletterPreparedTest(test, version, editor, composition);
+                                                                         editor,
+                                                                         deadline);
+    return new NewsletterPreparedTest(test, attempt, version, editor, composition);
   }
 
   /** Copies the pictures and freezes the email with them, or leaves no copy */
@@ -254,6 +335,7 @@ public class NewsletterCampaignService {
     try {
       NewsletterEmailContent email = withPictureAddresses(test, prepared.composition(), fileIds);
       frozen = newsletterCampaignWriter.startSending(test.id(),
+                                                     prepared.attempt(),
                                                      prepared.designVersion(),
                                                      email,
                                                      fileIds.stream().filter(Objects::nonNull).toList());

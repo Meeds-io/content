@@ -19,6 +19,7 @@
 package io.meeds.content.newsletter.service;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -28,6 +29,8 @@ import java.util.ResourceBundle;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.apache.commons.lang3.StringUtils;
 import org.jsoup.nodes.Element;
@@ -91,6 +94,8 @@ public class NewsletterCampaignComposer {
   private static final String       TABLE                   =
                                           "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"";
 
+  private static final long         READY_READ_PERIOD       = 1000;
+
   private static final int          WIDTH                   = 640;
 
   @Autowired
@@ -122,6 +127,8 @@ public class NewsletterCampaignComposer {
    * @param  subject        the email's subject
    * @param  audienceAccess for whom a list of contents is shown
    * @param  editor         the user every content is read as
+   * @param  deadline       when a block that waits for an answer, or for its
+   *                          add-on to start, is left out
    * @return                the email, its pictures not copied yet
    * @throws Exception      when the page is not stored or a block can't be
    *                        read
@@ -129,7 +136,8 @@ public class NewsletterCampaignComposer {
   public NewsletterComposition compose(PageKey livePage,
                                        String subject,
                                        AudienceAccess audienceAccess,
-                                       String editor) throws Exception { // NOSONAR a renderer declares Exception
+                                       String editor,
+                                       Instant deadline) throws Exception { // NOSONAR a renderer declares Exception
     NewsletterDraftPage page = newsletterLayout.readLivePage(livePage, editor);
     if (page == null) {
       throw new IllegalStateException(String.format("Newsletter page %s is not stored", livePage.format()));
@@ -140,36 +148,73 @@ public class NewsletterCampaignComposer {
     String mark = getRestrictedMark(locale);
 
     List<EmailPicture> pictures = new ArrayList<>();
-    StringBuilder text = new StringBuilder();
+    String[] texts = new String[page.applications().size()];
     Map<Application, String> blocks = new IdentityHashMap<>();
+    List<String> items = new ArrayList<>();
+    List<Integer> lastWindows = new ArrayList<>();
     for (int i = 0; i < page.applications().size(); i++) {
-      EmailBlock block = render(page.windows().get(i), locale, baseUrl, audienceAccess, identity);
-      if (block != null) {
-        Element body = NewsletterEmailHtmlUtils.toEmailBody(block.html(), mark, baseUrl);
-        resolvePictures(body, block.pictures(), pictures, baseUrl, identity);
-        blocks.put(page.applications().get(i), body.html());
-        boolean ownText = StringUtils.isNotBlank(block.text()) && !NewsletterEmailHtmlUtils.hasContentLink(block.html());
-        text.append(ownText ? block.text().strip() : NewsletterEmailHtmlUtils.toText(body)).append("\n\n");
+      ApplicationSettingsContext window = page.windows().get(i);
+      EmailRendererPlugin renderer = emailRendererService.getRenderer(window.getContentId());
+      if (renderer == null) {
+        continue;
+      } else if (!renderer.isReady() || renderer.isWrittenFromItems()) {
+        lastWindows.add(i);
+        continue;
+      }
+      EmailBlock block = renderer.render(new EmailRenderContext(window.getPreferences(), locale, baseUrl, audienceAccess, identity));
+      if (isShown(block)) {
+        items.addAll(block.items());
+        texts[i] = addBlock(page.applications().get(i), block, blocks, pictures, mark, baseUrl, identity);
       }
     }
-    return new NewsletterComposition(new NewsletterEmailContent(subject,
-                                                                toDocument(subject, locale, renderChildren(page.page(), blocks)),
-                                                                text.toString().strip()),
-                                     pictures);
+    for (int i : lastWindows) {
+      ApplicationSettingsContext window = page.windows().get(i);
+      EmailRendererPlugin renderer = emailRendererService.getRenderer(window.getContentId());
+      if (!awaitReady(renderer, deadline)) {
+        LOG.info("{} is not ready: the email of page {} is composed without it", window.getContentId(), livePage.format());
+        continue;
+      }
+      EmailBlock block = renderer.render(new EmailRenderContext(window.getPreferences(), locale, baseUrl, audienceAccess, identity, items, deadline));
+      if (isShown(block)) {
+        texts[i] = addBlock(page.applications().get(i), block, blocks, pictures, mark, baseUrl, identity);
+      }
+    }
+    String text = Stream.of(texts).filter(StringUtils::isNotBlank).collect(Collectors.joining("\n\n"));
+    return new NewsletterComposition(new NewsletterEmailContent(subject, toDocument(subject, locale, renderChildren(page.page(), blocks)), text), pictures);
   }
 
-  /** A window with no renderer, or whose application is not ready, shows nothing */
-  private EmailBlock render(ApplicationSettingsContext window,
-                            Locale locale,
-                            String baseUrl,
-                            AudienceAccess audienceAccess,
-                            Identity identity) throws Exception {
-    EmailRendererPlugin renderer = emailRendererService.getRenderer(window.getContentId());
-    if (renderer == null || !renderer.isReady()) {
-      return null;
+  void pause() throws InterruptedException {
+    Thread.sleep(READY_READ_PERIOD);
+  }
+
+  private static boolean isShown(EmailBlock block) {
+    return block != null && StringUtils.isNotBlank(block.html());
+  }
+
+  /** An add-on that is still starting is waited for until the deadline, then left out */
+  private boolean awaitReady(EmailRendererPlugin renderer, Instant deadline) throws InterruptedException {
+    while (!renderer.isReady()) {
+      if (!Instant.now().isBefore(deadline)) {
+        return false;
+      }
+      pause();
     }
-    EmailBlock block = renderer.render(new EmailRenderContext(window.getPreferences(), locale, baseUrl, audienceAccess, identity));
-    return block == null || StringUtils.isBlank(block.html()) ? null : block;
+    return true;
+  }
+
+  /** @return the block's text */
+  private String addBlock(Application window, // NOSONAR what one composition holds
+                          EmailBlock block,
+                          Map<Application, String> blocks,
+                          List<EmailPicture> pictures,
+                          String mark,
+                          String baseUrl,
+                          Identity identity) {
+    Element body = NewsletterEmailHtmlUtils.toEmailBody(block.html(), mark, baseUrl);
+    resolvePictures(body, block.pictures(), pictures, baseUrl, identity);
+    blocks.put(window, body.html());
+    boolean ownText = StringUtils.isNotBlank(block.text()) && !NewsletterEmailHtmlUtils.hasContentLink(block.html());
+    return ownText ? block.text().strip() : NewsletterEmailHtmlUtils.toText(body);
   }
 
   /**

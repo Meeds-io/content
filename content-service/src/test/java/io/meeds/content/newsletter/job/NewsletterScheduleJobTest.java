@@ -50,6 +50,9 @@ class NewsletterScheduleJobTest {
   @Mock
   private ObjectProvider<NewsletterSweepService> sweepProvider;
 
+  @Mock
+  private ObjectProvider<io.meeds.content.newsletter.service.NewsletterCampaignService> campaignProvider;
+
   @InjectMocks
   private NewsletterScheduleJob                  job;
 

@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
 import io.meeds.content.newsletter.constant.CampaignKind;
@@ -104,15 +105,59 @@ public class NewsletterCampaignStorage {
     return new NewsletterTest(id, test.getNewsletterId(), test.getRequesterId() == null ? 0 : test.getRequesterId(), test.getSecret(), addresses);
   }
 
-  public boolean claim(long id, int maxAttempts, Instant now) {
-    return newsletterCampaignDAO.claim(id, CampaignStatus.PREPARING, now, maxAttempts) > 0;
+  /**
+   * @param  staleBefore a preparation taken before that date has stopped
+   * @return             the attempt taken, which names its claim, 0 for none
+   */
+  public int claim(long id, int maxAttempts, Instant now, Instant staleBefore) {
+    return newsletterCampaignDAO.claim(id, CampaignStatus.PREPARING, now, staleBefore, maxAttempts) > 0 ? newsletterCampaignDAO.findAttempts(id) : 0;
   }
 
-  public void releaseClaim(long id) {
-    newsletterCampaignDAO.releaseClaim(id, CampaignStatus.PREPARING);
+  public void releaseClaim(long id, int attempt) {
+    newsletterCampaignDAO.releaseClaim(id, CampaignStatus.PREPARING, attempt);
   }
 
   /**
+   * @return the tests to prepare: those nobody prepares, or whose preparation
+   *         stopped
+   */
+  public List<Long> getUnpreparedTests(int maxAttempts, Instant staleBefore, int limit) {
+    return newsletterCampaignDAO.findUnprepared(CampaignKind.TEST, CampaignStatus.PREPARING, maxAttempts, staleBefore, PageRequest.of(0, limit));
+  }
+
+  public List<Long> getSpentTests(int maxAttempts, Instant staleBefore, int limit) {
+    return newsletterCampaignDAO.findSpent(CampaignKind.TEST, CampaignStatus.PREPARING, maxAttempts, staleBefore, PageRequest.of(0, limit));
+  }
+
+  public boolean skipSpent(long id, int maxAttempts, Instant staleBefore) {
+    return newsletterCampaignDAO.skipSpent(id,
+                                           CampaignStatus.PREPARING,
+                                           CampaignStatus.SKIPPED,
+                                           CampaignSkipReason.FAILED,
+                                           maxAttempts,
+                                           staleBefore) > 0;
+  }
+
+  public List<Long> getTestsCreatedBefore(Instant before, int limit) {
+    return newsletterCampaignDAO.findCreatedBefore(CampaignKind.TEST, before, PageRequest.of(0, limit));
+  }
+
+  /**
+   * Deletes a campaign with its addresses and its pictures' records
+   *
+   * @return the pictures' files, for the caller to delete once this is
+   *         committed
+   */
+  public List<Long> delete(long id) {
+    List<Long> fileIds = newsletterCampaignFileDAO.findFileIds(id);
+    newsletterCampaignFileDAO.deleteByCampaign(id);
+    newsletterCampaignEmailDAO.deleteByCampaign(id);
+    newsletterCampaignDAO.deleteCampaign(id);
+    return fileIds;
+  }
+
+  /**
+   * @param  attempt       the attempt that composed it
    * @param  designVersion the design's version the email was composed from
    * @param  fileIds       the copies of its pictures, in the order of their
    *                         index
@@ -120,14 +165,15 @@ public class NewsletterCampaignStorage {
    *                       design's current version: nothing is written
    *                       otherwise
    */
-  public boolean startSending(long id, int designVersion, NewsletterEmailContent email, List<Long> fileIds) {
+  public boolean startSending(long id, int attempt, int designVersion, NewsletterEmailContent email, List<Long> fileIds) {
     if (newsletterCampaignDAO.startSending(id,
                                            CampaignStatus.PREPARING,
                                            CampaignStatus.SENDING,
                                            email.subject(),
                                            email.html(),
                                            email.text(),
-                                           designVersion) == 0) {
+                                           designVersion,
+                                           attempt) == 0) {
       return false;
     }
     for (int i = 0; i < fileIds.size(); i++) {
@@ -141,7 +187,7 @@ public class NewsletterCampaignStorage {
   }
 
   public boolean skip(long id, CampaignSkipReason reason) {
-    return newsletterCampaignDAO.skip(id, List.of(CampaignStatus.PREPARING, CampaignStatus.SENDING), CampaignStatus.SKIPPED, reason) > 0;
+    return newsletterCampaignDAO.skip(id, CampaignStatus.SENDING, CampaignStatus.SKIPPED, reason) > 0;
   }
 
   /**

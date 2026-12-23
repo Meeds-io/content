@@ -18,11 +18,23 @@
  */
 package io.meeds.content.newsletter.dao;
 
+import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import io.meeds.content.newsletter.entity.NewsletterCampaignFileEntity;
 
 public interface NewsletterCampaignFileDAO extends JpaRepository<NewsletterCampaignFileEntity, Long> {
+
+  @Query("SELECT f.fileId FROM NewsletterCampaignFile f WHERE f.campaignId = :campaignId")
+  List<Long> findFileIds(@Param("campaignId") long campaignId);
+
+  @Modifying
+  @Query("DELETE FROM NewsletterCampaignFile f WHERE f.campaignId = :campaignId")
+  int deleteByCampaign(@Param("campaignId") long campaignId);
 
   boolean existsByCampaignIdAndFileId(Long campaignId, Long fileId);
 

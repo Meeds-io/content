@@ -21,10 +21,17 @@ package io.meeds.content.newsletter.dao;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import io.meeds.content.newsletter.entity.NewsletterCampaignEmailEntity;
 
 public interface NewsletterCampaignEmailDAO extends JpaRepository<NewsletterCampaignEmailEntity, Long> {
+
+  @Modifying
+  @Query("DELETE FROM NewsletterCampaignEmail e WHERE e.campaignId = :campaignId")
+  int deleteByCampaign(@Param("campaignId") long campaignId);
 
   /** A test's addresses, as many as a test accepts */
   List<NewsletterCampaignEmailEntity> findByCampaignIdOrderByIdAsc(Long campaignId);

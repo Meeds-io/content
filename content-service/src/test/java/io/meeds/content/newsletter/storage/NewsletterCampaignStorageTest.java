@@ -25,6 +25,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -40,6 +41,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.exoplatform.container.ExoContainerContext;
 
 import io.meeds.content.AbstractSpringConfigurationTest;
+import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.CampaignStatus;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
@@ -59,6 +61,8 @@ import io.meeds.content.newsletter.service.NewsletterRequestRunner;
 public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTest {
 
   private static final NewsletterEmailContent EMAIL = new NewsletterEmailContent("Weekly \uD83D\uDCF0", "<p>" + "x".repeat(70000) + "</p>", "text");
+
+  private static final Instant              STALE = Instant.now().minusSeconds(720);
 
   @Autowired
   private NewsletterCampaignStorage newsletterCampaignStorage;
@@ -90,25 +94,25 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
     long id = createTest(createNewsletter("campaign-storage-2"), "request-1");
 
     for (int attempt = 0; attempt < 3; attempt++) {
-      assertTrue(newsletterCampaignWriter.claim(id, 3));
-      assertFalse(newsletterCampaignWriter.claim(id, 3));
-      newsletterCampaignWriter.releaseClaim(id);
+      assertEquals(attempt + 1, newsletterCampaignWriter.claim(id, 3, STALE));
+      assertEquals(0, newsletterCampaignWriter.claim(id, 3, STALE));
+      newsletterCampaignWriter.releaseClaim(id, attempt + 1);
     }
-    assertFalse(newsletterCampaignWriter.claim(id, 3));
+    assertEquals(0, newsletterCampaignWriter.claim(id, 3, STALE));
   }
 
   @Test
   public void testTheEmailIsFrozenWithItsPicturesByTheOneWhoPreparesIt() {
     long id = createTest(createNewsletter("campaign-storage-3"), "request-1");
-    assertFalse(newsletterCampaignWriter.startSending(id, 0, EMAIL, List.of(51L)));
+    assertFalse(newsletterCampaignWriter.startSending(id, 1, 0, EMAIL, List.of(51L)));
     assertFalse(newsletterCampaignStorage.hasPicture(id, 51));
 
-    newsletterCampaignWriter.claim(id, 3);
+    newsletterCampaignWriter.claim(id, 3, STALE);
     assertNull(newsletterCampaignStorage.getPicturesSecret(id));
     restartTransaction();
-    assertTrue(newsletterCampaignWriter.startSending(id, 0, EMAIL, List.of(51L, 52L)));
+    assertTrue(newsletterCampaignWriter.startSending(id, 1, 0, EMAIL, List.of(51L, 52L)));
 
-    assertFalse(newsletterCampaignWriter.startSending(id, 0, EMAIL, List.of(53L)));
+    assertFalse(newsletterCampaignWriter.startSending(id, 1, 0, EMAIL, List.of(53L)));
     restartTransaction();
     assertEquals("secret", newsletterCampaignStorage.getPicturesSecret(id));
     assertTrue(newsletterCampaignStorage.hasPicture(id, 52));
@@ -123,14 +127,14 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
     long newsletterId = createNewsletter("campaign-storage-4");
     long sent = createTest(newsletterId, "request-1");
     assertFalse(newsletterCampaignWriter.markSent(sent));
-    newsletterCampaignWriter.claim(sent, 3);
-    newsletterCampaignWriter.startSending(sent, 0, EMAIL, List.of());
+    newsletterCampaignWriter.claim(sent, 3, STALE);
+    newsletterCampaignWriter.startSending(sent, 1, 0, EMAIL, List.of());
     assertTrue(newsletterCampaignWriter.markSent(sent));
     assertFalse(newsletterCampaignWriter.skip(sent, CampaignSkipReason.FAILED));
 
     long skipped = createTest(newsletterId, "request-2");
-    newsletterCampaignWriter.claim(skipped, 3);
-    newsletterCampaignWriter.startSending(skipped, 0, EMAIL, List.of(51L));
+    newsletterCampaignWriter.claim(skipped, 3, STALE);
+    newsletterCampaignWriter.startSending(skipped, 1, 0, EMAIL, List.of(51L));
     assertTrue(newsletterCampaignWriter.skip(skipped, CampaignSkipReason.FAILED));
     assertFalse(newsletterCampaignWriter.markSent(skipped));
     restartTransaction();
@@ -160,10 +164,10 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
   @Test
   public void testAnEmailWhosePictureIsRefusedIsNotFrozen() {
     long id = createTest(createNewsletter("campaign-storage-6"), "request-1");
-    newsletterCampaignWriter.claim(id, 3);
+    newsletterCampaignWriter.claim(id, 3, STALE);
     restartTransaction();
 
-    assertThrows(RuntimeException.class, () -> newsletterCampaignWriter.startSending(id, 0, EMAIL, Arrays.asList(51L, null)));
+    assertThrows(RuntimeException.class, () -> newsletterCampaignWriter.startSending(id, 1, 0, EMAIL, Arrays.asList(51L, null)));
 
     restartTransaction();
     assertEquals(CampaignStatus.PREPARING, newsletterStorage.getCampaign(id).status());
@@ -186,10 +190,10 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
   @Test
   public void testAnEmailComposedFromAnOlderDesignIsNotFrozen() {
     long id = createTest(createNewsletter("campaign-storage-7"), "request-1");
-    newsletterCampaignWriter.claim(id, 3);
+    newsletterCampaignWriter.claim(id, 3, STALE);
 
-    assertFalse(newsletterCampaignWriter.startSending(id, 2, EMAIL, List.of(51L)));
-    assertTrue(newsletterCampaignWriter.startSending(id, 0, EMAIL, List.of(51L)));
+    assertFalse(newsletterCampaignWriter.startSending(id, 1, 2, EMAIL, List.of(51L)));
+    assertTrue(newsletterCampaignWriter.startSending(id, 1, 0, EMAIL, List.of(51L)));
   }
 
   /** Two calls of one click at once: one test, whose loser then reads it stored, as the service does */
@@ -232,7 +236,9 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
         CampaignStatus before = newsletterRequestRunner.call(() -> newsletterStorage.getCampaign(id).status());
         Thread other = new Thread(() -> {
           ExoContainerContext.setCurrentContainer(getContainer());
-          newsletterCampaignWriter.skip(id, CampaignSkipReason.FAILED);
+          newsletterCampaignWriter.claim(id, 1, STALE);
+          newsletterCampaignWriter.releaseClaim(id, 1);
+          newsletterCampaignWriter.skipSpent(id, 1, STALE);
         });
         other.start();
         other.join();
@@ -240,6 +246,60 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
       }).get(30, TimeUnit.SECONDS);
       assertEquals(List.of(CampaignStatus.PREPARING, CampaignStatus.SKIPPED), statuses);
     }
+  }
+
+  /** A preparation that stopped is taken again, and the one that comes back late writes nothing */
+  @Test
+  public void testAStoppedPreparationIsTakenAgainAndItsFirstClaimWritesNothing() {
+    long id = createTest(createNewsletter("campaign-storage-10"), "request-1");
+    Instant future = Instant.now().plusSeconds(60);
+    assertEquals(1, newsletterCampaignWriter.claim(id, 3, STALE));
+    assertTrue(newsletterCampaignStorage.getUnpreparedTests(3, STALE, 10).isEmpty());
+    assertEquals(List.of(id), newsletterCampaignStorage.getUnpreparedTests(3, future, 10));
+
+    assertEquals(2, newsletterCampaignWriter.claim(id, 3, future));
+
+    newsletterCampaignWriter.releaseClaim(id, 1);
+    assertEquals(0, newsletterCampaignWriter.claim(id, 3, STALE));
+    assertFalse(newsletterCampaignWriter.startSending(id, 1, 0, EMAIL, List.of(51L)));
+    assertTrue(newsletterCampaignWriter.startSending(id, 2, 0, EMAIL, List.of(51L)));
+  }
+
+  @Test
+  public void testATestEndsOnceItsAttemptsAreSpentAndNoneRuns() {
+    long id = createTest(createNewsletter("campaign-storage-11"), "request-1");
+    newsletterCampaignWriter.claim(id, 1, STALE);
+    assertFalse(newsletterCampaignWriter.skipSpent(id, 1, STALE));
+    assertTrue(newsletterCampaignStorage.getSpentTests(1, STALE, 10).isEmpty());
+    newsletterCampaignWriter.releaseClaim(id, 1);
+
+    assertFalse(newsletterCampaignWriter.skipSpent(id, 2, STALE));
+    assertEquals(List.of(id), newsletterCampaignStorage.getSpentTests(1, STALE, 10));
+    assertTrue(newsletterCampaignStorage.getUnpreparedTests(1, STALE, 10).isEmpty());
+    assertTrue(newsletterCampaignWriter.skipSpent(id, 1, STALE));
+    restartTransaction();
+    assertEquals(CampaignStatus.SKIPPED, newsletterStorage.getCampaign(id).status());
+  }
+
+  @Test
+  public void testAnOldTestIsDeletedWithAllItHoldsAndNoCampaignIs() {
+    long newsletterId = createNewsletter("campaign-storage-12");
+    long id = createTest(newsletterId, "request-1");
+    newsletterCampaignWriter.claim(id, 3, STALE);
+    newsletterCampaignWriter.startSending(id, 1, 0, EMAIL, List.of(51L, 52L));
+    newsletterCampaignDAO.save(new NewsletterCampaignEntity(null, newsletterId, CampaignKind.CAMPAIGN, LocalDate.of(2020, 1, 1), 1, "request-2",
+                                                            CampaignStatus.SENT, Instant.EPOCH, Instant.EPOCH));
+    restartTransaction();
+    assertTrue(newsletterCampaignStorage.getTestsCreatedBefore(STALE, 10).isEmpty());
+    assertEquals(List.of(id), newsletterCampaignStorage.getTestsCreatedBefore(Instant.now().plusSeconds(60), 10));
+
+    assertEquals(List.of(51L, 52L), newsletterCampaignWriter.delete(id).stream().sorted().toList());
+
+    restartTransaction();
+    assertNull(newsletterStorage.getCampaign(id));
+    assertEquals(0, newsletterCampaignEmailDAO.count());
+    assertEquals(0, newsletterCampaignFileDAO.count());
+    assertEquals(1, newsletterCampaignDAO.count());
   }
 
 }
