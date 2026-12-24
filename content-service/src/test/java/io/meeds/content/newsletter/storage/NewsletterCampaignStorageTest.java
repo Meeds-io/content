@@ -254,8 +254,8 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
     long id = createTest(createNewsletter("campaign-storage-10"), "request-1");
     Instant future = Instant.now().plusSeconds(60);
     assertEquals(1, newsletterCampaignWriter.claim(id, 3, STALE));
-    assertTrue(newsletterCampaignStorage.getUnpreparedTests(3, STALE, 10).isEmpty());
-    assertEquals(List.of(id), newsletterCampaignStorage.getUnpreparedTests(3, future, 10));
+    assertTrue(newsletterCampaignStorage.getUnprepared(CampaignKind.TEST, 3, STALE, 10).isEmpty());
+    assertEquals(List.of(id), newsletterCampaignStorage.getUnprepared(CampaignKind.TEST, 3, future, 10));
 
     assertEquals(2, newsletterCampaignWriter.claim(id, 3, future));
 
@@ -270,12 +270,12 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
     long id = createTest(createNewsletter("campaign-storage-11"), "request-1");
     newsletterCampaignWriter.claim(id, 1, STALE);
     assertFalse(newsletterCampaignWriter.skipSpent(id, 1, STALE));
-    assertTrue(newsletterCampaignStorage.getSpentTests(1, STALE, 10).isEmpty());
+    assertTrue(newsletterCampaignStorage.getSpent(CampaignKind.TEST, 1, STALE, 10).isEmpty());
     newsletterCampaignWriter.releaseClaim(id, 1);
 
     assertFalse(newsletterCampaignWriter.skipSpent(id, 2, STALE));
-    assertEquals(List.of(id), newsletterCampaignStorage.getSpentTests(1, STALE, 10));
-    assertTrue(newsletterCampaignStorage.getUnpreparedTests(1, STALE, 10).isEmpty());
+    assertEquals(List.of(id), newsletterCampaignStorage.getSpent(CampaignKind.TEST, 1, STALE, 10));
+    assertTrue(newsletterCampaignStorage.getUnprepared(CampaignKind.TEST, 1, STALE, 10).isEmpty());
     assertTrue(newsletterCampaignWriter.skipSpent(id, 1, STALE));
     restartTransaction();
     assertEquals(CampaignStatus.SKIPPED, newsletterStorage.getCampaign(id).status());

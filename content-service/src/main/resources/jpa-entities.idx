@@ -8,6 +8,10 @@ io.meeds.content.newsletter.entity.NewsletterEmailEntity
 io.meeds.content.newsletter.entity.NewsletterCampaignEntity
 io.meeds.content.newsletter.entity.NewsletterCampaignEmailEntity
 io.meeds.content.newsletter.entity.NewsletterCampaignFileEntity
+io.meeds.content.newsletter.entity.NewsletterCampaignItemEntity
+io.meeds.content.newsletter.entity.NewsletterCampaignLinkReaderEntity
+io.meeds.content.newsletter.entity.NewsletterDeliveryEntity
+io.meeds.content.newsletter.entity.NewsletterCampaignStatEntity
 io.meeds.content.newsletter.entity.NewsletterCampaignAudienceEntity
 io.meeds.content.newsletter.entity.NewsletterPageEntity
 io.meeds.content.newsletter.entity.NewsletterLiveSettingEntity

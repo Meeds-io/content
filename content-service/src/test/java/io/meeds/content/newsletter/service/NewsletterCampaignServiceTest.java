@@ -57,6 +57,7 @@ import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
+import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.model.Newsletter;
@@ -393,8 +394,8 @@ class NewsletterCampaignServiceTest {
   void testTheScheduleJobQueuesStoppedTestsEndsSpentOnesAndPurgesOldOnes() {
     doNothing().when(service).restartTransaction();
     doNothing().when(service).runTest(anyLong());
-    when(newsletterCampaignStorage.getUnpreparedTests(eq(3), any(), eq(100))).thenReturn(List.of(41L, 42L));
-    when(newsletterCampaignStorage.getSpentTests(eq(3), any(), eq(100))).thenReturn(List.of(51L, 52L));
+    when(newsletterCampaignStorage.getUnprepared(eq(CampaignKind.TEST), eq(3), any(), eq(100))).thenReturn(List.of(41L, 42L));
+    when(newsletterCampaignStorage.getSpent(eq(CampaignKind.TEST), eq(3), any(), eq(100))).thenReturn(List.of(51L, 52L));
     when(newsletterCampaignStorage.getTestsCreatedBefore(any(), eq(100))).thenReturn(List.of(61L));
     when(newsletterCampaignWriter.skipSpent(eq(51L), eq(3), any())).thenThrow(new IllegalStateException("one turn fails"));
     when(newsletterCampaignWriter.delete(61L)).thenReturn(List.of(9L));
@@ -409,7 +410,7 @@ class NewsletterCampaignServiceTest {
     verify(service, times(4)).restartTransaction();
     ArgumentCaptor<Instant> stale = ArgumentCaptor.forClass(Instant.class);
     ArgumentCaptor<Instant> old = ArgumentCaptor.forClass(Instant.class);
-    verify(newsletterCampaignStorage).getUnpreparedTests(eq(3), stale.capture(), eq(100));
+    verify(newsletterCampaignStorage).getUnprepared(eq(CampaignKind.TEST), eq(3), stale.capture(), eq(100));
     verify(newsletterCampaignStorage).getTestsCreatedBefore(old.capture(), eq(100));
     assertEquals(720f, (float) java.time.Duration.between(stale.getValue(), now).toSeconds(), 5f);
     assertEquals(30, java.time.Duration.between(old.getValue(), now.plusSeconds(5)).toDays());

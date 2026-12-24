@@ -19,6 +19,7 @@
 package io.meeds.content.newsletter.dao;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 
@@ -31,6 +32,7 @@ import org.springframework.data.repository.query.Param;
 import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.CampaignStatus;
+import io.meeds.content.newsletter.constant.DeliveryStatus;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
 
 public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignEntity, Long> {
@@ -137,7 +139,8 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
   @Modifying
   @Query("""
       UPDATE NewsletterCampaign c
-      SET c.status = io.meeds.content.newsletter.constant.CampaignStatus.SENDING, c.emailSubject = :subject, c.emailHtml = :html, c.emailText = :text
+      SET c.status = io.meeds.content.newsletter.constant.CampaignStatus.SENDING, c.emailSubject = :subject, c.emailHtml = :html, c.emailText = :text,
+          c.claimDate = NULL, c.attempts = 0
       WHERE c.id = :id AND c.status = :preparing AND c.claimDate IS NOT NULL AND c.attempts = :attempt
         AND (SELECT n.designVersion FROM Newsletter n WHERE n.id = c.newsletterId) = :designVersion
       """)
@@ -166,5 +169,79 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
            @Param("sending") CampaignStatus sending,
            @Param("skipped") CampaignStatus skipped,
            @Param("reason") CampaignSkipReason reason);
+
+  /** The last suffix a newsletter's campaigns took on a day, null for none */
+  @Query("SELECT MAX(c.dateSuffix) FROM NewsletterCampaign c WHERE c.newsletterId = :newsletterId AND c.campaignDate = :date")
+  Integer findLastSuffix(@Param("newsletterId") long newsletterId, @Param("date") LocalDate date);
+
+  boolean existsByNewsletterIdAndCampaignDateAndDateSuffix(Long newsletterId, LocalDate campaignDate, int dateSuffix);
+
+  /** The campaigns being sent whose recipients are not all listed and that nobody lists, oldest first */
+  @Query("""
+      SELECT c.id FROM NewsletterCampaign c
+      WHERE c.kind = :kind AND c.status = :sending AND c.recipientsCount IS NULL
+        AND (c.claimDate IS NULL OR c.claimDate < :staleBefore)
+      ORDER BY c.id ASC
+      """)
+  List<Long> findUnresolved(@Param("kind") CampaignKind kind,
+                            @Param("sending") CampaignStatus sending,
+                            @Param("staleBefore") Instant staleBefore,
+                            Pageable pageable);
+
+  @Modifying
+  @Query("""
+      UPDATE NewsletterCampaign c SET c.claimDate = :claim
+      WHERE c.id = :id AND c.status = :sending AND c.recipientsCount IS NULL
+        AND (c.claimDate IS NULL OR c.claimDate < :staleBefore)
+      """)
+  int claimResolution(@Param("id") long id,
+                      @Param("sending") CampaignStatus sending,
+                      @Param("claim") Instant claim,
+                      @Param("staleBefore") Instant staleBefore);
+
+  /** Moves the listing of the recipients on, only from where its page was read and under the claim that read it */
+  @Modifying
+  @Query("""
+      UPDATE NewsletterCampaign c SET c.resolvedUntil = :next
+      WHERE c.id = :id AND c.status = :sending AND c.recipientsCount IS NULL AND c.claimDate = :claim
+        AND COALESCE(c.resolvedUntil, '') = :read
+      """)
+  int advanceResolution(@Param("id") long id,
+                        @Param("sending") CampaignStatus sending,
+                        @Param("claim") Instant claim,
+                        @Param("read") String read,
+                        @Param("next") String next);
+
+  @Modifying
+  @Query("UPDATE NewsletterCampaign c SET c.recipientsCount = :count, c.claimDate = NULL WHERE c.id = :id AND c.claimDate = :claim")
+  int endResolution(@Param("id") long id, @Param("claim") Instant claim, @Param("count") int count);
+
+  @Modifying
+  @Query("UPDATE NewsletterCampaign c SET c.claimDate = NULL WHERE c.id = :id AND c.status = :sending AND c.claimDate = :claim")
+  int releaseResolution(@Param("id") long id, @Param("sending") CampaignStatus sending, @Param("claim") Instant claim);
+
+  /** The campaigns whose recipients are all listed and none still waits for its email */
+  @Query("""
+      SELECT c.id FROM NewsletterCampaign c
+      WHERE c.kind = :kind AND c.status = :sending AND c.recipientsCount IS NOT NULL
+        AND NOT EXISTS (SELECT d.id FROM NewsletterDelivery d WHERE d.campaignId = c.id AND d.status IN :open)
+      ORDER BY c.id ASC
+      """)
+  List<Long> findDelivered(@Param("kind") CampaignKind kind,
+                           @Param("sending") CampaignStatus sending,
+                           @Param("open") Collection<DeliveryStatus> open,
+                           Pageable pageable);
+
+  /** The campaigns sent before a date whose deliveries are still stored */
+  @Query("""
+      SELECT c.id FROM NewsletterCampaign c
+      WHERE c.kind = :kind AND c.status = :sent AND c.sentDate < :before
+        AND EXISTS (SELECT d.id FROM NewsletterDelivery d WHERE d.campaignId = c.id)
+      ORDER BY c.id ASC
+      """)
+  List<Long> findSentBefore(@Param("kind") CampaignKind kind,
+                            @Param("sent") CampaignStatus sent,
+                            @Param("before") Instant before,
+                            Pageable pageable);
 
 }

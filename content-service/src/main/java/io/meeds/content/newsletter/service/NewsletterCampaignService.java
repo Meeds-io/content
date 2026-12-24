@@ -49,6 +49,7 @@ import org.exoplatform.services.log.Log;
 import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
+import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterComposition;
@@ -200,8 +201,8 @@ public class NewsletterCampaignService {
    */
   public void runScheduled() {
     Instant staleBefore = getStaleBefore();
-    turn(() -> newsletterCampaignStorage.getUnpreparedTests(MAX_ATTEMPTS, staleBefore, RUN_LIMIT).forEach(this::queue), "the tests to prepare again");
-    for (Long id : newsletterCampaignStorage.getSpentTests(MAX_ATTEMPTS, staleBefore, RUN_LIMIT)) {
+    turn(() -> newsletterCampaignStorage.getUnprepared(CampaignKind.TEST, MAX_ATTEMPTS, staleBefore, RUN_LIMIT).forEach(this::queue), "the tests to prepare again");
+    for (Long id : newsletterCampaignStorage.getSpent(CampaignKind.TEST, MAX_ATTEMPTS, staleBefore, RUN_LIMIT)) {
       turn(() -> newsletterCampaignWriter.skipSpent(id, MAX_ATTEMPTS, staleBefore), "the end of test " + id);
     }
     Instant purgeBefore = Instant.now().minus(getIntProperty(RETENTION_PROPERTY, DEFAULT_RETENTION_DAYS, 100000), ChronoUnit.DAYS);
