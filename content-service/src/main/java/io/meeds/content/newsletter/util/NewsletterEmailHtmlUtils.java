@@ -66,7 +66,8 @@ public final class NewsletterEmailHtmlUtils {
 
   private static final Pattern      SCHEME              = Pattern.compile("^[a-zA-Z][a-zA-Z\\d+.-]*:.*", Pattern.DOTALL);
 
-  private static final Pattern      HOST_START          = Pattern.compile("^[a-zA-Z\\d-]+(\\.[a-zA-Z\\d-]+)*\\.[a-zA-Z][a-zA-Z\\d-]*([/:].*)?$", Pattern.DOTALL);
+  /** A host with a dot, its last label starting with a letter: no repeated group, whose matching is recursive */
+  private static final Pattern      HOST                = Pattern.compile("[a-zA-Z\\d-][a-zA-Z\\d.-]*\\.[a-zA-Z][a-zA-Z\\d-]*");
 
   private static final Pattern      COLOR               =
                                           Pattern.compile("#[0-9a-fA-F]{3,8}|rgba?\\([\\d.,% ]{1,40}\\)");
@@ -156,7 +157,7 @@ public final class NewsletterEmailHtmlUtils {
       return value.startsWith("//") || !isUrl(value) ? null : baseUrl + value;
     } else if (StringUtils.startsWithIgnoreCase(value, "http://") || StringUtils.startsWithIgnoreCase(value, "https://")) {
       return isUrl(value) ? value : null;
-    } else if (HOST_START.matcher(value).matches() && (!SCHEME.matcher(value).matches() || value.matches("^[^/:]+:\\d{1,5}(/.*)?$"))) {
+    } else if (startsWithHost(value) && (!SCHEME.matcher(value).matches() || value.matches("^[^/:]+:\\d{1,5}(/.*)?$"))) {
       String url = "https://" + value;
       return isUrl(url) ? url : null;
     }
@@ -203,7 +204,12 @@ public final class NewsletterEmailHtmlUtils {
         }
       }
     }, body);
-    return text.toString().replaceAll("[ \\t]+\\n", "\n").replaceAll("\\n{3,}", "\n\n").strip();
+    return text.toString().replaceAll("(?<![ \\t])[ \\t]++\\n", "\n").replaceAll("\\n{3,}", "\n\n").strip();
+  }
+
+  private static boolean startsWithHost(String value) {
+    String host = value.split("[/:]", 2)[0];
+    return HOST.matcher(host).matches() && !host.contains("..");
   }
 
   private static void newLine(StringBuilder text, boolean always) {

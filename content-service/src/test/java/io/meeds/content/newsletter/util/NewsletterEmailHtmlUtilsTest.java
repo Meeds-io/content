@@ -21,7 +21,10 @@ package io.meeds.content.newsletter.util;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Duration;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -171,6 +174,17 @@ class NewsletterEmailHtmlUtilsTest {
     assertNull(NewsletterEmailHtmlUtils.toColor("red;background:url(x)"));
     assertNull(NewsletterEmailHtmlUtils.toColor(null));
     assertTrue(toEmailBody(null, MARK, BASE).html().isEmpty());
+  }
+
+  @Test
+  void testALongAddressAndALongAlternativeTextAreRead() {
+    assertEquals("https://" + "a.".repeat(100) + "com", NewsletterEmailHtmlUtils.toLinkAddress("a.".repeat(100) + "com", BASE));
+    assertNull(NewsletterEmailHtmlUtils.toLinkAddress("a.".repeat(20_000) + "com", BASE));
+    assertNull(NewsletterEmailHtmlUtils.toLinkAddress("a..com", BASE));
+    assertNull(NewsletterEmailHtmlUtils.toLinkAddress("a.com.", BASE));
+    var body = org.jsoup.Jsoup.parseBodyFragment("<p><img alt=\"a" + " ".repeat(200_000) + "b \t\"></p><p>c</p>").body();
+    String text = assertTimeoutPreemptively(Duration.ofSeconds(10), () -> NewsletterEmailHtmlUtils.toText(body));
+    assertEquals("a" + " ".repeat(200_000) + "b\nc", text);
   }
 
   private static org.jsoup.nodes.Element toEmailBody(String html, String mark, String baseUrl) {

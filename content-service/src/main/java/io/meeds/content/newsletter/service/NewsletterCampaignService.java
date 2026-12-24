@@ -308,6 +308,9 @@ public class NewsletterCampaignService {
   /** Composes the design as last saved */
   private NewsletterPreparedTest prepare(long testId, int attempt, Instant deadline) throws Exception {
     NewsletterTest test = newsletterCampaignStorage.getTest(testId);
+    if (test == null) {
+      throw new IllegalStateException(String.format("Newsletter test %s was deleted meanwhile", testId));
+    }
     int version = awaitPublishedDesign(test.newsletterId());
     Newsletter newsletter = newsletterStorage.getNewsletter(test.newsletterId());
     NewsletterDesign design = newsletterDesignStorage.getDesign(test.newsletterId());
