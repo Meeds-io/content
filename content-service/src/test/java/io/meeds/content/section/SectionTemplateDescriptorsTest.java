@@ -389,8 +389,11 @@ class SectionTemplateDescriptorsTest {
     Pattern key = Pattern.compile("\\{\"([^\"]*)\":\"" + I18N_TEXT_PREFIX + "([^\"]+)\"\\}");
     for (SectionTemplateDescriptor descriptor : getDescriptors()) {
       for (LayoutModel application : flatten(getSection(descriptor)).filter(m -> m.getContentId() != null).toList()) {
-        Matcher matcher = key.matcher(getContent(application));
+        String content = getContent(application);
+        Matcher matcher = key.matcher(content);
+        int keys = 0;
         while (matcher.find()) {
+          keys++;
           String message = descriptor.getNameId() + ": " + application.getContentId() + " " + matcher.group(2);
           // The import keeps the entry it finds, "en" for a block's text or "" for a page, in English
           assertTrue(List.of("en", "").contains(matcher.group(1)), message);
@@ -399,6 +402,8 @@ class SectionTemplateDescriptorsTest {
             assertTrue(labels.getProperty(matcher.group(2)).length() <= 100, message);
           }
         }
+        // Every text key is in the one shape the import translates, an object of its single entry
+        assertEquals(content.split(I18N_TEXT_PREFIX, -1).length - 1, keys, descriptor.getNameId() + ": " + application.getContentId());
       }
     }
   }
