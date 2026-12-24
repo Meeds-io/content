@@ -3664,7 +3664,8 @@ public class NewsServiceTest {
     News stored = storedScheduledArticle("1", "john");
     stored.setAuthor("mary");
     stored.setTitle("stored title");
-    stored.setBody("stored body");
+    stored.setBody("displayed body");
+    stored.setOriginalBody("stored body");
     NewsService service = spyReadingStoredArticle(stored);
     News draft = new News();
     draft.setId("50");
