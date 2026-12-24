@@ -114,16 +114,19 @@ export default {
   },
   created() {
     this.refreshTranslationExtensions();
-    document.addEventListener('automatic-translation-extensions-updated', () => {
-      this.refreshTranslationExtensions();
-    });
+    document.addEventListener('automatic-translation-extensions-updated', this.refreshTranslationExtensions);
   },
   mounted() {
-    $(document).on('click', () => {
-      this.translationsMenu = false;
-    });
+    $(document).on('click', this.closeTranslationsMenu);
+  },
+  beforeDestroy() {
+    document.removeEventListener('automatic-translation-extensions-updated', this.refreshTranslationExtensions);
+    $(document).off('click', this.closeTranslationsMenu);
   },
   methods: {
+    closeTranslationsMenu() {
+      this.translationsMenu = false;
+    },
     refreshTranslationExtensions() {
       this.menuExtensions = extensionRegistry.loadExtensions('news', 'translation-menu-extension');
     },
