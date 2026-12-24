@@ -22,7 +22,10 @@ import static io.meeds.content.image.plugin.ImageAttachmentPlugin.OBJECT_TYPE;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 
 import org.apache.commons.codec.binary.Base64;
@@ -116,11 +119,34 @@ public class ImageService {
       Files.write(tempFile.toPath(), Base64.decodeBase64(imageContent));
       importImageFile(settingName, tempFile.getAbsolutePath(), identityId);
     } finally {
-      try {
-        Files.deleteIfExists(tempFile.toPath());
-      } catch (IOException e) {
-        LOG.warn("Temporary file {} of an imported image not deleted", tempFile, e);
-      }
+      deleteTemporaryFile(tempFile);
+    }
+  }
+
+  /**
+   * Stores an image shipped with the platform as the image of a setting, under
+   * its name as it is in the resource's address
+   * 
+   * @param  settingName                  the setting receiving the image
+   * @param  resource                     the image, read as a stream: it may
+   *                                        be packed in an archive
+   * @param  identityId                   the social identity id of the user
+   *                                        storing it
+   * @throws IOException                  when the resource cannot be read,
+   *                                        written to a temporary file or
+   *                                        stored
+   * @throws ObjectAlreadyExistsException when the attachment exists
+   * @throws ObjectNotFoundException      when the setting is not found
+   */
+  public void importImageResource(String settingName, URL resource, long identityId) throws IOException,
+                                                                                     ObjectAlreadyExistsException,
+                                                                                     ObjectNotFoundException {
+    File tempFile = File.createTempFile("image", ".png");
+    try (InputStream content = resource.openStream()) {
+      Files.copy(content, tempFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+      storeImage(settingName, tempFile.getAbsolutePath(), new File(resource.getPath()).getName(), identityId);
+    } finally {
+      deleteTemporaryFile(tempFile);
     }
   }
 
@@ -135,15 +161,30 @@ public class ImageService {
    * @throws ObjectAlreadyExistsException when the attachment exists
    * @throws ObjectNotFoundException      when the setting is not found
    */
-  public void importImageFile(String settingName, String filePath, long identityId) throws IOException,
-                                                                                    ObjectAlreadyExistsException,
-                                                                                    ObjectNotFoundException {
+  private void importImageFile(String settingName, String filePath, long identityId) throws IOException,
+                                                                                     ObjectAlreadyExistsException,
+                                                                                     ObjectNotFoundException {
+    storeImage(settingName, filePath, new File(filePath).getName(), identityId);
+  }
+
+  private void storeImage(String settingName,
+                          String filePath,
+                          String fileName,
+                          long identityId) throws IOException, ObjectAlreadyExistsException, ObjectNotFoundException {
     UploadResource uploadResource = new UploadResource("ImageImport" + UUID.randomUUID());
-    uploadResource.setFileName(new File(filePath).getName());
+    uploadResource.setFileName(fileName);
     uploadResource.setMimeType(IMAGE_MIME_TYPE);
     uploadResource.setStatus(UploadResource.UPLOADED_STATUS);
     uploadResource.setStoreLocation(filePath);
     attachmentService.saveAttachment(new UploadedAttachmentDetail(uploadResource), OBJECT_TYPE, settingName, null, identityId);
+  }
+
+  private void deleteTemporaryFile(File tempFile) {
+    try {
+      Files.deleteIfExists(tempFile.toPath());
+    } catch (IOException e) {
+      LOG.warn("Temporary file {} of an imported image not deleted", tempFile, e);
+    }
   }
 
 }
