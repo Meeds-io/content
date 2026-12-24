@@ -33,8 +33,8 @@ import io.meeds.content.newsletter.constant.NewsletterAudienceType;
  * @param audienceType   how the audience shows
  * @param audience       the groups and spaces it was sent to that the reader
  *                         may know of
- * @param emailsCount    how many of the newsletter's email addresses did not
- *                         unsubscribe
+ * @param emailsCount    how many of the newsletter's email addresses are
+ *                         subscribed now, not when it was sent
  * @param campaignsCount how many campaigns of the newsletter the reader reads
  * @param manager        whether the reader manages the newsletter
  */

@@ -78,6 +78,7 @@ import io.meeds.content.newsletter.model.NewsletterContentLinkVersions;
 import io.meeds.content.newsletter.model.NewsletterDelivery;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.model.NewsletterNarrowing;
+import io.meeds.content.newsletter.model.NewsletterPreparation;
 import io.meeds.content.newsletter.model.NewsletterSending;
 import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
 import io.meeds.content.newsletter.storage.NewsletterDeliveryStorage;
@@ -94,6 +95,8 @@ class NewsletterDeliveryCheckerTest {
   private static final long                        ID       = 3;
 
   private static final long                        CAMPAIGN = 90;
+
+  private static final long                        REQUESTER = 7;
 
   private static final NewsletterDelivery          TO_USER  = new NewsletterDelivery(1, CAMPAIGN, DeliveryRecipientType.USER, 11);
 
@@ -192,7 +195,8 @@ class NewsletterDeliveryCheckerTest {
     lenient().when(newsletterStorage.getCampaign(CAMPAIGN)).thenReturn(campaign(CampaignStatus.SENDING));
     lenient().when(newsletterStorage.getNewsletter(ID)).thenReturn(newsletter(false));
     lenient().when(newsletterStorage.getCampaignAudience(CAMPAIGN)).thenReturn(AUDIENCE);
-    lenient().when(newsletterRecipientsService.getLastEditor(any(), any())).thenReturn("editor");
+    lenient().when(newsletterRecipientsService.getCampaignEditor(any(), eq(REQUESTER))).thenReturn("editor");
+    lenient().when(newsletterCampaignStorage.getPreparation(CAMPAIGN)).thenReturn(new NewsletterPreparation(CAMPAIGN, ID, CampaignKind.CAMPAIGN, REQUESTER, "s"));
     lenient().when(newsletterRecipientsService.getCampaignAccess(AUDIENCE, "editor")).thenReturn(AudienceAccess.everyUserRecipient(_ -> true));
   }
 

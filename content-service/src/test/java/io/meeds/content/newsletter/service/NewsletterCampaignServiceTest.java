@@ -177,6 +177,7 @@ class NewsletterCampaignServiceTest {
     lenient().when(identityManager.getIdentity(7L)).thenReturn(requester);
     lenient().when(newsletterService.getNewsletter(ID, "requester")).thenReturn(new NewsletterDetails(NEWSLETTER, List.of(), List.of()));
     lenient().when(newsletterRecipientsService.getLastEditor(NEWSLETTER, "requester")).thenReturn("editor");
+    lenient().when(newsletterRecipientsService.getCampaignEditor(NEWSLETTER, 7)).thenReturn("editor");
     lenient().when(newsletterService.canManage(ID, "editor")).thenReturn(true);
     lenient().when(newsletterPictureService.newSecret()).thenReturn("secret");
     lenient().when(newsletterStorage.getNewsletter(ID)).thenReturn(NEWSLETTER);

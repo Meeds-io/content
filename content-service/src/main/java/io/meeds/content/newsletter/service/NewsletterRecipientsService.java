@@ -426,4 +426,19 @@ public class NewsletterRecipientsService {
     Identity lastEditor = newsletter.lastEditorId() > 0 ? identityManager.getIdentity(String.valueOf(newsletter.lastEditorId())) : null;
     return lastEditor == null || StringUtils.isBlank(lastEditor.getRemoteId()) ? username : lastEditor.getRemoteId();
   }
+
+  /**
+   * As whom a campaign's contents are read, when it is composed as at each
+   * check before its emails leave
+   *
+   * @param  newsletter  the campaign's newsletter
+   * @param  requesterId the social identity id of the manager who asked for it
+   * @return             the last manager who saved the design, who asked for
+   *                     the campaign before the first Save
+   */
+  public String getCampaignEditor(Newsletter newsletter, long requesterId) {
+    Identity requester = identityManager.getIdentity(requesterId);
+    return getLastEditor(newsletter, requester == null ? null : requester.getRemoteId());
+  }
+
 }

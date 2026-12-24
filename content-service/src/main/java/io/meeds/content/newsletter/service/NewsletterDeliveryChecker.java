@@ -253,7 +253,8 @@ public class NewsletterDeliveryChecker {
     NewsletterCampaign campaign = newsletterStorage.getCampaign(campaignId);
     Newsletter newsletter = newsletterStorage.getNewsletter(campaign.newsletterId());
     List<NewsletterAudience> audience = newsletterStorage.getCampaignAudience(campaignId);
-    return newsletterRecipientsService.getCampaignAccess(audience, newsletterRecipientsService.getLastEditor(newsletter, null));
+    long requesterId = newsletterCampaignStorage.getPreparation(campaignId).requesterId();
+    return newsletterRecipientsService.getCampaignAccess(audience, newsletterRecipientsService.getCampaignEditor(newsletter, requesterId));
   }
 
   /** @return the item itself unless its access is narrower now */

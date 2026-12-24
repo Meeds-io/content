@@ -91,6 +91,17 @@ class NewsletterRestEntityBuilderTest {
     assertEquals(2, toRestEntity(false, audience).audience().size());
   }
 
+  @Test
+  void testAHiddenSpaceNamedByItsGroupIsLeftOutToo() {
+    Space hidden = space(5, Space.HIDDEN);
+    when(spaceService.getSpaceByGroupId("/spaces/secret")).thenReturn(hidden);
+    NewsletterAudience[] audience = { new NewsletterAudience(NewsletterAudienceKind.GROUP, "/platform/finance"),
+                                      new NewsletterAudience(NewsletterAudienceKind.GROUP, "/spaces/secret") };
+    assertEquals(List.of("/platform/finance"),
+                 toRestEntity(false, audience).audience().stream().map(NewsletterAudienceRestEntity::getReference).toList());
+    assertEquals(2, toRestEntity(true, audience).audience().size());
+  }
+
   private NewsletterCampaignRestEntity toRestEntity(boolean manager, NewsletterAudience... audience) {
     NewsletterCampaign campaign = new NewsletterCampaign(90,
                                                          3,

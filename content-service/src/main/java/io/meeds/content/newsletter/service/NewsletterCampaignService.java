@@ -48,7 +48,6 @@ import org.exoplatform.portal.mop.SiteKey;
 import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
-import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
 import io.meeds.content.activitylist.service.ActivityListService;
@@ -421,7 +420,7 @@ public class NewsletterCampaignService {
     if (newsletter == null || newsletter.deleted() || design == null || StringUtils.isBlank(design.pageName())) {
       throw new IllegalStateException(String.format("Newsletter %s has no page to compose", newsletterId));
     }
-    String editor = newsletterRecipientsService.getLastEditor(newsletter, getUsername(preparation.requesterId()));
+    String editor = newsletterRecipientsService.getCampaignEditor(newsletter, preparation.requesterId());
     requireManager(newsletterId, editor);
     PageKey livePage = new PageKey(SiteKey.portal(newsletterSiteService.getSiteName()), design.pageName());
     AudienceAccess access;
@@ -524,11 +523,6 @@ public class NewsletterCampaignService {
                                                    baseUrl + newsletterPictureService.getPath(preparation.id(), preparation.secret(), fileIds.get(i)));
     }
     return new NewsletterEmailContent(composition.email().subject(), html, composition.email().text());
-  }
-
-  private String getUsername(long identityId) {
-    Identity identity = identityManager.getIdentity(identityId);
-    return identity == null ? null : identity.getRemoteId();
   }
 
   private List<String> toAddresses(List<String> values) {

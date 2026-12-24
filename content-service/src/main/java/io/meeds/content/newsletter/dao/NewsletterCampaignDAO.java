@@ -35,8 +35,15 @@ import io.meeds.content.newsletter.constant.CampaignStatus;
 import io.meeds.content.newsletter.constant.DeliveryStatus;
 import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
+import io.meeds.content.newsletter.model.NewsletterCampaign;
 
 public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignEntity, Long> {
+
+  /** What is read of a campaign alone: its email is a whole page, twice */
+  String SUMMARY = """
+      new io.meeds.content.newsletter.model.NewsletterCampaign(c.id, c.newsletterId, c.kind, c.campaignDate, c.dateSuffix,
+                                                               c.requestId, c.status, c.sentDate, c.createdDate)
+      """;
 
   /**
    * The sent campaigns one user reads: every one for a platform administrator,
@@ -273,10 +280,14 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
                             @Param("before") Instant before,
                             Pageable pageable);
 
+  /** A campaign without its email, null when none has that id */
+  @Query("SELECT " + SUMMARY + " FROM NewsletterCampaign c WHERE c.id = :id")
+  NewsletterCampaign findCampaign(@Param("id") long id);
+
   /** Newest first. Each list holds one value at least */
-  @Query("SELECT c FROM NewsletterCampaign c, Newsletter n WHERE LOWER(n.name) LIKE :name ESCAPE '!' AND " + READABLE
+  @Query("SELECT " + SUMMARY + " FROM NewsletterCampaign c, Newsletter n WHERE LOWER(n.name) LIKE :name ESCAPE '!' AND " + READABLE
       + " ORDER BY c.campaignDate DESC, c.id DESC")
-  List<NewsletterCampaignEntity> findReadable(@Param("name") String name, // NOSONAR
+  List<NewsletterCampaign> findReadable(@Param("name") String name, // NOSONAR
                                             @Param("administrator") boolean administrator,
                                             @Param("managedSpaceIds") Collection<Long> managedSpaceIds,
                                             @Param("publicManagerId") Long publicManagerId,

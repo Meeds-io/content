@@ -153,10 +153,7 @@ public class NewsletterStorage {
                                               toReferences(reader.spaceIds()),
                                               orNoId(reader.spaceIds()),
                                               reader.everySpace(),
-                                              new OffsetPageRequest(offset, limit, Sort.unsorted()))
-                                .stream()
-                                .map(NewsletterEntityMapper::fromEntity)
-                                .toList();
+                                              new OffsetPageRequest(offset, limit, Sort.unsorted()));
   }
 
   /**
@@ -382,7 +379,7 @@ public class NewsletterStorage {
   }
 
   public NewsletterCampaign getCampaign(long campaignId) {
-    return NewsletterEntityMapper.fromEntity(newsletterCampaignDAO.findById(campaignId).orElse(null));
+    return newsletterCampaignDAO.findCampaign(campaignId);
   }
 
   public List<NewsletterAudience> getCampaignAudience(long campaignId) {

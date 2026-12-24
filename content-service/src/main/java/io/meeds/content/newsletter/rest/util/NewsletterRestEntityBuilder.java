@@ -29,6 +29,7 @@ import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 import org.exoplatform.services.organization.Group;
 import org.exoplatform.services.organization.OrganizationService;
+import org.exoplatform.social.core.space.SpaceUtils;
 import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.core.space.spi.SpaceService;
 
@@ -187,10 +188,11 @@ public class NewsletterRestEntityBuilder {
   }
 
   private boolean isHidden(NewsletterAudience entry, String username) {
-    if (entry.kind() != NewsletterAudienceKind.SPACE) {
+    boolean spaceGroup = entry.kind() == NewsletterAudienceKind.GROUP && StringUtils.startsWith(entry.reference(), SpaceUtils.SPACE_GROUP + "/");
+    if (entry.kind() != NewsletterAudienceKind.SPACE && !spaceGroup) {
       return false;
     }
-    Space space = spaceService.getSpaceById(entry.reference());
+    Space space = spaceGroup ? spaceService.getSpaceByGroupId(entry.reference()) : spaceService.getSpaceById(entry.reference());
     return space == null || Space.HIDDEN.equals(space.getVisibility()) && !spaceService.canViewSpace(space, username);
   }
 

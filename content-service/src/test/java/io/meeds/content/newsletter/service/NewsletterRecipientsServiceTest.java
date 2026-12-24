@@ -20,6 +20,7 @@ package io.meeds.content.newsletter.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -50,11 +51,16 @@ import org.exoplatform.services.organization.MembershipHandler;
 import org.exoplatform.services.organization.OrganizationService;
 import org.exoplatform.services.organization.User;
 import org.exoplatform.services.organization.UserHandler;
+import org.exoplatform.social.core.identity.model.Identity;
+import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.social.core.space.SpaceUtils;
 import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.core.space.spi.SpaceService;
 
 import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
+import io.meeds.content.newsletter.constant.NewsletterAudienceType;
+import io.meeds.content.newsletter.constant.NewsletterStatus;
+import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.layout.model.AudienceAccess;
 import io.meeds.layout.model.RecipientsAccess;
@@ -80,6 +86,9 @@ class NewsletterRecipientsServiceTest {
 
   @Mock
   private UserHandler                 userHandler;
+
+  @Mock
+  private IdentityManager             identityManager;
 
   @InjectMocks
   private NewsletterRecipientsService service;
@@ -323,6 +332,20 @@ class NewsletterRecipientsServiceTest {
     AudienceAccess access = service.getCampaignAccess(List.of(entry(NewsletterAudienceKind.GROUP, GROUP)), "editor");
     assertTrue(access.isEveryUserRecipient());
     assertTrue(access.recipientsAccess().noUserRecipientOutside(SALES_ID));
+  }
+
+  /** A design picked from a template and never saved has no editor: who asked for the campaign answers for it */
+  @Test
+  void aCampaignIsReadAsWhoAskedForItUntilItsDesignIsSaved() {
+    when(identityManager.getIdentity(7L)).thenReturn(new Identity("organization", "requester"));
+    when(identityManager.getIdentity("8")).thenReturn(new Identity("organization", "editor"));
+    assertEquals("requester", service.getCampaignEditor(newsletter(0), 7));
+    assertEquals("editor", service.getCampaignEditor(newsletter(8), 7));
+    assertNull(service.getCampaignEditor(newsletter(0), 9));
+  }
+
+  private static Newsletter newsletter(long lastEditorId) {
+    return new Newsletter(3, "weekly", "weekly", "weekly", NewsletterAudienceType.PUBLIC, 0, 0, lastEditorId, NewsletterStatus.DRAFT, false, null, null);
   }
 
   @SuppressWarnings("unchecked")
