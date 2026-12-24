@@ -87,23 +87,14 @@ public final class NewsletterEmailHtmlUtils {
   }
 
   /**
-   * @param  html    a block's stored HTML
-   * @param  mark    what stands for a link to a content of the platform
-   * @param  baseUrl the platform's address
-   * @return         its elements as an email may carry them, the pictures left
-   *                 to the caller: each content link is the mark whole, the
-   *                 title its writer saw included, and an anchor whose address
-   *                 is not accepted keeps its content only
-   */
-  public static Element toEmailBody(String html, String mark, String baseUrl) {
-    return toEmailBody(html, _ -> new NewsletterContentLink(mark, null), baseUrl);
-  }
-
-  /**
-   * As {@link #toEmailBody(String, String, String)}, each content link shown as
-   * its answer says
-   *
-   * @param contentLinks answers for the {@code type:id} a link names, any text
+   * @param  html         a block's stored HTML
+   * @param  contentLinks answers for the {@code type:id} a link to a content of
+   *                      the platform names, any text: what stands for it whole,
+   *                      the title its writer saw included
+   * @param  baseUrl      the platform's address
+   * @return              its elements as an email may carry them, the pictures
+   *                      left to the caller: an anchor whose address is not
+   *                      accepted keeps its content only
    */
   public static Element toEmailBody(String html, Function<String, NewsletterContentLink> contentLinks, String baseUrl) {
     Element stored = Jsoup.parseBodyFragment(StringUtils.defaultString(html)).body();

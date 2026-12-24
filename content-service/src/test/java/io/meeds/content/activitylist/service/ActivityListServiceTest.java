@@ -708,11 +708,15 @@ class ActivityListServiceTest {
     when(newsService.getNewsArticleById("9")).thenReturn(article);
     when(newsService.canViewNews(article, VIEWER)).thenReturn(true);
     when(newsService.getContentLinkReaders(article, null)).thenReturn(new io.meeds.social.cms.model.ContentLinkReaders(true, null, null, "/portal/news-detail?newsId=9&type=article"),
+                                                                      new io.meeds.social.cms.model.ContentLinkReaders(true, null, null, "/portal/news-detail?newsId=9&type=article"),
                                                                       new io.meeds.social.cms.model.ContentLinkReaders(false, null, null, null));
     ActivityListSettings settings = new ActivityListSettings(ActivityListType.SELECTED, List.of(), List.of(), List.of(), List.of(), null, null, null,
                                                              List.of(new io.meeds.content.activitylist.model.ActivityListSelection("news", "9")), 5, null, false, null);
 
     assertEquals("/portal/news-detail?newsId=9&type=article&lang=fr",
+                 service.getItems(settings, ActivityListAudience.lastEditor(VIEWER), Locale.FRENCH, LocalDate.now()).items().getFirst().url());
+    article.setLang(null);
+    assertEquals("/portal/news-detail?newsId=9&type=article",
                  service.getItems(settings, ActivityListAudience.lastEditor(VIEWER), Locale.FRENCH, LocalDate.now()).items().getFirst().url());
     assertTrue(service.getItems(settings, ActivityListAudience.lastEditor(VIEWER), Locale.FRENCH, LocalDate.now()).items().getFirst().url().startsWith("/portal/dw/"));
   }
