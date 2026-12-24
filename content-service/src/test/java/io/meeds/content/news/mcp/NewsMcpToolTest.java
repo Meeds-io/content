@@ -2962,6 +2962,66 @@ public class NewsMcpToolTest {
   }
 
   /**
+   * Publishing an article that has no draft writes its stored body, with its
+   * mentions.
+   * Mutant: the body the article was read with used instead.
+   */
+  @Test
+  public void publishNewsInActivityStreamShouldKeepTheMentionsOfAnArticleWithoutDraft() throws Exception { // NOSONAR
+    actingIdentity = limitedTo(null);
+    News article = articleMentioningMary(NEWS_ID);
+    Space space = mockSpace();
+    when(newsService.getNewsById(eq(String.valueOf(NEWS_ID)),
+                                 eq(currentIdentity),
+                                 eq(false),
+                                 anyString())).thenAnswer(invocation -> NewsObjectType.ARTICLE.name()
+                                                                                              .equalsIgnoreCase(invocation.getArgument(3)) ? article
+                                                                                                                                          : null);
+    when(spaceService.getSpaceById(String.valueOf(SPACE_ID))).thenReturn(space);
+    when(spaceService.canPublishOnSpace(space, USER)).thenReturn(true);
+    when(newsService.updateNews(eq(article), eq(USER), eq(true), anyBoolean(), anyString(), anyString())).thenReturn(article);
+
+    runWithStaticMocks(() -> tool.publishNewsInActivityStream(NEWS_ID));
+
+    assertEquals(STORED_BODY, article.getBody());
+  }
+
+  /**
+   * The answer to a change of the summary alone gives the body as it is
+   * displayed: the link of a role tells its name, the stored form doesn't.
+   * Mutant: the stored body left in the answer.
+   */
+  @Test
+  public void updateNewsSummaryShouldAnswerWithTheDisplayedBody() throws Exception { // NOSONAR
+    actingIdentity = limitedTo(null);
+    String displayedBody = "<p>Ask <a class=\"user-suggester\" data-role=\"member\" data-identity-id=\"5\">Members</a></p>";
+    News article = articleMentioningMary(NEWS_ID);
+    article.setBody(displayedBody);
+    article.setOriginalBody("<p>Ask @member:5</p>");
+    Space space = mockSpace();
+    mockUserIdentity();
+    when(spaceService.getSpaceById(String.valueOf(SPACE_ID))).thenReturn(space);
+    when(newsService.getNewsByIdAndLang(eq(String.valueOf(NEWS_ID)), eq(currentIdentity), eq(false), anyString(), any()))
+                                                                                                                          .thenAnswer(invocation -> {
+                                                                                                                            article.setBody(displayedBody);
+                                                                                                                            return article;
+                                                                                                                          });
+    when(newsService.canEditNews(any(News.class), eq(USER))).thenReturn(true);
+    List<String> written = new ArrayList<>();
+    when(newsService.updateNews(any(News.class), eq(USER), eq(false), anyBoolean(), anyString(), anyString()))
+                                                                                                               .thenAnswer(invocation -> {
+                                                                                                                 News news = invocation.getArgument(0);
+                                                                                                                 written.add(news.getBody());
+                                                                                                                 return news;
+                                                                                                               });
+
+    NewsModel summaryChanged = runWithStaticMocks(() -> tool.updateNews(NEWS_ID, null, "New summary", null, null));
+
+    assertEquals(List.of("<p>Ask @member:5</p>"), written);
+    assertEquals(displayedBody, summaryChanged.content());
+  }
+
+  /**
    * @param id the id of the article
    * @return an article as the service reads it: the link of its mention in its
    *         body, the mention in its stored body
