@@ -141,6 +141,7 @@
                     <item-look-options
                       :look="look"
                       :own-colors-label="$t('links.label.linkColors')"
+                      :own-colors-hint="$t('links.label.linkColors.hint')"
                       :version="lookVersion"
                       descriptions
                       @update="updateLook" />
