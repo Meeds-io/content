@@ -363,6 +363,10 @@ class SectionTemplateDescriptorsTest {
     List<LayoutModel> imageCell = section.getChildren().get(1).getChildren();
     assertEquals(List.of("notes/NotePageView", "content/Button"), textCell.stream().map(LayoutModel::getContentId).toList());
     assertEquals(List.of("content/Image"), imageCell.stream().map(LayoutModel::getContentId).toList());
+    // As in Customer Story: the text takes back the Block of content's 24px to start where the button and the image do
+    assertEquals(List.of(-4, 20, -4, -4), getMargins(textCell.get(0)));
+    assertEquals(List.of(20, 20, 20, 20), getMargins(textCell.get(1)));
+    assertEquals(List.of(20, 20, 20, 20), getMargins(imageCell.get(0)));
     String text = JsonUtils.fromJsonString(getContent(textCell.get(0)), NotePageData.class).getPages().get("");
     assertTrue(text.contains("<p><strong>SOVEREIGNTY</strong></p>"), text);
     assertTrue(text.contains("<h2>Keep control of your data</h2>"), text);
