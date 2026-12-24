@@ -51,6 +51,15 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
         @send-test="sendTest"
         @next="next" />
       <newsletter-test-dialog ref="testDialog" :newsletter-id="newsletterId" />
+      <exo-confirm-dialog
+        ref="sendDialog"
+        :title="$t('newsletters.send.title')"
+        :message="sendMessage"
+        :ok-label="$t('newsletters.send.confirm')"
+        :cancel-label="$t('newsletters.button.cancel')"
+        content-class="newsletterSendDialog"
+        @dialog-opened="returnFocusToSend"
+        @ok="sendNow" />
     </template>
     <template #footer>
       <div class="d-flex">
@@ -62,19 +71,19 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
           @click="$refs.drawer.close()">
           {{ $t('newsletters.button.cancel') }}
         </v-btn>
-        <!-- Disabled: a newsletter is sent or scheduled by the choice of its Sending step, which the stepper does not hold -->
         <v-btn
           id="newsletterSendingButton"
+          :disabled="saving || step !== 4 || !newsletterId || !design.hasDesign"
           class="btn btn-primary"
-          disabled>
-          {{ $t('newsletters.button.schedule') }}
+          @click="askToSend">
+          {{ $t('newsletters.button.send') }}
         </v-btn>
       </div>
     </template>
   </exo-drawer>
 </template>
 <script>
-import {emptyForm, toForm, toDesign, toSave, hasRecipients, stepOfRefusal, pickRefusalKey, openRefusalKey, builderUrl} from '../../js/NewsletterForm.js';
+import {emptyForm, escapeHtml, formatNumber, newRequestId, toForm, toDesign, toSave, hasRecipients, stepOfRefusal, pickRefusalKey, openRefusalKey, sendRefusalKey, builderUrl} from '../../js/NewsletterForm.js';
 
 export default {
   data: () => ({
@@ -97,6 +106,10 @@ export default {
     // Set once the page goes to the builder: nothing unlocks the stepper any more
     leaving: false,
     errors: {},
+    // How many recipients the confirmation tells
+    recipientsCount: 0,
+    // Names the sending asked for: confirmed again after an answer that was lost, it sends no second campaign
+    sendRequestId: null,
   }),
   computed: {
     settingsValid() {
@@ -104,6 +117,16 @@ export default {
     },
     recipientsValid() {
       return hasRecipients(this.form);
+    },
+    // The dialog renders its message as HTML: the name is text
+    sendMessage() {
+      const name = escapeHtml(this.form.name?.trim() || '');
+      if (this.form.audienceType === 'PUBLIC' && !this.recipientsCount) {
+        return this.$t('newsletters.send.publish', {0: name});
+      } else if (this.recipientsCount === 1) {
+        return this.$t('newsletters.send.messageOne', {0: name});
+      }
+      return this.$t('newsletters.send.message', {0: name, 1: formatNumber(this.recipientsCount)});
     },
   },
   created() {
@@ -147,6 +170,8 @@ export default {
       this.leaving = false;
       this.openAfterPick = false;
       this.adding = false;
+      this.recipientsCount = 0;
+      this.sendRequestId = null;
       this.newsletterId = null;
       this.step = 0;
     },
@@ -359,6 +384,64 @@ export default {
         }
         return saved;
       });
+    },
+    // What is sent is the newsletter as stored: what the stepper holds is saved first, then its recipients
+    // are counted for the confirmation
+    askToSend() {
+      if (!this.settingsValid || !this.recipientsValid) {
+        this.step = this.settingsValid ? 2 : 1;
+        this.focusOpenStep();
+        return Promise.resolve(false);
+      }
+      const use = this.uses;
+      return this.save().then(saved => {
+        if (!saved || use !== this.uses) {
+          return false;
+        }
+        this.saving = true;
+        return this.$newsletterService.countRecipients(this.newsletterId)
+          .then(count => this.during(use, () => {
+            this.recipientsCount = count;
+            this.saving = false;
+            this.$refs.sendDialog.open();
+            return true;
+          }))
+          .catch(() => {
+            this.alert(this.$t('newsletters.error'), 'error');
+            this.during(use, () => {
+              this.saving = false;
+              this.focusOpenStep();
+            });
+            return false;
+          });
+      });
+    },
+    // Closed without sending, the dialog gives the focus back to the button that asked, disabled meanwhile
+    returnFocusToSend() {
+      this.$refs.sendDialog.returnFocusTo(document.querySelector('#newsletterSendingButton'));
+    },
+    // Queues the campaign, then closes the stepper. Refused, the stepper stays, with the reason. With no
+    // answer, the campaign may be queued: the same request is sent again by the next confirmation
+    sendNow() {
+      const use = this.uses;
+      const name = this.form.name.trim();
+      this.saving = true;
+      this.sendRequestId = this.sendRequestId || newRequestId();
+      return this.$newsletterService.sendNow(this.newsletterId, this.sendRequestId)
+        .then(() => {
+          this.alert(this.$t('newsletters.send.started', {0: name}), 'success');
+          this.$emit('sent');
+          this.during(use, () => this.$refs.drawer.close());
+          return true;
+        })
+        .catch(error => {
+          this.alert(this.$t(sendRefusalKey(error.message)), 'error');
+          this.during(use, () => {
+            this.saving = false;
+            this.focusOpenStep();
+          });
+          return false;
+        });
     },
     // Takes the design lock and makes the manager's draft, then goes to the builder on it
     openDesign(use, takeOver) {

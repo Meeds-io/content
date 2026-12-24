@@ -26,6 +26,7 @@ import java.util.List;
  * @param campaign       the campaign
  * @param newsletter     its newsletter, possibly deleted since
  * @param audience       the audience it was sent to
+ * @param emailsCount    how many of its email addresses did not unsubscribe
  * @param campaignsCount how many campaigns of the newsletter the reader reads
  * @param manager        whether the reader manages the newsletter, which is not
  *                         deleted
@@ -33,6 +34,7 @@ import java.util.List;
 public record NewsletterCampaignSummary(NewsletterCampaign campaign,
                                         Newsletter newsletter,
                                         List<NewsletterAudience> audience,
+                                        long emailsCount,
                                         long campaignsCount,
                                         boolean manager) {
 }

@@ -22,7 +22,37 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
       id="newslettersApp"
       class="card-border-radius pa-5"
       flat>
-      <h2 class="text-title mt-0 mb-4">{{ $t('newsletters.title') }}</h2>
+      <div class="d-flex align-center mb-4">
+        <application-toolbar
+          id="newslettersToolbar"
+          :right-text-filter="{
+            minCharacters: 0,
+            placeholder: $t('newsletters.search'),
+          }"
+          :cone-button-aria-label="$t('newsletters.search')"
+          class="flex-grow-1"
+          height="36"
+          no-text-truncate
+          compact
+          @filter-text-input-end-typing="search"
+          @filter-expand="searching = $event">
+          <template #left>
+            <h2 class="text-title my-0">{{ $t('newsletters.title') }}</h2>
+          </template>
+        </application-toolbar>
+        <v-btn
+          v-if="$root.canCreate && !searching"
+          id="newslettersFilterButton"
+          :aria-label="filterLabel"
+          :title="filterLabel"
+          class="width-auto ms-4 px-0"
+          small
+          text
+          @click="$refs.filterDrawer.open(status)">
+          <v-icon size="20" :class="filtered && 'primary--text' || 'icon-default-color'">fas fa-sliders-h</v-icon>
+          <span v-if="filtered" class="primary--text ps-1">(1)</span>
+        </v-btn>
+      </div>
       <v-btn
         v-if="$root.canCreate"
         id="newslettersAddButton"
@@ -37,7 +67,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
         :headers="headers"
         :items="newsletters"
         :loading="loading"
-        :no-data-text="$t('newsletters.empty')"
+        :no-data-text="emptyText"
         :item-class="() => 'newsletterRow'"
         :mobile-breakpoint="0"
         item-key="id"
@@ -50,6 +80,17 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
         </template>
         <template #[`item.recipients`]="{item}">
           {{ recipientsLabel(item) }}
+        </template>
+        <template #[`item.date`]="{item}">
+          <date-format :value="toLocalTime(item.date)" :format="dateFormat" />
+        </template>
+        <template #[`item.campaignsCount`]="{item}">
+          <a
+            v-if="item.path"
+            :href="item.path"
+            :aria-label="campaignsLabel(item)"
+            class="newsletterCampaignsLink">{{ formatNumber(item.campaignsCount) }}</a>
+          <template v-else>{{ formatNumber(item.campaignsCount) }}</template>
         </template>
         <template #[`item.sending`]>
           {{ $t('newsletters.sending.none') }}
@@ -65,7 +106,8 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
         <template #[`item.actions`]="{item}">
           <newsletter-item-menu
             :newsletter="item"
-            @edit="$refs.drawer.open(item.id)"
+            @edit="$refs.drawer.open(item.newsletterId || item.id)"
+            @copy-link="copyLink(item)"
             @delete="confirmDelete(item)" />
         </template>
       </v-data-table>
@@ -80,7 +122,11 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
         {{ $t('newsletters.showMore') }}
       </v-btn>
     </v-card>
-    <newsletter-drawer ref="drawer" @saved="load()" />
+    <newsletter-drawer
+      ref="drawer"
+      @saved="load()"
+      @sent="load()" />
+    <newsletter-filter-drawer ref="filterDrawer" @apply="applyStatus" />
     <exo-confirm-dialog
       ref="deleteDialog"
       :title="$t('newsletters.delete.title')"
@@ -91,11 +137,16 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
   </v-app>
 </template>
 <script>
-import {escapeHtml, stepperOfUrl} from '../js/NewsletterForm.js';
+import {escapeHtml, formatNumber, stepperOfUrl, toLocalTime} from '../js/NewsletterForm.js';
 
 export default {
   data: () => ({
+    // The rows: sent campaigns under PUBLISHED, else newsletters
     newsletters: [],
+    status: 'PUBLISHED',
+    query: '',
+    searching: false,
+    dateFormat: {year: 'numeric', month: 'short', day: 'numeric'},
     hasMore: false,
     loading: false,
     pageSize: 20,
@@ -104,7 +155,33 @@ export default {
     toDelete: null,
   }),
   computed: {
+    published() {
+      return this.status === 'PUBLISHED';
+    },
+    filtered() {
+      return !this.published;
+    },
+    filterLabel() {
+      return this.filtered ? this.$t('newsletters.filter.applied', {0: this.$t(`newsletters.filter.${this.status}`)}) : this.$t('newsletters.filter.open');
+    },
+    emptyText() {
+      if (this.loading) {
+        return '';
+      } else if (this.query) {
+        return this.$t('newsletters.noResult');
+      }
+      return this.$t(this.published ? 'newsletters.published.empty' : 'newsletters.empty');
+    },
     headers() {
+      if (this.published) {
+        return [
+          {text: this.$t('newsletters.column.name'), value: 'name'},
+          {text: this.$t('newsletters.column.sentOn'), value: 'date'},
+          {text: this.$t('newsletters.column.recipients'), value: 'recipients'},
+          {text: this.$t('newsletters.column.campaigns'), value: 'campaignsCount'},
+          {text: this.$t('newsletters.column.actions'), value: 'actions', align: 'end', class: 'newslettersActionsHeader'},
+        ];
+      }
       return [
         {text: this.$t('newsletters.column.name'), value: 'name'},
         {text: this.$t('newsletters.column.recipients'), value: 'recipients'},
@@ -125,6 +202,8 @@ export default {
     this.openAskedStepper();
   },
   methods: {
+    formatNumber,
+    toLocalTime,
     // A page address naming a newsletter opens its stepper on the step it names, as on the way back from
     // the page builder; the address then drops them, so that a reload opens nothing again
     openAskedStepper() {
@@ -134,25 +213,47 @@ export default {
         this.$refs.drawer.open(asked.newsletterId, asked.step);
       }
     },
+    search(query) {
+      const searched = query?.trim() || '';
+      if (searched !== this.query) {
+        this.query = searched;
+        this.load();
+      }
+    },
+    // The rows of two statuses have neither the same columns nor the same ids: none is shown under the other
+    applyStatus(status) {
+      if (status !== this.status) {
+        this.status = status;
+        this.newsletters = [];
+        this.hasMore = false;
+        this.load();
+      }
+    },
+    read(offset) {
+      return this.published
+        ? this.$newsletterService.getCampaigns(this.query, offset, this.pageSize).then(page => ({rows: page.campaigns, hasMore: page.hasMore}))
+        : this.$newsletterService.getNewsletters(this.status, this.query, offset, this.pageSize)
+          .then(page => ({rows: page.newsletters, hasMore: page.hasMore}));
+    },
     // Show more reads the rows that follow the ones read so far; anything else reads the first page
-    // again. The rows are ordered by last change: when another manager changes the list between two
+    // again. The rows are ordered by last change or sending: when another manager changes the list between two
     // reads, a row read twice is shown once, and a row moved above the offset shows at the next reload.
     // An answer older than the last load started is dropped.
     load(more) {
       const sequence = ++this.loadSequence;
       this.loading = true;
-      return this.$newsletterService.getNewsletters('DRAFT', more && this.readCount || 0, this.pageSize)
+      return this.read(more && this.readCount || 0)
         .then(page => {
           if (sequence !== this.loadSequence) {
             return;
           }
           if (more) {
             const shown = new Set(this.newsletters.map(newsletter => newsletter.id));
-            this.newsletters = this.newsletters.concat(page.newsletters.filter(newsletter => !shown.has(newsletter.id)));
-            this.readCount += page.newsletters.length;
+            this.newsletters = this.newsletters.concat(page.rows.filter(newsletter => !shown.has(newsletter.id)));
+            this.readCount += page.rows.length;
           } else {
-            this.newsletters = page.newsletters;
-            this.readCount = page.newsletters.length;
+            this.newsletters = page.rows;
+            this.readCount = page.rows.length;
           }
           this.hasMore = page.hasMore;
         })
@@ -176,6 +277,21 @@ export default {
         return this.$t('newsletters.recipients.withEmails', {0: label, 1: item.emailsCount});
       }
       return label;
+    },
+    // Its name says what the number opens
+    campaignsLabel(item) {
+      return this.$t('newsletters.campaigns.label', {
+        0: item.name,
+        1: formatNumber(item.campaignsCount),
+        2: this.$dateUtil.formatDateObjectToDisplay(new Date(toLocalTime(item.date)), this.dateFormat, eXo.env.portal.language),
+      });
+    },
+    // The clipboard exists on a secure address only: on another one, the copy is told to have failed
+    copyLink(item) {
+      return Promise.resolve()
+        .then(() => navigator.clipboard.writeText(`${window.location.origin}${item.path}`))
+        .then(() => this.alert(this.$t('newsletters.linkCopied'), 'success'))
+        .catch(() => this.alert(this.$t('newsletters.error'), 'error'));
     },
     confirmDelete(item) {
       this.toDelete = item;

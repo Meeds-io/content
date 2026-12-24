@@ -166,6 +166,7 @@ public class NewsletterRestEntityBuilder {
                                                    .filter(entry -> summary.manager() || !isHidden(entry, username))
                                                    .map(this::toRestEntity)
                                                    .toList(),
+                                            summary.emailsCount(),
                                             summary.campaignsCount(),
                                             summary.manager());
   }

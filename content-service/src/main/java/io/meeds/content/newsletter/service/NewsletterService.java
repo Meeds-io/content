@@ -202,12 +202,14 @@ public class NewsletterService {
     Set<Long> newsletterIds = page.stream().map(NewsletterCampaign::newsletterId).collect(Collectors.toSet());
     Map<Long, Newsletter> newsletters = newsletterStorage.getNewslettersById(newsletterIds);
     Map<Long, List<NewsletterAudience>> audiences = newsletterStorage.getCampaignAudiences(page.stream().map(NewsletterCampaign::id).toList());
+    Map<Long, Long> emailsCounts = newsletterStorage.countEmails(newsletterIds);
     Map<Long, Long> counts = newsletterStorage.countReadableCampaigns(reader, newsletterIds);
     Set<Long> managed = getManagedIds(reader, newsletters);
     return new NewsletterCampaignPage(page.stream()
                                           .map(campaign -> new NewsletterCampaignSummary(campaign,
                                                                                          newsletters.get(campaign.newsletterId()),
                                                                                          audiences.getOrDefault(campaign.id(), List.of()),
+                                                                                         emailsCounts.getOrDefault(campaign.newsletterId(), 0L),
                                                                                          counts.getOrDefault(campaign.newsletterId(), 0L),
                                                                                          managed.contains(campaign.newsletterId())))
                                           .toList(),

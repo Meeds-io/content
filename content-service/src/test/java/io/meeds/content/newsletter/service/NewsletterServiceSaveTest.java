@@ -569,9 +569,10 @@ class NewsletterServiceSaveTest {
     when(newsletterStorage.getReadableCampaigns(administrator, "week", 3, 2)).thenReturn(List.of(first, second));
     when(newsletterStorage.getNewslettersById(Set.of(NEWSLETTER_ID))).thenReturn(Map.of(NEWSLETTER_ID, newsletter));
     when(newsletterStorage.getCampaignAudiences(List.of(90L))).thenReturn(Map.of(90L, audience));
+    when(newsletterStorage.countEmails(Set.of(NEWSLETTER_ID))).thenReturn(Map.of(NEWSLETTER_ID, 2L));
     when(newsletterStorage.countReadableCampaigns(administrator, Set.of(NEWSLETTER_ID))).thenReturn(Map.of(NEWSLETTER_ID, 5L));
 
-    assertEquals(new NewsletterCampaignPage(List.of(new NewsletterCampaignSummary(first, newsletter, audience, 5, true)), true),
+    assertEquals(new NewsletterCampaignPage(List.of(new NewsletterCampaignSummary(first, newsletter, audience, 2, 5, true)), true),
                  newsletterService.getSentCampaigns("week", 3, 1, USERNAME));
 
     when(newsletterStorage.getNewslettersById(Set.of(NEWSLETTER_ID))).thenReturn(Map.of(NEWSLETTER_ID, stored(NewsletterAudienceType.ALL_USERS, true)));

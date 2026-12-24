@@ -65,6 +65,7 @@ class NewsletterRestEntityBuilderTest {
     assertEquals("2026-01-05", entity.date());
     assertEquals("/newsletter/weekly/2026-01-05-2", entity.path());
     assertEquals(NewsletterAudienceType.GUESTS, entity.audienceType());
+    assertEquals(2, entity.emailsCount());
     assertEquals(5, entity.campaignsCount());
     for (NewsletterAudienceKind kind : List.of(NewsletterAudienceKind.ALL_USERS, NewsletterAudienceKind.INTERNAL, NewsletterAudienceKind.PUBLIC)) {
       assertEquals(kind.name(), toRestEntity(false, new NewsletterAudience(kind, null)).audienceType().name());
@@ -112,7 +113,7 @@ class NewsletterRestEntityBuilderTest {
                                            false,
                                            Instant.EPOCH,
                                            Instant.EPOCH);
-    return builder.toRestEntity(new NewsletterCampaignPage(List.of(new NewsletterCampaignSummary(campaign, newsletter, List.of(audience), 5, manager)), false),
+    return builder.toRestEntity(new NewsletterCampaignPage(List.of(new NewsletterCampaignSummary(campaign, newsletter, List.of(audience), 2, 5, manager)), false),
                                 "mary")
                   .campaigns()
                   .getFirst();
