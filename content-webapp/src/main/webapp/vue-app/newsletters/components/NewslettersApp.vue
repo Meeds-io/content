@@ -266,7 +266,11 @@ export default {
     },
     recipientsLabel(item) {
       let label;
-      if (item.audienceType === 'GROUPS' || item.audienceType === 'SPACES') {
+      const listed = item.audienceType === 'GROUPS' || item.audienceType === 'SPACES';
+      if (listed && !item.audience.length) {
+        // None is left to name: each was deleted, or is hidden from the user
+        label = this.$t(`newsletters.audience.${item.audienceType}`);
+      } else if (listed) {
         label = this.$t(`newsletters.recipients.${item.audienceType}`, {0: item.audience.map(row => row.name || row.reference).join(', ')});
       } else {
         label = this.$t(`newsletters.recipients.${item.audienceType}`);
