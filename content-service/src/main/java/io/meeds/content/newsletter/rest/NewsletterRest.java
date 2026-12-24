@@ -93,8 +93,8 @@ public class NewsletterRest {
   @Secured("users")
   @Operation(summary = "Lists the sent campaigns the user reads",
              method = "GET",
-             description = "Returns the campaigns sent to the authenticated user or whose newsletter they manage, and the Public ones, "
-                 + "newest first.")
+             description = "Returns, newest first, the sent campaigns whose audience holds the authenticated user now and whose contents they can open, "
+                 + "the Public ones and those of the newsletters they manage.")
   @ApiResponses(value = {
     @ApiResponse(responseCode = "200", description = "Request fulfilled"),
   })

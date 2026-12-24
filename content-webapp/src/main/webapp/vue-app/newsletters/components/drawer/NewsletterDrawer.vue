@@ -110,6 +110,8 @@ export default {
     recipientsCount: 0,
     // Names the sending asked for: confirmed again after an answer that was lost, it sends no second campaign
     sendRequestId: null,
+    // What that sending was asked to send: changed since, another one is asked for
+    sendAsked: null,
   }),
   computed: {
     settingsValid() {
@@ -172,6 +174,7 @@ export default {
       this.adding = false;
       this.recipientsCount = 0;
       this.sendRequestId = null;
+      this.sendAsked = null;
       this.newsletterId = null;
       this.step = 0;
     },
@@ -421,12 +424,17 @@ export default {
       this.$refs.sendDialog.returnFocusTo(document.querySelector('#newsletterSendingButton'));
     },
     // Queues the campaign, then closes the stepper. Refused, the stepper stays, with the reason. With no
-    // answer, the campaign may be queued: the same request is sent again by the next confirmation
+    // answer, the campaign may be queued: the next confirmation sends the same request again, unless the
+    // newsletter was changed meanwhile
     sendNow() {
       const use = this.uses;
       const name = this.form.name.trim();
       this.saving = true;
-      this.sendRequestId = this.sendRequestId || newRequestId();
+      const asked = JSON.stringify([toSave(this.form), this.design]);
+      if (asked !== this.sendAsked) {
+        this.sendAsked = asked;
+        this.sendRequestId = newRequestId();
+      }
       return this.$newsletterService.sendNow(this.newsletterId, this.sendRequestId)
         .then(() => {
           this.alert(this.$t('newsletters.send.started', {0: name}), 'success');

@@ -74,7 +74,10 @@ import io.meeds.social.cms.service.ContentLinkPluginService;
 
 /**
  * Says, right before an email leaves, whether its recipient still gets it and
- * what it shows them. It writes nothing.
+ * what it shows them. It writes nothing. Who may open the contents is read once
+ * for the emails of a batch: narrowed meanwhile, it reaches the next batch. All
+ * the rest is read for each email: changed after that, it reaches that email
+ * alone.
  */
 @Component
 @Profile("layout")
@@ -152,9 +155,7 @@ public class NewsletterDeliveryChecker {
    *         no longer being sent or its newsletter was deleted
    */
   public NewsletterSending readSending(long campaignId) {
-    NewsletterCampaign campaign = newsletterStorage.getCampaign(campaignId);
-    Newsletter newsletter = campaign == null ? null : newsletterStorage.getNewsletter(campaign.newsletterId());
-    if (newsletter == null || newsletter.deleted() || campaign.status() != CampaignStatus.SENDING) {
+    if (!isSending(campaignId)) {
       return null;
     }
     return new NewsletterSending(newsletterStorage.getCampaignAudience(campaignId),
@@ -164,11 +165,22 @@ public class NewsletterDeliveryChecker {
   }
 
   /**
-   * @return the email as the recipient gets it, null when they no longer do
+   * @return the email as the recipient gets it, null when they no longer do,
+   *         when the campaign is no longer being sent or when its newsletter
+   *         was deleted
    */
   public NewsletterAddressedEmail getEmail(NewsletterDelivery delivery, NewsletterSending sending) {
+    if (!isSending(delivery.campaignId())) {
+      return null;
+    }
     return delivery.recipientType() == DeliveryRecipientType.USER ? getUserEmail(delivery.recipientId(), sending)
                                                                   : getAddressEmail(delivery.recipientId(), sending);
+  }
+
+  private boolean isSending(long campaignId) {
+    NewsletterCampaign campaign = newsletterStorage.getCampaign(campaignId);
+    Newsletter newsletter = campaign == null ? null : newsletterStorage.getNewsletter(campaign.newsletterId());
+    return newsletter != null && !newsletter.deleted() && campaign.status() == CampaignStatus.SENDING;
   }
 
   private NewsletterAddressedEmail getUserEmail(long identityId, NewsletterSending sending) {

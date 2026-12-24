@@ -333,6 +333,20 @@ class NewsletterDeliveryCheckerTest {
     assertNull(checker.readSending(CAMPAIGN));
   }
 
+  /** Deleted between two emails of a batch, the newsletter reaches nobody more */
+  @Test
+  void testAnEmailOfABatchDoesNotLeaveOnceItsCampaignEndedOrItsNewsletterWasDeleted() {
+    NewsletterSending sending = sending(List.of());
+    assertNotNull(checker.getEmail(TO_USER, sending));
+
+    when(newsletterStorage.getNewsletter(ID)).thenReturn(newsletter(true));
+    assertNull(checker.getEmail(TO_USER, sending));
+    when(newsletterStorage.getNewsletter(ID)).thenReturn(newsletter(false));
+    assertNotNull(checker.getEmail(TO_USER, sending));
+    when(newsletterStorage.getCampaign(CAMPAIGN)).thenReturn(campaign(CampaignStatus.CANCELLED));
+    assertNull(checker.getEmail(TO_USER, sending));
+  }
+
   private void assertNarrowed(NewsletterCampaignItem item, ActivityListItemAccess access, NewsletterCampaignItem narrowed) {
     when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of(item));
     when(activityListService.getItemAccess(new ActivityListSelection("news", "7"))).thenReturn(access);
