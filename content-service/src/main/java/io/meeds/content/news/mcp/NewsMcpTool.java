@@ -20,7 +20,8 @@ package io.meeds.content.news.mcp;
 
 import static io.meeds.mcp.server.tool.util.McpToolPluginUtils.getInteger;
 import static io.meeds.mcp.server.util.McpToolUtils.formatDate;
-import static io.meeds.mcp.server.util.McpToolUtils.markdownToHtml;
+import static io.meeds.mcp.server.util.McpToolUtils.contentToHtml;
+import static io.meeds.mcp.server.util.McpToolUtils.userLinksToMentions;
 
 import java.time.DateTimeException;
 import java.time.Instant;
@@ -265,7 +266,9 @@ public class NewsMcpTool implements McpToolPlugin {
                                          userAcl.getUserIdentity(getCurrentUserName()),
                                          false,
                                          NewsObjectType.LATEST_DRAFT.name().toLowerCase());
+    useStoredBody(news);
     if (draft != null && !StringUtils.equals(draft.getId(), news.getId())) {
+      useStoredBody(draft);
       news.setTitle(draft.getTitle());
       news.setBody(draft.getBody());
       news.setUpdater(currentUsername);
@@ -561,7 +564,7 @@ public class NewsMcpTool implements McpToolPlugin {
     news.setProperties(properties);
     news.setSpaceId(String.valueOf(targetSpaceId));
     news.setTitle(title);
-    news.setBody(markdownToHtml(htmlContent));
+    news.setBody(contentToHtml(htmlContent));
     news.setAudience(NewsUtils.SPACE_NEWS_AUDIENCE);
     news.setActivityPosted(true);
     news.getProperties().setDraft(false);
@@ -622,8 +625,10 @@ public class NewsMcpTool implements McpToolPlugin {
       titleOrContentChanged = true;
     }
     if (StringUtils.isNotBlank(htmlContent)) {
-      news.setBody(markdownToHtml(htmlContent));
+      news.setBody(contentToHtml(htmlContent));
       titleOrContentChanged = true;
+    } else {
+      useStoredBody(news);
     }
     // for a published article news_id == the note page id; a draft/staged
     // article points at its target page id
@@ -1079,6 +1084,8 @@ public class NewsMcpTool implements McpToolPlugin {
     if (written != null) {
       refreshed.setProperties(written);
     }
+    String displayedBody = refreshed.getBody();
+    useStoredBody(refreshed);
     News updated = newsService.updateNews(refreshed,
                                           currentIdentity.getUserId(),
                                           false,
@@ -1090,7 +1097,23 @@ public class NewsMcpTool implements McpToolPlugin {
     if (updated == null) {
       throw new ObjectNotFoundException(("News with id '%s' was updated but could not be read back.").formatted(newsId));
     }
+    if (refreshed.getOriginalBody() != null) {
+      // the answer gives the displayed body, not the stored one just written
+      updated.setBody(displayedBody);
+    }
     return toNewsModel(updated, space);
+  }
+
+  /**
+   * Gives an article read with the links of its mentions the body it is stored
+   * with, so that writing it for another change keeps the mentions.
+   *
+   * @param news the article or the draft, as {@link NewsService} read it
+   */
+  private void useStoredBody(News news) {
+    if (news.getOriginalBody() != null) {
+      news.setBody(news.getOriginalBody());
+    }
   }
 
   /**
@@ -1548,7 +1571,7 @@ public class NewsMcpTool implements McpToolPlugin {
     return new NewsModel(Long.parseLong(news.getId()),
                          news.getTitle(),
                          news.getProperties().getSummary(),
-                         news.getBody(),
+                         userLinksToMentions(news.getBody()),
                          pageUrl,
                          baseUrl + getNewsEditUrl(news, currentUserName),
                          news.isPublished(),
