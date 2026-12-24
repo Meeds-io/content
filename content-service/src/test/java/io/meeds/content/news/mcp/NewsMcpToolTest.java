@@ -110,6 +110,11 @@ public class NewsMcpToolTest {
 
   private static final String     SUMMARY  = "Summary";
 
+  private static final String     STORED_BODY      = "<p>Ask @mary</p>";
+
+  private static final String     MENTION_LINK     =
+                                               "<a class=\"user-suggester\" href=\"/portal/dw/profile/mary\">Mary</a>";
+
   private static final String     TITLE    = "Title";
 
   private static final String     USER     = "root";
@@ -2895,6 +2900,146 @@ public class NewsMcpToolTest {
     return news;
   }
 
+  /**
+   * An edit that leaves the body alone writes the stored one, with its
+   * mentions, not the one it was read with, whose mentions are links; and the
+   * agent reads a mention as {@code @username}.
+   * Mutants: the stored body not used for a title edit, or for the refresh of
+   * a summary edit; the links kept in the answer.
+   */
+  @Test
+  public void updateNewsShouldKeepTheMentionsOfABodyItDoesNotChange() throws Exception { // NOSONAR
+    actingIdentity = limitedTo(null);
+    Space space = mockSpace();
+    mockUserIdentity();
+    when(spaceService.getSpaceById(String.valueOf(SPACE_ID))).thenReturn(space);
+    when(newsService.getNewsByIdAndLang(eq(String.valueOf(NEWS_ID)), eq(currentIdentity), eq(false), anyString(), any()))
+                                                                                                                          .thenAnswer(invocation -> articleMentioningMary(NEWS_ID));
+    when(newsService.canEditNews(any(News.class), eq(USER))).thenReturn(true);
+    List<String> written = new ArrayList<>();
+    when(newsService.updateNews(any(News.class), eq(USER), eq(false), anyBoolean(), anyString(), anyString()))
+                                                                                                               .thenAnswer(invocation -> {
+                                                                                                                 News news = invocation.getArgument(0);
+                                                                                                                 written.add(news.getBody());
+                                                                                                                 return news;
+                                                                                                               });
+
+    NewsModel titleChanged = runWithStaticMocks(() -> tool.updateNews(NEWS_ID, "New title", null, null, null));
+    NewsModel summaryChanged = runWithStaticMocks(() -> tool.updateNews(NEWS_ID, null, "New summary", null, null));
+
+    assertEquals(List.of(STORED_BODY, STORED_BODY), written);
+    assertEquals(STORED_BODY, titleChanged.content());
+    assertEquals(STORED_BODY, summaryChanged.content());
+  }
+
+  /**
+   * Publishing an article writes the stored body of its draft, with its
+   * mentions.
+   * Mutant: the body the draft was read with used instead.
+   */
+  @Test
+  public void publishNewsInActivityStreamShouldKeepTheMentionsOfTheDraft() throws Exception { // NOSONAR
+    actingIdentity = limitedTo(null);
+    News article = articleMentioningMary(NEWS_ID);
+    article.setBody("<p>Old</p>");
+    article.setOriginalBody("<p>Old</p>");
+    Space space = mockSpace();
+    when(newsService.getNewsById(eq(String.valueOf(NEWS_ID)),
+                                 eq(currentIdentity),
+                                 eq(false),
+                                 eq(NewsObjectType.ARTICLE.name().toLowerCase()))).thenReturn(article);
+    when(newsService.getNewsById(eq(String.valueOf(NEWS_ID)),
+                                 eq(currentIdentity),
+                                 eq(false),
+                                 eq(NewsObjectType.LATEST_DRAFT.name().toLowerCase()))).thenReturn(articleMentioningMary(13L));
+    when(spaceService.getSpaceById(String.valueOf(SPACE_ID))).thenReturn(space);
+    when(spaceService.canPublishOnSpace(space, USER)).thenReturn(true);
+    when(newsService.updateNews(eq(article), eq(USER), eq(true), anyBoolean(), anyString(), anyString())).thenReturn(article);
+
+    runWithStaticMocks(() -> tool.publishNewsInActivityStream(NEWS_ID));
+
+    assertEquals(STORED_BODY, article.getBody());
+  }
+
+  /**
+   * Publishing an article that has no draft writes its stored body, with its
+   * mentions.
+   * Mutant: the body the article was read with used instead.
+   */
+  @Test
+  public void publishNewsInActivityStreamShouldKeepTheMentionsOfAnArticleWithoutDraft() throws Exception { // NOSONAR
+    actingIdentity = limitedTo(null);
+    News article = articleMentioningMary(NEWS_ID);
+    Space space = mockSpace();
+    when(newsService.getNewsById(eq(String.valueOf(NEWS_ID)),
+                                 eq(currentIdentity),
+                                 eq(false),
+                                 anyString())).thenAnswer(invocation -> NewsObjectType.ARTICLE.name()
+                                                                                              .equalsIgnoreCase(invocation.getArgument(3)) ? article
+                                                                                                                                          : null);
+    when(spaceService.getSpaceById(String.valueOf(SPACE_ID))).thenReturn(space);
+    when(spaceService.canPublishOnSpace(space, USER)).thenReturn(true);
+    when(newsService.updateNews(eq(article), eq(USER), eq(true), anyBoolean(), anyString(), anyString())).thenReturn(article);
+
+    runWithStaticMocks(() -> tool.publishNewsInActivityStream(NEWS_ID));
+
+    assertEquals(STORED_BODY, article.getBody());
+  }
+
+  /**
+   * The answer to a change of the summary alone gives the body as it is
+   * displayed: the link of a role tells its name, the stored form doesn't.
+   * Mutant: the stored body left in the answer.
+   */
+  @Test
+  public void updateNewsSummaryShouldAnswerWithTheDisplayedBody() throws Exception { // NOSONAR
+    actingIdentity = limitedTo(null);
+    String displayedBody = "<p>Ask <a class=\"user-suggester\" data-role=\"member\" data-identity-id=\"5\">Members</a></p>";
+    News article = articleMentioningMary(NEWS_ID);
+    article.setBody(displayedBody);
+    article.setOriginalBody("<p>Ask @member:5</p>");
+    Space space = mockSpace();
+    mockUserIdentity();
+    when(spaceService.getSpaceById(String.valueOf(SPACE_ID))).thenReturn(space);
+    when(newsService.getNewsByIdAndLang(eq(String.valueOf(NEWS_ID)), eq(currentIdentity), eq(false), anyString(), any()))
+                                                                                                                          .thenAnswer(invocation -> {
+                                                                                                                            article.setBody(displayedBody);
+                                                                                                                            return article;
+                                                                                                                          });
+    when(newsService.canEditNews(any(News.class), eq(USER))).thenReturn(true);
+    List<String> written = new ArrayList<>();
+    when(newsService.updateNews(any(News.class), eq(USER), eq(false), anyBoolean(), anyString(), anyString()))
+                                                                                                               .thenAnswer(invocation -> {
+                                                                                                                 News news = invocation.getArgument(0);
+                                                                                                                 written.add(news.getBody());
+                                                                                                                 return news;
+                                                                                                               });
+
+    NewsModel summaryChanged = runWithStaticMocks(() -> tool.updateNews(NEWS_ID, null, "New summary", null, null));
+
+    assertEquals(List.of("<p>Ask @member:5</p>"), written);
+    assertEquals(displayedBody, summaryChanged.content());
+  }
+
+  /**
+   * @param id the id of the article
+   * @return an article as the service reads it: the link of its mention in its
+   *         body, the mention in its stored body
+   */
+  private News articleMentioningMary(long id) {
+    NotePageProperties properties = new NotePageProperties();
+    properties.setSummary(SUMMARY);
+    News news = new News();
+    news.setId(String.valueOf(id));
+    news.setSpaceId(String.valueOf(SPACE_ID));
+    news.setTitle(TITLE);
+    news.setProperties(properties);
+    news.setBody(STORED_BODY.replace("@mary", MENTION_LINK));
+    news.setOriginalBody(STORED_BODY);
+    news.setActivityId("99");
+    return news;
+  }
+
   private News mockNews() {
     return mockNews(String.valueOf(NEWS_ID), SPACE_ID, TITLE);
   }
@@ -2950,8 +3095,12 @@ public class NewsMcpToolTest {
         mcp.when(McpToolUtils::getCurrentActingIdentity).thenReturn(actingIdentity);
       }
       mcp.when(() -> McpToolUtils.formatDate(any(Date.class))).thenReturn("2024-01-01T00:00:00Z");
-      mcp.when(() -> McpToolUtils.markdownToHtml(anyString()))
+      mcp.when(() -> McpToolUtils.contentToHtml(anyString()))
          .thenAnswer(invocation -> "<p>" + invocation.getArgument(0) + "</p>");
+      mcp.when(() -> McpToolUtils.userLinksToMentions(any())).thenAnswer(invocation -> {
+        String body = invocation.getArgument(0);
+        return body == null ? null : body.replace(MENTION_LINK, "@mary");
+      });
 
       commons.when(CommonsUtils::getCurrentDomain).thenReturn("https://meeds.test");
 
