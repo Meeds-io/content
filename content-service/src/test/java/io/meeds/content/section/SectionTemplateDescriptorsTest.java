@@ -187,8 +187,9 @@ class SectionTemplateDescriptorsTest {
     assertEquals(Set.of(""), text.getPages().keySet());
     assertTrue(text.getPages().get("").contains("Discover the platform"));
 
-    // The video is the editor's to choose: the template holds its format only
-    assertEquals(Map.of("source", "url", "format", "16:9"), getVideoSettings(applications.get(1)));
+    // No video is chosen: the cover makes the block show its player to its editor
+    assertEquals(Map.of("cover", Map.of("uploadId", "cover"), "format", "16:9"), getVideoSettings(applications.get(1)));
+    assertEquals(Set.of("cover"), getEmbeddedImages(applications.get(1)));
   }
 
   @Test
