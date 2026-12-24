@@ -41,6 +41,8 @@ import java.util.stream.Collectors;
 
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import org.exoplatform.container.ExoContainerContext;
 
@@ -88,6 +90,9 @@ public class NewsletterDeliveryStorageTest extends AbstractSpringConfigurationTe
   private static final NewsletterCampaignItem      ITEM  = new NewsletterCampaignItem(0, "news", "7", CampaignItemAccess.ALL_USERS, 0, false);
 
   private static final NewsletterContentLinkReader LINK  = new NewsletterContentLinkReader("notes", "9", ContentLinkReaderKind.GROUP, "/spaces/a");
+
+  @Autowired
+  private PlatformTransactionManager transactionManager;
 
   @Autowired
   private NewsletterCampaignStorage                newsletterCampaignStorage;
@@ -252,6 +257,13 @@ public class NewsletterDeliveryStorageTest extends AbstractSpringConfigurationTe
     NewsletterDeliveryBatch batch = newsletterDeliveryWriter.claimBatch(2, NOW, STALE);
     assertEquals(List.of(11L, 12L), batch.deliveries().stream().map(NewsletterDelivery::recipientId).toList());
     assertTrue(newsletterDeliveryWriter.claimBatch(2, NOW.plusSeconds(1), STALE).deliveries().isEmpty());
+    // Read as waiting, then taken by another node: the claim leaves them to it
+    List<Long> taken = batch.deliveries().stream().map(NewsletterDelivery::id).toList();
+    int claimed = new TransactionTemplate(transactionManager).execute(_ -> newsletterDeliveryDAO.claim(taken,
+                                                                                                       DeliveryStatus.PENDING,
+                                                                                                       DeliveryStatus.CLAIMED,
+                                                                                                       NOW.plusSeconds(1)));
+    assertEquals(0, claimed);
 
     // One being sent holds the next batch back as one claimed does
     newsletterDeliveryWriter.release(batch.deliveries().subList(1, 2), NOW);

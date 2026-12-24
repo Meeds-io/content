@@ -577,6 +577,8 @@ class NewsletterServiceSaveTest {
 
     when(newsletterStorage.getNewslettersById(Set.of(NEWSLETTER_ID))).thenReturn(Map.of(NEWSLETTER_ID, stored(NewsletterAudienceType.ALL_USERS, true)));
     assertFalse(newsletterService.getSentCampaigns("week", 3, 1, USERNAME).campaigns().getFirst().manager());
+    when(newsletterStorage.getReadableCampaigns(administrator, "full", 0, 2)).thenReturn(List.of(first));
+    assertFalse(newsletterService.getSentCampaigns("full", 0, 1, USERNAME).hasMore());
     newsletterService.getSentCampaigns(null, -1, 1000, USERNAME);
     verify(newsletterStorage).getReadableCampaigns(administrator, null, 0, NewsletterService.MAX_LIST_LIMIT + 1);
   }
