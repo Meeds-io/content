@@ -54,6 +54,7 @@ import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.core.space.spi.SpaceService;
 import org.exoplatform.social.metadata.model.MetadataItem;
 
+import io.meeds.content.activitylist.constant.ActivityListAudienceKind;
 import io.meeds.content.activitylist.constant.ActivityListType;
 import io.meeds.content.activitylist.model.ActivityListAudience;
 import io.meeds.content.activitylist.model.ActivityListCandidate;
@@ -69,6 +70,7 @@ import io.meeds.content.news.plugin.NewsCategoryPlugin;
 import io.meeds.content.news.service.NewsService;
 import io.meeds.content.news.service.NewsTargetingService;
 import io.meeds.content.news.utils.NewsUtils;
+import io.meeds.social.html.model.HtmlTransformerContext;
 import io.meeds.social.html.utils.HtmlUtils;
 
 /**
@@ -360,12 +362,9 @@ public class ActivityListService {
       if (activity == null || activity.isHidden() || activity.isComment()) {
         return null;
       }
-      article = ARTICLE_ACTIVITY_TYPE.equals(activity.getType()) ? getArticle(activity.getTemplateParams() == null ? null
-                                                                                                                 : activity.getTemplateParams()
-                                                                                                                           .get(NewsService.NEWS_ID),
-                                                                              locale)
-                                                                 : null;
-      if (ARTICLE_ACTIVITY_TYPE.equals(activity.getType()) && article == null) {
+      boolean isArticle = ARTICLE_ACTIVITY_TYPE.equals(activity.getType());
+      article = isArticle ? getArticle(getNewsId(activity), locale) : null;
+      if (isArticle && article == null) {
         return null;
       }
     } else {
@@ -380,13 +379,23 @@ public class ActivityListService {
     if (filterCategories && !isInCategories(settings, activity, article)) {
       return null;
     }
-    if (!isOpen(audience, activity, article)) {
-      return null;
-    }
+    return isOpen(audience, activity, article) ? toItem(activity, article, settings, audience, locale) : null;
+  }
+
+  private String getNewsId(ExoSocialActivity activity) {
+    return activity.getTemplateParams() == null ? null : activity.getTemplateParams().get(NewsService.NEWS_ID);
+  }
+
+  /** What is shown of an article, or of an activity when there is none */
+  private ActivityListItem toItem(ExoSocialActivity activity,
+                                  News article,
+                                  ActivityListSettings settings,
+                                  ActivityListAudience audience,
+                                  Locale locale) {
     String activityId = activity == null ? null : activity.getId();
     String url = article == null ? LinkProvider.getSingleActivityUrl(activityId)
-                                 : NewsUtils.buildNewsArticleUrl(article, audience.username());
-    String title = article == null ? getActivityTitle(activity) : StringUtils.trimToEmpty(article.getTitle());
+                                 : getArticleUrl(audience, article);
+    String title = article == null ? getActivityTitle(audience, activity, locale) : StringUtils.trimToEmpty(article.getTitle());
     Integer reactionsCount = null;
     Integer commentsCount = null;
     if (settings.showNumbers()) {
@@ -436,8 +445,26 @@ public class ActivityListService {
     return article == null ? newsService.getNewsArticleById(newsId) : article;
   }
 
-  private String getActivityTitle(ExoSocialActivity activity) {
+  /** A newsletter sent to no user in particular is read signed out: an article open to everyone leads to its public page */
+  private String getArticleUrl(ActivityListAudience audience, News article) {
+    String publicPath = audience.kind() == ActivityListAudienceKind.LAST_EDITOR ? newsService.getContentLinkReaders(article, null).address() : null;
+    if (publicPath == null) {
+      return NewsUtils.buildNewsArticleUrl(article, audience.username());
+    }
+    return StringUtils.isBlank(article.getLang()) ? publicPath : publicPath + "&lang=" + article.getLang();
+  }
+
+  /**
+   * For a newsletter, a title made for no reader: every content its text links
+   * is shown as restricted, a title stored beside the link included, and the
+   * activity linking itself recurses into nothing
+   */
+  private String getActivityTitle(ActivityListAudience audience, ExoSocialActivity activity, Locale locale) {
     String content = activityManager.getActivityTitle(activity);
+    if (audience.kind() != ActivityListAudienceKind.VIEWER) {
+      content = HtmlUtils.transform(content, new HtmlTransformerContext(true, locale));
+      return content == null ? "" : StringUtils.abbreviate(Jsoup.parse(content).text(), MAX_ITEM_TITLE_LENGTH);
+    }
     // Same text as the activity's content link: a mention of the activity
     // itself is not transformed, which would recurse
     if (!StringUtils.contains(content, String.format("%s:%s", ACTIVITY_OBJECT_TYPE, activity.getId()))) {

@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import java.time.LocalDateTime;
@@ -38,6 +39,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.support.CronExpression;
 
 import io.meeds.common.ContainerTransactional;
+import io.meeds.content.newsletter.service.NewsletterCampaignService;
 import io.meeds.content.newsletter.service.NewsletterSweepService;
 import io.meeds.spring.kernel.ClusterTaskScheduler;
 
@@ -49,6 +51,9 @@ class NewsletterScheduleJobTest {
 
   @Mock
   private ObjectProvider<NewsletterSweepService> sweepProvider;
+
+  @Mock
+  private ObjectProvider<NewsletterCampaignService> campaignProvider;
 
   @InjectMocks
   private NewsletterScheduleJob                  job;
@@ -63,6 +68,20 @@ class NewsletterScheduleJobTest {
     job.runSweep();
 
     verify(newsletterSweepService).sweep();
+  }
+
+  @Test
+  void aRunOfTheJobTakesTheTestsThenTheSweepEvenWhenTheTestsFail() {
+    NewsletterCampaignService campaignService = mock(NewsletterCampaignService.class);
+    doAnswer(invocation -> {
+      invocation.<Consumer<NewsletterCampaignService>> getArgument(0).accept(campaignService);
+      throw new IllegalStateException("a read fails");
+    }).when(campaignProvider).ifAvailable(any());
+
+    job.runSweep();
+
+    verify(campaignService).runScheduled();
+    verify(sweepProvider).ifAvailable(any());
   }
 
   /**

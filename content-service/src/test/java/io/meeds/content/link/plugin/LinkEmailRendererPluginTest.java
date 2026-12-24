@@ -18,6 +18,13 @@
  */
 package io.meeds.content.link.plugin;
 
+import io.meeds.layout.model.EmailRenderContext;
+import io.meeds.layout.model.EmailBlock;
+import org.exoplatform.commons.file.model.FileItem;
+import java.util.Locale;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -159,6 +166,72 @@ class LinkEmailRendererPluginTest {
 
   private EmailRendererSettingContext context(Map<String, String> preferences) {
     return new EmailRendererSettingContext(NAME, preferences, PAGE, 5, MANAGER, 7);
+  }
+
+  @Test
+  void testTheReachableLinksAreRenderedWithWhatTheSettingShows() throws Exception {
+    LinkSetting setting = new LinkSetting();
+    setting.setName(NAME);
+    setting.setHeader(Map.of("en", "Useful <links>"));
+    setting.setShowName(true);
+    setting.setShowIcon(true);
+    Link intranet = link(5, "Intranet & co", "https://example.com/?a=1&b=2");
+    Link gone = link(6, "Gone", "/portal/site/gone");
+    when(linkService.getLinkSettingByName(NAME, "en", MANAGER)).thenReturn(setting);
+    when(linkService.getLinks(NAME, "en", true)).thenReturn(List.of(intranet, gone));
+    when(linkService.isLinkTargetAvailable(setting, intranet.getUrl(), MANAGER)).thenReturn(true);
+    when(linkService.isLinkTargetAvailable(setting, gone.getUrl(), MANAGER)).thenReturn(false);
+    when(linkService.getLinkIconFile(NAME, 5)).thenReturn(new FileItem(9L, "icon.png", "image/png", "links", 3, null, "", false, new java.io.ByteArrayInputStream(new byte[] { 1, 2, 3 })));
+
+    EmailBlock block = plugin.render(renderContext(Map.of("name", NAME)));
+
+    assertTrue(block.html().startsWith("<h3>Useful &lt;links&gt;</h3>"), block.html());
+    assertTrue(block.html().contains("<a href=\"https://example.com/?a=1&amp;b=2\">"), block.html());
+    assertTrue(block.html().contains("Intranet &amp; co</a>"), block.html());
+    assertFalse(block.html().contains("Gone"), block.html());
+    assertEquals(1, block.pictures().size());
+    assertEquals("image/png", block.pictures().getFirst().mimeType());
+    assertTrue(block.html().contains("src=\"" + block.pictures().getFirst().reference() + "\""), block.html());
+    assertArrayEquals(new byte[] { 1, 2, 3 }, block.pictures().getFirst().source().open().readAllBytes());
+  }
+
+  @Test
+  void testLinksTheUserMayNotReadOrNoneRenderNoBlock() throws Exception {
+    when(linkService.getLinkSettingByName("refused", "en", MANAGER)).thenThrow(new IllegalAccessException("refused"));
+    when(linkService.getLinkSettingByName("empty", "en", MANAGER)).thenReturn(new LinkSetting());
+
+    assertNull(plugin.render(renderContext(Map.of("name", "refused"))));
+    assertNull(plugin.render(renderContext(Map.of("name", "empty"))));
+    assertNull(plugin.render(renderContext(Map.of("name", "gone"))));
+    assertNull(plugin.render(renderContext(Map.of())));
+  }
+
+  private Link link(long id, String name, String url) {
+    Link link = new Link();
+    link.setId(id);
+    link.setName(Map.of("en", name));
+    link.setUrl(url);
+    return link;
+  }
+
+  private EmailRenderContext renderContext(Map<String, String> preferences) {
+    return new EmailRenderContext(preferences, Locale.ENGLISH, "https://platform.example", null, MANAGER);
+  }
+
+  @Test
+  void testAnIconThatCantBeReadLeavesItsLinkWithItsName() throws Exception {
+    LinkSetting setting = new LinkSetting();
+    setting.setName(NAME);
+    Link link = link(5, "Intranet", "https://example.com");
+    when(linkService.getLinkSettingByName(NAME, "en", MANAGER)).thenReturn(setting);
+    when(linkService.getLinks(NAME, "en", true)).thenReturn(List.of(link));
+    when(linkService.isLinkTargetAvailable(setting, link.getUrl(), MANAGER)).thenReturn(true);
+    when(linkService.getLinkIconFile(NAME, 5)).thenThrow(new java.io.IOException("storage"));
+
+    EmailBlock block = plugin.render(renderContext(Map.of("name", NAME)));
+
+    assertTrue(block.html().contains(">Intranet</a>"), block.html());
+    assertTrue(block.pictures().isEmpty());
   }
 
 }

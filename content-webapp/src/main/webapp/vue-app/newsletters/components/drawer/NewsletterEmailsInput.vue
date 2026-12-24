@@ -18,20 +18,42 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
 -->
 <template>
   <div>
-    <div id="newsletterEmailsLabel" class="font-weight-bold mb-2">{{ $t('newsletters.emails.label') }}</div>
+    <div :id="`${id}Label`" class="font-weight-bold mb-2">{{ $t('newsletters.emails.label') }}</div>
     <v-text-field
-      id="newsletterEmailsInput"
-      aria-labelledby="newsletterEmailsLabel"
+      :id="`${id}Input`"
+      :aria-labelledby="`${id}Label`"
       :value="typed"
       :disabled="disabled"
-      :placeholder="$t('newsletters.emails.placeholder')"
+      :placeholder="(!inside || !value.length) && $t('newsletters.emails.placeholder') || ''"
       :error-messages="invalid && $t('newsletters.emails.invalid') || error"
       class="pt-0 mt-0"
       outlined
       dense
       @input="type"
-      @keydown.enter.prevent="add" />
-    <div class="d-flex flex-wrap">
+      @keydown.enter.prevent="add">
+      <template v-if="inside && value.length" #prepend-inner>
+        <div class="d-flex flex-wrap">
+          <v-chip
+            v-for="address in value"
+            :key="address.toLowerCase()"
+            class="newsletterEmailChip me-2 mb-1"
+            small>
+            <span class="text-truncate">{{ address }}</span>
+            <v-btn
+              :aria-label="$t('newsletters.emails.remove', {0: address})"
+              :title="$t('newsletters.emails.remove', {0: address})"
+              :disabled="disabled"
+              class="newsletterEmailChipRemove ms-1 me-n1"
+              x-small
+              icon
+              @click="$emit('input', value.filter(item => item !== address))">
+              <v-icon size="12">fa-times</v-icon>
+            </v-btn>
+          </v-chip>
+        </div>
+      </template>
+    </v-text-field>
+    <div v-if="!inside" class="d-flex flex-wrap">
       <v-chip
         v-for="address in value"
         :key="address.toLowerCase()"
@@ -59,9 +81,19 @@ const ASCII = /^[\x21-\x7e]+$/;
 
 export default {
   props: {
+    // Starts the ids of its field and label: the page may hold two of them
+    id: {
+      type: String,
+      default: 'newsletterEmails',
+    },
     value: {
       type: Array,
       default: () => [],
+    },
+    // Whether the addresses are shown inside the field, else below it
+    inside: {
+      type: Boolean,
+      default: false,
     },
     error: {
       type: String,

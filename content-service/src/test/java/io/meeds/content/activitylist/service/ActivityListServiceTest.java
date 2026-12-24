@@ -673,6 +673,54 @@ class ActivityListServiceTest {
     assertEquals(ZoneId.systemDefault(), service.getZone());
   }
 
+  /** A newsletter's titles are made for no reader, a post that links itself included; a page's viewer keeps their own */
+  @Test
+  void aNewslettersTitleNeverHoldsTheStoredTitleOfAnotherContent() {
+    ExoSocialActivity post = activity("1", null, "<a data-object=\"activity:1\">Me</a> <a data-object=\"notes:5\">Secret</a>");
+    when(activityManager.getActivity("1")).thenReturn(post);
+    when(activityManager.getActivityTitle(post)).thenReturn("<a data-object=\"activity:1\">Me</a> <a data-object=\"notes:5\">Secret</a>");
+    ActivityStream stream = mock(ActivityStream.class);
+    when(stream.getType()).thenReturn(ActivityStream.Type.SPACE);
+    when(stream.getPrettyId()).thenReturn("marketing");
+    when(post.getActivityStream()).thenReturn(stream);
+    htmlUtils.when(() -> HtmlUtils.transform(any(), any())).thenAnswer(call -> {
+      io.meeds.social.html.model.HtmlTransformerContext context = call.getArgument(1);
+      return context != null && context.isSystem() && Locale.FRENCH.equals(context.getLocale()) ? "restricted" : call.getArgument(0);
+    });
+    ActivityListSettings settings = new ActivityListSettings(ActivityListType.SELECTED, List.of(), List.of(), List.of(), List.of(), null, null, null,
+                                                             List.of(new io.meeds.content.activitylist.model.ActivityListSelection("activity", "1")), 5, null, false, null);
+
+    assertEquals("restricted",
+                 service.getItems(settings, ActivityListAudience.everyUserRecipient(spaceId -> true), Locale.FRENCH, LocalDate.now()).items().getFirst().title());
+
+    when(activityManager.getActivityTitle(post)).thenReturn("Hello <a data-object=\"notes:5\">Note</a>");
+    when(activityManager.isActivityViewable(post, viewerIdentity)).thenReturn(true);
+    assertEquals("Hello Note", service.getItems(settings, viewer(), Locale.FRENCH, LocalDate.now()).items().getFirst().title());
+    htmlUtils.verify(() -> HtmlUtils.transform("Hello <a data-object=\"notes:5\">Note</a>", null));
+  }
+
+  @Test
+  void anArticleOpenToEveryoneLeadsToItsPublicPageInANewsletterSentToNoUser() {
+    News article = article("5", NewsService.POSTED, true, "all");
+    article.setId("9");
+    article.setTitle("Open");
+    article.setLang("fr");
+    when(newsService.getNewsArticleById("9")).thenReturn(article);
+    when(newsService.canViewNews(article, VIEWER)).thenReturn(true);
+    when(newsService.getContentLinkReaders(article, null)).thenReturn(new io.meeds.social.cms.model.ContentLinkReaders(true, null, null, "/portal/news-detail?newsId=9&type=article"),
+                                                                      new io.meeds.social.cms.model.ContentLinkReaders(true, null, null, "/portal/news-detail?newsId=9&type=article"),
+                                                                      new io.meeds.social.cms.model.ContentLinkReaders(false, null, null, null));
+    ActivityListSettings settings = new ActivityListSettings(ActivityListType.SELECTED, List.of(), List.of(), List.of(), List.of(), null, null, null,
+                                                             List.of(new io.meeds.content.activitylist.model.ActivityListSelection("news", "9")), 5, null, false, null);
+
+    assertEquals("/portal/news-detail?newsId=9&type=article&lang=fr",
+                 service.getItems(settings, ActivityListAudience.lastEditor(VIEWER), Locale.FRENCH, LocalDate.now()).items().getFirst().url());
+    article.setLang(null);
+    assertEquals("/portal/news-detail?newsId=9&type=article",
+                 service.getItems(settings, ActivityListAudience.lastEditor(VIEWER), Locale.FRENCH, LocalDate.now()).items().getFirst().url());
+    assertTrue(service.getItems(settings, ActivityListAudience.lastEditor(VIEWER), Locale.FRENCH, LocalDate.now()).items().getFirst().url().startsWith("/portal/dw/"));
+  }
+
   private void stubIds(List<String> ids) {
     when(listAccess.loadIdsAsList(anyInt(), anyInt())).thenAnswer(i -> {
       int offset = i.getArgument(0);

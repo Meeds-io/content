@@ -24,12 +24,16 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 
 import org.exoplatform.commons.ObjectAlreadyExistsException;
 import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.services.security.Identity;
+import org.exoplatform.social.attachment.model.ObjectAttachmentDetail;
 
 import io.meeds.content.image.service.ImageService;
+import io.meeds.layout.model.EmailBlock;
+import io.meeds.layout.model.EmailRenderContext;
 import io.meeds.layout.model.EmailRendererSettingContext;
 import io.meeds.layout.plugin.EmailRendererPlugin;
 import io.meeds.social.cms.model.CMSSetting;
@@ -51,6 +55,11 @@ public class ImageEmailRendererPlugin implements EmailRendererPlugin {
   public static final String IMAGE_PATH_PREFERENCE = "image-path";
 
   public static final String DATA_INIT_PREFERENCE = "data.init";
+
+  public static final String NAME_PREFERENCE      = "name";
+
+  /** Where the platform serves an attachment: the newsletter module reads it with the user's rights and copies it */
+  private static final String ATTACHMENT_PATH     = "/portal/rest/v1/social/attachments/%s/%s/%s"; // NOSONAR the platform's own address
 
   @Autowired
   private ImageService       imageService;
@@ -80,6 +89,34 @@ public class ImageEmailRendererPlugin implements EmailRendererPlugin {
                      .stream()
                      .map(CMSSetting::getName)
                      .toList();
+  }
+
+  /**
+   * The image at its attachment's address, inside its link when it has one
+   */
+  @Override
+  public EmailBlock render(EmailRenderContext context) {
+    String name = context.preferences().get(NAME_PREFERENCE);
+    if (StringUtils.isBlank(name)) {
+      return null;
+    }
+    ObjectAttachmentDetail image;
+    try {
+      image = imageService.getImage(name, context.identity());
+    } catch (IllegalAccessException _) {
+      return null;
+    }
+    if (image == null) {
+      return null;
+    }
+    String altText = StringUtils.defaultString(image.getAltText());
+    String html = String.format("<img src=\"%s\" alt=\"%s\" style=\"display:block;max-width:100%%;height:auto;border:0\">",
+                                HtmlUtils.htmlEscape(String.format(ATTACHMENT_PATH, ImageAttachmentPlugin.OBJECT_TYPE, name, image.getId())),
+                                HtmlUtils.htmlEscape(altText));
+    if (StringUtils.isNotBlank(image.getLinkUrl())) {
+      html = String.format("<a href=\"%s\">%s</a>", HtmlUtils.htmlEscape(image.getLinkUrl()), html);
+    }
+    return new EmailBlock(html, null, null);
   }
 
   /**

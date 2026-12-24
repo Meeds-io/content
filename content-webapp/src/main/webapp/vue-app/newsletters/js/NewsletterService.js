@@ -52,6 +52,23 @@ export function saveNewsletter(id, newsletter) {
   }).then(resp => (resp?.ok ? resp.json() : refuse(resp)));
 }
 
+/**
+ * Queues a test of the newsletter's design, as last saved
+ *
+ * @param {number} id the newsletter
+ * @param {string} requestId names the click: sent again, it sends no second email
+ * @param {Array<string>} emailAddresses who receives it
+ * @returns {Promise} once the test is queued: it is composed and sent afterwards
+ */
+export function sendTest(id, requestId, emailAddresses) {
+  return fetch(`${BASE_URL}/${id}/test`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({requestId, emailAddresses}),
+  }).then(resp => resp?.ok || refuse(resp));
+}
+
 export function deleteNewsletter(id) {
   return fetch(`${BASE_URL}/${id}`, {
     method: 'DELETE',

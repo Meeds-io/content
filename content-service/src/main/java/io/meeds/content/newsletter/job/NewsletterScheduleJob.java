@@ -23,7 +23,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import org.exoplatform.services.log.ExoLogger;
+import org.exoplatform.services.log.Log;
+
 import io.meeds.common.ContainerTransactional;
+import io.meeds.content.newsletter.service.NewsletterCampaignService;
 import io.meeds.content.newsletter.service.NewsletterSweepService;
 import io.meeds.spring.kernel.ClusterTaskScheduler;
 
@@ -31,18 +35,23 @@ import io.meeds.spring.kernel.ClusterTaskScheduler;
  * The newsletter module's schedule job: on one node of a cluster at a time,
  * at the cadence {@value #CRON_PROPERTY} sets. A cron the scheduler refuses
  * stops the start of the module's context, as every refused scheduled cron
- * does; no default replaces it. It runs the Sweep, which exists only where
- * the layout add-on runs: the job is registered whether it runs or not, so
+ * does; no default replaces it. It takes the tests left unprepared or old,
+ * then runs the Sweep, both of which exist only where the layout add-on runs: the job is registered whether it runs or not, so
  * that its cadence is checked at every start.
  */
 @Component
 public class NewsletterScheduleJob {
+
+  private static final Log LOG = ExoLogger.getLogger(NewsletterScheduleJob.class);
 
   /** The property setting the job's cadence */
   public static final String                     CRON_PROPERTY = "meeds.newsletter.schedule.cron";
 
   @Autowired
   private ObjectProvider<NewsletterSweepService> newsletterSweepService;
+
+  @Autowired
+  private ObjectProvider<NewsletterCampaignService> newsletterCampaignService;
 
   /**
    * One run of the job; each of its turns has its own transaction
@@ -58,6 +67,11 @@ public class NewsletterScheduleJob {
    * call it directly, so that no container is built for them
    */
   void runSweep() {
+    try {
+      newsletterCampaignService.ifAvailable(NewsletterCampaignService::runScheduled);
+    } catch (RuntimeException e) {
+      LOG.warn("The newsletters' tests are left to the next run", e);
+    }
     newsletterSweepService.ifAvailable(NewsletterSweepService::sweep);
   }
 

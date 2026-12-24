@@ -48,7 +48,9 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
         @replace="pick($event, true, openAfterPick)"
         @open-builder="openBuilder(false, $event)"
         @take-over="openBuilder(true)"
+        @send-test="sendTest"
         @next="next" />
+      <newsletter-test-dialog ref="testDialog" :newsletter-id="newsletterId" />
     </template>
     <template #footer>
       <div class="d-flex">
@@ -340,6 +342,22 @@ export default {
           return this.pick(templateId, false, true);
         }
         return this.openDesign(use, takeOver);
+      });
+    },
+    // A test shows the newsletter as stored: what the stepper holds is saved first, as every step's
+    // Continue saves it
+    sendTest() {
+      if (!this.settingsValid || !this.recipientsValid) {
+        this.step = this.settingsValid ? 2 : 1;
+        this.focusOpenStep();
+        return Promise.resolve(false);
+      }
+      const use = this.uses;
+      return this.save().then(saved => {
+        if (saved && use === this.uses) {
+          this.$refs.testDialog.open();
+        }
+        return saved;
       });
     },
     // Takes the design lock and makes the manager's draft, then goes to the builder on it

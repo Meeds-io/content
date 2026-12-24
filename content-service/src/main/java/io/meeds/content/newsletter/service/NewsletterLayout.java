@@ -303,24 +303,40 @@ public class NewsletterLayout {
    * @return           the draft as read, null when it is not stored
    */
   public NewsletterDraftPage readDraft(PageKey livePage, PageKey draftPage, String username) {
-    Page draft = pageLayoutService.getPageLayout(draftPage);
-    if (draft == null) {
+    return readPage(livePage, draftPage, true, username);
+  }
+
+  /**
+   * Reads a newsletter's live page once, as stored: its tree, and each window
+   * with its preferences
+   *
+   * @param  livePage the newsletter's live page
+   * @param  username the user its windows are read as
+   * @return          the page as read, null when it is not stored
+   */
+  public NewsletterDraftPage readLivePage(PageKey livePage, String username) {
+    return readPage(livePage, livePage, false, username);
+  }
+
+  private NewsletterDraftPage readPage(PageKey livePage, PageKey pageKey, boolean draft, String username) {
+    Page page = pageLayoutService.getPageLayout(pageKey);
+    if (page == null) {
       return null;
     }
     List<Application> stored = new ArrayList<>();
-    collectWindows(draft.getChildren(), stored);
+    collectWindows(page.getChildren(), stored);
     // A window with no storage id is not stored: nobody writes its preferences
     List<Application> applications = stored.stream().filter(window -> window.getStorageId() != null).toList();
     List<ApplicationSettingsContext> windows = applications.stream()
                                                            .map(window -> applicationSettingsService.newContext(window,
-                                                                                                                draftPage,
-                                                                                                                draftPage.getSite(),
-                                                                                                                draftPage.getSite(),
+                                                                                                                pageKey,
+                                                                                                                pageKey.getSite(),
+                                                                                                                pageKey.getSite(),
                                                                                                                 livePage.format(),
-                                                                                                                true,
+                                                                                                                draft,
                                                                                                                 username))
                                                            .toList();
-    return new NewsletterDraftPage(draft, applications, windows);
+    return new NewsletterDraftPage(page, applications, windows);
   }
 
   /**

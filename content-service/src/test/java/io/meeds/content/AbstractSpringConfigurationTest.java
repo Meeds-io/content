@@ -48,6 +48,8 @@ import io.meeds.content.link.storage.cache.CachedLinkStorage;
 import io.meeds.content.newsletter.dao.NewsletterAudienceDAO;
 import io.meeds.content.newsletter.dao.NewsletterCampaignAudienceDAO;
 import io.meeds.content.newsletter.dao.NewsletterCampaignDAO;
+import io.meeds.content.newsletter.dao.NewsletterCampaignEmailDAO;
+import io.meeds.content.newsletter.dao.NewsletterCampaignFileDAO;
 import io.meeds.content.newsletter.dao.NewsletterDAO;
 import io.meeds.content.newsletter.dao.NewsletterEmailDAO;
 import io.meeds.content.newsletter.dao.NewsletterLiveSettingDAO;
@@ -125,6 +127,12 @@ public abstract class AbstractSpringConfigurationTest extends AbstractSpringTest
   public NewsletterCampaignAudienceDAO newsletterCampaignAudienceDAO;
 
   @Autowired
+  public NewsletterCampaignEmailDAO    newsletterCampaignEmailDAO;
+
+  @Autowired
+  public NewsletterCampaignFileDAO     newsletterCampaignFileDAO;
+
+  @Autowired
   public NewsletterPageDAO             newsletterPageDAO;
 
   @Autowired
@@ -161,6 +169,8 @@ public abstract class AbstractSpringConfigurationTest extends AbstractSpringTest
     restartTransaction();
     contentBlockDAO.deleteAll();
     restartTransaction();
+    newsletterCampaignEmailDAO.deleteAll();
+    newsletterCampaignFileDAO.deleteAll();
     newsletterCampaignAudienceDAO.deleteAll();
     newsletterCampaignDAO.deleteAll();
     newsletterEmailDAO.deleteAll();

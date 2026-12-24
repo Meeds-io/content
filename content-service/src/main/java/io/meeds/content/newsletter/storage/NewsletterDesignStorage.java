@@ -73,6 +73,16 @@ public class NewsletterDesignStorage {
 
   /**
    * @param  newsletterId the newsletter
+   * @return              its design's version as stored now, odd while a Save
+   *                      publishes, -1 when it does not exist
+   */
+  public int getDesignVersion(long newsletterId) {
+    Integer version = newsletterDAO.findDesignVersion(newsletterId);
+    return version == null ? -1 : version;
+  }
+
+  /**
+   * @param  newsletterId the newsletter
    * @param  state        a page state
    * @return              the names of its pages in that state, oldest first
    */

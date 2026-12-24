@@ -160,6 +160,25 @@ public class ImageService {
   }
 
   /**
+   * @param  settingName            the image setting's name
+   * @param  identity               the user reading it
+   * @return                        its image with its display properties, null
+   *                                when no setting has that name or it holds
+   *                                no image
+   * @throws IllegalAccessException when the user may not read the setting
+   */
+  public ObjectAttachmentDetail getImage(String settingName, Identity identity) throws IllegalAccessException {
+    if (!cmsService.isSettingNameExists(OBJECT_TYPE, settingName)) {
+      return null;
+    } else if (!cmsService.hasAccessPermission(identity, OBJECT_TYPE, settingName)) {
+      throw new IllegalAccessException(String.format("Image setting %s isn't readable by the user", settingName));
+    }
+    ObjectAttachmentList attachments = attachmentService.getAttachments(OBJECT_TYPE, settingName);
+    return attachments == null || CollectionUtils.isEmpty(attachments.getAttachments()) ? null
+                                                                                      : attachments.getAttachments().getFirst();
+  }
+
+  /**
    * Exports the image of a setting as a copied window carries it in its
    * {@code data.init} preference: the picture, Base64 encoded, with its
    * display properties

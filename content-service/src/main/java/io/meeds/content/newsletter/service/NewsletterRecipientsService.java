@@ -319,10 +319,12 @@ public class NewsletterRecipientsService {
   }
 
   /**
-   * @return the last manager who saved the design, the requester before the
-   *         first Save
+   * @param  newsletter a newsletter
+   * @param  username   the requester
+   * @return            the last manager who saved the design, the requester
+   *                    before the first Save
    */
-  private String getLastEditor(Newsletter newsletter, String username) {
+  public String getLastEditor(Newsletter newsletter, String username) {
     Identity lastEditor = newsletter.lastEditorId() > 0 ? identityManager.getIdentity(String.valueOf(newsletter.lastEditorId())) : null;
     return lastEditor == null || StringUtils.isBlank(lastEditor.getRemoteId()) ? username : lastEditor.getRemoteId();
   }

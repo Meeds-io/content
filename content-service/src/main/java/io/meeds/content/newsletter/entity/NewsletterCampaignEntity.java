@@ -24,6 +24,7 @@ import java.time.LocalDate;
 
 import io.meeds.common.persistence.PortableSequence;
 import io.meeds.content.newsletter.constant.CampaignKind;
+import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.CampaignStatus;
 
 import jakarta.persistence.Column;
@@ -78,5 +79,46 @@ public class NewsletterCampaignEntity implements Serializable {
 
   @Column(name = "CREATED_DATE", nullable = false)
   private Instant createdDate;
+
+  /** Why a Skipped one was not sent */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "SKIP_REASON")
+  private CampaignSkipReason skipReason;
+
+  /** When its preparation was taken, null while nobody prepares it */
+  @Column(name = "CLAIM_DATE")
+  private Instant claimDate;
+
+  @Column(name = "ATTEMPTS", nullable = false)
+  private int attempts;
+
+  /** The social identity id of the manager who asked for it */
+  @Column(name = "REQUESTER_ID")
+  private Long requesterId;
+
+  @Column(name = "EMAIL_SUBJECT")
+  private String emailSubject;
+
+  @Column(name = "EMAIL_HTML")
+  private String emailHtml;
+
+  @Column(name = "EMAIL_TEXT")
+  private String emailText;
+
+  /** Signs the addresses of its pictures: deleting it ends them all */
+  @Column(name = "SECRET")
+  private String secret;
+
+  public NewsletterCampaignEntity(Long id, // NOSONAR the columns of a campaign not prepared yet
+                                  Long newsletterId,
+                                  CampaignKind kind,
+                                  LocalDate campaignDate,
+                                  int dateSuffix,
+                                  String requestId,
+                                  CampaignStatus status,
+                                  Instant sentDate,
+                                  Instant createdDate) {
+    this(id, newsletterId, kind, campaignDate, dateSuffix, requestId, status, sentDate, createdDate, null, null, 0, null, null, null, null, null);
+  }
 
 }

@@ -33,6 +33,7 @@ import io.meeds.content.news.model.News;
 import io.meeds.content.news.model.filter.NewsFilter;
 import io.meeds.content.news.service.NewsService;
 import io.meeds.social.cms.model.ContentLinkExtension;
+import io.meeds.social.cms.model.ContentLinkReaders;
 import io.meeds.social.cms.model.ContentLinkSearchResult;
 import io.meeds.social.cms.plugin.ContentLinkPlugin;
 import io.meeds.social.cms.service.ContentLinkPluginService;
@@ -93,6 +94,12 @@ public class NewsContentLinkPlugin implements ContentLinkPlugin {
                   .map(searchResult -> toContentLink(searchResult, identity, locale))
                   .filter(Objects::nonNull)
                   .toList();
+  }
+
+  @Override
+  @SneakyThrows
+  public ContentLinkReaders getReaders(String objectId, Locale locale) {
+    return newsService.getContentLinkReaders(newsService.getNewsArticleById(objectId), getContentTitle(objectId, locale));
   }
 
   @Override
