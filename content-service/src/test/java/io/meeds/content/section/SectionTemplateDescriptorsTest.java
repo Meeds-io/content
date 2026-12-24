@@ -341,6 +341,47 @@ class SectionTemplateDescriptorsTest {
   }
 
   @Test
+  void testTextAndImagePutsATextAndAButtonBesideAnImage() throws Exception {
+    SectionTemplateDescriptor descriptor = getDescriptors().stream()
+                                                           .filter(d -> "textAndImage".equals(d.getNameId()))
+                                                           .findFirst()
+                                                           .orElseThrow();
+    Properties labels = new Properties();
+    try (Reader reader = Files.newBufferedReader(WEBAPP.resolve("resources/locale/portlet/LayoutEditor_en.properties"),
+                                                 StandardCharsets.UTF_8)) {
+      labels.load(reader);
+    }
+    assertEquals("Text and Image", labels.getProperty(descriptor.getNames().get("en")));
+    assertEquals("A text and an image side by side, with an optional button.",
+                 labels.getProperty(descriptor.getDescriptions().get("en")));
+    LayoutModel section = getSection(descriptor);
+    // Side by side from the large tablet width, the text above the image below it
+    assertTrue(section.getCssClass().contains("d-flex flex-column d-md-grid"));
+    assertEquals(2, section.getChildren().size());
+    section.getChildren().forEach(cell -> assertEquals(6, getSpan(cell, "grid-cell-colspan", "md")));
+    List<LayoutModel> textCell = section.getChildren().get(0).getChildren();
+    List<LayoutModel> imageCell = section.getChildren().get(1).getChildren();
+    assertEquals(List.of("notes/NotePageView", "content/Button"), textCell.stream().map(LayoutModel::getContentId).toList());
+    assertEquals(List.of("content/Image"), imageCell.stream().map(LayoutModel::getContentId).toList());
+    String text = JsonUtils.fromJsonString(getContent(textCell.get(0)), NotePageData.class).getPages().get("");
+    assertTrue(text.contains("<p><strong>SOVEREIGNTY</strong></p>"), text);
+    assertTrue(text.contains("<h2>Keep control of your data</h2>"), text);
+    assertEquals(Map.of("en", "Learn more"),
+                 getBlockSettings(textCell.get(1), new ButtonBlockTypePlugin().getSchema()).get("label"));
+    // As the Image application reads it at the first render of the section: the picture keeps its own ratio
+    ImageInitData image = ImagePropertiesUtils.parseInitData(getContent(imageCell.get(0)));
+    assertNotNull(image);
+    assertEquals("custom", image.getFormat());
+    assertEquals("Picture illustrating the text", image.getAltText());
+    assertEquals("image/webp", getImageType(image.getImage()));
+    // A transparent application shows the section's background, whatever colour the editor gives it
+    flatten(section).filter(m -> m.getContentId() != null)
+                    .forEach(application -> assertEquals("#FFFFFF00",
+                                                         application.getBackgroundColor(),
+                                                         application.getContentId()));
+  }
+
+  @Test
   void testSectionsAreBuiltKeepingEveryApplication() {
     for (SectionTemplateDescriptor descriptor : getDescriptors()) {
       LayoutModel section = getSection(descriptor);
