@@ -3470,6 +3470,68 @@ public class NewsServiceTest {
   }
 
   @Test
+  public void testUnScheduleNewsKeepsTheStoredMentions() throws Exception {
+    NewsFilter newsFilter = new NewsFilter();
+    newsFilter.setScheduledNews(true);
+    Map<String, String> properties = new HashMap<>();
+    properties.put(SCHEDULE_POST_DATE, "05/05/2024 08:00:00 +0100");
+    MetadataItem metadataItem = mock(MetadataItem.class);
+    List<MetadataItem> metadataItems = List.of(metadataItem);
+    when(metadataItem.getProperties()).thenReturn(properties);
+
+    mockBuildArticle(metadataItems);
+    Space space = mockSpace();
+    when(space.getGroupId()).thenReturn("/spaces/test");
+    Wiki wiki = mock(Wiki.class);
+    when(wikiService.getWikiByTypeAndOwner(anyString(), anyString())).thenReturn(wiki);
+    org.exoplatform.wiki.model.Page rootPage = mock(org.exoplatform.wiki.model.Page.class);
+    when(rootPage.getName()).thenReturn(NEWS_ARTICLES_ROOT_NOTE_PAGE_NAME);
+    when(rootPage.getId()).thenReturn("1");
+    when(noteService.getNoteOfNoteBookByName("group",
+                                             space.getGroupId(),
+                                             NEWS_ARTICLES_ROOT_NOTE_PAGE_NAME)).thenReturn(rootPage);
+
+    News newsArticle = new News();
+    newsArticle.setId("1");
+    newsArticle.setSpaceId("1");
+    newsArticle.setPublicationState("staged");
+    newsArticle.setProperties(new NotePageProperties());
+
+    DraftPage draftPage = mock(DraftPage.class);
+    when(draftPage.getUpdatedDate()).thenReturn(new Date());
+    when(draftPage.getCreatedDate()).thenReturn(new Date());
+    when(draftPage.getAuthor()).thenReturn("john");
+    when(draftPage.getContent()).thenReturn("created draft");
+    when(draftPage.getId()).thenReturn("1");
+    when(noteService.createDraftForNewPage(any(DraftPage.class), anyLong(), anyLong())).thenReturn(draftPage);
+
+    org.exoplatform.social.core.identity.model.Identity identity1 =
+                                                                  mock(org.exoplatform.social.core.identity.model.Identity.class);
+    when(identityManager.getOrCreateUserIdentity(anyString())).thenReturn(identity1);
+    when(identity1.getId()).thenReturn("1");
+
+    // as the article is read: its links in the body, its mentions in the
+    // original body
+    News storedArticle = new News();
+    storedArticle.setId("1");
+    storedArticle.setSpaceId("1");
+    storedArticle.setAuthor("john");
+    storedArticle.setTitle("title");
+    storedArticle.setBody("hello <a href=\"/profile/demo\" class=\"user-suggester\">Demo</a>");
+    storedArticle.setOriginalBody("hello @demo");
+    storedArticle.setPublicationState("staged");
+    NewsService service = spy(newsService);
+    doReturn(storedArticle).when(service).getNewsArticleById("1");
+    doNothing().when(service).deleteArticle(any(News.class), anyString());
+
+    service.unScheduleNews(newsArticle, space, "john");
+
+    ArgumentCaptor<DraftPage> createdDraft = ArgumentCaptor.forClass(DraftPage.class);
+    verify(noteService).createDraftForNewPage(createdDraft.capture(), anyLong(), anyLong());
+    assertEquals("The draft keeps the mentions of the article", "hello @demo", createdDraft.getValue().getContent());
+  }
+
+  @Test
   public void testCreateNewsUnschedulingRefusesAnArticleOfAnotherSpace() throws Exception {
     Identity identity = scheduleRequestIdentity(true);
     NewsService service = spyReadingStoredArticle(storedScheduledArticle("2", "john"));
