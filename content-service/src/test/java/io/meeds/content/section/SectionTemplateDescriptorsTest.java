@@ -192,6 +192,47 @@ class SectionTemplateDescriptorsTest {
   }
 
   @Test
+  @SuppressWarnings("unchecked")
+  void testFaqIsAnIntroBesideQuestionsThatOpen() {
+    LayoutModel section = getSection(getDescriptors().stream()
+                                                     .filter(d -> "faq".equals(d.getNameId()))
+                                                     .findFirst()
+                                                     .orElseThrow());
+    // The intro and the questions are side by side from the large tablet width, the intro above them below it
+    assertTrue(section.getCssClass().contains("d-flex flex-column d-md-grid"));
+    List<LayoutModel> cells = section.getChildren();
+    assertEquals(2, cells.size());
+    for (String breakpoint : BREAKPOINTS) {
+      assertEquals(4, getSpan(cells.get(0), "grid-cell-colspan", breakpoint), breakpoint);
+      assertEquals(8, getSpan(cells.get(1), "grid-cell-colspan", breakpoint), breakpoint);
+    }
+    assertEquals(List.of("notes/NotePageView"), cells.get(0).getChildren().stream().map(LayoutModel::getContentId).toList());
+    assertEquals(List.of("content/Accordion"), cells.get(1).getChildren().stream().map(LayoutModel::getContentId).toList());
+    // The section's background shows behind its blocks, whatever the colour an editor gives it
+    List<Application> built = getApplications(EntityMapper.toModelObject(section));
+    assertEquals(2, built.size());
+    built.forEach(application -> {
+      assertNotNull(application.getCssStyle(), "every block carries its own background");
+      assertEquals("#FFFFFF00", application.getCssStyle().getBackgroundColor());
+    });
+
+    String intro = getText(cells.get(0).getChildren().get(0));
+    assertTrue(intro.contains("<h2>Frequently asked questions</h2>"));
+    assertTrue(intro.contains("<a href=\"#\">"));
+
+    // Three questions, the first one open, one open at a time, in the theme's colour
+    Map<String, Object> accordion = getBlockSettings(cells.get(1).getChildren().get(0),
+                                                     new AccordionBlockTypePlugin().getSchema());
+    assertEquals(Boolean.TRUE, accordion.get("firstItemOpen"));
+    assertEquals(Boolean.TRUE, accordion.get("oneOpenAtATime"));
+    assertNull(accordion.get("openItemColor"));
+    List<Map<String, Object>> items = (List<Map<String, Object>>) accordion.get("items");
+    assertEquals(List.of("Is the platform open source?", "Which languages are supported?", "Is there a mobile app?"),
+                 items.stream().map(item -> ((Map<String, String>) item.get("heading")).get("en")).toList());
+    items.forEach(item -> assertTrue(((Map<String, String>) item.get("answer")).get("en").startsWith("<p>")));
+  }
+
+  @Test
   void testCustomerStoryIsAPhotoBesideAQuoteAndAButton() {
     LayoutModel section = getCustomerStory();
     // The columns are side by side from the large tablet width, stacked below it
