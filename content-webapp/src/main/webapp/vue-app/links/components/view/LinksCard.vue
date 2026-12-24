@@ -31,9 +31,10 @@
     <v-card
       :width="size"
       :height="size"
-      :class="[shape.classes, hoverClass]"
-      :style="shape.style"
+      :class="[cardShape.classes, hoverClass]"
+      :style="cardShape.style"
       class="links-card-shape d-flex flex-shrink-0 align-center justify-center border-box-sizing"
+      :outlined="olderShape && look.border"
       flat>
       <links-icon
         v-if="look.showIcon"
@@ -44,7 +45,7 @@
     </v-card>
     <div
       v-if="showText"
-      :class="bordered && !look.mobile ? 'mt-4' : 'mt-2'"
+      :class="bordered && !olderShape && !look.mobile ? 'mt-4' : 'mt-2'"
       class="full-width px-1 text-center">
       <div
         v-if="showName"
@@ -73,9 +74,10 @@
     :min-height="height"
     :height="height"
     :max-height="height"
+    :outlined="olderShape && look.border"
     flat
-    :class="[margin, shape.classes, hoverClass]"
-    :style="shape.style"
+    :class="[margin, cardShape.classes, hoverClass]"
+    :style="cardShape.style"
     class="links-card-item links-card-shape flex-shrink-0">
     <links-card-content
       :link="link"
@@ -89,6 +91,13 @@ import {getCardSize, getNamedCardSize} from '../../js/linksLook.js';
 export default {
   mixins: [linkItem],
   computed: {
+    // Unfilled, a card saved before the looks keeps its former faint outline, Border on, instead of the new ring
+    olderShape() {
+      return this.look.olderCards && !this.$itemLook.isFilled(this.look, this.link?.color);
+    },
+    cardShape() {
+      return this.olderShape ? {classes: [], style: {borderRadius: this.shape.style.borderRadius}} : this.shape;
+    },
     size() {
       return getCardSize(this.look, this.$itemLook);
     },

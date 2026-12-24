@@ -22,23 +22,29 @@
   <v-card
     class="d-flex align-center justify-center tinted-surface-background-color"
     flat>
+    <!-- Taller than its cards, so that Top, Middle and Bottom show where the list goes -->
     <v-card
-      min-height="72"
+      :min-height="minHeight"
       width="340"
       max-width="100%"
       class="d-flex flex-column flex-grow-0 align-center justify-center overflow-hidden pa-4 layout-drawer-application"
       flat>
       <links-header
+        ref="header"
         :settings="settings"
         class="full-width"
         has-links />
       <links-list
+        ref="list"
         :settings="settings"
         :links="linksToDisplay" />
     </v-card>
   </v-card>
 </template>
 <script>
+// The free height kept around the cards, padding included, whatever the number of their lines
+const ALIGNMENT_ROOM = 160;
+
 export default {
   props: {
     settings: {
@@ -50,12 +56,44 @@ export default {
       default: null,
     },
   },
+  data: () => ({
+    contentHeight: 0,
+  }),
   computed: {
+    minHeight() {
+      return this.isCards ? Math.max(300, this.contentHeight + ALIGNMENT_ROOM) : 72;
+    },
+    isCards() {
+      return !this.settings?.type || this.settings.type === 'CARD';
+    },
     isColumn() {
       return this.settings?.type === 'COLUMN';
     },
     linksToDisplay() {
       return this.links?.slice?.(0, 3) || [];
+    },
+  },
+  mounted() {
+    this.observer = new ResizeObserver(() => this.measure());
+    this.observe();
+  },
+  // The header comes and goes with the settings: its new element is observed
+  updated() {
+    this.observe();
+  },
+  beforeDestroy() {
+    this.observer?.disconnect();
+  },
+  methods: {
+    observe() {
+      this.observer.disconnect();
+      [this.$refs.header?.$el, this.$refs.list?.$el]
+        .filter(element => element instanceof Element)
+        .forEach(element => this.observer.observe(element));
+      this.measure();
+    },
+    measure() {
+      this.contentHeight = (this.$refs.header?.$el?.offsetHeight || 0) + (this.$refs.list?.$el?.offsetHeight || 0);
     },
   },
 };
