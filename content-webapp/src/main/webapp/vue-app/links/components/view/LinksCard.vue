@@ -23,10 +23,10 @@
     v-bind="isCard && {
       hover: true,
       outlined: true,
-      class: 'mt-2 mb-5'
+      class: 'mx-2 mt-2 mb-5'
     } || {
       text: true,
-      class: 'transparent',
+      class: isIconOnly ? 'transparent' : 'mx-2 transparent',
     }"
     :is="isCard && 'v-card' || 'v-btn'"
     :href="url"
@@ -36,8 +36,7 @@
     :max-width="itemWidth"
     :min-height="itemHeight"
     :height="displayDescription && 'auto' || itemHeight"
-    :max-height="!displayDescription && itemHeight || null"
-    class="mx-2">
+    :max-height="!displayDescription && itemHeight || null">
     <v-card
       :title="description || name"
       :min-width="itemWidth"
@@ -137,10 +136,21 @@ export default {
       return this.iconSize >= 20 ? this.iconSize * 5 : (this.iconSize < 20 && this.iconSize > 15 ? this.iconSize * 7 : this.iconSize * 8);
     },
     itemWidth() {
-      return this.isColumn ? (this.showName && this.itemSize || parseInt(this.itemSize / 2)) : 168;
+      if (this.isIconOnly) {
+        return this.iconSize + 16;
+      } else if (this.isColumn) {
+        return this.showName && this.itemSize || Number.parseInt(this.itemSize / 2);
+      } else {
+        return 168;
+      }
     },
     itemHeight() {
-      return this.isColumn ? (this.showName && this.itemSize || parseInt(this.itemSize / 2)) : 168;
+      return this.itemWidth;
+    },
+    // A row of icons, such as social networks: each link takes its icon's size,
+    // with 8px around it, instead of the size a name or a description needs
+    isIconOnly() {
+      return this.isRow && this.showIcon && !this.showName && !this.showDescription;
     },
     isCard() {
       return this.type === 'CARD';
