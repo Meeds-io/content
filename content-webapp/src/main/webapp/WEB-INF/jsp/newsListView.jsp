@@ -82,6 +82,7 @@
     String settingName = (String) request.getAttribute("settingName");
     boolean allowHide = Boolean.TRUE.equals(request.getAttribute("allowHide"));
     boolean hidden = Boolean.TRUE.equals(request.getAttribute("hidden"));
+    boolean hiddenByUsers = Boolean.TRUE.equals(request.getAttribute("hiddenByUsers"));
   %>
   <div class="news-list-view-app" id="<%= appId %>">
     <script type="text/javascript">
@@ -107,6 +108,7 @@
         settingName: <%=settingName == null ? "null" : Utils.toScriptString(settingName)%>,
         allowHide: <%= allowHide %>,
         hidden: <%= hidden %>,
+        hiddenByUsers: <%= hiddenByUsers %>,
         canManageNewsPublishTargets: <%=canManageNewsPublishTargets%>,
         canCreateNewsTarget: <%=canCreateNewsPublishTarget%>,
         articlesSourceOption: <%=articlesSourceOption == null ? "null" : Utils.toScriptString(articlesSourceOption)%>,

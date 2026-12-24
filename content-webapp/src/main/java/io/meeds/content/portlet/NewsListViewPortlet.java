@@ -64,6 +64,8 @@ public class NewsListViewPortlet extends CMSPortlet {
 
   private static final String ALLOW_HIDE_PARAMETER = "allowHide";
 
+  private static final String SHOW_AGAIN_PARAMETER = "showAgain";
+
   // the settings the News List settings drawer saves
   private static final List<String> SETTING_NAMES = List.of("viewTemplate",
                                                             "newsTarget",
@@ -147,6 +149,12 @@ public class NewsListViewPortlet extends CMSPortlet {
     if (allowHide != null) {
       saveHideAllowed(preferences.getValue(NAME, null), Boolean.parseBoolean(allowHide));
     }
+    if (Boolean.parseBoolean(request.getParameter(SHOW_AGAIN_PARAMETER))) {
+      // After the hiding option, which this save may have turned off, and
+      // before the display options, as when turning the option off: a failure
+      // leaves them unsaved
+      showAgain(preferences.getValue(NAME, null));
+    }
     preferences.store();
   }
 
@@ -165,14 +173,26 @@ public class NewsListViewPortlet extends CMSPortlet {
                          allowHide && getHiddenApplicationService().isHidden(NewsListHiddenApplicationPlugin.APPLICATION_TYPE,
                                                                              name,
                                                                              request.getRemoteUser()));
+    request.setAttribute("hiddenByUsers", allowHide && getNewsListHiddenApplicationPlugin().isHiddenByUsers(name, getCurrentIdentity()));
+  }
+
+  private void showAgain(String name) {
+    try {
+      getNewsListHiddenApplicationPlugin().showAgain(name, getCurrentIdentity());
+    } catch (IllegalAccessException | IllegalArgumentException e) {
+      // As the hiding option: only an editor of the window shows it again
+      LOG.debug("News list not shown again to the users who hid it", e);
+    }
+  }
+
+  private Identity getCurrentIdentity() {
+    ConversationState conversationState = ConversationState.getCurrent();
+    return conversationState == null ? null : conversationState.getIdentity();
   }
 
   private void saveHideAllowed(String name, boolean allowed) {
-    ConversationState conversationState = ConversationState.getCurrent();
     try {
-      getNewsListHiddenApplicationPlugin().saveHideAllowed(name,
-                                                           allowed,
-                                                           conversationState == null ? null : conversationState.getIdentity());
+      getNewsListHiddenApplicationPlugin().saveHideAllowed(name, allowed, getCurrentIdentity());
     } catch (IllegalAccessException | IllegalArgumentException e) {
       // The option is kept for the window, not for the page: only its editors
       // change it, whoever else may save the other display options

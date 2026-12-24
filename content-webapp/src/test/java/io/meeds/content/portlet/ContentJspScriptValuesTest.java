@@ -43,6 +43,7 @@ class ContentJspScriptValuesTest {
                                                            "canCreateNewsPublishTarget",
                                                            "allowHide",
                                                            "hidden",
+                                                           "hiddenByUsers",
                                                            "StringUtils.join(files.stream().map(ObjectAttachmentDetail::toString).map(json -> json.replace(\"<\", \"\\\\u003c\").replace(\"/\", \"\\\\u002f\")).toList(), \",\")");
 
   private static final Pattern     SCRIPT         = Pattern.compile("<script[^>]*>(.*?)</script>", Pattern.DOTALL);

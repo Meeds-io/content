@@ -106,6 +106,40 @@ public class NewsListHiddenApplicationPlugin implements HiddenApplicationPlugin 
    * @throws IllegalAccessException when the user can't edit the window
    */
   public void saveHideAllowed(String name, boolean allowed, Identity identity) throws IllegalAccessException {
+    checkCanEdit(name, identity);
+    hiddenApplicationService.setHideAllowed(APPLICATION_TYPE, name, allowed);
+  }
+
+  /**
+   * Shows a news list window again to every user who hid it, while it still
+   * allows hiding: turning the option off already shows it again to them.
+   *
+   * @param name window setting name
+   * @param identity the user saving the window
+   * @throws IllegalAccessException when the user can't edit the window
+   */
+  public void showAgain(String name, Identity identity) throws IllegalAccessException {
+    checkCanEdit(name, identity);
+    if (hiddenApplicationService.isHideAllowed(APPLICATION_TYPE, name)) {
+      hiddenApplicationService.clearHiddenChoices(APPLICATION_TYPE, name);
+    }
+  }
+
+  /**
+   * @param name window setting name
+   * @param identity the user reading the window
+   * @return true when the window allows hiding, the user may edit it and at
+   *         least one user hid it
+   */
+  public boolean isHiddenByUsers(String name, Identity identity) {
+    return StringUtils.isNotBlank(name)
+           && identity != null
+           && hiddenApplicationService.isHideAllowed(APPLICATION_TYPE, name)
+           && cmsService.hasEditPermission(identity, SETTING_TYPE, name)
+           && hiddenApplicationService.isHiddenByUsers(APPLICATION_TYPE, name);
+  }
+
+  private void checkCanEdit(String name, Identity identity) throws IllegalAccessException {
     if (StringUtils.isBlank(name)) {
       throw new IllegalArgumentException("News list setting name is mandatory");
     }
@@ -114,7 +148,6 @@ public class NewsListHiddenApplicationPlugin implements HiddenApplicationPlugin 
                                                      identity == null ? null : identity.getUserId(),
                                                      name));
     }
-    hiddenApplicationService.setHideAllowed(APPLICATION_TYPE, name, allowed);
   }
 
   private String getTitle(String name, String language) {
