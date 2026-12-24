@@ -109,6 +109,8 @@ class SectionTemplateDescriptorsTest {
 
   private static final String       BLOCK_OF_CONTENT  = "notes/NotePageView";
 
+  private static final String       I18N_TEXT_PREFIX  = "i18n:";
+
   private static final Pattern      IMAGE_SOURCE      = Pattern.compile("<img[^>]+src=\"/content/([^\"]+)\"");
 
   private static final List<ContentBlockTypePlugin> BLOCK_TYPES = List.of(new AccordionBlockTypePlugin(),
@@ -125,11 +127,7 @@ class SectionTemplateDescriptorsTest {
 
   @Test
   void testTemplatesAreNamedDescribedAndIllustrated() throws IOException {
-    Properties labels = new Properties();
-    try (Reader reader = Files.newBufferedReader(WEBAPP.resolve("resources/locale/portlet/LayoutEditor_en.properties"),
-                                                 StandardCharsets.UTF_8)) {
-      labels.load(reader);
-    }
+    Properties labels = getLabels();
     Set<String> nameIds = new HashSet<>();
     for (SectionTemplateDescriptor descriptor : getDescriptors()) {
       String nameId = descriptor.getNameId();
@@ -263,6 +261,7 @@ class SectionTemplateDescriptorsTest {
   void testEveryBlockIsReadByItsApplicationAsShipped() throws Exception {
     assertEquals(ContentBlockCopyService.BLOCK_PORTLET_NAMES.size(), BLOCK_TYPES.size());
     Map<String, String> portletBlockTypes = getPortletBlockTypes();
+    Properties labels = getLabels();
     for (SectionTemplateDescriptor descriptor : getDescriptors()) {
       for (LayoutModel application : flatten(getSection(descriptor)).filter(m -> m.getContentId() != null).toList()) {
         String contentId = application.getContentId();
@@ -291,7 +290,7 @@ class SectionTemplateDescriptorsTest {
             assertFalse("upload".equals(settings.get("source")), message);
           }
         } else if (BLOCK_OF_CONTENT.equals(contentId)) {
-          String html = JsonUtils.fromJsonString(getContent(application), NotePageData.class).getPages().get("");
+          String html = getText(JsonUtils.fromJsonString(getContent(application), NotePageData.class).getPages().get(""), labels);
           assertTrue(html != null && !html.isBlank(), message);
           Matcher image = IMAGE_SOURCE.matcher(html);
           while (image.find()) {
@@ -309,11 +308,7 @@ class SectionTemplateDescriptorsTest {
                                                            .filter(d -> "textAndVideo".equals(d.getNameId()))
                                                            .findFirst()
                                                            .orElseThrow();
-    Properties labels = new Properties();
-    try (Reader reader = Files.newBufferedReader(WEBAPP.resolve("resources/locale/portlet/LayoutEditor_en.properties"),
-                                                 StandardCharsets.UTF_8)) {
-      labels.load(reader);
-    }
+    Properties labels = getLabels();
     assertEquals("Text and Video", labels.getProperty(descriptor.getNames().get("en")));
     assertEquals("A text and a video side by side, with an optional button.",
                  labels.getProperty(descriptor.getDescriptions().get("en")));
@@ -322,17 +317,24 @@ class SectionTemplateDescriptorsTest {
     section.getChildren().forEach(cell -> assertEquals(6, getSpan(cell, "grid-cell-colspan", "md")));
     List<LayoutModel> videoCell = section.getChildren().get(0).getChildren();
     assertEquals(List.of("content/Video"), videoCell.stream().map(LayoutModel::getContentId).toList());
-    // The video is the editor's to choose
-    assertEquals(Map.of(), getVideoSettings(videoCell.get(0)));
+    // No video is chosen: the cover makes the block show its player to its
+    // editor, and the block stays hidden from visitors until a video is set
+    assertEquals(Map.of("cover", Map.of("uploadId", "cover"), "format", "16:9"), getVideoSettings(videoCell.get(0)));
+    assertEquals(Set.of("cover"), getEmbeddedImages(videoCell.get(0)));
     List<LayoutModel> textCell = section.getChildren().get(1).getChildren();
     assertEquals(List.of("notes/NotePageView", "content/Button"), textCell.stream().map(LayoutModel::getContentId).toList());
     NotePageData text = JsonUtils.fromJsonString(getContent(textCell.get(0)), NotePageData.class);
-    assertTrue(text.getPages().get("").contains("<h2>See the platform in 2 minutes</h2>"));
+    // The texts come from the bundles, in each language that translates them
+    assertEquals(Map.of("", "i18n:layout.sectionTemplate.textAndVideo.text"), text.getPages());
+    assertTrue(getText(text.getPages().get(""), labels).contains("<h2>See the platform in 2 minutes</h2>"));
     Map<String, Object> button = JsonUtils.fromJsonString(getContent(textCell.get(1)), Map.class);
     Map<String, Object> buttonSettings = (Map<String, Object>) button.get(ContentBlockCopyService.SETTINGS);
-    assertEquals(Map.of("en", "Watch more videos"), buttonSettings.get("label"));
+    assertEquals(Map.of("en", "i18n:layout.sectionTemplate.textAndVideo.button"), buttonSettings.get("label"));
+    assertEquals("Watch more videos", getText("i18n:layout.sectionTemplate.textAndVideo.button", labels));
     assertEquals("outline", buttonSettings.get("style"));
-    assertFalse(buttonSettings.containsKey("url"), "The Button links nowhere until its editor sets a link");
+    // A sample link to the top of the page, in the same tab, until its editor sets one
+    assertEquals("#", buttonSettings.get("url"));
+    assertEquals(Boolean.TRUE, buttonSettings.get("sameTab"));
     // A transparent application shows the section's background, whatever colour the editor gives it
     flatten(section).filter(m -> m.getContentId() != null)
                     .forEach(application -> assertEquals("#FFFFFF00",
@@ -346,11 +348,7 @@ class SectionTemplateDescriptorsTest {
                                                            .filter(d -> "textAndImage".equals(d.getNameId()))
                                                            .findFirst()
                                                            .orElseThrow();
-    Properties labels = new Properties();
-    try (Reader reader = Files.newBufferedReader(WEBAPP.resolve("resources/locale/portlet/LayoutEditor_en.properties"),
-                                                 StandardCharsets.UTF_8)) {
-      labels.load(reader);
-    }
+    Properties labels = getLabels();
     assertEquals("Text and Image", labels.getProperty(descriptor.getNames().get("en")));
     assertEquals("A text and an image side by side, with an optional button.",
                  labels.getProperty(descriptor.getDescriptions().get("en")));
@@ -386,6 +384,26 @@ class SectionTemplateDescriptorsTest {
   }
 
   @Test
+  void testEveryTextKeyHasAnEnglishTextThatFitsItsField() throws IOException {
+    Properties labels = getLabels();
+    Pattern key = Pattern.compile("\\{\"([^\"]*)\":\"" + I18N_TEXT_PREFIX + "([^\"]+)\"\\}");
+    for (SectionTemplateDescriptor descriptor : getDescriptors()) {
+      for (LayoutModel application : flatten(getSection(descriptor)).filter(m -> m.getContentId() != null).toList()) {
+        Matcher matcher = key.matcher(getContent(application));
+        while (matcher.find()) {
+          String message = descriptor.getNameId() + ": " + application.getContentId() + " " + matcher.group(2);
+          // The import keeps the entry it finds, "en" for a block's text or "" for a page, in English
+          assertTrue(List.of("en", "").contains(matcher.group(1)), message);
+          assertTrue(labels.containsKey(matcher.group(2)), message);
+          if ("content/Button".equals(application.getContentId())) {
+            assertTrue(labels.getProperty(matcher.group(2)).length() <= 100, message);
+          }
+        }
+      }
+    }
+  }
+
+  @Test
   void testSectionsAreBuiltKeepingEveryApplication() {
     for (SectionTemplateDescriptor descriptor : getDescriptors()) {
       LayoutModel section = getSection(descriptor);
@@ -411,11 +429,7 @@ class SectionTemplateDescriptorsTest {
                                                            .filter(d -> "featuresGrid".equals(d.getNameId()))
                                                            .findFirst()
                                                            .orElseThrow();
-    Properties labels = new Properties();
-    try (Reader reader = Files.newBufferedReader(WEBAPP.resolve("resources/locale/portlet/LayoutEditor_en.properties"),
-                                                 StandardCharsets.UTF_8)) {
-      labels.load(reader);
-    }
+    Properties labels = getLabels();
     assertEquals("Features Grid", labels.getProperty(descriptor.getNames().get("en")));
     LayoutModel section = getSection(descriptor);
     Map<String, Object> grid = JsonUtils.fromJsonString(descriptor.getContent(), Map.class);
@@ -648,6 +662,28 @@ class SectionTemplateDescriptorsTest {
     Map<String, Object> content = JsonUtils.fromJsonString(getContent(application), Map.class);
     assertEquals(schema.type(), content.get(ContentBlockCopyService.TYPE));
     return ContentBlockSettingsUtils.validate(schema, (Map<String, Object>) content.get(ContentBlockCopyService.SETTINGS));
+  }
+
+  /**
+   * @return the English text of a template text, the bundle's when it names
+   *         one of its keys ("i18n:&lt;key&gt;", translated by the import)
+   */
+  private String getText(String text, Properties labels) {
+    if (text != null && text.startsWith(I18N_TEXT_PREFIX)) {
+      String key = text.substring(I18N_TEXT_PREFIX.length());
+      assertTrue(labels.containsKey(key), key);
+      return labels.getProperty(key);
+    }
+    return text;
+  }
+
+  private Properties getLabels() throws IOException {
+    Properties labels = new Properties();
+    try (Reader reader = Files.newBufferedReader(WEBAPP.resolve("resources/locale/portlet/LayoutEditor_en.properties"),
+                                                 StandardCharsets.UTF_8)) {
+      labels.load(reader);
+    }
+    return labels;
   }
 
   private String getContent(LayoutModel application) {
