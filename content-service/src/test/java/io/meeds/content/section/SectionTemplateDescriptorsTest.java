@@ -453,6 +453,54 @@ class SectionTemplateDescriptorsTest {
   }
 
   @Test
+  @SuppressWarnings("unchecked")
+  void testFooterIsATextSocialLinksLinkColumnsAndALegalRow() throws IOException {
+    LayoutModel section = getSection(getDescriptors().stream()
+                                                     .filter(d -> "footer".equals(d.getNameId()))
+                                                     .findFirst()
+                                                     .orElseThrow());
+    // The class whose height follows its content, in platform-ui's skin
+    assertTrue(section.getCssClass().endsWith(" layout-footer-section"), section.getCssClass());
+    List<LayoutModel> cells = section.getChildren();
+    assertEquals(List.of(BLOCK_OF_CONTENT,
+                         "content/Links",
+                         "content/Links",
+                         "content/Links",
+                         "content/Links",
+                         BLOCK_OF_CONTENT,
+                         BLOCK_OF_CONTENT),
+                 cells.stream().map(cell -> cell.getChildren().get(0).getContentId()).toList());
+    for (int i = 0; i < cells.size(); i++) {
+      String cssClass = cells.get(i).getCssClass();
+      // Its white texts are read on the section's background
+      assertEquals("#FFFFFF00", cells.get(i).getChildren().get(0).getBackgroundColor());
+      assertEquals(i > 0 && i < 4, cssClass.contains(" layout-footer-links"), cssClass);
+      assertEquals(i > 4, cssClass.contains(" layout-footer-legal"), cssClass);
+      assertEquals(i > 5, cssClass.contains(" layout-footer-legal-links"), cssClass);
+    }
+    for (int i = 1; i < 5; i++) {
+      Map<String, Object> data = JsonUtils.fromJsonString(getContent(cells.get(i).getChildren().get(0)), Map.class);
+      Map<String, Object> setting = (Map<String, Object>) data.get("linkSetting");
+      List<Map<String, Object>> links = (List<Map<String, Object>>) data.get("links");
+      boolean social = i == 4;
+      assertEquals(social ? "ROW" : "COLUMN", setting.get("type"));
+      assertEquals(social, setting.get("showIcon"));
+      assertEquals(!social, setting.get("showName"));
+      assertEquals(false, setting.get("showDescription"));
+      assertEquals(social, ((Map<?, ?>) setting.get("header")).isEmpty());
+      assertEquals(3, links.size());
+      for (Map<String, Object> link : links) {
+        assertFalse(((Map<String, String>) link.get("name")).get("en").isBlank());
+        assertEquals("/", link.get("url"));
+        if (social) {
+          byte[] icon = Base64.getDecoder().decode((String) link.get("imageContent"));
+          assertNotNull(ImageIO.read(new ByteArrayInputStream(icon)));
+        }
+      }
+    }
+  }
+
+  @Test
   void testSectionsAreBuiltKeepingEveryApplication() {
     for (SectionTemplateDescriptor descriptor : getDescriptors()) {
       LayoutModel section = getSection(descriptor);
