@@ -28,6 +28,11 @@ import io.meeds.layout.model.EmailPicture;
  * @param email    the subject and the two parts
  * @param pictures the pictures the HTML shows, each by its reference, unique
  *                   in the HTML and replaced by its copy's address
+ * @param items    the contents its blocks list, each once
+ * @param links    the links to contents of the platform it holds
  */
-public record NewsletterComposition(NewsletterEmailContent email, List<EmailPicture> pictures) {
+public record NewsletterComposition(NewsletterEmailContent email,
+                                    List<EmailPicture> pictures,
+                                    List<NewsletterCampaignItem> items,
+                                    List<NewsletterComposedLink> links) {
 }

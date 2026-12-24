@@ -28,6 +28,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
@@ -286,6 +287,22 @@ public class NewsletterStorage {
    */
   public boolean markDeleted(long newsletterId, Instant now) {
     return newsletterDAO.markDeleted(newsletterId, now) > 0;
+  }
+
+  /**
+   * @param  afterId the id after which the list starts, 0 from the first one
+   * @return         the ids of the newsletter's addresses that did not
+   *                 unsubscribe, in ascending order
+   */
+  public List<Long> getSubscribedEmailIds(long newsletterId, long afterId, int limit) {
+    return newsletterEmailDAO.findSubscribedIds(newsletterId, afterId, PageRequest.of(0, limit));
+  }
+
+  /**
+   * @return the address, null when its row no longer exists or it unsubscribed
+   */
+  public String getSubscribedAddress(long emailId) {
+    return newsletterEmailDAO.findById(emailId).filter(email -> !email.isUnsubscribed()).map(NewsletterEmailEntity::getAddress).orElse(null);
   }
 
   public NewsletterCampaign getCampaign(long campaignId) {

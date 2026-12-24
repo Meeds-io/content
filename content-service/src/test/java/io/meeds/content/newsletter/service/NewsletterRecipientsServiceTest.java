@@ -18,6 +18,7 @@
  */
 package io.meeds.content.newsletter.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -31,6 +32,8 @@ import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,6 +56,7 @@ import org.exoplatform.social.core.space.spi.SpaceService;
 
 import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
 import io.meeds.content.newsletter.model.NewsletterAudience;
+import io.meeds.layout.model.AudienceAccess;
 import io.meeds.layout.model.RecipientsAccess;
 
 @ExtendWith(MockitoExtension.class)
@@ -281,6 +285,58 @@ class NewsletterRecipientsServiceTest {
     space.setGroupId(groupId);
     space.setMembers(members);
     return space;
+  }
+
+  /** A content link's title is for users only when each of them is in one of the groups that open it */
+  @Test
+  void everyUserOfTheAudienceMustBeInOneOfTheGroups() throws Exception {
+    users(GROUP, "mary", "john", "root");
+    users("/spaces/a", "mary");
+    users("/spaces/b", "john");
+    users("/spaces/sales", "mary", "paul");
+    lenient().when(spaceService.isSuperManager("root")).thenReturn(true);
+
+    Predicate<List<String>> access = service.getGroupsAccess(List.of(entry(NewsletterAudienceKind.GROUP, GROUP)));
+    assertTrue(access.test(List.of("/spaces/a", "/spaces/b")));
+    assertFalse(access.test(List.of("/spaces/a")));
+    assertFalse(access.test(List.of("/gone")));
+    assertTrue(service.getGroupsAccess(List.of(entry(NewsletterAudienceKind.SPACE, String.valueOf(SALES_ID)))).test(List.of("/spaces/sales")));
+    assertFalse(service.getGroupsAccess(List.of(entry(NewsletterAudienceKind.GROUP, GROUP), entry(NewsletterAudienceKind.SPACE, String.valueOf(SALES_ID))))
+                       .test(List.of(GROUP)));
+  }
+
+  @Test
+  void anAudienceOfAllUsersOrOfNoneOrUnreadableIsInsideNoGroup() throws Exception {
+    for (NewsletterAudienceKind kind : List.of(NewsletterAudienceKind.ALL_USERS, NewsletterAudienceKind.INTERNAL, NewsletterAudienceKind.PUBLIC)) {
+      assertFalse(service.getGroupsAccess(List.of(entry(kind, null))).test(List.of(GROUP)), kind.name());
+    }
+    assertFalse(service.getGroupsAccess(List.of()).test(List.of(GROUP)));
+    when(groupHandler.findGroupById("/spaces/a")).thenThrow(new IllegalStateException("organization down"));
+    assertFalse(service.getGroupsAccess(List.of(entry(NewsletterAudienceKind.GUESTS, null))).test(List.of("/spaces/a")));
+  }
+
+  @Test
+  void aCampaignIsReadForItsOwnAudience() throws Exception {
+    assertEquals(AudienceAccess.editor("editor"), service.getCampaignAccess(List.of(entry(NewsletterAudienceKind.PUBLIC, null)), "editor"));
+    assertEquals(AudienceAccess.editor("editor"), service.getCampaignAccess(List.of(entry(NewsletterAudienceKind.GROUP, "/gone")), "editor"));
+    group(GROUP, "mary");
+    AudienceAccess access = service.getCampaignAccess(List.of(entry(NewsletterAudienceKind.GROUP, GROUP)), "editor");
+    assertTrue(access.isEveryUserRecipient());
+    assertTrue(access.recipientsAccess().noUserRecipientOutside(SALES_ID));
+  }
+
+  @SuppressWarnings("unchecked")
+  private void users(String groupId, String... usernames) throws Exception {
+    lenient().when(groupHandler.findGroupById(groupId)).thenReturn(mock(Group.class));
+    User[] users = Stream.of(usernames).map(username -> {
+      User user = mock(User.class);
+      lenient().when(user.getUserName()).thenReturn(username);
+      return user;
+    }).toArray(User[]::new);
+    ListAccess<User> access = mock(ListAccess.class);
+    lenient().when(access.getSize()).thenReturn(users.length);
+    lenient().when(access.load(0, users.length)).thenReturn(users);
+    lenient().when(userHandler.findUsersByGroupId(groupId)).thenReturn(access);
   }
 
 }

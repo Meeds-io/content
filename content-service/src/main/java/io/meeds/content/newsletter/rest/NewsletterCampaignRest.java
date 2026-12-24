@@ -40,10 +40,13 @@ import org.exoplatform.commons.file.services.FileStorageException;
 import org.exoplatform.social.rest.api.RestUtils;
 
 import io.meeds.content.newsletter.constant.NewsletterMessages;
+import io.meeds.content.newsletter.rest.model.NewsletterRecipientsCountRestEntity;
+import io.meeds.content.newsletter.rest.model.NewsletterSendRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterTestRestEntity;
 import io.meeds.content.newsletter.service.NewsletterCampaignService;
 import io.meeds.content.newsletter.service.NewsletterDesignConflictException;
 import io.meeds.content.newsletter.service.NewsletterPictureService;
+import io.meeds.content.newsletter.service.NewsletterSendRefusedException;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -91,6 +94,50 @@ public class NewsletterCampaignRest {
       return refused(HttpStatus.CONFLICT, NewsletterMessages.TEST_SAVE_FIRST);
     } catch (IllegalArgumentException e) {
       return refused(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+  }
+
+  @PostMapping(path = "{id}/send", consumes = MediaType.APPLICATION_JSON_VALUE)
+  @Secured("users")
+  @Operation(summary = "Sends a newsletter now",
+             method = "POST",
+             description = "Queues a campaign of the newsletter's design, as last saved, to its recipients. It is composed and sent "
+                 + "after the answer.")
+  @ApiResponses(value = {
+    @ApiResponse(responseCode = "202", description = "The campaign is queued"),
+    @ApiResponse(responseCode = "400", description = "A value is not accepted: the body is its message code"),
+    @ApiResponse(responseCode = "404", description = "The newsletter does not exist, is deleted or is not managed by the user"),
+    @ApiResponse(responseCode = "409", description = "The newsletter can't be sent as it is: the body is a message code"),
+  })
+  public ResponseEntity<String> sendNow(@Parameter(description = "Newsletter id", required = true) @PathVariable("id") long id,
+                                        @RequestBody NewsletterSendRestEntity sending) {
+    try {
+      newsletterCampaignService.sendNow(id, sending.getRequestId(), RestUtils.getCurrentUser());
+      return ResponseEntity.accepted().cacheControl(NO_STORE).build();
+    } catch (ObjectNotFoundException _) {
+      return ResponseEntity.notFound().cacheControl(NO_STORE).build();
+    } catch (NewsletterSendRefusedException e) {
+      return refused(HttpStatus.CONFLICT, e.getMessage());
+    } catch (IllegalArgumentException e) {
+      return refused(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+  }
+
+  @GetMapping(path = "{id}/recipients/count", produces = MediaType.APPLICATION_JSON_VALUE)
+  @Secured("users")
+  @Operation(summary = "Counts the recipients of a newsletter",
+             method = "GET",
+             description = "Returns how many users and email addresses a sending of the newsletter, as last saved, reaches now.")
+  @ApiResponses(value = {
+    @ApiResponse(responseCode = "200", description = "Request fulfilled"),
+    @ApiResponse(responseCode = "404", description = "The newsletter does not exist, is deleted or is not managed by the user"),
+  })
+  public ResponseEntity<NewsletterRecipientsCountRestEntity> countRecipients(@Parameter(description = "Newsletter id", required = true) @PathVariable("id") long id) {
+    try {
+      long count = newsletterCampaignService.countRecipients(id, RestUtils.getCurrentUser());
+      return ResponseEntity.ok().cacheControl(NO_STORE).body(new NewsletterRecipientsCountRestEntity(count));
+    } catch (ObjectNotFoundException _) {
+      return ResponseEntity.notFound().cacheControl(NO_STORE).build();
     }
   }
 

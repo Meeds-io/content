@@ -53,6 +53,18 @@ public final class NewsletterMessages {
   /** Who saved the design last no longer manages the newsletter: a manager saves it first. */
   public static final String TEST_SAVE_FIRST       = "newsletter.test.saveFirst";
 
+  /** A sending names no request, or one longer than a request is. */
+  public static final String SEND_INVALID_REQUEST  = "newsletter.send.invalidRequest";
+
+  /** The newsletter has no design to send. */
+  public static final String SEND_NO_DESIGN        = "newsletter.send.noDesign";
+
+  /** Who saved the design last no longer manages the newsletter: a manager saves it first. */
+  public static final String SEND_LAST_EDITOR_NO_LONGER_MANAGES = "newsletter.send.lastEditorNoLongerManages";
+
+  /** Too many sendings of the newsletter were asked for at once. */
+  public static final String SEND_TRY_AGAIN        = "newsletter.send.tryAgain";
+
   private NewsletterMessages() {
     // Constants class
   }

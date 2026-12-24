@@ -332,7 +332,7 @@ public class NewsletterService {
       return true;
     }
     Identity aclIdentity = userAcl.getUserIdentity(username);
-    return aclIdentity != null && audience.stream().anyMatch(entry -> isAdmitted(entry, aclIdentity, username));
+    return aclIdentity != null && isInAudience(audience, aclIdentity, username);
   }
 
   /**
@@ -541,6 +541,16 @@ public class NewsletterService {
     return managedTemplateIds.stream()
                              .map(spacesByTemplate::get)
                              .anyMatch(count -> count != null && count > 0);
+  }
+
+  /**
+   * @param  audience    the audience a campaign was asked for
+   * @param  aclIdentity the user's memberships, read now
+   * @param  username    the user
+   * @return             whether one entry of it admits the user
+   */
+  boolean isInAudience(List<NewsletterAudience> audience, Identity aclIdentity, String username) {
+    return audience.stream().anyMatch(entry -> isAdmitted(entry, aclIdentity, username));
   }
 
   private boolean isAdmitted(NewsletterAudience entry, Identity aclIdentity, String username) {

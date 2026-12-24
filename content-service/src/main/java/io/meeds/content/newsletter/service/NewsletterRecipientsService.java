@@ -24,7 +24,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,12 +43,14 @@ import org.exoplatform.services.log.Log;
 import org.exoplatform.services.organization.Group;
 import org.exoplatform.services.organization.Membership;
 import org.exoplatform.services.organization.OrganizationService;
+import org.exoplatform.services.organization.User;
 import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.social.core.space.SpaceUtils;
 import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.core.space.spi.SpaceService;
 
+import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAudience;
@@ -161,6 +166,31 @@ public class NewsletterRecipientsService {
   }
 
   /**
+   * For whom a campaign's contents are read: the audience it was asked for,
+   * not the newsletter's of the moment
+   *
+   * @param  audience the campaign's audience entries
+   * @param  editor   the one who answers for its content
+   */
+  public AudienceAccess getCampaignAccess(List<NewsletterAudience> audience, String editor) {
+    boolean isPublic = audience.stream().anyMatch(entry -> entry.kind() == NewsletterAudienceKind.PUBLIC);
+    return isPublic || !hasUserRecipient(audience) ? AudienceAccess.editor(editor)
+                                                   : AudienceAccess.everyUserRecipient(getRecipientsAccess(audience));
+  }
+
+  /**
+   * @param  audience a campaign's audience entries
+   * @return          whether every user it names is a member of one of the
+   *                  groups given, or a platform administrator, answered once
+   *                  per list of groups; false when a group can't be read
+   */
+  public Predicate<List<String>> getGroupsAccess(List<NewsletterAudience> audience) {
+    List<NewsletterAudience> entries = List.copyOf(audience);
+    Map<List<String>, Boolean> answers = new ConcurrentHashMap<>();
+    return groupIds -> answers.computeIfAbsent(List.copyOf(groupIds), groups -> isEveryUserInside(entries, groups));
+  }
+
+  /**
    * @param  audience the newsletter's audience entries
    * @return          whether one of them names an enabled user: All users and
    *                  Internal users always do; an entry whose group or space
@@ -216,6 +246,74 @@ public class NewsletterRecipientsService {
       LOG.warn("Space {} or a space of the newsletter's audience can't be read: its content is left out of the newsletter", spaceId, e);
       return false;
     }
+  }
+
+  /**
+   * @param  entry an audience entry that names guests, a group or a space
+   * @return       the enabled users it names, in ascending order, none when the
+   *               group or space no longer exists
+   */
+  SortedSet<String> getEnabledMembers(NewsletterAudience entry) {
+    String groupId = entry.kind() == NewsletterAudienceKind.GUESTS ? SpaceUtils.PLATFORM_EXTERNALS_GROUP : entry.reference();
+    if (entry.kind() == NewsletterAudienceKind.SPACE) {
+      groupId = getSpaceGroupId(entry.reference());
+    }
+    try {
+      return StringUtils.isBlank(groupId) ? new TreeSet<>() : getUsernames(groupId);
+    } catch (Exception e) { // NOSONAR the organization's handlers declare Exception
+      throw new IllegalStateException(String.format("The users of group '%s' can't be read", groupId), e);
+    }
+  }
+
+  private boolean isEveryUserInside(List<NewsletterAudience> audience, List<String> groupIds) {
+    try {
+      Set<String> members = new HashSet<>();
+      for (NewsletterAudience entry : audience) {
+        String groupId = switch (entry.kind()) {
+        case GUESTS -> SpaceUtils.PLATFORM_EXTERNALS_GROUP;
+        case GROUP -> entry.reference();
+        case SPACE -> getSpaceGroupId(entry.reference());
+        default -> null;
+        };
+        if (groupId == null) {
+          return false;
+        } else if (groupId.isEmpty() || groupIds.contains(groupId)) {
+          continue;
+        } else if (members.isEmpty()) {
+          for (String id : groupIds) {
+            members.addAll(getUsernames(id));
+          }
+        }
+        if (!getUsernames(groupId).stream().allMatch(username -> members.contains(username) || spaceService.isSuperManager(username))) {
+          return false;
+        }
+      }
+      return !audience.isEmpty();
+    } catch (Exception e) { // NOSONAR the organization's handlers declare Exception
+      LOG.warn("The users of the newsletter's audience or of groups {} can't be read: the content they open is shown as restricted", groupIds, e);
+      return false;
+    }
+  }
+
+  /** @return the space's group, empty for a space that no longer exists: it has no member */
+  private String getSpaceGroupId(String spaceId) {
+    Space space = StringUtils.isNumeric(spaceId) ? spaceService.getSpaceById(Long.parseLong(spaceId)) : null;
+    return space == null ? "" : space.getGroupId();
+  }
+
+  /** @return the enabled users of a group, in ascending order, none for one that no longer exists */
+  private SortedSet<String> getUsernames(String groupId) throws Exception { // NOSONAR the organization's handlers declare it
+    SortedSet<String> usernames = new TreeSet<>();
+    if (organizationService.getGroupHandler().findGroupById(groupId) != null) {
+      ListAccess<User> users = organizationService.getUserHandler().findUsersByGroupId(groupId);
+      int size = users.getSize();
+      for (int offset = 0; offset < size; offset += MEMBERSHIPS_PAGE) {
+        for (User user : users.load(offset, Math.min(MEMBERSHIPS_PAGE, size - offset))) {
+          usernames.add(user.getUserName());
+        }
+      }
+    }
+    return usernames;
   }
 
   private boolean isInside(String audienceSpaceId, Space space) {

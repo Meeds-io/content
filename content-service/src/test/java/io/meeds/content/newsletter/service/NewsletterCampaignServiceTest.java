@@ -39,6 +39,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -57,16 +59,27 @@ import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
+import io.meeds.content.activitylist.service.ActivityListService;
+import io.meeds.content.newsletter.constant.CampaignItemAccess;
 import io.meeds.content.newsletter.constant.CampaignKind;
+import io.meeds.content.newsletter.constant.ContentLinkReaderKind;
+import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.model.Newsletter;
+import io.meeds.content.newsletter.model.NewsletterAudience;
+import io.meeds.content.newsletter.model.NewsletterCampaignItem;
+import io.meeds.content.newsletter.model.NewsletterComposedLink;
 import io.meeds.content.newsletter.model.NewsletterComposition;
+import io.meeds.content.newsletter.model.NewsletterContentLinkReader;
+import io.meeds.content.newsletter.model.NewsletterContentLinkVersions;
 import io.meeds.content.newsletter.model.NewsletterDesign;
 import io.meeds.content.newsletter.model.NewsletterDetails;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
+import io.meeds.content.newsletter.model.NewsletterPreparation;
 import io.meeds.content.newsletter.model.NewsletterTest;
 import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
+import io.meeds.content.newsletter.storage.NewsletterDeliveryStorage;
 import io.meeds.content.newsletter.storage.NewsletterDesignStorage;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
 import io.meeds.layout.model.EmailPicture;
@@ -78,6 +91,19 @@ class NewsletterCampaignServiceTest {
 
   private static final long           TEST_ID    = 30;
 
+  private static final long           CAMPAIGN_ID = 90;
+
+  /** A day ahead of the server's most of the time */
+  private static final ZoneId         ZONE       = ZoneId.of("Pacific/Kiritimati");
+
+  private static final NewsletterCampaignItem ITEM = new NewsletterCampaignItem(0, "news", "7", CampaignItemAccess.ALL_USERS, 0, false);
+
+  private static final NewsletterContentLinkReader READER = new NewsletterContentLinkReader("notes", "9", ContentLinkReaderKind.GROUP, "/spaces/a");
+
+  private static final NewsletterComposedLink LINK = new NewsletterComposedLink("link-1",
+                                                                              new NewsletterContentLinkVersions("notes", "9", "(mark)", "Secret", "https://x.example/9", null),
+                                                                              List.of(READER));
+
   private static final Newsletter     NEWSLETTER = new Newsletter(ID, "Weekly", "This week", "weekly", NewsletterAudienceType.ALL_USERS, 1, 0, 5,
                                                                   NewsletterStatus.DRAFT, false, Instant.EPOCH, Instant.EPOCH);
 
@@ -86,6 +112,9 @@ class NewsletterCampaignServiceTest {
 
   @Mock
   private NewsletterRecipientsService newsletterRecipientsService;
+
+  @Mock
+  private NewsletterRecipientReader   newsletterRecipientReader;
 
   @Mock
   private NewsletterSiteService       newsletterSiteService;
@@ -101,6 +130,15 @@ class NewsletterCampaignServiceTest {
 
   @Mock
   private NewsletterCampaignWriter    newsletterCampaignWriter;
+
+  @Mock
+  private NewsletterDeliveryStorage   newsletterDeliveryStorage;
+
+  @Mock
+  private NewsletterDeliveryWriter    newsletterDeliveryWriter;
+
+  @Mock
+  private ActivityListService         activityListService;
 
   @Mock
   private NewsletterCampaignComposer  newsletterCampaignComposer;
@@ -146,23 +184,31 @@ class NewsletterCampaignServiceTest {
     lenient().when(newsletterDesignStorage.getDesign(ID)).thenReturn(new NewsletterDesign(ID, "nl3_abc", 1, 1, 2, 0, null, null, 0));
     lenient().when(newsletterDesignStorage.getDesignVersion(ID)).thenReturn(2);
     lenient().when(newsletterCampaignStorage.getTest(TEST_ID)).thenReturn(new NewsletterTest(TEST_ID, ID, 7, "secret", List.of("a@example.com", "b@example.com")));
+    lenient().when(newsletterCampaignStorage.getPreparation(TEST_ID)).thenReturn(new NewsletterPreparation(TEST_ID, ID, CampaignKind.TEST, 7, "secret"));
+    lenient().when(newsletterCampaignStorage.getPreparation(CAMPAIGN_ID)).thenReturn(new NewsletterPreparation(CAMPAIGN_ID, ID, CampaignKind.CAMPAIGN, 7, "secret"));
+    lenient().when(newsletterCampaignWriter.claim(eq(CAMPAIGN_ID), eq(3), any())).thenReturn(1, 2, 3, 0);
+    lenient().when(newsletterCampaignWriter.startCampaign(anyLong(), anyInt(), anyInt(), any(), anyList(), anyList(), anyList())).thenReturn(true);
+    lenient().when(newsletterPictureService.getPath(CAMPAIGN_ID, "secret", 51)).thenReturn("/content/rest/newsletters/p/campaign-token");
+    lenient().when(activityListService.getZone()).thenReturn(ZONE);
     lenient().when(newsletterCampaignWriter.claim(eq(TEST_ID), eq(3), any())).thenReturn(1, 2, 3, 0);
     lenient().when(newsletterCampaignWriter.startSending(anyLong(), anyInt(), anyInt(), any(), anyList())).thenReturn(true);
-    lenient().when(newsletterCampaignComposer.compose(any(), anyString(), nullable(io.meeds.layout.model.AudienceAccess.class), anyString(), any()))
-             .thenReturn(new NewsletterComposition(new NewsletterEmailContent("This week", "<img src=\"ref-1\">", "text"),
-                                                   List.of(new EmailPicture("ref-1", "image/png", null))));
+    lenient().when(newsletterCampaignComposer.compose(any(), anyString(), nullable(io.meeds.layout.model.AudienceAccess.class), any(), anyString(), any()))
+             .thenReturn(new NewsletterComposition(new NewsletterEmailContent("This week", "<img src=\"ref-1\">link-1", "text link-1"),
+                                                   List.of(new EmailPicture("ref-1", "image/png", null)),
+                                                   List.of(ITEM),
+                                                   List.of(LINK)));
     lenient().when(newsletterPictureService.copyPictures(anyList())).thenReturn(List.of(51L));
     lenient().when(newsletterPictureService.getPath(TEST_ID, "secret", 51)).thenReturn("/content/rest/newsletters/p/token");
   }
 
   @Test
   void testATestIsStoredThenPreparedOffTheRequest() throws Exception {
-    doNothing().when(service).runTest(TEST_ID);
+    doNothing().when(service).prepare(TEST_ID);
     when(newsletterCampaignWriter.createTest(ID, "click-1", 7, "secret", List.of("a@example.com", "b@example.com"))).thenReturn(TEST_ID);
 
     service.sendTest(ID, "click-1", List.of(" a@example.com ", "b@example.com", "A@Example.com"), "requester");
 
-    verify(service, timeout(5000)).runTest(TEST_ID);
+    verify(service, timeout(5000)).prepare(TEST_ID);
     service.shutdown();
   }
 
@@ -175,7 +221,7 @@ class NewsletterCampaignServiceTest {
     when(newsletterCampaignStorage.isRequested(ID, "click-2")).thenReturn(false, true);
     when(newsletterCampaignWriter.createTest(eq(ID), eq("click-2"), anyLong(), anyString(), anyList())).thenThrow(new IllegalStateException("unique key"));
     service.sendTest(ID, "click-2", List.of("a@example.com"), "requester");
-    verify(service, never()).runTest(anyLong());
+    verify(service, never()).prepare(anyLong());
 
     when(newsletterCampaignWriter.createTest(eq(ID), eq("click-3"), anyLong(), anyString(), anyList())).thenThrow(new IllegalStateException("database down"));
     List<String> addresses = List.of("a@example.com");
@@ -211,21 +257,22 @@ class NewsletterCampaignServiceTest {
     environment.setProperty("meeds.newsletter.test.maxAddresses", "0");
     assertRefused("newsletter.test.tooManyAddresses", IntStream.range(0, 11).mapToObj(i -> i + "@example.com").toList());
     when(newsletterCampaignWriter.createTest(anyLong(), anyString(), anyLong(), anyString(), anyList())).thenReturn(TEST_ID);
-    doNothing().when(service).runTest(TEST_ID);
+    doNothing().when(service).prepare(TEST_ID);
     service.sendTest(ID, "click-1", List.of("a@example.com", "b@example.com"), "requester");
-    verify(service, timeout(5000)).runTest(TEST_ID);
+    verify(service, timeout(5000)).prepare(TEST_ID);
     service.shutdown();
   }
 
   @Test
   void testThePreparedEmailIsFrozenWithItsPicturesThenSentToEachAddress() throws Exception {
-    service.runTest(TEST_ID);
+    service.prepare(TEST_ID);
 
     ArgumentCaptor<NewsletterEmailContent> email = ArgumentCaptor.forClass(NewsletterEmailContent.class);
     verify(newsletterCampaignWriter).startSending(eq(TEST_ID), eq(1), eq(2), email.capture(), eq(List.of(51L)));
-    assertTrue(email.getValue().html().endsWith("/content/rest/newsletters/p/token\">"), email.getValue().html());
+    assertTrue(email.getValue().html().endsWith("/content/rest/newsletters/p/token\">(mark)"), email.getValue().html());
     assertFalse(email.getValue().html().contains("ref-1"));
-    verify(newsletterCampaignComposer).compose(eq(PageKey.parse("portal::newsletters::nl3_abc")), eq("This week"), any(), eq("editor"), any());
+    assertEquals("text (mark)", email.getValue().text());
+    verify(newsletterCampaignComposer).compose(eq(PageKey.parse("portal::newsletters::nl3_abc")), eq("This week"), any(), any(), eq("editor"), any());
     verify(newsletterMailSender).send(email.getValue(), "a@example.com");
     verify(newsletterMailSender).send(email.getValue(), "b@example.com");
     verify(newsletterCampaignWriter).markSent(TEST_ID);
@@ -235,7 +282,7 @@ class NewsletterCampaignServiceTest {
   @Test
   void testAnAddressThatCantBeReachedKeepsTheTestFromNoOther() throws Exception {
     doThrow(new IllegalStateException("smtp")).when(newsletterMailSender).send(any(), eq("a@example.com"));
-    service.runTest(TEST_ID);
+    service.prepare(TEST_ID);
     verify(newsletterMailSender).send(any(), eq("b@example.com"));
     verify(newsletterCampaignWriter).markSent(TEST_ID);
   }
@@ -243,7 +290,7 @@ class NewsletterCampaignServiceTest {
   @Test
   void testATestThatReachesNoAddressIsSkippedAndNotTriedAgain() throws Exception {
     doThrow(new IllegalStateException("smtp")).when(newsletterMailSender).send(any(), anyString());
-    service.runTest(TEST_ID);
+    service.prepare(TEST_ID);
     verify(newsletterCampaignWriter).skipFailed(TEST_ID);
     verify(newsletterCampaignWriter, never()).markSent(anyLong());
     verify(newsletterMailSender, times(2)).send(any(), anyString());
@@ -251,11 +298,11 @@ class NewsletterCampaignServiceTest {
 
   @Test
   void testACompositionThatFailsIsTriedThreeTimesThenSkipped() throws Exception {
-    when(newsletterCampaignComposer.compose(any(), anyString(), any(), anyString(), any())).thenThrow(new IllegalStateException("page gone"));
+    when(newsletterCampaignComposer.compose(any(), anyString(), any(), any(), anyString(), any())).thenThrow(new IllegalStateException("page gone"));
 
-    service.runTest(TEST_ID);
+    service.prepare(TEST_ID);
 
-    verify(newsletterCampaignComposer, times(3)).compose(any(), anyString(), any(), anyString(), any());
+    verify(newsletterCampaignComposer, times(3)).compose(any(), anyString(), any(), any(), anyString(), any());
     verify(newsletterCampaignWriter, times(3)).releaseClaim(eq(TEST_ID), anyInt());
     verify(newsletterCampaignWriter).skipSpent(eq(TEST_ID), eq(3), any());
     verify(newsletterMailSender, never()).send(any(), anyString());
@@ -263,9 +310,9 @@ class NewsletterCampaignServiceTest {
 
   @Test
   void testAnErrorOfARendererEndsTheTestAsAnyFailure() throws Exception {
-    when(newsletterCampaignComposer.compose(any(), anyString(), any(), anyString(), any())).thenThrow(new NoSuchMethodError("older add-on"));
+    when(newsletterCampaignComposer.compose(any(), anyString(), any(), any(), anyString(), any())).thenThrow(new NoSuchMethodError("older add-on"));
 
-    service.runTest(TEST_ID);
+    service.prepare(TEST_ID);
 
     verify(newsletterCampaignWriter, times(3)).releaseClaim(eq(TEST_ID), anyInt());
     verify(newsletterCampaignWriter).skipSpent(eq(TEST_ID), eq(3), any());
@@ -276,7 +323,7 @@ class NewsletterCampaignServiceTest {
   void testATestSomeoneElsePreparesIsLeftToThem() {
     when(newsletterCampaignWriter.claim(eq(TEST_ID), eq(3), any())).thenReturn(0);
 
-    service.runTest(TEST_ID);
+    service.prepare(TEST_ID);
 
     verify(newsletterCampaignWriter, never()).skipFailed(anyLong());
     verify(newsletterCampaignWriter, never()).skipSpent(anyLong(), anyInt(), any());
@@ -286,9 +333,9 @@ class NewsletterCampaignServiceTest {
   void testADesignSavedDuringTheCompositionIsComposedAgainAndItsCopiesDeleted() throws Exception {
     when(newsletterCampaignWriter.startSending(anyLong(), anyInt(), anyInt(), any(), anyList())).thenReturn(false, true);
 
-    service.runTest(TEST_ID);
+    service.prepare(TEST_ID);
 
-    verify(newsletterCampaignComposer, times(2)).compose(any(), anyString(), any(), anyString(), any());
+    verify(newsletterCampaignComposer, times(2)).compose(any(), anyString(), any(), any(), anyString(), any());
     verify(newsletterPictureService, times(1)).deleteCopies(List.of(51L));
     verify(newsletterCampaignWriter).markSent(TEST_ID);
   }
@@ -298,8 +345,8 @@ class NewsletterCampaignServiceTest {
   void testEachAttemptReadsThePageAndTheVersionInARequestOfItsOwn() throws Exception {
     List<Integer> compositions = new java.util.ArrayList<>();
     List<Integer> versions = new java.util.ArrayList<>();
-    NewsletterComposition composition = newsletterCampaignComposer.compose(PageKey.parse("portal::newsletters::nl3_abc"), "", null, "", null);
-    when(newsletterCampaignComposer.compose(any(), anyString(), any(), anyString(), any())).thenAnswer(call -> {
+    NewsletterComposition composition = newsletterCampaignComposer.compose(PageKey.parse("portal::newsletters::nl3_abc"), "", null, null, "", null);
+    when(newsletterCampaignComposer.compose(any(), anyString(), any(), any(), anyString(), any())).thenAnswer(call -> {
       compositions.add(request);
       return composition;
     });
@@ -309,7 +356,7 @@ class NewsletterCampaignServiceTest {
     });
     when(newsletterCampaignWriter.startSending(anyLong(), anyInt(), anyInt(), any(), anyList())).thenReturn(false, true);
 
-    service.runTest(TEST_ID);
+    service.prepare(TEST_ID);
 
     assertEquals(List.of(1, 3), compositions);
     assertEquals(List.of(1, 3), versions);
@@ -327,7 +374,7 @@ class NewsletterCampaignServiceTest {
   void testATestWhoseEndCantBeRecordedIsNeitherSkippedNorSentAgain() throws Exception {
     when(newsletterCampaignWriter.markSent(TEST_ID)).thenThrow(new IllegalStateException("database down"));
 
-    service.runTest(TEST_ID);
+    service.prepare(TEST_ID);
 
     verify(newsletterCampaignWriter, never()).skipFailed(anyLong());
     verify(newsletterCampaignWriter, never()).releaseClaim(anyLong(), anyInt());
@@ -339,7 +386,7 @@ class NewsletterCampaignServiceTest {
     when(newsletterCampaignWriter.claim(eq(TEST_ID), eq(3), any())).thenReturn(1, 0);
     lenient().doThrow(new NoClassDefFoundError("mail")).when(newsletterMailSender).send(any(), eq("b@example.com"));
 
-    service.runTest(TEST_ID);
+    service.prepare(TEST_ID);
 
     verify(newsletterMailSender).send(any(), eq("a@example.com"));
     verify(newsletterCampaignWriter).markSent(TEST_ID);
@@ -351,7 +398,7 @@ class NewsletterCampaignServiceTest {
     when(newsletterCampaignWriter.claim(eq(TEST_ID), eq(3), any())).thenReturn(1, 0);
     when(newsletterCampaignWriter.markSent(TEST_ID)).thenThrow(new NoClassDefFoundError("persistence"));
 
-    service.runTest(TEST_ID);
+    service.prepare(TEST_ID);
 
     verify(newsletterCampaignWriter, never()).skipFailed(anyLong());
   }
@@ -360,7 +407,7 @@ class NewsletterCampaignServiceTest {
   void testAPictureWithNoCopyLeavesTheEmailAlone() throws Exception {
     when(newsletterPictureService.copyPictures(anyList())).thenReturn(java.util.Collections.singletonList(null));
 
-    service.runTest(TEST_ID);
+    service.prepare(TEST_ID);
 
     ArgumentCaptor<NewsletterEmailContent> email = ArgumentCaptor.forClass(NewsletterEmailContent.class);
     verify(newsletterCampaignWriter).startSending(eq(TEST_ID), eq(1), eq(2), email.capture(), eq(List.of()));
@@ -373,7 +420,7 @@ class NewsletterCampaignServiceTest {
     doNothing().when(service).pause();
     when(newsletterDesignStorage.getDesignVersion(ID)).thenReturn(3, 3, 4, 4);
 
-    service.runTest(TEST_ID);
+    service.prepare(TEST_ID);
 
     verify(service, times(2)).pause();
     verify(newsletterCampaignWriter).markSent(TEST_ID);
@@ -383,7 +430,7 @@ class NewsletterCampaignServiceTest {
   void testAnEditorWhoStopsManagingBeforeTheSendingSendsNothing() throws Exception {
     when(newsletterService.canManage(ID, "editor")).thenReturn(true, false, true, false, true, false);
 
-    service.runTest(TEST_ID);
+    service.prepare(TEST_ID);
 
     verify(newsletterCampaignWriter, never()).startSending(anyLong(), anyInt(), anyInt(), any(), anyList());
     verify(newsletterPictureService, never()).copyPictures(anyList());
@@ -393,9 +440,12 @@ class NewsletterCampaignServiceTest {
   @Test
   void testTheScheduleJobQueuesStoppedTestsEndsSpentOnesAndPurgesOldOnes() {
     doNothing().when(service).restartTransaction();
-    doNothing().when(service).runTest(anyLong());
+    doNothing().when(service).prepare(anyLong());
     when(newsletterCampaignStorage.getUnprepared(eq(CampaignKind.TEST), eq(3), any(), eq(100))).thenReturn(List.of(41L, 42L));
     when(newsletterCampaignStorage.getSpent(eq(CampaignKind.TEST), eq(3), any(), eq(100))).thenReturn(List.of(51L, 52L));
+    when(newsletterCampaignStorage.getUnprepared(eq(CampaignKind.CAMPAIGN), eq(3), any(), eq(100))).thenReturn(List.of(43L));
+    when(newsletterCampaignStorage.getSpent(eq(CampaignKind.CAMPAIGN), eq(3), any(), eq(100))).thenReturn(List.of(53L));
+    when(newsletterDeliveryStorage.getCampaignsSentBefore(any(), eq(100))).thenReturn(List.of(71L));
     when(newsletterCampaignStorage.getTestsCreatedBefore(any(), eq(100))).thenReturn(List.of(61L));
     when(newsletterCampaignWriter.skipSpent(eq(51L), eq(3), any())).thenThrow(new IllegalStateException("one turn fails"));
     when(newsletterCampaignWriter.delete(61L)).thenReturn(List.of(9L));
@@ -403,11 +453,14 @@ class NewsletterCampaignServiceTest {
 
     service.runScheduled();
 
-    verify(service, timeout(5000)).runTest(41);
-    verify(service, timeout(5000)).runTest(42);
+    verify(service, timeout(5000)).prepare(41);
+    verify(service, timeout(5000)).prepare(42);
     verify(newsletterCampaignWriter).skipSpent(eq(52L), eq(3), any());
     verify(newsletterPictureService).deleteCopies(List.of(9L));
-    verify(service, times(4)).restartTransaction();
+    verify(newsletterCampaignWriter).skipSpent(eq(53L), eq(3), any());
+    verify(service, timeout(5000)).prepare(43);
+    verify(newsletterDeliveryWriter).deleteDeliveries(71);
+    verify(service, times(7)).restartTransaction();
     ArgumentCaptor<Instant> stale = ArgumentCaptor.forClass(Instant.class);
     ArgumentCaptor<Instant> old = ArgumentCaptor.forClass(Instant.class);
     verify(newsletterCampaignStorage).getUnprepared(eq(CampaignKind.TEST), eq(3), stale.capture(), eq(100));
@@ -419,15 +472,100 @@ class NewsletterCampaignServiceTest {
   @Test
   void testEveryAttemptWaitsForTheIntroductionUntilOneDeadline() throws Exception {
     environment.setProperty("meeds.newsletter.ai.timeoutSeconds", "50");
-    when(newsletterCampaignComposer.compose(any(), anyString(), any(), anyString(), any())).thenThrow(new IllegalStateException("page gone"));
+    when(newsletterCampaignComposer.compose(any(), anyString(), any(), any(), anyString(), any())).thenThrow(new IllegalStateException("page gone"));
     Instant now = Instant.now();
 
-    service.runTest(TEST_ID);
+    service.prepare(TEST_ID);
 
     ArgumentCaptor<Instant> deadlines = ArgumentCaptor.forClass(Instant.class);
-    verify(newsletterCampaignComposer, times(3)).compose(any(), anyString(), any(), anyString(), deadlines.capture());
+    verify(newsletterCampaignComposer, times(3)).compose(any(), anyString(), any(), any(), anyString(), deadlines.capture());
     assertEquals(1, deadlines.getAllValues().stream().distinct().count());
     assertEquals(50f, (float) java.time.Duration.between(now, deadlines.getValue()).toSeconds(), 5f);
+  }
+
+  @Test
+  void testACampaignIsFrozenForItsOwnAudienceAndLeftToTheSender() throws Exception {
+    List<NewsletterAudience> audience = List.of(new NewsletterAudience(NewsletterAudienceKind.SPACE, "5"));
+    java.util.function.Predicate<List<String>> usersInside = _ -> true;
+    io.meeds.layout.model.AudienceAccess access = io.meeds.layout.model.AudienceAccess.editor("campaign");
+    when(newsletterStorage.getCampaignAudience(CAMPAIGN_ID)).thenReturn(audience);
+    when(newsletterRecipientsService.getCampaignAccess(audience, "editor")).thenReturn(access);
+    when(newsletterRecipientsService.getGroupsAccess(audience)).thenReturn(usersInside);
+
+    service.prepare(CAMPAIGN_ID);
+
+    verify(newsletterCampaignComposer).compose(any(), eq("This week"), eq(access), eq(usersInside), eq("editor"), any());
+    ArgumentCaptor<NewsletterEmailContent> email = ArgumentCaptor.forClass(NewsletterEmailContent.class);
+    verify(newsletterCampaignWriter).startCampaign(eq(CAMPAIGN_ID), eq(1), eq(2), email.capture(), eq(List.of(51L)), eq(List.of(ITEM)), eq(List.of(READER)));
+    assertTrue(email.getValue().html().contains("p/campaign-token"), email.getValue().html());
+    assertFalse(email.getValue().html().contains("Secret") || email.getValue().html().contains("link-1"), email.getValue().html());
+    verify(newsletterMailSender, never()).send(any(), anyString());
+    verify(newsletterCampaignWriter, never()).markSent(anyLong());
+  }
+
+  @Test
+  void testACampaignOfTheModulesDayIsStoredThenPreparedOffTheRequest() throws Exception {
+    doNothing().when(service).prepare(CAMPAIGN_ID);
+    LocalDate today = LocalDate.now(ZONE);
+    when(newsletterCampaignStorage.getNextSuffix(ID, today)).thenReturn(3);
+    when(newsletterCampaignWriter.createCampaign(ID, "click-1", 7, "secret", today, 3)).thenReturn(CAMPAIGN_ID);
+
+    service.sendNow(ID, "click-1", "requester");
+    verify(service, timeout(5000)).prepare(CAMPAIGN_ID);
+    service.shutdown();
+
+    when(newsletterCampaignStorage.isRequested(ID, "click-1")).thenReturn(true);
+    service.sendNow(ID, "click-1", "requester");
+    verify(newsletterCampaignWriter, times(1)).createCampaign(anyLong(), anyString(), anyLong(), anyString(), any(), anyInt());
+  }
+
+  @Test
+  void testAPlaceTakenInBetweenIsAskedForThreeTimes() throws Exception {
+    doNothing().when(service).prepare(CAMPAIGN_ID);
+    when(newsletterCampaignStorage.getNextSuffix(eq(ID), any())).thenReturn(1, 2, 3);
+    when(newsletterCampaignStorage.isSuffixTaken(eq(ID), any(), anyInt())).thenReturn(true);
+    when(newsletterCampaignWriter.createCampaign(anyLong(), anyString(), anyLong(), anyString(), any(), anyInt())).thenThrow(new IllegalStateException("unique key"))
+                                                                                                               .thenThrow(new IllegalStateException("unique key"))
+                                                                                                               .thenReturn(CAMPAIGN_ID)
+                                                                                                               .thenThrow(new IllegalStateException("unique key"));
+    service.sendNow(ID, "click-1", "requester");
+    verify(service, timeout(5000)).prepare(CAMPAIGN_ID);
+    service.shutdown();
+
+    assertEquals("newsletter.send.tryAgain",
+                 assertThrows(NewsletterSendRefusedException.class, () -> service.sendNow(ID, "click-2", "requester")).getMessage());
+    verify(newsletterCampaignWriter, times(6)).createCampaign(anyLong(), anyString(), anyLong(), anyString(), any(), anyInt());
+  }
+
+  @Test
+  void testACampaignRefusedForAnotherReasonIsNotAskedForAgain() throws Exception {
+    when(newsletterCampaignWriter.createCampaign(anyLong(), anyString(), anyLong(), anyString(), any(), anyInt())).thenThrow(new IllegalStateException("database down"));
+    assertThrows(IllegalStateException.class, () -> service.sendNow(ID, "click-1", "requester"));
+
+    // The same click, stored by another call in between
+    when(newsletterCampaignStorage.isRequested(ID, "click-1")).thenReturn(false, true);
+    service.sendNow(ID, "click-1", "requester");
+    verify(service, never()).prepare(anyLong());
+  }
+
+  @Test
+  void testEachRefusalOfASendingHasItsCodeAndStoresNothing() throws Exception {
+    assertEquals("newsletter.send.invalidRequest",
+                 assertThrows(IllegalArgumentException.class, () -> service.sendNow(ID, " ", "requester")).getMessage());
+    String longRequestId = "x".repeat(65);
+    assertThrows(IllegalArgumentException.class, () -> service.sendNow(ID, longRequestId, "requester"));
+
+    when(newsletterService.canManage(ID, "editor")).thenReturn(false);
+    assertEquals("newsletter.send.lastEditorNoLongerManages",
+                 assertThrows(NewsletterSendRefusedException.class, () -> service.sendNow(ID, "click-1", "requester")).getMessage());
+
+    when(newsletterDesignStorage.getDesign(ID)).thenReturn(null);
+    assertEquals("newsletter.send.noDesign",
+                 assertThrows(NewsletterSendRefusedException.class, () -> service.sendNow(ID, "click-1", "requester")).getMessage());
+
+    when(newsletterService.getNewsletter(ID, "stranger")).thenThrow(new ObjectNotFoundException("hidden"));
+    assertThrows(ObjectNotFoundException.class, () -> service.sendNow(ID, " ", "stranger"));
+    verify(newsletterCampaignWriter, never()).createCampaign(anyLong(), anyString(), anyLong(), anyString(), any(), anyInt());
   }
 
   private void assertRefused(String code, List<String> addresses) {

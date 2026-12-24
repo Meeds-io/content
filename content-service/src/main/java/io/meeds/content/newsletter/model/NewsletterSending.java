@@ -18,14 +18,18 @@
  */
 package io.meeds.content.newsletter.model;
 
+import java.util.List;
+
 /**
- * A test composed and not frozen yet
+ * What one turn of a campaign's sending checks each delivery against
  *
- * @param test          the test
- * @param attempt       the attempt that composed it
- * @param designVersion the design's version it was composed from
- * @param editor        the user its contents were read as
- * @param composition   the email, its pictures not copied yet
+ * @param audience    the audience the campaign was asked for
+ * @param email       its email, each content link a placeholder
+ * @param items       the contents it lists, with who may open them now
+ * @param linkReaders who the title of each content link is for now
  */
-public record NewsletterPreparedTest(NewsletterTest test, int attempt, int designVersion, String editor, NewsletterComposition composition) {
+public record NewsletterSending(List<NewsletterAudience> audience,
+                                NewsletterEmailContent email,
+                                List<NewsletterCampaignItem> items,
+                                List<NewsletterContentLinkReader> linkReaders) {
 }
