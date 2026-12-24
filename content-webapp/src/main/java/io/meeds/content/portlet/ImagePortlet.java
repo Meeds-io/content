@@ -20,7 +20,9 @@ package io.meeds.content.portlet;
 
 import static io.meeds.content.image.plugin.ImageAttachmentPlugin.OBJECT_TYPE;
 
+import java.io.File;
 import java.net.URL;
+import java.net.URLConnection;
 import java.util.Collections;
 import java.util.List;
 
@@ -34,6 +36,8 @@ import org.apache.commons.lang3.StringUtils;
 
 import org.exoplatform.container.ExoContainerContext;
 import org.exoplatform.container.configuration.ConfigurationManager;
+import org.exoplatform.services.log.ExoLogger;
+import org.exoplatform.services.log.Log;
 import org.exoplatform.social.attachment.AttachmentService;
 import org.exoplatform.social.attachment.model.ObjectAttachmentDetail;
 import org.exoplatform.social.attachment.model.ObjectAttachmentList;
@@ -46,11 +50,23 @@ import lombok.SneakyThrows;
 
 public class ImagePortlet extends CMSPortlet {
 
-  public static final String       IMAGE_PATH_PREF = "image-path";
+  /**
+   * The address of the block's first image: a war:, jar: or classpath: one,
+   * which names an image shipped with the platform or an extension. Any other
+   * address, or a resource that isn't an image, is ignored: the block then
+   * starts empty.
+   */
+  public static final String        IMAGE_PATH_PREF    = "image-path";
 
-  private static AttachmentService attachmentService;
+  // the addresses ConfigurationManager reads from the platform's class path
+  // and web applications
+  private static final List<String> PLATFORM_ADDRESSES = List.of("war:", "jar:", "classpath:");
 
-  private static ImageService      imageService;
+  private static final Log          LOG                = ExoLogger.getLogger(ImagePortlet.class);
+
+  private static AttachmentService  attachmentService;
+
+  private static ImageService       imageService;
 
   @Override
   public void init(PortletConfig config) throws PortletException {
@@ -83,10 +99,15 @@ public class ImagePortlet extends CMSPortlet {
   }
 
   private void initImageWithAttachmentPath(String name, String imagePath) {
+    URL image = getPlatformImage(imagePath);
+    if (image == null) {
+      LOG.warn("The block of setting '{}' gets no first image: its {} preference doesn't name an image of the platform",
+               name,
+               IMAGE_PATH_PREF);
+      return;
+    }
     try {
-      URL resource = ExoContainerContext.getService(ConfigurationManager.class).getResource(imagePath);
-      String resourcePath = resource.getPath();
-      initImageWithAttachmentFullPath(name, resourcePath);
+      getImageService().importImageResource(name, image, RestUtils.getCurrentUserIdentityId());
     } catch (Exception e) {
       throw new IllegalStateException(String.format("Error while saving Image '%s' as attachment of portlet '%s'",
                                                     imagePath,
@@ -95,14 +116,32 @@ public class ImagePortlet extends CMSPortlet {
     }
   }
 
-  @SneakyThrows
-  private void initImageAttachmentContent(String name, String imageContent) {
-    getImageService().importImage(name, imageContent, RestUtils.getCurrentUserIdentityId());
+  /**
+   * @return the resource the address names, or null when the address isn't
+   *         one of a resource shipped with the platform, no resource is found
+   *         there, or the resource's name isn't an image's
+   */
+  private URL getPlatformImage(String imagePath) {
+    if (PLATFORM_ADDRESSES.stream().noneMatch(imagePath::startsWith)) {
+      return null;
+    }
+    try {
+      URL resource = ExoContainerContext.getService(ConfigurationManager.class).getResource(imagePath);
+      if (resource == null) {
+        return null;
+      }
+      String mimeType = URLConnection.guessContentTypeFromName(new File(resource.getPath()).getName());
+      return mimeType != null && mimeType.startsWith("image/") ? resource : null;
+    } catch (Exception e) {
+      // the server can refuse an address
+      LOG.debug("The first image of a block can't be read: {}", e.getClass().getName());
+      return null;
+    }
   }
 
   @SneakyThrows
-  private void initImageWithAttachmentFullPath(String name, String resourcePath) {
-    getImageService().importImageFile(name, resourcePath, RestUtils.getCurrentUserIdentityId());
+  private void initImageAttachmentContent(String name, String imageContent) {
+    getImageService().importImage(name, imageContent, RestUtils.getCurrentUserIdentityId());
   }
 
   private static AttachmentService getAttachmentService() {
