@@ -17,11 +17,30 @@ along with this program; if not, write to the Free Software Foundation,
 Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
 -->
 <template>
-  <!-- Disabled: a test is sent once the newsletter's composition exists -->
-  <v-btn
-    id="newsletterBuilderSendTestButton"
-    class="btn"
-    disabled>
-    {{ $t('newsletters.builder.sendTest') }}
-  </v-btn>
+  <div>
+    <v-btn
+      id="newsletterBuilderSendTestButton"
+      :disabled="!newsletterId"
+      class="btn"
+      @click="$refs.testDialog.open()">
+      {{ $t('newsletters.builder.sendTest') }}
+    </v-btn>
+    <newsletter-test-dialog ref="testDialog" :newsletter-id="newsletterId" />
+  </div>
 </template>
+<script>
+import NewsletterTestDialog from '../../newsletters/components/NewsletterTestDialog.vue';
+
+// Send a test in the page builder opened on a newsletter: the test shows the design as last saved, what
+// a sending would show now, not the draft being edited
+export default {
+  components: {
+    'newsletter-test-dialog': NewsletterTestDialog,
+  },
+  computed: {
+    newsletterId() {
+      return Number(new URLSearchParams(window.location.search).get('newsletterId')) || null;
+    },
+  },
+};
+</script>

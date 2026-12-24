@@ -398,4 +398,97 @@
     </rollback>
   </changeSet>
 
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-20" dbms="postgresql,hsqldb">
+    <createSequence sequenceName="SEQ_NEWSLETTER_CAMPAIGN_EMAILS_ID" startValue="1" incrementBy="1" />
+    <createSequence sequenceName="SEQ_NEWSLETTER_CAMPAIGN_FILES_ID" startValue="1" incrementBy="1" />
+    <rollback>
+      <dropSequence sequenceName="SEQ_NEWSLETTER_CAMPAIGN_FILES_ID" />
+      <dropSequence sequenceName="SEQ_NEWSLETTER_CAMPAIGN_EMAILS_ID" />
+    </rollback>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-21" dbms="mysql,postgresql,hsqldb">
+    <addColumn tableName="NEWSLETTER_CAMPAIGNS">
+      <column name="SKIP_REASON" type="VARCHAR(20)" />
+      <column name="CLAIM_DATE" type="TIMESTAMP" />
+      <column name="ATTEMPTS" type="INT" defaultValueNumeric="0">
+        <constraints nullable="false" />
+      </column>
+      <column name="REQUESTER_ID" type="BIGINT" />
+      <column name="EMAIL_SUBJECT" type="VARCHAR(250)" />
+      <column name="EMAIL_HTML" type="LONGTEXT" />
+      <column name="EMAIL_TEXT" type="LONGTEXT" />
+      <column name="SECRET" type="VARCHAR(64)" />
+    </addColumn>
+    <rollback>
+      <dropColumn tableName="NEWSLETTER_CAMPAIGNS" columnName="SECRET" />
+      <dropColumn tableName="NEWSLETTER_CAMPAIGNS" columnName="EMAIL_TEXT" />
+      <dropColumn tableName="NEWSLETTER_CAMPAIGNS" columnName="EMAIL_HTML" />
+      <dropColumn tableName="NEWSLETTER_CAMPAIGNS" columnName="EMAIL_SUBJECT" />
+      <dropColumn tableName="NEWSLETTER_CAMPAIGNS" columnName="REQUESTER_ID" />
+      <dropColumn tableName="NEWSLETTER_CAMPAIGNS" columnName="ATTEMPTS" />
+      <dropColumn tableName="NEWSLETTER_CAMPAIGNS" columnName="CLAIM_DATE" />
+      <dropColumn tableName="NEWSLETTER_CAMPAIGNS" columnName="SKIP_REASON" />
+    </rollback>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-22" dbms="mysql,postgresql,hsqldb">
+    <createTable tableName="NEWSLETTER_CAMPAIGN_EMAILS">
+      <column name="ID" type="BIGINT" autoIncrement="${autoIncrement}" startWith="1">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="PK_NEWSLETTER_CAMPAIGN_EMAILS" />
+      </column>
+      <column name="CAMPAIGN_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="ADDRESS" type="VARCHAR(254)">
+        <constraints nullable="false" />
+      </column>
+      <column name="ADDRESS_LOWER" type="VARCHAR(254)">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <rollback>
+      <dropTable tableName="NEWSLETTER_CAMPAIGN_EMAILS" />
+    </rollback>
+    <modifySql dbms="mysql">
+      <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
+    </modifySql>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-23" dbms="mysql,postgresql,hsqldb">
+    <createTable tableName="NEWSLETTER_CAMPAIGN_FILES">
+      <column name="ID" type="BIGINT" autoIncrement="${autoIncrement}" startWith="1">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="PK_NEWSLETTER_CAMPAIGN_FILES" />
+      </column>
+      <column name="CAMPAIGN_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="FILE_INDEX" type="INT">
+        <constraints nullable="false" />
+      </column>
+      <column name="FILE_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <rollback>
+      <dropTable tableName="NEWSLETTER_CAMPAIGN_FILES" />
+    </rollback>
+    <modifySql dbms="mysql">
+      <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
+    </modifySql>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-24" dbms="mysql,postgresql,hsqldb">
+    <addUniqueConstraint tableName="NEWSLETTER_CAMPAIGN_EMAILS" columnNames="CAMPAIGN_ID, ADDRESS_LOWER" constraintName="UK_NEWSLETTER_CAMPAIGN_EMAILS_ADDRESS" />
+    <addForeignKeyConstraint baseTableName="NEWSLETTER_CAMPAIGN_EMAILS" baseColumnNames="CAMPAIGN_ID" constraintName="FK_NEWSLETTER_CAMPAIGN_EMAILS_CAMPAIGN" referencedTableName="NEWSLETTER_CAMPAIGNS" referencedColumnNames="ID" />
+    <addUniqueConstraint tableName="NEWSLETTER_CAMPAIGN_FILES" columnNames="CAMPAIGN_ID, FILE_INDEX" constraintName="UK_NEWSLETTER_CAMPAIGN_FILES_INDEX" />
+    <addForeignKeyConstraint baseTableName="NEWSLETTER_CAMPAIGN_FILES" baseColumnNames="CAMPAIGN_ID" constraintName="FK_NEWSLETTER_CAMPAIGN_FILES_CAMPAIGN" referencedTableName="NEWSLETTER_CAMPAIGNS" referencedColumnNames="ID" />
+    <rollback>
+      <dropForeignKeyConstraint baseTableName="NEWSLETTER_CAMPAIGN_FILES" constraintName="FK_NEWSLETTER_CAMPAIGN_FILES_CAMPAIGN" />
+      <dropUniqueConstraint tableName="NEWSLETTER_CAMPAIGN_FILES" constraintName="UK_NEWSLETTER_CAMPAIGN_FILES_INDEX" />
+      <dropForeignKeyConstraint baseTableName="NEWSLETTER_CAMPAIGN_EMAILS" constraintName="FK_NEWSLETTER_CAMPAIGN_EMAILS_CAMPAIGN" />
+      <dropUniqueConstraint tableName="NEWSLETTER_CAMPAIGN_EMAILS" constraintName="UK_NEWSLETTER_CAMPAIGN_EMAILS_ADDRESS" />
+    </rollback>
+  </changeSet>
+
 </databaseChangeLog>

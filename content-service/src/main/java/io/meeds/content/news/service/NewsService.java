@@ -119,6 +119,7 @@ import io.meeds.content.news.utils.EntityBuilder;
 import io.meeds.content.news.utils.NewsUtils;
 import io.meeds.content.news.utils.NewsUtils.NewsObjectType;
 import io.meeds.notes.model.NotePageProperties;
+import io.meeds.social.cms.model.ContentLinkReaders;
 import io.meeds.social.category.model.CategoryObject;
 import io.meeds.social.category.service.CategoryLinkService;
 import io.meeds.social.report.service.ActivityReportService;
@@ -128,6 +129,9 @@ import lombok.SneakyThrows;
 public class NewsService {
 
   public static final String       NEWS_ARTICLES_ROOT_NOTE_PAGE_NAME      = "Articles";
+
+  /** An article's page on the site everyone may open, never a space's nor another site's */
+  private static final String        PUBLIC_ARTICLE_PATH = "/portal/news-detail?newsId=%s&type=article"; // NOSONAR the platform's own address
 
   private static final String      HTML_AT_SYMBOL_PATTERN                 = "@";
 
@@ -1439,6 +1443,46 @@ public class NewsService {
       return false;
     }
     return true;
+  }
+
+  /**
+   * Who may open an article, whoever asks: the readers {@link #canViewNews}
+   * admits, its editors and schedulers left out
+   *
+   * @param news the article, null for a missing one
+   * @param title its title for them
+   * @return all users for a published one, its page opening with no sign-in
+   *         when its audience is everyone; its spaces for one that is posted
+   *         and not published, or published for its space; unknown for any
+   *         other
+   */
+  public ContentLinkReaders getContentLinkReaders(News news, String title) {
+    if (news == null
+        || news.isDeleted()
+        || StringUtils.isBlank(news.getSpaceId())
+        || spaceService.getSpaceById(news.getSpaceId()) == null
+        || StringUtils.isNotEmpty(news.getPublicationState()) && !POSTED.equals(news.getPublicationState())) {
+      return ContentLinkReaders.UNKNOWN;
+    }
+    boolean published = news.isPublished() && POSTED.equals(news.getPublicationState());
+    if (published && NewsUtils.ALL_NEWS_AUDIENCE.equals(news.getAudience())) {
+      return new ContentLinkReaders(true, null, title, String.format(PUBLIC_ARTICLE_PATH, news.getId()));
+    } else if (published && StringUtils.isBlank(news.getAudience())) {
+      return new ContentLinkReaders(true, null, title, null);
+    }
+    List<String> spaceIds = new ArrayList<>();
+    spaceIds.add(news.getSpaceId());
+    if (news.getSharedInSpacesList() != null) {
+      spaceIds.addAll(news.getSharedInSpacesList());
+    }
+    List<String> groups = spaceIds.stream()
+                                  .filter(StringUtils::isNotBlank)
+                                  .map(spaceService::getSpaceById)
+                                  .filter(Objects::nonNull)
+                                  .map(Space::getGroupId)
+                                  .distinct()
+                                  .toList();
+    return groups.isEmpty() ? ContentLinkReaders.UNKNOWN : new ContentLinkReaders(false, groups, title, null);
   }
 
   /**
