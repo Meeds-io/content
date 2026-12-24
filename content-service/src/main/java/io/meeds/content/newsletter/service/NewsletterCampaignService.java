@@ -49,7 +49,6 @@ import org.exoplatform.services.log.Log;
 import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
-import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterComposition;
@@ -276,7 +275,7 @@ public class NewsletterCampaignService {
         NewsletterEmailContent email = newsletterRequestRunner.call(() -> freeze(prepared));
         sendOnce(prepared.test(), email);
         return;
-      } catch (InterruptedException e) {
+      } catch (InterruptedException _) {
         Thread.currentThread().interrupt();
         newsletterCampaignWriter.releaseClaim(testId, current);
         return;
@@ -367,7 +366,7 @@ public class NewsletterCampaignService {
     if (sent > 0) {
       newsletterCampaignWriter.markSent(test.id());
     } else {
-      newsletterCampaignWriter.skip(test.id(), CampaignSkipReason.FAILED);
+      newsletterCampaignWriter.skipFailed(test.id());
     }
   }
 
@@ -407,7 +406,7 @@ public class NewsletterCampaignService {
   }
 
   private String getUsername(long identityId) {
-    Identity identity = identityManager.getIdentity(String.valueOf(identityId));
+    Identity identity = identityManager.getIdentity(identityId);
     return identity == null ? null : identity.getRemoteId();
   }
 

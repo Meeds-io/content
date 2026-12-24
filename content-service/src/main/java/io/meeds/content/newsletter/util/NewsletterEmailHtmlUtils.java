@@ -23,6 +23,8 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.apache.commons.lang3.StringUtils;
 import org.jsoup.Jsoup;
@@ -204,7 +206,11 @@ public final class NewsletterEmailHtmlUtils {
         }
       }
     }, body);
-    return text.toString().replaceAll("(?<![ \\t])[ \\t]++\\n", "\n").replaceAll("\\n{3,}", "\n\n").strip();
+    return Stream.of(text.toString().split("\n", -1))
+                 .map(line -> StringUtils.stripEnd(line, " \t"))
+                 .collect(Collectors.joining("\n"))
+                 .replaceAll("\\n{3,}", "\n\n")
+                 .strip();
   }
 
   private static boolean startsWithHost(String value) {
@@ -299,7 +305,7 @@ public final class NewsletterEmailHtmlUtils {
     try {
       ApplicationSettingsUtils.toUrl(value, "href");
       return true;
-    } catch (IllegalArgumentException e) {
+    } catch (IllegalArgumentException _) {
       return false;
     }
   }

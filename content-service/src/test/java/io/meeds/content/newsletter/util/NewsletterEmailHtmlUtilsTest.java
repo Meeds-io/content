@@ -20,6 +20,7 @@ package io.meeds.content.newsletter.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -93,7 +94,7 @@ class NewsletterEmailHtmlUtilsTest {
         if (character != '%' && NewsletterEmailHtmlUtils.toLinkAddress(target, BASE) != null) {
           accepted++;
           var body = toEmailBody(new org.jsoup.nodes.Element("a").attr("href", target).text("Report").outerHtml(), MARK, BASE);
-          assertTrue(body.selectFirst("a[href]") != null, target + " is unlinked");
+          assertNotNull(body.selectFirst("a[href]"), target + " is unlinked");
         }
       }
     }

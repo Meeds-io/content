@@ -100,7 +100,7 @@ public class LinkEmailRendererPlugin implements EmailRendererPlugin {
     LinkSetting setting;
     try {
       setting = StringUtils.isBlank(name) ? null : linkService.getLinkSettingByName(name, language, context.identity());
-    } catch (IllegalAccessException e) {
+    } catch (IllegalAccessException _) {
       return null;
     }
     if (setting == null) {

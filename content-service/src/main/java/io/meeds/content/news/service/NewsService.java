@@ -131,7 +131,7 @@ public class NewsService {
   public static final String       NEWS_ARTICLES_ROOT_NOTE_PAGE_NAME      = "Articles";
 
   /** An article's page on the site everyone may open, never a space's nor another site's */
-  private static final String        PUBLIC_ARTICLE_PATH = "/portal/news-detail?newsId=%s&type=article";
+  private static final String        PUBLIC_ARTICLE_PATH = "/portal/news-detail?newsId=%s&type=article"; // NOSONAR the platform's own address
 
   private static final String      HTML_AT_SYMBOL_PATTERN                 = "@";
 

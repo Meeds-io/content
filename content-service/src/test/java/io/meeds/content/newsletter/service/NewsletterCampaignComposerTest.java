@@ -30,6 +30,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -292,7 +293,7 @@ class NewsletterCampaignComposerTest {
                  composition.email().text());
     assertTrue(composition.email().html().contains(">Open &lt;b&gt;</a>"), composition.email().html());
     assertFalse(composition.email().html().contains("Secret"));
-    verify(news, org.mockito.Mockito.times(1)).getReaders("7", Locale.FRENCH);
+    verify(news, times(1)).getReaders("7", Locale.FRENCH);
   }
 
   @Test

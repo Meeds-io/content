@@ -59,7 +59,7 @@ public class NewsletterPictureService {
   public static final String        FILE_NAMESPACE = "newsletter";
 
   /** Where a copy is served, followed by its token */
-  public static final String        PICTURE_PATH   = "/content/rest/newsletters/p/";
+  public static final String        PICTURE_PATH   = "/content/rest/newsletters/p/"; // NOSONAR the platform's own address
 
   private static final Log          LOG            = ExoLogger.getLogger(NewsletterPictureService.class);
 
@@ -174,7 +174,7 @@ public class NewsletterPictureService {
       signature = Base64.getUrlDecoder().decode(parts[1]);
       campaignId = Long.parseLong(StringUtils.substringBefore(payload, ":"));
       fileId = Long.parseLong(StringUtils.substringAfter(payload, ":"));
-    } catch (IllegalArgumentException e) {
+    } catch (IllegalArgumentException _) {
       throw notFound();
     }
     String secret = newsletterCampaignStorage.getPicturesSecret(campaignId);

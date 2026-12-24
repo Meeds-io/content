@@ -30,6 +30,7 @@ import org.exoplatform.services.mail.MailService;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 
 import jakarta.mail.Message.RecipientType;
+import jakarta.mail.MessagingException;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
@@ -58,7 +59,7 @@ public class NewsletterMailSender {
   }
 
   /** The text first: a mail reader shows the last part it can */
-  private MimeMultipart toParts(NewsletterEmailContent email) throws Exception {
+  private MimeMultipart toParts(NewsletterEmailContent email) throws MessagingException {
     MimeBodyPart text = new MimeBodyPart();
     text.setText(email.text(), UTF_8);
     MimeBodyPart html = new MimeBodyPart();

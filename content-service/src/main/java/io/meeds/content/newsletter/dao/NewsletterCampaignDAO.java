@@ -137,13 +137,12 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
   @Modifying
   @Query("""
       UPDATE NewsletterCampaign c
-      SET c.status = :sending, c.emailSubject = :subject, c.emailHtml = :html, c.emailText = :text
+      SET c.status = io.meeds.content.newsletter.constant.CampaignStatus.SENDING, c.emailSubject = :subject, c.emailHtml = :html, c.emailText = :text
       WHERE c.id = :id AND c.status = :preparing AND c.claimDate IS NOT NULL AND c.attempts = :attempt
         AND (SELECT n.designVersion FROM Newsletter n WHERE n.id = c.newsletterId) = :designVersion
       """)
   int startSending(@Param("id") long id,
                    @Param("preparing") CampaignStatus preparing,
-                   @Param("sending") CampaignStatus sending,
                    @Param("subject") String subject,
                    @Param("html") String html,
                    @Param("text") String text,

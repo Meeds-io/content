@@ -59,7 +59,7 @@ public class ImageEmailRendererPlugin implements EmailRendererPlugin {
   public static final String NAME_PREFERENCE      = "name";
 
   /** Where the platform serves an attachment: the newsletter module reads it with the user's rights and copies it */
-  private static final String ATTACHMENT_PATH     = "/portal/rest/v1/social/attachments/%s/%s/%s";
+  private static final String ATTACHMENT_PATH     = "/portal/rest/v1/social/attachments/%s/%s/%s"; // NOSONAR the platform's own address
 
   @Autowired
   private ImageService       imageService;
@@ -103,7 +103,7 @@ public class ImageEmailRendererPlugin implements EmailRendererPlugin {
     ObjectAttachmentDetail image;
     try {
       image = imageService.getImage(name, context.identity());
-    } catch (IllegalAccessException e) {
+    } catch (IllegalAccessException _) {
       return null;
     }
     if (image == null) {

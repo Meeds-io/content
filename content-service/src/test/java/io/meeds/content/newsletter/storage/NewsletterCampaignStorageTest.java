@@ -42,7 +42,6 @@ import org.exoplatform.container.ExoContainerContext;
 
 import io.meeds.content.AbstractSpringConfigurationTest;
 import io.meeds.content.newsletter.constant.CampaignKind;
-import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.CampaignStatus;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
@@ -130,12 +129,12 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
     newsletterCampaignWriter.claim(sent, 3, STALE);
     newsletterCampaignWriter.startSending(sent, 1, 0, EMAIL, List.of());
     assertTrue(newsletterCampaignWriter.markSent(sent));
-    assertFalse(newsletterCampaignWriter.skip(sent, CampaignSkipReason.FAILED));
+    assertFalse(newsletterCampaignWriter.skipFailed(sent));
 
     long skipped = createTest(newsletterId, "request-2");
     newsletterCampaignWriter.claim(skipped, 3, STALE);
     newsletterCampaignWriter.startSending(skipped, 1, 0, EMAIL, List.of(51L));
-    assertTrue(newsletterCampaignWriter.skip(skipped, CampaignSkipReason.FAILED));
+    assertTrue(newsletterCampaignWriter.skipFailed(skipped));
     assertFalse(newsletterCampaignWriter.markSent(skipped));
     restartTransaction();
     assertNull(newsletterCampaignStorage.getPicturesSecret(skipped));
@@ -167,7 +166,8 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
     newsletterCampaignWriter.claim(id, 3, STALE);
     restartTransaction();
 
-    assertThrows(RuntimeException.class, () -> newsletterCampaignWriter.startSending(id, 1, 0, EMAIL, Arrays.asList(51L, null)));
+    List<Long> fileIds = Arrays.asList(51L, null);
+    assertThrows(RuntimeException.class, () -> newsletterCampaignWriter.startSending(id, 1, 0, EMAIL, fileIds));
 
     restartTransaction();
     assertEquals(CampaignStatus.PREPARING, newsletterStorage.getCampaign(id).status());
@@ -180,8 +180,8 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
     long newsletterId = createNewsletter("campaign-storage-5");
     restartTransaction();
 
-    assertThrows(RuntimeException.class,
-                 () -> newsletterCampaignWriter.createTest(newsletterId, "request-1", 7, "secret", List.of("a@example.com", "A@example.com")));
+    List<String> addresses = List.of("a@example.com", "A@example.com");
+    assertThrows(RuntimeException.class, () -> newsletterCampaignWriter.createTest(newsletterId, "request-1", 7, "secret", addresses));
 
     restartTransaction();
     assertFalse(newsletterCampaignStorage.isRequested(newsletterId, "request-1"));
@@ -210,7 +210,7 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
           try {
             newsletterCampaignWriter.createTest(newsletterId, "request-1", 7, "secret", List.of("a@example.com"));
             return true;
-          } catch (RuntimeException e) {
+          } catch (RuntimeException _) {
             assertTrue(newsletterCampaignStorage.isRequested(newsletterId, "request-1"));
             return false;
           }

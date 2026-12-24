@@ -84,7 +84,7 @@ import NewsletterEmailsInput from './drawer/NewsletterEmailsInput.vue';
 import {sendTest} from '../js/NewsletterService.js';
 
 // The refusals the field shows; any other is told in an alert
-const FIELD_REFUSALS = ['newsletter.invalidEmailAddress', 'newsletter.test.noAddress', 'newsletter.test.tooManyAddresses'];
+const FIELD_REFUSALS = new Set(['newsletter.invalidEmailAddress', 'newsletter.test.noAddress', 'newsletter.test.tooManyAddresses']);
 
 // Asks who receives a test of a newsletter, the manager's own address first, then queues it. It is used
 // by the stepper and by the page builder, which registers no component of the stepper: it imports its own
@@ -167,7 +167,7 @@ export default {
           return true;
         })
         .catch(error => {
-          if (FIELD_REFUSALS.includes(error.message)) {
+          if (FIELD_REFUSALS.has(error.message)) {
             this.error = this.$t(error.message);
           } else {
             this.alert(this.$t(error.message === 'newsletter.test.saveFirst' ? error.message : 'newsletters.error'), 'error');

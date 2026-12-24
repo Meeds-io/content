@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -113,7 +114,7 @@ class ActivityListEmailRendererPluginTest {
 
     ArgumentCaptor<ActivityListAudience> audience = ArgumentCaptor.forClass(ActivityListAudience.class);
     ArgumentCaptor<LocalDate> day = ArgumentCaptor.forClass(LocalDate.class);
-    verify(activityListService, org.mockito.Mockito.times(2)).getItems(any(), audience.capture(), eq(Locale.ENGLISH), day.capture());
+    verify(activityListService, times(2)).getItems(any(), audience.capture(), eq(Locale.ENGLISH), day.capture());
     ActivityListAudience everyone = audience.getAllValues().get(0);
     assertEquals(ActivityListAudienceKind.EVERY_USER_RECIPIENT, everyone.kind());
     assertTrue(everyone.recipientsAccess().noUserRecipientOutside(5));

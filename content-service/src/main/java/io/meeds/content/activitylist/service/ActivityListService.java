@@ -362,12 +362,9 @@ public class ActivityListService {
       if (activity == null || activity.isHidden() || activity.isComment()) {
         return null;
       }
-      article = ARTICLE_ACTIVITY_TYPE.equals(activity.getType()) ? getArticle(activity.getTemplateParams() == null ? null
-                                                                                                                 : activity.getTemplateParams()
-                                                                                                                           .get(NewsService.NEWS_ID),
-                                                                              locale)
-                                                                 : null;
-      if (ARTICLE_ACTIVITY_TYPE.equals(activity.getType()) && article == null) {
+      boolean isArticle = ARTICLE_ACTIVITY_TYPE.equals(activity.getType());
+      article = isArticle ? getArticle(getNewsId(activity), locale) : null;
+      if (isArticle && article == null) {
         return null;
       }
     } else {
@@ -382,9 +379,19 @@ public class ActivityListService {
     if (filterCategories && !isInCategories(settings, activity, article)) {
       return null;
     }
-    if (!isOpen(audience, activity, article)) {
-      return null;
-    }
+    return isOpen(audience, activity, article) ? toItem(activity, article, settings, audience, locale) : null;
+  }
+
+  private String getNewsId(ExoSocialActivity activity) {
+    return activity.getTemplateParams() == null ? null : activity.getTemplateParams().get(NewsService.NEWS_ID);
+  }
+
+  /** What is shown of an article, or of an activity when there is none */
+  private ActivityListItem toItem(ExoSocialActivity activity,
+                                  News article,
+                                  ActivityListSettings settings,
+                                  ActivityListAudience audience,
+                                  Locale locale) {
     String activityId = activity == null ? null : activity.getId();
     String url = article == null ? LinkProvider.getSingleActivityUrl(activityId)
                                  : getArticleUrl(audience, article);

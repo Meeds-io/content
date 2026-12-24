@@ -168,7 +168,6 @@ public class NewsletterCampaignStorage {
   public boolean startSending(long id, int attempt, int designVersion, NewsletterEmailContent email, List<Long> fileIds) {
     if (newsletterCampaignDAO.startSending(id,
                                            CampaignStatus.PREPARING,
-                                           CampaignStatus.SENDING,
                                            email.subject(),
                                            email.html(),
                                            email.text(),

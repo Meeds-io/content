@@ -167,16 +167,14 @@ public class NewsletterCampaignComposer {
     for (int i = 0; i < page.applications().size(); i++) {
       ApplicationSettingsContext window = page.windows().get(i);
       EmailRendererPlugin renderer = emailRendererService.getRenderer(window.getContentId());
-      if (renderer == null) {
-        continue;
-      } else if (!renderer.isReady() || renderer.isWrittenFromItems()) {
+      if (renderer != null && renderer.isReady() && !renderer.isWrittenFromItems()) {
+        EmailBlock block = renderer.render(new EmailRenderContext(window.getPreferences(), locale, baseUrl, audienceAccess, identity));
+        if (isShown(block)) {
+          items.addAll(block.items());
+          texts[i] = addBlock(page.applications().get(i), block, blocks, pictures, contentLinks, baseUrl, identity);
+        }
+      } else if (renderer != null) {
         lastWindows.add(i);
-        continue;
-      }
-      EmailBlock block = renderer.render(new EmailRenderContext(window.getPreferences(), locale, baseUrl, audienceAccess, identity));
-      if (isShown(block)) {
-        items.addAll(block.items());
-        texts[i] = addBlock(page.applications().get(i), block, blocks, pictures, contentLinks, baseUrl, identity);
       }
     }
     for (int i : lastWindows) {
@@ -243,7 +241,8 @@ public class NewsletterCampaignComposer {
       String src = image.attr("src").trim();
       EmailPicture picture = blockPictures.stream().filter(p -> p.reference().equals(src)).findFirst().orElse(null);
       if (picture == null) {
-        String path = src.startsWith(baseUrl + "/") ? src.substring(baseUrl.length()) : src;
+        String relative = StringUtils.removeStart(src, baseUrl);
+        String path = relative.startsWith("/") ? relative : src;
         if (!path.startsWith("/") && (path.startsWith("https://") || path.startsWith("http://"))) {
           continue;
         }

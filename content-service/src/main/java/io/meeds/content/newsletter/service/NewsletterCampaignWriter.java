@@ -87,8 +87,8 @@ public class NewsletterCampaignWriter {
   }
 
   @ContainerTransactional(atomic = true)
-  public boolean skip(long id, CampaignSkipReason reason) {
-    return newsletterCampaignStorage.skip(id, reason);
+  public boolean skipFailed(long id) {
+    return newsletterCampaignStorage.skip(id, CampaignSkipReason.FAILED);
   }
 
 }

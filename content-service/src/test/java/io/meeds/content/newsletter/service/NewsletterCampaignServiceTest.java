@@ -57,7 +57,6 @@ import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
-import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.model.Newsletter;
@@ -136,7 +135,7 @@ class NewsletterCampaignServiceTest {
     Identity requester = new Identity("organization", "requester");
     requester.setId("7");
     lenient().when(identityManager.getOrCreateUserIdentity("requester")).thenReturn(requester);
-    lenient().when(identityManager.getIdentity("7")).thenReturn(requester);
+    lenient().when(identityManager.getIdentity(7L)).thenReturn(requester);
     lenient().when(newsletterService.getNewsletter(ID, "requester")).thenReturn(new NewsletterDetails(NEWSLETTER, List.of(), List.of()));
     lenient().when(newsletterRecipientsService.getLastEditor(NEWSLETTER, "requester")).thenReturn("editor");
     lenient().when(newsletterService.canManage(ID, "editor")).thenReturn(true);
@@ -178,7 +177,8 @@ class NewsletterCampaignServiceTest {
     verify(service, never()).runTest(anyLong());
 
     when(newsletterCampaignWriter.createTest(eq(ID), eq("click-3"), anyLong(), anyString(), anyList())).thenThrow(new IllegalStateException("database down"));
-    assertThrows(IllegalStateException.class, () -> service.sendTest(ID, "click-3", List.of("a@example.com"), "requester"));
+    List<String> addresses = List.of("a@example.com");
+    assertThrows(IllegalStateException.class, () -> service.sendTest(ID, "click-3", addresses, "requester"));
   }
 
   @Test
@@ -188,9 +188,11 @@ class NewsletterCampaignServiceTest {
     assertRefused("newsletter.invalidEmailAddress", List.of("a@example.com", "Name <b@example.com>"));
     assertRefused("newsletter.invalidEmailAddress", List.of("team: a@example.com, b@example.com;"));
     assertRefused("newsletter.test.tooManyAddresses", IntStream.range(0, 11).mapToObj(i -> i + "@example.com").toList());
+    List<String> addresses = List.of("a@example.com");
+    String longRequestId = "x".repeat(65);
     assertEquals("newsletter.test.invalidRequest",
-                 assertThrows(IllegalArgumentException.class, () -> service.sendTest(ID, " ", List.of("a@example.com"), "requester")).getMessage());
-    assertThrows(IllegalArgumentException.class, () -> service.sendTest(ID, "x".repeat(65), List.of("a@example.com"), "requester"));
+                 assertThrows(IllegalArgumentException.class, () -> service.sendTest(ID, " ", addresses, "requester")).getMessage());
+    assertThrows(IllegalArgumentException.class, () -> service.sendTest(ID, longRequestId, addresses, "requester"));
 
     when(newsletterService.canManage(ID, "editor")).thenReturn(false);
     assertThrows(NewsletterDesignConflictException.class, () -> service.sendTest(ID, "click-1", List.of("a@example.com"), "requester"));
@@ -241,7 +243,7 @@ class NewsletterCampaignServiceTest {
   void testATestThatReachesNoAddressIsSkippedAndNotTriedAgain() throws Exception {
     doThrow(new IllegalStateException("smtp")).when(newsletterMailSender).send(any(), anyString());
     service.runTest(TEST_ID);
-    verify(newsletterCampaignWriter).skip(TEST_ID, CampaignSkipReason.FAILED);
+    verify(newsletterCampaignWriter).skipFailed(TEST_ID);
     verify(newsletterCampaignWriter, never()).markSent(anyLong());
     verify(newsletterMailSender, times(2)).send(any(), anyString());
   }
@@ -275,7 +277,7 @@ class NewsletterCampaignServiceTest {
 
     service.runTest(TEST_ID);
 
-    verify(newsletterCampaignWriter, never()).skip(anyLong(), any());
+    verify(newsletterCampaignWriter, never()).skipFailed(anyLong());
     verify(newsletterCampaignWriter, never()).skipSpent(anyLong(), anyInt(), any());
   }
 
@@ -326,7 +328,7 @@ class NewsletterCampaignServiceTest {
 
     service.runTest(TEST_ID);
 
-    verify(newsletterCampaignWriter, never()).skip(anyLong(), any());
+    verify(newsletterCampaignWriter, never()).skipFailed(anyLong());
     verify(newsletterCampaignWriter, never()).releaseClaim(anyLong(), anyInt());
     verify(newsletterMailSender, times(2)).send(any(), anyString());
   }
@@ -340,17 +342,17 @@ class NewsletterCampaignServiceTest {
 
     verify(newsletterMailSender).send(any(), eq("a@example.com"));
     verify(newsletterCampaignWriter).markSent(TEST_ID);
-    verify(newsletterCampaignWriter, never()).skip(anyLong(), any());
+    verify(newsletterCampaignWriter, never()).skipFailed(anyLong());
   }
 
   @Test
-  void testAnErrorRecordingTheEndNeverSkipsTheTest() throws Exception {
+  void testAnErrorRecordingTheEndNeverSkipsTheTest() {
     when(newsletterCampaignWriter.claim(eq(TEST_ID), eq(3), any())).thenReturn(1, 0);
     when(newsletterCampaignWriter.markSent(TEST_ID)).thenThrow(new NoClassDefFoundError("persistence"));
 
     service.runTest(TEST_ID);
 
-    verify(newsletterCampaignWriter, never()).skip(anyLong(), any());
+    verify(newsletterCampaignWriter, never()).skipFailed(anyLong());
   }
 
   @Test
@@ -409,7 +411,7 @@ class NewsletterCampaignServiceTest {
     ArgumentCaptor<Instant> old = ArgumentCaptor.forClass(Instant.class);
     verify(newsletterCampaignStorage).getUnpreparedTests(eq(3), stale.capture(), eq(100));
     verify(newsletterCampaignStorage).getTestsCreatedBefore(old.capture(), eq(100));
-    assertEquals(720, java.time.Duration.between(stale.getValue(), now).toSeconds(), 5);
+    assertEquals(720f, (float) java.time.Duration.between(stale.getValue(), now).toSeconds(), 5f);
     assertEquals(30, java.time.Duration.between(old.getValue(), now.plusSeconds(5)).toDays());
   }
 
@@ -424,7 +426,7 @@ class NewsletterCampaignServiceTest {
     ArgumentCaptor<Instant> deadlines = ArgumentCaptor.forClass(Instant.class);
     verify(newsletterCampaignComposer, times(3)).compose(any(), anyString(), any(), anyString(), deadlines.capture());
     assertEquals(1, deadlines.getAllValues().stream().distinct().count());
-    assertEquals(50, java.time.Duration.between(now, deadlines.getValue()).toSeconds(), 5);
+    assertEquals(50f, (float) java.time.Duration.between(now, deadlines.getValue()).toSeconds(), 5f);
   }
 
   private void assertRefused(String code, List<String> addresses) {
