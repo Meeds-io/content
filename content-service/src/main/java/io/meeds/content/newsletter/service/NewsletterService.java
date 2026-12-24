@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 import org.hibernate.exception.ConstraintViolationException;
@@ -51,8 +52,11 @@ import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaign;
+import io.meeds.content.newsletter.model.NewsletterCampaignPage;
+import io.meeds.content.newsletter.model.NewsletterCampaignSummary;
 import io.meeds.content.newsletter.model.NewsletterDetails;
 import io.meeds.content.newsletter.model.NewsletterPage;
+import io.meeds.content.newsletter.model.NewsletterReader;
 import io.meeds.content.newsletter.model.NewsletterSave;
 import io.meeds.content.newsletter.model.NewsletterSummary;
 import io.meeds.content.newsletter.model.NewsletterWrite;
@@ -133,13 +137,14 @@ public class NewsletterService {
    * for each row.
    *
    * @param  status   the status
+   * @param  query    what their name holds, blank for any
    * @param  offset   how many newsletters to skip
    * @param  limit    how many to return, {@value #MAX_LIST_LIMIT} at most
    * @param  username the user
    * @return          the page, empty for an anonymous user or one who manages
    *                  none
    */
-  public NewsletterPage getManagedNewsletters(NewsletterStatus status, int offset, int limit, String username) {
+  public NewsletterPage getManagedNewsletters(NewsletterStatus status, String query, int offset, int limit, String username) {
     if (status == null || userAcl.isAnonymousUser(username)) {
       return new NewsletterPage(List.of(), false);
     }
@@ -147,7 +152,7 @@ public class NewsletterService {
     int size = Math.clamp(limit, 1, MAX_LIST_LIMIT);
     List<Newsletter> newsletters;
     if (isPlatformAdministrator(username)) {
-      newsletters = newsletterStorage.getNewsletters(status, skipped, size + 1);
+      newsletters = newsletterStorage.getNewsletters(status, query, skipped, size + 1);
     } else if (!administersASpace(username)) {
       // A user who administers no space manages no space of a newsletter and is no Public manager
       return new NewsletterPage(List.of(), false);
@@ -156,7 +161,7 @@ public class NewsletterService {
                                              .stream()
                                              .filter(spaceId -> canManageSpace(spaceId, username))
                                              .toList();
-      newsletters = newsletterStorage.getManagedNewsletters(status, spaceIds, getIdentityId(username), skipped, size + 1);
+      newsletters = newsletterStorage.getManagedNewsletters(status, query, spaceIds, getIdentityId(username), skipped, size + 1);
     }
     boolean hasMore = newsletters.size() > size;
     List<Newsletter> page = hasMore ? newsletters.subList(0, size) : newsletters;
@@ -171,6 +176,42 @@ public class NewsletterService {
                                                                            campaignsCounts.getOrDefault(newsletter.id(), 0L)))
                                   .toList(),
                               hasMore);
+  }
+
+  /**
+   * The sent campaigns a user reads, newest first: those {@link #canViewCampaign}
+   * admits them to while no content the campaign lists refuses them. What
+   * decides is read once for the page, never for each row.
+   *
+   * @param  query    what the newsletter's name holds, blank for any
+   * @param  offset   how many campaigns to skip
+   * @param  limit    how many to return, {@value #MAX_LIST_LIMIT} at most
+   * @param  username the user
+   * @return          the page, empty for an anonymous user
+   */
+  public NewsletterCampaignPage getSentCampaigns(String query, int offset, int limit, String username) {
+    Identity aclIdentity = userAcl.isAnonymousUser(username) ? null : userAcl.getUserIdentity(username);
+    if (aclIdentity == null) {
+      return new NewsletterCampaignPage(List.of(), false);
+    }
+    int size = Math.clamp(limit, 1, MAX_LIST_LIMIT);
+    NewsletterReader reader = toReader(aclIdentity, username);
+    List<NewsletterCampaign> campaigns = newsletterStorage.getReadableCampaigns(reader, query, Math.max(offset, 0), size + 1);
+    boolean hasMore = campaigns.size() > size;
+    List<NewsletterCampaign> page = hasMore ? campaigns.subList(0, size) : campaigns;
+    Set<Long> newsletterIds = page.stream().map(NewsletterCampaign::newsletterId).collect(Collectors.toSet());
+    Map<Long, Newsletter> newsletters = newsletterStorage.getNewslettersById(newsletterIds);
+    Map<Long, List<NewsletterAudience>> audiences = newsletterStorage.getCampaignAudiences(page.stream().map(NewsletterCampaign::id).toList());
+    Map<Long, Long> counts = newsletterStorage.countReadableCampaigns(reader, newsletterIds);
+    Set<Long> managed = getManagedIds(reader, newsletters);
+    return new NewsletterCampaignPage(page.stream()
+                                          .map(campaign -> new NewsletterCampaignSummary(campaign,
+                                                                                         newsletters.get(campaign.newsletterId()),
+                                                                                         audiences.getOrDefault(campaign.id(), List.of()),
+                                                                                         counts.getOrDefault(campaign.newsletterId(), 0L),
+                                                                                         managed.contains(campaign.newsletterId())))
+                                          .toList(),
+                                      hasMore);
   }
 
   /**
@@ -496,6 +537,40 @@ public class NewsletterService {
       addressesByLowerCase.putIfAbsent(address.toLowerCase(Locale.ROOT), address);
     }
     return new ArrayList<>(addressesByLowerCase.values());
+  }
+
+  private NewsletterReader toReader(Identity aclIdentity, String username) {
+    if (userAcl.isAdministrator(aclIdentity)) {
+      return new NewsletterReader(true, List.of(), 0, List.of(NewsletterAudienceKind.PUBLIC), List.of(), List.of(), true);
+    }
+    boolean administersASpace = administersASpace(username);
+    List<Long> managedSpaceIds = administersASpace ? newsletterStorage.getManagingSpaceIdsOfSentCampaigns()
+                                                                      .stream()
+                                                                      .filter(spaceId -> canManageSpace(spaceId, username))
+                                                                      .toList()
+                                                   : List.of();
+    List<NewsletterAudienceKind> kinds = new ArrayList<>();
+    kinds.add(userAcl.isUserInGroup(aclIdentity, SpaceUtils.PLATFORM_EXTERNALS_GROUP) ? NewsletterAudienceKind.GUESTS
+                                                                                     : NewsletterAudienceKind.INTERNAL);
+    if (isEnabledUser(username)) {
+      kinds.add(NewsletterAudienceKind.ALL_USERS);
+    }
+    return new NewsletterReader(false,
+                                managedSpaceIds,
+                                administersASpace ? getIdentityId(username) : 0,
+                                kinds,
+                                aclIdentity.getGroups(),
+                                spaceService.getMemberSpacesIds(username, 0, -1).stream().map(Long::parseLong).toList(),
+                                spaceService.isSuperManager(username));
+  }
+
+  private Set<Long> getManagedIds(NewsletterReader reader, Map<Long, Newsletter> newsletters) {
+    if (reader.administrator()) {
+      return newsletters.values().stream().filter(newsletter -> !newsletter.deleted()).map(Newsletter::id).collect(Collectors.toSet());
+    } else if (reader.managedSpaceIds().isEmpty() && reader.publicManagerId() == 0) {
+      return Set.of();
+    }
+    return Set.copyOf(newsletterStorage.getManagedNewsletterIds(newsletters.keySet(), reader.managedSpaceIds(), reader.publicManagerId()));
   }
 
   private boolean isPlatformAdministrator(String username) {

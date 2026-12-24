@@ -308,11 +308,11 @@ public class NewsletterStorageWriteTest extends AbstractSpringConfigurationTest 
     setUpdatedDate(third, Instant.parse("2026-12-03T10:00:00Z"));
     restartTransaction();
 
-    assertEquals(List.of(third, first, second), ids(newsletterStorage.getNewsletters(NewsletterStatus.DRAFT, 0, 10)));
-    assertEquals(List.of(first, second), ids(newsletterStorage.getNewsletters(NewsletterStatus.DRAFT, 1, 2)));
-    assertEquals(List.of(third), ids(newsletterStorage.getNewsletters(NewsletterStatus.DRAFT, 0, 1)));
-    assertTrue(newsletterStorage.getNewsletters(NewsletterStatus.DRAFT, 3, 10).isEmpty());
-    assertTrue(newsletterStorage.getNewsletters(NewsletterStatus.SCHEDULED, 0, 10).isEmpty());
+    assertEquals(List.of(third, first, second), ids(newsletterStorage.getNewsletters(NewsletterStatus.DRAFT, null, 0, 10)));
+    assertEquals(List.of(first, second), ids(newsletterStorage.getNewsletters(NewsletterStatus.DRAFT, null, 1, 2)));
+    assertEquals(List.of(third), ids(newsletterStorage.getNewsletters(NewsletterStatus.DRAFT, null, 0, 1)));
+    assertTrue(newsletterStorage.getNewsletters(NewsletterStatus.DRAFT, null, 3, 10).isEmpty());
+    assertTrue(newsletterStorage.getNewsletters(NewsletterStatus.SCHEDULED, null, 0, 10).isEmpty());
   }
 
   @Test
@@ -325,13 +325,13 @@ public class NewsletterStorageWriteTest extends AbstractSpringConfigurationTest 
     newsletterWriter.delete(deleted);
     restartTransaction();
 
-    assertEquals(List.of(ofSpace4), ids(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, List.of(4L), 0, 0, 10)));
+    assertEquals(List.of(ofSpace4), ids(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, null, List.of(4L), 0, 0, 10)));
     assertEquals(List.of(ofSpaces4And5, ofSpace4),
-                 ids(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, List.of(4L, 5L, 9L), 0, 0, 10)));
-    assertEquals(List.of(ofSpace4), ids(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, List.of(4L, 5L), 0, 1, 10)));
-    assertTrue(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, List.of(5L), 0, 0, 10).isEmpty());
-    assertTrue(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, List.of(), 0, 0, 10).isEmpty());
-    assertTrue(newsletterStorage.getManagedNewsletters(NewsletterStatus.SCHEDULED, List.of(4L, 5L, 6L), 0, 0, 10).isEmpty());
+                 ids(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, null, List.of(4L, 5L, 9L), 0, 0, 10)));
+    assertEquals(List.of(ofSpace4), ids(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, null, List.of(4L, 5L), 0, 1, 10)));
+    assertTrue(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, null, List.of(5L), 0, 0, 10).isEmpty());
+    assertTrue(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, null, List.of(), 0, 0, 10).isEmpty());
+    assertTrue(newsletterStorage.getManagedNewsletters(NewsletterStatus.SCHEDULED, null, List.of(4L, 5L, 6L), 0, 0, 10).isEmpty());
     assertEquals(List.of(4L, 5L, 6L), newsletterStorage.getManagingSpaceIds(NewsletterStatus.DRAFT));
     assertTrue(newsletterStorage.getManagingSpaceIds(NewsletterStatus.SCHEDULED).isEmpty());
     assertNotNull(newsletterStorage.getNewsletter(ofSpace6));
@@ -348,11 +348,11 @@ public class NewsletterStorageWriteTest extends AbstractSpringConfigurationTest 
     newsletterWriter.update(noLongerPublic, write("No longer public", NewsletterAudienceType.ALL_USERS, false, List.of()));
     restartTransaction();
 
-    assertEquals(List.of(publicOfSaver), ids(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, List.of(), SAVER_ID, 0, 10)));
+    assertEquals(List.of(publicOfSaver), ids(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, null, List.of(), SAVER_ID, 0, 10)));
     assertEquals(List.of(publicOfSaver, ofSpace4),
-                 ids(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, List.of(4L), SAVER_ID, 0, 10)));
-    assertTrue(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, List.of(), SAVER_ID + 1, 0, 10).isEmpty());
-    assertEquals(List.of(ofSpace4), ids(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, List.of(4L), 0, 0, 10)));
+                 ids(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, null, List.of(4L), SAVER_ID, 0, 10)));
+    assertTrue(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, null, List.of(), SAVER_ID + 1, 0, 10).isEmpty());
+    assertEquals(List.of(ofSpace4), ids(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, null, List.of(4L), 0, 0, 10)));
   }
 
   @Test

@@ -33,8 +33,12 @@ import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.core.space.spi.SpaceService;
 
 import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
+import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAudience;
+import io.meeds.content.newsletter.model.NewsletterCampaign;
+import io.meeds.content.newsletter.model.NewsletterCampaignPage;
+import io.meeds.content.newsletter.model.NewsletterCampaignSummary;
 import io.meeds.content.newsletter.model.NewsletterDesign;
 import io.meeds.content.newsletter.model.NewsletterDetails;
 import io.meeds.content.newsletter.model.NewsletterEmail;
@@ -42,12 +46,15 @@ import io.meeds.content.newsletter.model.NewsletterPage;
 import io.meeds.content.newsletter.model.NewsletterSave;
 import io.meeds.content.newsletter.model.NewsletterSummary;
 import io.meeds.content.newsletter.rest.model.NewsletterAudienceRestEntity;
+import io.meeds.content.newsletter.rest.model.NewsletterCampaignListRestEntity;
+import io.meeds.content.newsletter.rest.model.NewsletterCampaignRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterEmailRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterListRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterSaveRestEntity;
 import io.meeds.content.newsletter.service.NewsletterDesignService;
 import io.meeds.content.newsletter.service.NewsletterTemplateService;
+import io.meeds.content.newsletter.util.NewsletterAddressUtils;
 
 /**
  * Builds what the newsletters' REST answers, and reads what it receives. It
@@ -73,6 +80,17 @@ public class NewsletterRestEntityBuilder {
 
   public NewsletterListRestEntity toRestEntity(NewsletterPage page) {
     return new NewsletterListRestEntity(page.newsletters().stream().map(this::toRestEntity).toList(), page.hasMore());
+  }
+
+  /**
+   * @param  page     the campaigns the user reads
+   * @param  username the user: a hidden space they can't view is left out of
+   *                    what a campaign was sent to
+   * @return          the page
+   */
+  public NewsletterCampaignListRestEntity toRestEntity(NewsletterCampaignPage page, String username) {
+    return new NewsletterCampaignListRestEntity(page.campaigns().stream().map(summary -> toRestEntity(summary, username)).toList(),
+                                                page.hasMore());
   }
 
   public NewsletterRestEntity toRestEntity(NewsletterSummary summary) {
@@ -131,6 +149,48 @@ public class NewsletterRestEntityBuilder {
                                     null,
                                     null,
                                     null);
+  }
+
+  private NewsletterCampaignRestEntity toRestEntity(NewsletterCampaignSummary summary, String username) {
+    NewsletterCampaign campaign = summary.campaign();
+    return new NewsletterCampaignRestEntity(campaign.id(),
+                                            campaign.newsletterId(),
+                                            summary.newsletter().name(),
+                                            campaign.campaignDate().toString(),
+                                            NewsletterAddressUtils.toCampaignPath(summary.newsletter().address(),
+                                                                                  campaign.campaignDate(),
+                                                                                  campaign.dateSuffix()),
+                                            toAudienceType(summary.audience()),
+                                            summary.audience()
+                                                   .stream()
+                                                   .filter(entry -> summary.manager() || !isHidden(entry, username))
+                                                   .map(this::toRestEntity)
+                                                   .toList(),
+                                            summary.campaignsCount(),
+                                            summary.manager());
+  }
+
+  /** The audience the campaign was sent to, which its newsletter may no longer have */
+  private static NewsletterAudienceType toAudienceType(List<NewsletterAudience> audience) {
+    if (audience.isEmpty()) {
+      return null;
+    }
+    return switch (audience.getFirst().kind()) {
+    case ALL_USERS -> NewsletterAudienceType.ALL_USERS;
+    case INTERNAL -> NewsletterAudienceType.INTERNAL;
+    case GUESTS -> NewsletterAudienceType.GUESTS;
+    case PUBLIC -> NewsletterAudienceType.PUBLIC;
+    case GROUP, SPACE -> audience.stream().allMatch(entry -> entry.kind() == NewsletterAudienceKind.SPACE) ? NewsletterAudienceType.SPACES
+                                                                                                          : NewsletterAudienceType.GROUPS;
+    };
+  }
+
+  private boolean isHidden(NewsletterAudience entry, String username) {
+    if (entry.kind() != NewsletterAudienceKind.SPACE) {
+      return false;
+    }
+    Space space = spaceService.getSpaceById(entry.reference());
+    return space == null || Space.HIDDEN.equals(space.getVisibility()) && !spaceService.canViewSpace(space, username);
   }
 
   private NewsletterAudienceRestEntity toRestEntity(NewsletterAudience audience) {

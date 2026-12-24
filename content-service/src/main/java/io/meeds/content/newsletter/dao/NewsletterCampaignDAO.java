@@ -33,9 +33,38 @@ import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.CampaignStatus;
 import io.meeds.content.newsletter.constant.DeliveryStatus;
+import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
 
 public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignEntity, Long> {
+
+  /**
+   * The sent campaigns one user reads: every one for a platform administrator,
+   * the Public ones, those of a newsletter they manage, a deleted one
+   * included, and those whose audience admits them while none of its listed
+   * items refuses them
+   */
+  String READABLE = """
+      n.id = c.newsletterId
+        AND c.kind = io.meeds.content.newsletter.constant.CampaignKind.CAMPAIGN
+        AND c.status = io.meeds.content.newsletter.constant.CampaignStatus.SENT
+        AND (:administrator = true
+             OR EXISTS (SELECT p.id FROM NewsletterCampaignAudience p
+                        WHERE p.campaignId = c.id
+                          AND p.kind = io.meeds.content.newsletter.constant.NewsletterAudienceKind.PUBLIC)
+             OR """ + NewsletterDAO.MANAGED + """
+             OR (EXISTS (SELECT a.id FROM NewsletterCampaignAudience a
+                         WHERE a.campaignId = c.id
+                           AND (a.kind IN :kinds
+                                OR (a.kind = io.meeds.content.newsletter.constant.NewsletterAudienceKind.GROUP
+                                    AND a.reference IN :groupIds)
+                                OR (a.kind = io.meeds.content.newsletter.constant.NewsletterAudienceKind.SPACE
+                                    AND a.reference IN :spaceReferences)))
+                 AND NOT EXISTS (SELECT i.id FROM NewsletterCampaignItem i
+                                 WHERE i.campaignId = c.id
+                                   AND (i.accessRank > 1
+                                        OR (i.accessRank = 1 AND :everySpace = false AND i.spaceId NOT IN :spaceIds)))))
+      """;
 
   /**
    * @param  newsletterIds newsletters, one at least
@@ -243,5 +272,32 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
                             @Param("sent") CampaignStatus sent,
                             @Param("before") Instant before,
                             Pageable pageable);
+
+  /** Newest first. Each list holds one value at least */
+  @Query("SELECT c FROM NewsletterCampaign c, Newsletter n WHERE LOWER(n.name) LIKE :name ESCAPE '!' AND " + READABLE
+      + " ORDER BY c.campaignDate DESC, c.id DESC")
+  List<NewsletterCampaignEntity> findReadable(@Param("name") String name, // NOSONAR
+                                            @Param("administrator") boolean administrator,
+                                            @Param("managedSpaceIds") Collection<Long> managedSpaceIds,
+                                            @Param("publicManagerId") Long publicManagerId,
+                                            @Param("kinds") Collection<NewsletterAudienceKind> kinds,
+                                            @Param("groupIds") Collection<String> groupIds,
+                                            @Param("spaceReferences") Collection<String> spaceReferences,
+                                            @Param("spaceIds") Collection<Long> spaceIds,
+                                            @Param("everySpace") boolean everySpace,
+                                            Pageable pageable);
+
+  /** The newsletters' ids, each with how many of its campaigns the user reads */
+  @Query("SELECT c.newsletterId, COUNT(c) FROM NewsletterCampaign c, Newsletter n WHERE c.newsletterId IN :newsletterIds AND " + READABLE
+      + " GROUP BY c.newsletterId")
+  List<Object[]> countReadable(@Param("newsletterIds") Collection<Long> newsletterIds, // NOSONAR
+                                            @Param("administrator") boolean administrator,
+                                            @Param("managedSpaceIds") Collection<Long> managedSpaceIds,
+                                            @Param("publicManagerId") Long publicManagerId,
+                                            @Param("kinds") Collection<NewsletterAudienceKind> kinds,
+                                            @Param("groupIds") Collection<String> groupIds,
+                                            @Param("spaceReferences") Collection<String> spaceReferences,
+                                            @Param("spaceIds") Collection<Long> spaceIds,
+                                            @Param("everySpace") boolean everySpace);
 
 }
