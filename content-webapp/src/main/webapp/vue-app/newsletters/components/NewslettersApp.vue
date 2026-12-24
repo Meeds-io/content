@@ -45,7 +45,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
           id="newslettersFilterButton"
           :aria-label="filterLabel"
           :title="filterLabel"
-          class="width-auto ms-4 px-0"
+          class="align-self-end width-auto ms-4 px-0"
           small
           text
           @click="$refs.filterDrawer.open(status)">
@@ -76,10 +76,10 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
         disable-sort
         hide-default-footer>
         <template #[`item.name`]="{item}">
-          <span class="font-weight-bold">{{ item.name }}</span>
+          <div class="font-weight-bold py-2">{{ item.name }}</div>
         </template>
         <template #[`item.recipients`]="{item}">
-          {{ recipientsLabel(item) }}
+          <div class="py-2">{{ recipientsLabel(item) }}</div>
         </template>
         <template #[`item.date`]="{item}">
           <date-format :value="toLocalTime(item.date)" :format="dateFormat" />

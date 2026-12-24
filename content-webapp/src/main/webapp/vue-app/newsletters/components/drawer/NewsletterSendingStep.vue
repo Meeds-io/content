@@ -17,7 +17,7 @@ along with this program; if not, write to the Free Software Foundation,
 Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
 -->
 <template>
-  <div class="pt-2">
+  <div class="px-4 pb-4">
     <v-radio-group
       ref="choices"
       :disabled="saving"
