@@ -233,7 +233,7 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
     try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
       List<CampaignStatus> statuses = executor.submit(() -> {
         ExoContainerContext.setCurrentContainer(getContainer());
-        CampaignStatus before = newsletterRequestRunner.call(() -> newsletterStorage.getCampaign(id).status());
+        CampaignStatus before = newsletterRequestRunner.call(() -> newsletterCampaignDAO.findById(id).orElseThrow().getStatus());
         Thread other = new Thread(() -> {
           ExoContainerContext.setCurrentContainer(getContainer());
           newsletterCampaignWriter.claim(id, 1, STALE);
@@ -242,7 +242,7 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
         });
         other.start();
         other.join();
-        return List.of(before, newsletterRequestRunner.call(() -> newsletterStorage.getCampaign(id).status()));
+        return List.of(before, newsletterRequestRunner.call(() -> newsletterCampaignDAO.findById(id).orElseThrow().getStatus()));
       }).get(30, TimeUnit.SECONDS);
       assertEquals(List.of(CampaignStatus.PREPARING, CampaignStatus.SKIPPED), statuses);
     }
