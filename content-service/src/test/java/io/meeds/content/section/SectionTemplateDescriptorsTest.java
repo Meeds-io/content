@@ -170,7 +170,7 @@ class SectionTemplateDescriptorsTest {
   }
 
   @Test
-  void testVideoShowcaseIsATextAboveALargeVideoToSetUp() {
+  void testVideoShowcaseIsATextAboveALargeVideoToSetUp() throws IOException {
     LayoutModel section = getSection(getDescriptors().stream()
                                                      .filter(d -> "videoShowcase".equals(d.getNameId()))
                                                      .findFirst()
@@ -184,8 +184,10 @@ class SectionTemplateDescriptorsTest {
     built.forEach(application -> assertEquals("#FFFFFF00", application.getCssStyle().getBackgroundColor()));
 
     NotePageData text = JsonUtils.fromJsonString(getContent(applications.get(0)), NotePageData.class);
-    assertEquals(Set.of(""), text.getPages().keySet());
-    assertTrue(text.getPages().get("").contains("Discover the platform"));
+    // The text is a label, for each language of the platform to have its own
+    assertEquals(Map.of("", "i18n:layout.sectionTemplate.videoShowcase.text"), text.getPages());
+    String html = getLabels().getProperty("layout.sectionTemplate.videoShowcase.text");
+    assertTrue(html.startsWith("<h1 style=\"text-align:center\">Discover the platform</h1>"), html);
 
     // No video is chosen: the cover makes the block show its player to its editor
     assertEquals(Map.of("cover", Map.of("uploadId", "cover"), "format", "16:9"), getVideoSettings(applications.get(1)));
