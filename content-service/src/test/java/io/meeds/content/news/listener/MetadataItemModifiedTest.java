@@ -19,6 +19,8 @@
 package io.meeds.content.news.listener;
 
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -36,7 +38,10 @@ import org.exoplatform.commons.search.index.IndexingService;
 import org.exoplatform.services.listener.Event;
 import org.exoplatform.services.listener.ListenerService;
 import org.exoplatform.social.core.storage.cache.CachedActivityStorage;
+import org.exoplatform.social.metadata.model.Metadata;
 import org.exoplatform.social.metadata.model.MetadataItem;
+import org.exoplatform.social.metadata.model.MetadataObject;
+import org.exoplatform.social.metadata.model.MetadataType;
 
 import io.meeds.content.news.model.News;
 import io.meeds.content.news.search.NewsIndexingServiceConnector;
@@ -121,6 +126,55 @@ public class MetadataItemModifiedTest {
     verify(newsService, times(1)).getNewsArticleById(newsId);
     verify(indexingService, times(1)).reindex(NewsIndexingServiceConnector.TYPE, newsId);
     verify(activityStorage, times(1)).clearActivityCached(activityId);
+  }
+
+  @Test
+  public void testUnreadMarkerNeitherReadsNorRefreshesTheArticle() throws Exception {
+    News news = new News();
+    news.setId("300");
+    news.setActivityId("activityId");
+    lenient().when(newsService.getNewsArticleById("300")).thenReturn(news);
+    MetadataItem unreadMarker = newsMetadataItem("unread", "300");
+
+    for (String eventName : new String[] { "social.metadataItem.created",
+                                           "social.metadataItem.updated",
+                                           "social.metadataItem.deleted" }) {
+      metadataItemModified.onEvent(new Event<>(eventName, 0L, unreadMarker));
+    }
+
+    verifyNoInteractions(newsService, indexingService, activityStorage);
+  }
+
+  @Test
+  public void testOtherMetadataStillRefreshTheArticle() throws Exception {
+    News news = new News();
+    news.setId("400");
+    news.setActivityId("activityId");
+    when(newsService.getNewsArticleById("400")).thenReturn(news);
+
+    // a tag, a favorite and an item without metadata type
+    for (String metadataType : new String[] { "tags", "favorites", null }) {
+      clearInvocations(indexingService, activityStorage);
+
+      metadataItemModified.onEvent(new Event<>("social.metadataItem.created", 0L, newsMetadataItem(metadataType, "400")));
+
+      verify(activityStorage).clearActivityCached("activityId");
+      verify(indexingService).reindex(NewsIndexingServiceConnector.TYPE, "400");
+    }
+  }
+
+  private MetadataItem newsMetadataItem(String metadataTypeName, String newsId) {
+    Metadata metadata = null;
+    if (metadataTypeName != null) {
+      metadata = new Metadata();
+      metadata.setType(new MetadataType(1L, metadataTypeName));
+    }
+    return new MetadataItem(1L,
+                            metadata,
+                            new MetadataObject(NewsUtils.NEWS_METADATA_OBJECT_TYPE, newsId),
+                            1L,
+                            System.currentTimeMillis(),
+                            null);
   }
 
 }
