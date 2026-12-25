@@ -61,6 +61,7 @@ import io.meeds.content.activitylist.model.ActivityListCandidate;
 import io.meeds.content.activitylist.model.ActivityListCandidatePage;
 import io.meeds.content.activitylist.model.ActivityListItem;
 import io.meeds.content.activitylist.model.ActivityListItemAccess;
+import io.meeds.content.activitylist.model.ActivityListItemNumbers;
 import io.meeds.content.activitylist.model.ActivityListPeriodRange;
 import io.meeds.content.activitylist.model.ActivityListResult;
 import io.meeds.content.activitylist.model.ActivityListSelection;
@@ -268,6 +269,27 @@ public class ActivityListService {
     // A read that fails throws: it is not an article that no longer exists
     News article = newsService.buildArticle(item.objectId());
     return article == null || isOpen(audience, null, article);
+  }
+
+  /**
+   * @param  item an item already listed
+   * @return      its numbers now, whoever may open it, null when it or its
+   *              activity no longer exists
+   */
+  public ActivityListItemNumbers getItemNumbers(ActivityListSelection item) {
+    String activityId = item.objectId();
+    if (!ACTIVITY_OBJECT_TYPE.equals(item.objectType())) {
+      News article = newsService.buildArticle(item.objectId());
+      if (article == null) {
+        return null;
+      }
+      activityId = article.getActivityId();
+    }
+    if (StringUtils.isBlank(activityId)) {
+      return new ActivityListItemNumbers(0, 0);
+    }
+    ExoSocialActivity activity = activityManager.getActivity(activityId);
+    return activity == null ? null : new ActivityListItemNumbers(activity.getNumberOfLikes(), activityManager.getNumberOfAllComments(activityId));
   }
 
   /** The classes of the access predicate: all users, the item's source space, or no user */

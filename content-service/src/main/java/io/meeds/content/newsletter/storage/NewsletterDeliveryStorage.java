@@ -33,6 +33,7 @@ import org.springframework.stereotype.Component;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 
+import io.meeds.content.activitylist.model.ActivityListItemNumbers;
 import io.meeds.content.newsletter.constant.CampaignItemAccess;
 import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.CampaignStat;
@@ -94,7 +95,10 @@ public class NewsletterDeliveryStorage {
                                                                                          item.objectId(),
                                                                                          item.access().ordinal(),
                                                                                          item.spaceId(),
-                                                                                         item.closedToAddresses()))
+                                                                                         item.closedToAddresses(),
+                                                                                         item.numbers() == null ? null : item.numbers().reactions(),
+                                                                                         item.numbers() == null ? null : item.numbers().comments(),
+                                                                                         item.narrowed()))
                                            .toList());
     newsletterCampaignLinkReaderDAO.saveAll(linkReaders.stream()
                                                        .map(reader -> new NewsletterCampaignLinkReaderEntity(null,
@@ -276,7 +280,9 @@ public class NewsletterDeliveryStorage {
                                                                             item.getObjectId(),
                                                                             CampaignItemAccess.values()[item.getAccessRank()],
                                                                             item.getSpaceId(),
-                                                                            item.isClosedToAddresses()))
+                                                                            item.isClosedToAddresses(),
+                                                                            toNumbers(item),
+                                                                            item.isNarrowed()))
                                     .toList();
   }
 
@@ -320,6 +326,12 @@ public class NewsletterDeliveryStorage {
 
   private static NewsletterDelivery toDelivery(NewsletterDeliveryEntity delivery) {
     return new NewsletterDelivery(delivery.getId(), delivery.getCampaignId(), delivery.getRecipientType(), delivery.getRecipientId());
+  }
+
+  private static ActivityListItemNumbers toNumbers(NewsletterCampaignItemEntity item) {
+    return item.getReactionsCount() == null || item.getCommentsCount() == null ? null
+                                                                               : new ActivityListItemNumbers(item.getReactionsCount(),
+                                                                                                             item.getCommentsCount());
   }
 
 }

@@ -40,4 +40,23 @@
       </section-columns>
     </container>
   </page>
+  <page>
+    <name>newsletter</name>
+    <title>Newsletter</title>
+    <access-permissions>Everyone</access-permissions>
+    <edit-permission>*:/platform/administrators</edit-permission>
+    <container template="system:/groovy/portal/webui/container/UIPageLayout.gtmpl">
+      <section-columns>
+        <column col-span="12">
+          <portlet-application>
+            <portlet>
+              <application-ref>content</application-ref>
+              <portlet-ref>NewsletterCampaign</portlet-ref>
+            </portlet>
+            <title>Newsletter</title>
+          </portlet-application>
+        </column>
+      </section-columns>
+    </container>
+  </page>
 </page-set>

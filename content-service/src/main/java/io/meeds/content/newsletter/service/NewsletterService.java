@@ -92,6 +92,10 @@ public class NewsletterService {
   /** The digits a space id holds at most: a longer reference names no space. */
   private static final int     MAX_ID_DIGITS            = 18;
 
+  /** Someone who is not signed in: the Public campaigns alone admit them */
+  private static final NewsletterReader VISITOR         =
+                                                new NewsletterReader(false, List.of(), 0, List.of(NewsletterAudienceKind.PUBLIC), List.of(), List.of(), false);
+
   private static final Log     LOG                      = ExoLogger.getLogger(NewsletterService.class);
 
   private static final String  NOT_FOUND                = "Newsletter %s not found";
@@ -179,8 +183,9 @@ public class NewsletterService {
   }
 
   /**
-   * The sent campaigns a user reads, newest first: those {@link #canViewCampaign}
-   * admits them to while no content the campaign lists refuses them. What
+   * The sent campaigns a user reads, newest first: those whose
+   * frozen audience admits them while no content the campaign lists refuses
+   * them, the Public ones, and those of the newsletters they manage. What
    * decides is read once for the page, never for each row.
    *
    * @param  query    what the newsletter's name holds, blank for any
@@ -214,6 +219,24 @@ public class NewsletterService {
                                                                                          managed.contains(campaign.newsletterId())))
                                           .toList(),
                                       hasMore);
+  }
+
+  /**
+   * The campaigns of one newsletter a reader opens the web page of: the rule
+   * of {@link #getSentCampaigns}, those still being sent included, since their
+   * first emails link to the page. A visitor who is not signed in reads the
+   * Public ones.
+   *
+   * @param  address  the newsletter's address, a deleted one's included
+   * @param  username the user, null or the anonymous user name for a visitor
+   * @return          the campaigns, newest first
+   */
+  public List<NewsletterCampaign> getReadableCampaigns(String address, String username) {
+    if (userAcl.isAnonymousUser(username)) {
+      return newsletterStorage.getReadableCampaigns(VISITOR, address);
+    }
+    Identity aclIdentity = userAcl.getUserIdentity(username);
+    return aclIdentity == null ? List.of() : newsletterStorage.getReadableCampaigns(toReader(aclIdentity, username), address);
   }
 
   /**
@@ -347,35 +370,6 @@ public class NewsletterService {
     } else {
       return isPublicManager(newsletter, username);
     }
-  }
-
-  /**
-   * A campaign whose frozen audience is Public is read by anyone, an
-   * anonymous visitor included. Otherwise its newsletter's managers read it,
-   * then a signed-in user whom one entry of the campaign's frozen audience
-   * admits, against their memberships read now.
-   *
-   * @param  campaignId the campaign
-   * @param  username   the user, or null or the anonymous user name for an
-   *                      anonymous visitor
-   * @return            whether the user may read the campaign, false for an
-   *                    unknown campaign
-   */
-  public boolean canViewCampaign(long campaignId, String username) {
-    NewsletterCampaign campaign = newsletterStorage.getCampaign(campaignId);
-    if (campaign == null) {
-      return false;
-    }
-    List<NewsletterAudience> audience = newsletterStorage.getCampaignAudience(campaignId);
-    if (audience.stream().anyMatch(entry -> entry.kind() == NewsletterAudienceKind.PUBLIC)) {
-      return true;
-    } else if (userAcl.isAnonymousUser(username)) {
-      return false;
-    } else if (canManage(campaign.newsletterId(), username)) {
-      return true;
-    }
-    Identity aclIdentity = userAcl.getUserIdentity(username);
-    return aclIdentity != null && isInAudience(audience, aclIdentity, username);
   }
 
   /**
@@ -546,7 +540,7 @@ public class NewsletterService {
       return new NewsletterReader(true, List.of(), 0, List.of(NewsletterAudienceKind.PUBLIC), List.of(), List.of(), true);
     }
     boolean administersASpace = administersASpace(username);
-    List<Long> managedSpaceIds = administersASpace ? newsletterStorage.getManagingSpaceIdsOfSentCampaigns()
+    List<Long> managedSpaceIds = administersASpace ? newsletterStorage.getManagingSpaceIdsOfCampaigns()
                                                                       .stream()
                                                                       .filter(spaceId -> canManageSpace(spaceId, username))
                                                                       .toList()

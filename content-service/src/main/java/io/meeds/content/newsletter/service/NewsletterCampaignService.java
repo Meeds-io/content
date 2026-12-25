@@ -51,10 +51,12 @@ import org.exoplatform.services.log.Log;
 import org.exoplatform.social.core.manager.IdentityManager;
 
 import io.meeds.content.activitylist.service.ActivityListService;
+import io.meeds.content.activitylist.util.ActivityListNumbersUtils;
 import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAudience;
+import io.meeds.content.newsletter.model.NewsletterCampaignItem;
 import io.meeds.content.newsletter.model.NewsletterComposition;
 import io.meeds.content.newsletter.model.NewsletterDesign;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
@@ -68,6 +70,7 @@ import io.meeds.content.newsletter.storage.NewsletterStorage;
 import io.meeds.content.newsletter.util.NewsletterContentLinkUtils;
 import io.meeds.content.newsletter.util.NewsletterEmailAddressUtils;
 import io.meeds.content.newsletter.util.NewsletterEmailHtmlUtils;
+import io.meeds.content.newsletter.util.NewsletterEmailSlotUtils;
 import io.meeds.content.newsletter.util.NewsletterPropertyUtils;
 
 import io.meeds.layout.model.AudienceAccess;
@@ -448,8 +451,10 @@ public class NewsletterCampaignService {
     try {
       List<Long> copies = fileIds.stream().filter(Objects::nonNull).toList();
       NewsletterEmailContent email = withPictureAddresses(preparation, composition, fileIds);
+      List<NewsletterCampaignItem> items = readNumbers(composition);
       if (preparation.kind() == CampaignKind.TEST) {
-        email = NewsletterContentLinkUtils.toPublicEmail(email, composition.links());
+        email = NewsletterEmailSlotUtils.withNumbers(NewsletterContentLinkUtils.toPublicEmail(email, composition.links()), items);
+        email = NewsletterEmailSlotUtils.withPageLink(email, null);
         frozen = newsletterCampaignWriter.startSending(preparation.id(), prepared.attempt(), prepared.designVersion(), email, copies);
       } else {
         email = NewsletterContentLinkUtils.toStoredEmail(email, composition.links());
@@ -458,7 +463,7 @@ public class NewsletterCampaignService {
                                                         prepared.designVersion(),
                                                         email,
                                                         copies,
-                                                        composition.items(),
+                                                        items,
                                                         composition.links().stream().flatMap(link -> link.readers().stream()).toList());
       }
       if (!frozen) {
@@ -470,6 +475,16 @@ public class NewsletterCampaignService {
         newsletterPictureService.deleteCopies(fileIds);
       }
     }
+  }
+
+  /** The contents the email lists, with the numbers it shows of each */
+  private List<NewsletterCampaignItem> readNumbers(NewsletterComposition composition) {
+    return composition.items()
+                      .stream()
+                      .map(item -> ActivityListNumbersUtils.hasSlot(composition.email().html(), item.toSelection()) ?
+                                                                                                                    item.withNumbers(activityListService.getItemNumbers(item.toSelection())) :
+                                                                                                                    item)
+                      .toList();
   }
 
   /** An address that can't be reached does not keep the test from the others */

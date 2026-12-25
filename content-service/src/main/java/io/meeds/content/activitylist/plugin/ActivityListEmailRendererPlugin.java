@@ -39,6 +39,7 @@ import io.meeds.content.activitylist.model.ActivityListSelection;
 import io.meeds.content.activitylist.model.ActivityListSettings;
 import io.meeds.content.activitylist.service.ActivityListService;
 import io.meeds.content.activitylist.service.ActivityListSettingsService;
+import io.meeds.content.activitylist.util.ActivityListNumbersUtils;
 import io.meeds.layout.model.AudienceAccess;
 import io.meeds.layout.model.EmailBlock;
 import io.meeds.layout.model.EmailListedItem;
@@ -119,9 +120,11 @@ public class ActivityListEmailRendererPlugin implements EmailRendererPlugin {
   private String renderItem(ActivityListItem item, Locale locale) {
     String numbers = "";
     if (item.reactionsCount() != null && item.commentsCount() != null) {
+      // Not the numbers themselves: an email shows those of its sending, a campaign's page the current ones
       numbers = String.format(" <span style=\"color:#707070;font-size:12px\">%s</span>",
-                              escape(getLabel(NUMBERS_KEY, "{0} reactions, {1} comments", locale).replace("{0}", String.valueOf(item.reactionsCount()))
-                                                                                                 .replace("{1}", String.valueOf(item.commentsCount()))));
+                              ActivityListNumbersUtils.toSlot(item.objectType(),
+                                                              item.objectId(),
+                                                              getLabel(NUMBERS_KEY, "{0} reactions, {1} comments", locale)));
     }
     return String.format("<p style=\"margin:0 0 8px\"><a href=\"%s\">%s</a>%s</p>",
                          escape(item.url()),

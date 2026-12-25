@@ -157,6 +157,27 @@ public class NewsletterStorage {
   }
 
   /**
+   * All of them, since a page counts and lists them: a row each, no email
+   *
+   * @param  reader  what decides the campaigns the user reads
+   * @param  address a newsletter's address
+   * @return         its campaigns the user reads, sent or being sent, newest
+   *                 first
+   */
+  public List<NewsletterCampaign> getReadableCampaigns(NewsletterReader reader, String address) {
+    return newsletterCampaignDAO.findReadableByAddress(address,
+                                                       List.of(CampaignStatus.SENDING, CampaignStatus.SENT),
+                                                       reader.administrator(),
+                                                       orNoId(reader.managedSpaceIds()),
+                                                       reader.publicManagerId(),
+                                                       reader.kinds(),
+                                                       orNoReference(reader.groupIds()),
+                                                       toReferences(reader.spaceIds()),
+                                                       orNoId(reader.spaceIds()),
+                                                       reader.everySpace());
+  }
+
+  /**
    * @return how many sent campaigns the user reads of each newsletter that has
    *         some, by newsletter id
    */
@@ -198,11 +219,11 @@ public class NewsletterStorage {
   }
 
   /**
-   * @return the spaces that manage a newsletter with a sent campaign, a deleted
-   *         one included, each once
+   * @return the spaces that manage a newsletter with a campaign sent or being
+   *         sent, a deleted one included, each once
    */
-  public List<Long> getManagingSpaceIdsOfSentCampaigns() {
-    return newsletterManagingSpaceDAO.findSpaceIdsByCampaign(CampaignKind.CAMPAIGN, CampaignStatus.SENT);
+  public List<Long> getManagingSpaceIdsOfCampaigns() {
+    return newsletterManagingSpaceDAO.findSpaceIdsByCampaign(CampaignKind.CAMPAIGN, List.of(CampaignStatus.SENDING, CampaignStatus.SENT));
   }
 
   public List<NewsletterAudience> getAudience(long newsletterId) {

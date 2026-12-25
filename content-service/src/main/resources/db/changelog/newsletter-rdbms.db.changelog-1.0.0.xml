@@ -656,4 +656,14 @@
     </rollback>
   </changeSet>
 
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-32" dbms="mysql,postgresql,hsqldb">
+    <addColumn tableName="NEWSLETTER_CAMPAIGN_ITEMS">
+      <column name="REACTIONS_COUNT" type="INT" />
+      <column name="COMMENTS_COUNT" type="INT" />
+      <column name="NARROWED" type="BOOLEAN" defaultValueBoolean="false">
+        <constraints nullable="false" />
+      </column>
+    </addColumn>
+  </changeSet>
+
 </databaseChangeLog>

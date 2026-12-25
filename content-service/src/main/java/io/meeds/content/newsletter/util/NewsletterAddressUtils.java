@@ -23,6 +23,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -36,6 +37,13 @@ public final class NewsletterAddressUtils {
 
   /** The length of the ADDRESS column. */
   public static final int                MAX_LENGTH        = 200;
+
+  /** What the path of every campaign's web page starts with */
+  public static final String             CAMPAIGNS_PATH    = "/newsletter/";
+
+  private static final Pattern           ADDRESS           = Pattern.compile("[a-z0-9-]{1," + MAX_LENGTH + "}");
+
+  private static final Pattern           DAY               = Pattern.compile("\\d{4}-\\d{2}-\\d{2}(-\\d{1,9})?");
 
   private static final String            DEFAULT_ADDRESS   = "newsletter";
 
@@ -111,7 +119,27 @@ public final class NewsletterAddressUtils {
    * @return         the path of the campaign's web page
    */
   public static String toCampaignPath(String address, LocalDate date, int suffix) {
-    return "/newsletter/" + address + "/" + date + (suffix > 1 ? "-" + suffix : "");
+    return CAMPAIGNS_PATH + address + "/" + toCampaignDay(date, suffix);
+  }
+
+  /**
+   * @param  address what may be a newsletter's address
+   * @param  day     what may name one of its campaigns, null for none
+   * @return         whether they are written as a campaign's path is, whatever
+   *                 the stored ones: neither then holds a character an address
+   *                 of the platform gives a meaning to
+   */
+  public static boolean isCampaignPath(String address, String day) {
+    return ADDRESS.matcher(address).matches() && (day == null || DAY.matcher(day).matches());
+  }
+
+  /**
+   * @param  date   the day the campaign is sent on
+   * @param  suffix its rank among that day's campaigns, from 1
+   * @return        what names the campaign among its newsletter's
+   */
+  public static String toCampaignDay(LocalDate date, int suffix) {
+    return date + (suffix > 1 ? "-" + suffix : "");
   }
 
 }

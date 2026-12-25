@@ -22,11 +22,16 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.Supplier;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
+import io.meeds.content.activitylist.model.ActivityListItemNumbers;
+import io.meeds.content.activitylist.model.ActivityListSelection;
 import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.CampaignStatus;
@@ -47,11 +52,14 @@ import io.meeds.content.newsletter.model.NewsletterTest;
 
 /**
  * Writes a campaign through its preparation and its sending: each move is one
- * conditional statement on the status it leaves. Nothing here is cached and no
- * write opens a transaction: the atomic caller does.
+ * conditional statement on the status it leaves. Only the numbers of a
+ * campaign's page are cached. No write opens a transaction: the atomic caller
+ * does.
  */
 @Component
 public class NewsletterCampaignStorage {
+
+  public static final String         NUMBERS_CACHE = "newsletter.campaignNumbers";
 
   @Autowired
   private NewsletterCampaignDAO      newsletterCampaignDAO;
@@ -282,6 +290,18 @@ public class NewsletterCampaignStorage {
   public NewsletterEmailContent getEmail(long id) {
     NewsletterCampaignEntity campaign = newsletterCampaignDAO.findById(id).orElse(null);
     return campaign == null ? null : new NewsletterEmailContent(campaign.getEmailSubject(), campaign.getEmailHtml(), campaign.getEmailText());
+  }
+
+  /**
+   * The numbers a campaign's page shows, kept a minute by default: a page read
+   * by many reads each content once
+   *
+   * @param reader reads them when they are not kept, never null
+   */
+  @Cacheable(cacheNames = NUMBERS_CACHE, key = "#p0", sync = true)
+  public Map<ActivityListSelection, ActivityListItemNumbers> getPageNumbers(long id,
+                                                                            Supplier<Map<ActivityListSelection, ActivityListItemNumbers>> reader) {
+    return reader.get();
   }
 
   public boolean markSent(long id, Instant now) {

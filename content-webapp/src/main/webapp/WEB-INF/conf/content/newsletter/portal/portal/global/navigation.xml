@@ -29,5 +29,11 @@
       <visibility>SYSTEM</visibility>
       <page-reference>portal::global::newsletters</page-reference>
     </node>
+    <node>
+      <name>newsletter</name>
+      <label>#{content.newsletter.campaign.navigation.node.label}</label>
+      <visibility>SYSTEM</visibility>
+      <page-reference>portal::global::newsletter</page-reference>
+    </node>
   </page-nodes>
 </node-navigation>

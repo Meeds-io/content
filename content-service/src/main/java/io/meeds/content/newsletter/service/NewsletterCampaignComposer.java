@@ -70,6 +70,7 @@ import io.meeds.content.newsletter.model.NewsletterContentLinkVersions;
 import io.meeds.content.newsletter.model.NewsletterDraftPage;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.util.NewsletterEmailHtmlUtils;
+import io.meeds.content.newsletter.util.NewsletterEmailSlotUtils;
 import io.meeds.layout.model.ApplicationSettingsContext;
 import io.meeds.layout.model.AudienceAccess;
 import io.meeds.layout.model.EmailBlock;
@@ -97,6 +98,12 @@ public class NewsletterCampaignComposer {
   private static final Log          LOG                     = ExoLogger.getLogger(NewsletterCampaignComposer.class);
 
   static final String               CONTENT_LINK_BUNDLE     = "locale.portlet.Portlets";
+
+  static final String               EMAIL_BUNDLE            = "locale.portlet.content.Content";
+
+  static final String               PAGE_LINK_KEY           = "newsletter.email.readOnline";
+
+  static final String               PAGE_LINK_LABEL         = "Read this newsletter online";
 
   static final String               CONTENT_LINK_TYPES_BUNDLE = "locale.portlet.ContentLink";
 
@@ -389,7 +396,7 @@ public class NewsletterCampaignComposer {
         + "><tr><td align=\"center\" style=\"padding:16px\"><table role=\"presentation\" width=\"" + WIDTH
         + "\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:" + WIDTH
         + "px;background-color:#ffffff\"><tr><td style=\"padding:16px;font-family:Helvetica,Arial,sans-serif;font-size:14px;"
-        + "line-height:1.5;color:#20282c\">" + content + "</td></tr></table></td></tr></table></body></html>";
+        + "line-height:1.5;color:#20282c\">" + content + NewsletterEmailSlotUtils.toPageLinkSlot(getPageLinkLabel(locale)) + "</td></tr></table></td></tr></table></body></html>";
   }
 
   /**
@@ -441,6 +448,11 @@ public class NewsletterCampaignComposer {
     String typeKey = plugin == null || plugin.getExtension() == null ? null : plugin.getExtension().getPrivateTitleKey();
     ResourceBundle typeBundle = StringUtils.isBlank(typeKey) ? null : resourceBundleService.getResourceBundle(CONTENT_LINK_TYPES_BUNDLE, locale);
     return typeBundle != null && typeBundle.containsKey(typeKey) ? typeBundle.getString(typeKey) : getRestrictedMark(locale);
+  }
+
+  private String getPageLinkLabel(Locale locale) {
+    ResourceBundle bundle = resourceBundleService.getResourceBundle(EMAIL_BUNDLE, locale);
+    return bundle == null || !bundle.containsKey(PAGE_LINK_KEY) ? PAGE_LINK_LABEL : bundle.getString(PAGE_LINK_KEY);
   }
 
   private String getRestrictedMark(Locale locale) {

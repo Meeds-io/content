@@ -30,8 +30,12 @@ import java.util.stream.Stream;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.web.util.HtmlUtils;
 
+import org.exoplatform.services.security.Identity;
+
+import io.meeds.content.newsletter.constant.ContentLinkReaderKind;
 import io.meeds.content.newsletter.model.NewsletterComposedLink;
 import io.meeds.content.newsletter.model.NewsletterContentLink;
+import io.meeds.content.newsletter.model.NewsletterContentLinkReader;
 import io.meeds.content.newsletter.model.NewsletterContentLinkVersions;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 
@@ -96,6 +100,44 @@ public final class NewsletterContentLinkUtils {
     return new NewsletterEmailContent(email.subject(),
                                       replace(email.html(), version.andThen(NewsletterContentLinkUtils::toHtml)),
                                       replace(email.text(), version.andThen(NewsletterContentLinkUtils::toText)));
+  }
+
+  /**
+   * @param  email    an email as a campaign stores it
+   * @param  readers  who the title of each link is for
+   * @param  identity a user's memberships, read now
+   * @return          the email for that user: each link its title when a
+   *                  reader admits them, else its mark
+   */
+  public static NewsletterEmailContent toUserEmail(NewsletterEmailContent email, List<NewsletterContentLinkReader> readers, Identity identity) {
+    return toAdmittedEmail(email,
+                           readers.stream()
+                                  .filter(reader -> reader.kind() == ContentLinkReaderKind.ALL_USERS
+                                                    || reader.kind() == ContentLinkReaderKind.GROUP && identity.isMemberOf(reader.reader()))
+                                  .toList(),
+                           NewsletterContentLinkVersions::toUsersLink);
+  }
+
+  /**
+   * @param  email   an email as a campaign stores it
+   * @param  readers who the title of each link is for
+   * @return         the email for anyone: each link its title when it opens
+   *                 without signing in, else its mark
+   */
+  public static NewsletterEmailContent toAnyoneEmail(NewsletterEmailContent email, List<NewsletterContentLinkReader> readers) {
+    return toAdmittedEmail(email,
+                           readers.stream().filter(reader -> reader.kind() == ContentLinkReaderKind.ADDRESS).toList(),
+                           NewsletterContentLinkVersions::toPublicLink);
+  }
+
+  private static NewsletterEmailContent toAdmittedEmail(NewsletterEmailContent email,
+                                                        List<NewsletterContentLinkReader> admitting,
+                                                        Function<NewsletterContentLinkVersions, NewsletterContentLink> title) {
+    return toReaderEmail(email, link -> admitting.stream().anyMatch(reader -> isOf(reader, link)) ? title.apply(link) : link.toMark());
+  }
+
+  private static boolean isOf(NewsletterContentLinkReader reader, NewsletterContentLinkVersions link) {
+    return reader.objectType().equals(link.objectType()) && reader.objectId().equals(link.objectId());
   }
 
   private static String replace(String value, Function<NewsletterContentLinkVersions, String> shown) {

@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -79,6 +80,21 @@ class NewsletterAddressUtilsTest {
     LocalDate date = LocalDate.of(2026, 1, 5);
     assertEquals("/newsletter/weekly/2026-01-05", NewsletterAddressUtils.toCampaignPath("weekly", date, 1));
     assertEquals("/newsletter/weekly/2026-01-05-2", NewsletterAddressUtils.toCampaignPath("weekly", date, 2));
+  }
+
+  @Test
+  void testACampaignPathIsReadAsItIsWritten() {
+    assertEquals("/newsletter/weekly/2026-12-24", NewsletterAddressUtils.toCampaignPath("weekly", LocalDate.of(2026, 12, 24), 1));
+    assertEquals("2026-12-24-2", NewsletterAddressUtils.toCampaignDay(LocalDate.of(2026, 12, 24), 2));
+    assertTrue(NewsletterAddressUtils.isCampaignPath("weekly-news-2", null));
+    assertTrue(NewsletterAddressUtils.isCampaignPath("weekly", "2026-12-24"));
+    assertTrue(NewsletterAddressUtils.isCampaignPath("weekly", "2026-12-24-12"));
+    for (String address : List.of("", "Weekly", "a/b", "..", "a%2fb", "a;b", "a b", "a".repeat(201))) {
+      assertFalse(NewsletterAddressUtils.isCampaignPath(address, null), address);
+    }
+    for (String day : List.of("", "latest", "2026-12-24/", "2026-12-24-", "2026-12-24-x", "2026-12-24?x", "26-12-24")) {
+      assertFalse(NewsletterAddressUtils.isCampaignPath("weekly", day), day);
+    }
   }
 
 }

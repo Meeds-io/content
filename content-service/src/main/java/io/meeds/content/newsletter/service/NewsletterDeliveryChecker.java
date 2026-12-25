@@ -22,8 +22,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
-import java.util.function.Predicate;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +32,7 @@ import org.exoplatform.commons.api.notification.model.UserSetting;
 import org.exoplatform.commons.api.notification.service.setting.PluginSettingService;
 import org.exoplatform.commons.api.notification.service.setting.UserSettingService;
 import org.exoplatform.commons.notification.channel.MailChannel;
+import org.exoplatform.commons.utils.CommonsUtils;
 import org.exoplatform.portal.config.UserACL;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
@@ -45,29 +44,30 @@ import org.exoplatform.social.core.space.spi.SpaceService;
 
 import io.meeds.content.activitylist.model.ActivityListAudience;
 import io.meeds.content.activitylist.model.ActivityListItemAccess;
+import io.meeds.content.activitylist.model.ActivityListItemNumbers;
 import io.meeds.content.activitylist.model.ActivityListSelection;
 import io.meeds.content.activitylist.service.ActivityListService;
 import io.meeds.content.newsletter.constant.CampaignItemAccess;
 import io.meeds.content.newsletter.constant.CampaignStatus;
-import io.meeds.content.newsletter.constant.ContentLinkReaderKind;
 import io.meeds.content.newsletter.constant.DeliveryRecipientType;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAddressedEmail;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaign;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
-import io.meeds.content.newsletter.model.NewsletterContentLink;
 import io.meeds.content.newsletter.model.NewsletterContentLinkReader;
-import io.meeds.content.newsletter.model.NewsletterContentLinkVersions;
 import io.meeds.content.newsletter.model.NewsletterDelivery;
+import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.model.NewsletterNarrowing;
 import io.meeds.content.newsletter.model.NewsletterPreparation;
 import io.meeds.content.newsletter.model.NewsletterSending;
 import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
 import io.meeds.content.newsletter.storage.NewsletterDeliveryStorage;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
+import io.meeds.content.newsletter.util.NewsletterAddressUtils;
 import io.meeds.content.newsletter.util.NewsletterContentLinkUtils;
 import io.meeds.content.newsletter.util.NewsletterEmailAddressUtils;
+import io.meeds.content.newsletter.util.NewsletterEmailSlotUtils;
 import io.meeds.layout.model.AudienceAccess;
 import io.meeds.social.cms.model.ContentLinkReaders;
 import io.meeds.social.cms.plugin.ContentLinkPlugin;
@@ -78,7 +78,8 @@ import io.meeds.social.cms.service.ContentLinkPluginService;
  * what it shows them. It writes nothing. Who may open the contents is read once
  * for the emails of a batch: narrowed meanwhile, it reaches the next batch. All
  * the rest is read for each email: changed after that, it reaches that email
- * alone.
+ * alone. The numbers a campaign's page shows follow the same reading of who
+ * may open its contents.
  */
 @Component
 @Profile("layout")
@@ -129,7 +130,8 @@ public class NewsletterDeliveryChecker {
    * Reads again who may open a campaign's contents, once for all the
    * recipients of a turn. An item that no longer exists stays as it is.
    *
-   * @return what is narrower than stored, nothing when the campaign is gone
+   * @return what is narrower than stored, nothing when the campaign or
+   *         its newsletter is gone
    */
   public NewsletterNarrowing readNarrowing(long campaignId) {
     List<NewsletterCampaignItem> narrowed = new ArrayList<>();
@@ -140,14 +142,11 @@ public class NewsletterDeliveryChecker {
       return new NewsletterNarrowing(narrowed, closed, List.of());
     }
     for (NewsletterCampaignItem item : items) {
-      ActivityListSelection selection = new ActivityListSelection(item.objectType(), item.objectId());
-      NewsletterCampaignItem current = narrow(item, activityListService.getItemAccess(selection));
+      NewsletterCampaignItem current = narrow(item, activityListService.getItemAccess(item.toSelection()));
       if (current != item) {
         narrowed.add(current);
       }
-      boolean openToAddresses = access.isEveryUserRecipient() ? current == item
-                                                              : activityListService.isItemOpen(selection, ActivityListAudience.lastEditor(access.editor()));
-      if (!openToAddresses && !item.closedToAddresses()) {
+      if (!isOpenToAddresses(item, current, access) && !item.closedToAddresses()) {
         closed.add(item.id());
       }
     }
@@ -159,13 +158,37 @@ public class NewsletterDeliveryChecker {
    *         no longer being sent or its newsletter was deleted
    */
   public NewsletterSending readSending(long campaignId) {
-    if (!isSending(campaignId)) {
+    NewsletterCampaign campaign = newsletterStorage.getCampaign(campaignId);
+    Newsletter newsletter = campaign == null ? null : newsletterStorage.getNewsletter(campaign.newsletterId());
+    if (!isSending(campaign, newsletter)) {
       return null;
     }
     return new NewsletterSending(newsletterStorage.getCampaignAudience(campaignId),
                                  newsletterCampaignStorage.getEmail(campaignId),
                                  newsletterDeliveryStorage.getItems(campaignId),
-                                 newsletterDeliveryStorage.getLinkReaders(campaignId));
+                                 newsletterDeliveryStorage.getLinkReaders(campaignId),
+                                 StringUtils.removeEnd(CommonsUtils.getCurrentDomain(), "/")
+                                     + NewsletterAddressUtils.toCampaignPath(newsletter.address(), campaign.campaignDate(), campaign.dateSuffix()));
+  }
+
+  /**
+   * @param  campaignId a campaign
+   * @return            the numbers its page shows of each content it lists: the
+   *                    current ones, those of its sending for a content that
+   *                    fewer people may open since or that can't be read, none
+   *                    for one that no longer exists
+   */
+  public Map<ActivityListSelection, ActivityListItemNumbers> readPageNumbers(long campaignId) {
+    List<NewsletterCampaignItem> items = newsletterDeliveryStorage.getItems(campaignId).stream().filter(item -> item.numbers() != null).toList();
+    Map<ActivityListSelection, ActivityListItemNumbers> numbers = new HashMap<>();
+    AudienceAccess access = items.isEmpty() ? null : getAccess(campaignId);
+    for (NewsletterCampaignItem item : items) {
+      ActivityListItemNumbers shown = readPageNumbers(item, access);
+      if (shown != null) {
+        numbers.put(item.toSelection(), shown);
+      }
+    }
+    return numbers;
   }
 
   /**
@@ -183,7 +206,10 @@ public class NewsletterDeliveryChecker {
 
   private boolean isSending(long campaignId) {
     NewsletterCampaign campaign = newsletterStorage.getCampaign(campaignId);
-    Newsletter newsletter = campaign == null ? null : newsletterStorage.getNewsletter(campaign.newsletterId());
+    return isSending(campaign, campaign == null ? null : newsletterStorage.getNewsletter(campaign.newsletterId()));
+  }
+
+  private static boolean isSending(NewsletterCampaign campaign, Newsletter newsletter) {
     return newsletter != null && !newsletter.deleted() && campaign.status() == CampaignStatus.SENDING;
   }
 
@@ -204,11 +230,7 @@ public class NewsletterDeliveryChecker {
     if (!NewsletterEmailAddressUtils.isValid(StringUtils.defaultString(address))) {
       return null;
     }
-    return toEmail(sending,
-                   address,
-                   reader -> reader.kind() == ContentLinkReaderKind.ALL_USERS
-                             || reader.kind() == ContentLinkReaderKind.GROUP && aclIdentity.isMemberOf(reader.reader()),
-                   NewsletterContentLinkVersions::toUsersLink);
+    return toEmail(sending, address, NewsletterContentLinkUtils.toUserEmail(sending.email(), sending.linkReaders(), aclIdentity), true);
   }
 
   private NewsletterAddressedEmail getAddressEmail(long emailId, NewsletterSending sending) {
@@ -216,23 +238,14 @@ public class NewsletterDeliveryChecker {
     if (address == null || sending.items().stream().anyMatch(NewsletterCampaignItem::closedToAddresses)) {
       return null;
     }
-    return toEmail(sending, address, reader -> reader.kind() == ContentLinkReaderKind.ADDRESS, NewsletterContentLinkVersions::toPublicLink);
+    return toEmail(sending, address, NewsletterContentLinkUtils.toAnyoneEmail(sending.email(), sending.linkReaders()), sending.isPublic());
   }
 
-  /** Each content link shows its title when a stored reader admits the recipient, else its mark */
-  private NewsletterAddressedEmail toEmail(NewsletterSending sending,
-                                           String address,
-                                           Predicate<NewsletterContentLinkReader> admitted,
-                                           Function<NewsletterContentLinkVersions, NewsletterContentLink> title) {
-    List<NewsletterContentLinkReader> readers = sending.linkReaders().stream().filter(admitted).toList();
-    return new NewsletterAddressedEmail(NewsletterContentLinkUtils.toReaderEmail(sending.email(),
-                                                                                 link -> readers.stream().anyMatch(reader -> isOf(reader, link)) ? title.apply(link)
-                                                                                                                                                 : link.toMark()),
+  /** An address of a newsletter that is not Public opens no page: its email holds no link to it */
+  private static NewsletterAddressedEmail toEmail(NewsletterSending sending, String address, NewsletterEmailContent email, boolean opensPage) {
+    return new NewsletterAddressedEmail(NewsletterEmailSlotUtils.withPageLink(NewsletterEmailSlotUtils.withNumbers(email, sending.items()),
+                                                                              opensPage ? sending.pageAddress() : null),
                                         address);
-  }
-
-  private static boolean isOf(NewsletterContentLinkReader reader, NewsletterContentLinkVersions link) {
-    return reader.objectType().equals(link.objectType()) && reader.objectId().equals(link.objectId());
   }
 
   /** The platform's own rules for an email it sends a user */
@@ -254,17 +267,42 @@ public class NewsletterDeliveryChecker {
 
   /**
    * @return for whom the campaign's contents are read, its newsletter's last
-   *         editor being the one of now, null when the campaign is gone
+   *         editor being the one of now, null when the campaign or its
+   *         newsletter is gone
    */
   private AudienceAccess getAccess(long campaignId) {
     NewsletterPreparation preparation = newsletterCampaignStorage.getPreparation(campaignId);
-    if (preparation == null) {
+    Newsletter newsletter = preparation == null ? null : newsletterStorage.getNewsletter(preparation.newsletterId());
+    if (newsletter == null) {
       return null;
     }
-    Newsletter newsletter = newsletterStorage.getNewsletter(preparation.newsletterId());
     List<NewsletterAudience> audience = newsletterStorage.getCampaignAudience(campaignId);
     return newsletterRecipientsService.getCampaignAccess(audience,
                                                          newsletterRecipientsService.getCampaignEditor(newsletter, preparation.requesterId()));
+  }
+
+  private ActivityListItemNumbers readPageNumbers(NewsletterCampaignItem item, AudienceAccess access) {
+    try {
+      ActivityListItemNumbers current = activityListService.getItemNumbers(item.toSelection());
+      if (current == null) {
+        return null;
+      }
+      return access != null && !item.narrowed() && !item.closedToAddresses() && isUnchanged(item, access) ? current : item.numbers();
+    } catch (RuntimeException e) {
+      LOG.debug("The current numbers of {} {} can't be read, a campaign's page shows those of its sending", item.objectType(), item.objectId(), e);
+      return item.numbers();
+    }
+  }
+
+  private boolean isUnchanged(NewsletterCampaignItem item, AudienceAccess access) {
+    NewsletterCampaignItem current = narrow(item, activityListService.getItemAccess(item.toSelection()));
+    return current == item && isOpenToAddresses(item, current, access);
+  }
+
+  /** An address gets what every user recipient may open, or else what the last editor may */
+  private boolean isOpenToAddresses(NewsletterCampaignItem item, NewsletterCampaignItem current, AudienceAccess access) {
+    return access.isEveryUserRecipient() ? current == item
+                                         : activityListService.isItemOpen(item.toSelection(), ActivityListAudience.lastEditor(access.editor()));
   }
 
   /** @return the item itself unless its access is narrower now */
@@ -272,16 +310,11 @@ public class NewsletterDeliveryChecker {
     if (access == null || access.allUsers() || item.access() == CampaignItemAccess.NO_USER) {
       return item;
     } else if (access.spaceId() <= 0 || item.access() == CampaignItemAccess.SPACE && item.spaceId() != access.spaceId()) {
-      return new NewsletterCampaignItem(item.id(), item.objectType(), item.objectId(), CampaignItemAccess.NO_USER, 0, item.closedToAddresses());
+      return item.narrowedTo(CampaignItemAccess.NO_USER, 0);
     } else if (item.access() == CampaignItemAccess.SPACE) {
       return item;
     }
-    return new NewsletterCampaignItem(item.id(),
-                                      item.objectType(),
-                                      item.objectId(),
-                                      CampaignItemAccess.SPACE,
-                                      access.spaceId(),
-                                      item.closedToAddresses());
+    return item.narrowedTo(CampaignItemAccess.SPACE, access.spaceId());
   }
 
   /** @return the stored readers a content no longer admits, all of them when it can't be read */

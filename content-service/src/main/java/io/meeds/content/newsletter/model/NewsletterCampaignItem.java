@@ -18,17 +18,49 @@
  */
 package io.meeds.content.newsletter.model;
 
+import io.meeds.content.activitylist.model.ActivityListItemNumbers;
+import io.meeds.content.activitylist.model.ActivityListSelection;
 import io.meeds.content.newsletter.constant.CampaignItemAccess;
 
 /**
  * A content a campaign lists, with who may open it
  *
- * @param id its row, 0 before it is stored
- * @param objectType the content's type
- * @param objectId its id
- * @param access who may open it
- * @param spaceId the space whose members alone may, 0 for none
+ * @param id                its row, 0 before it is stored
+ * @param objectType        the content's type
+ * @param objectId          its id
+ * @param access            who may open it
+ * @param spaceId           the space whose members alone may, 0 for none
  * @param closedToAddresses whether the email addresses no longer receive it
+ * @param numbers           its numbers as the sending started, null when the
+ *                            email shows none
+ * @param narrowed          whether fewer people may open it than when the
+ *                            campaign was composed
  */
-public record NewsletterCampaignItem(long id, String objectType, String objectId, CampaignItemAccess access, long spaceId, boolean closedToAddresses) {
+public record NewsletterCampaignItem(long id,
+                                     String objectType,
+                                     String objectId,
+                                     CampaignItemAccess access,
+                                     long spaceId,
+                                     boolean closedToAddresses,
+                                     ActivityListItemNumbers numbers,
+                                     boolean narrowed) {
+
+  /** An item as it is composed, its numbers not read */
+  public NewsletterCampaignItem(long id, String objectType, String objectId, CampaignItemAccess access, long spaceId, boolean closedToAddresses) {
+    this(id, objectType, objectId, access, spaceId, closedToAddresses, null, false);
+  }
+
+  public ActivityListSelection toSelection() {
+    return new ActivityListSelection(objectType, objectId);
+  }
+
+  /** The item once fewer people may open it */
+  public NewsletterCampaignItem narrowedTo(CampaignItemAccess newAccess, long newSpaceId) {
+    return new NewsletterCampaignItem(id, objectType, objectId, newAccess, newSpaceId, closedToAddresses, numbers, true);
+  }
+
+  public NewsletterCampaignItem withNumbers(ActivityListItemNumbers newNumbers) {
+    return new NewsletterCampaignItem(id, objectType, objectId, access, spaceId, closedToAddresses, newNumbers, narrowed);
+  }
+
 }

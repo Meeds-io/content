@@ -59,7 +59,9 @@ import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
+import io.meeds.content.activitylist.model.ActivityListItemNumbers;
 import io.meeds.content.activitylist.service.ActivityListService;
+import io.meeds.content.activitylist.util.ActivityListNumbersUtils;
 import io.meeds.content.newsletter.constant.CampaignItemAccess;
 import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.ContentLinkReaderKind;
@@ -82,6 +84,7 @@ import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
 import io.meeds.content.newsletter.storage.NewsletterDeliveryStorage;
 import io.meeds.content.newsletter.storage.NewsletterDesignStorage;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
+import io.meeds.content.newsletter.util.NewsletterEmailSlotUtils;
 import io.meeds.layout.model.EmailPicture;
 
 @ExtendWith(MockitoExtension.class)
@@ -567,6 +570,34 @@ class NewsletterCampaignServiceTest {
     when(newsletterService.getNewsletter(ID, "stranger")).thenThrow(new ObjectNotFoundException("hidden"));
     assertThrows(ObjectNotFoundException.class, () -> service.sendNow(ID, " ", "stranger"));
     verify(newsletterCampaignWriter, never()).createCampaign(anyLong(), anyString(), anyLong(), anyString(), any(), anyInt());
+  }
+
+  /** Read once as the email is frozen, and only for a list that shows them */
+  @Test
+  void testTheNumbersOfTheListedItemsAreStoredWithACampaignAndWrittenInATest() throws Exception {
+    String slot = ActivityListNumbersUtils.toSlot("news", "7", "{0} reactions");
+    String page = NewsletterEmailSlotUtils.toPageLinkSlot("Read");
+    NewsletterCampaignItem other = new NewsletterCampaignItem(0, "news", "8", CampaignItemAccess.ALL_USERS, 0, false);
+    when(newsletterCampaignComposer.compose(any(), anyString(), nullable(io.meeds.layout.model.AudienceAccess.class), any(), anyString(), any()))
+         .thenReturn(new NewsletterComposition(new NewsletterEmailContent("This week", slot + page, slot), List.of(), List.of(ITEM, other), List.of()));
+    when(newsletterPictureService.copyPictures(anyList())).thenReturn(List.of());
+    when(activityListService.getItemNumbers(ITEM.toSelection())).thenReturn(new ActivityListItemNumbers(24, 8));
+    ArgumentCaptor<NewsletterEmailContent> email = ArgumentCaptor.forClass(NewsletterEmailContent.class);
+
+    service.prepare(CAMPAIGN_ID);
+    verify(newsletterCampaignWriter).startCampaign(anyLong(),
+                                                   anyInt(),
+                                                   anyInt(),
+                                                   email.capture(),
+                                                   anyList(),
+                                                   eq(List.of(ITEM.withNumbers(new ActivityListItemNumbers(24, 8)), other)),
+                                                   anyList());
+    assertEquals(new NewsletterEmailContent("This week", slot + page, slot), email.getValue());
+
+    service.prepare(TEST_ID);
+    verify(newsletterCampaignWriter).startSending(anyLong(), anyInt(), anyInt(), email.capture(), anyList());
+    assertEquals(new NewsletterEmailContent("This week", "24 reactions", "24 reactions"), email.getValue());
+    verify(activityListService, never()).getItemNumbers(other.toSelection());
   }
 
   private void assertRefused(String code, List<String> addresses) {

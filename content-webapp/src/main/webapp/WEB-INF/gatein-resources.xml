@@ -695,6 +695,28 @@
   </portlet>
 
   <portlet>
+    <name>NewsletterCampaign</name>
+    <module>
+      <script>
+        <minify>false</minify>
+        <path>/js/newsletterCampaign.bundle.js</path>
+      </script>
+      <depends>
+        <module>commonVueComponents</module>
+      </depends>
+      <depends>
+        <module>vue</module>
+      </depends>
+      <depends>
+        <module>vuetify</module>
+      </depends>
+      <depends>
+        <module>eXoVueI18n</module>
+      </depends>
+    </module>
+  </portlet>
+
+  <portlet>
     <name>Image</name>
     <module>
       <script>

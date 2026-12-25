@@ -50,11 +50,13 @@ import io.meeds.content.activitylist.constant.ActivityListAudienceKind;
 import io.meeds.content.activitylist.model.ActivityListAudience;
 import io.meeds.content.activitylist.model.ActivityListItem;
 import io.meeds.content.activitylist.model.ActivityListItemAccess;
+import io.meeds.content.activitylist.model.ActivityListItemNumbers;
 import io.meeds.content.activitylist.model.ActivityListResult;
 import io.meeds.content.activitylist.model.ActivityListSelection;
 import io.meeds.content.activitylist.model.ActivityListSettings;
 import io.meeds.content.activitylist.service.ActivityListService;
 import io.meeds.content.activitylist.service.ActivityListSettingsService;
+import io.meeds.content.activitylist.util.ActivityListNumbersUtils;
 import io.meeds.layout.model.AudienceAccess;
 import io.meeds.layout.model.EmailBlock;
 import io.meeds.layout.model.EmailListedItem;
@@ -93,7 +95,10 @@ class ActivityListEmailRendererPluginTest {
 
     assertTrue(block.html().startsWith("<h3>Latest &amp; &lt;news&gt;</h3>"), block.html());
     assertTrue(block.html().contains("<a href=\"/portal/x?a=1&amp;b=2\">Travel &lt;policy&gt;</a>"), block.html());
-    assertTrue(block.html().contains("24 reactions, 8 comments"), block.html());
+    ActivityListSelection activity = new ActivityListSelection("activity", "1");
+    assertTrue(ActivityListNumbersUtils.hasSlot(block.html(), activity), block.html());
+    assertFalse(ActivityListNumbersUtils.hasSlot(block.html(), new ActivityListSelection("activity", "2")), block.html());
+    assertTrue(ActivityListNumbersUtils.fillHtml(block.html(), _ -> new ActivityListItemNumbers(24, 8)).contains("24 reactions, 8 comments"), block.html());
     assertTrue(block.html().contains(">/portal/post</a></p>"), block.html());
     assertTrue(block.html().endsWith("<p><a href=\"/portal/news\">See All</a></p>"), block.html());
     assertEquals(List.of("Travel <policy>"), block.items());

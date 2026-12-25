@@ -34,7 +34,7 @@ public interface NewsletterCampaignItemDAO extends JpaRepository<NewsletterCampa
   /** Narrows who may open an item: an older read, from another node, never widens it again */
   @Modifying
   @Query("""
-      UPDATE NewsletterCampaignItem i SET i.accessRank = :rank, i.spaceId = :spaceId
+      UPDATE NewsletterCampaignItem i SET i.narrowed = true, i.accessRank = :rank, i.spaceId = :spaceId
       WHERE i.id = :id AND i.accessRank < :rank
       """)
   int narrow(@Param("id") long id, @Param("rank") int rank, @Param("spaceId") long spaceId);
