@@ -577,7 +577,8 @@ class NewsletterCampaignServiceTest {
   @Test
   void testTheNumbersOfTheListedItemsAreStoredWithACampaignAndWrittenInATest() throws Exception {
     String slot = ActivityListNumbersUtils.toSlot("news", "7", "{0} reactions");
-    String page = NewsletterEmailSlotUtils.toPageLinkSlot("Read");
+    // A campaign keeps the places of its recipients' links, a test has none
+    String page = NewsletterEmailSlotUtils.toPageLinkSlot("Read") + NewsletterEmailSlotUtils.toUnsubscribeSlot("Unsubscribe", "{0} by email", "{0} this one");
     NewsletterCampaignItem other = new NewsletterCampaignItem(0, "news", "8", CampaignItemAccess.ALL_USERS, 0, false);
     when(newsletterCampaignComposer.compose(any(), anyString(), nullable(io.meeds.layout.model.AudienceAccess.class), any(), anyString(), any()))
          .thenReturn(new NewsletterComposition(new NewsletterEmailContent("This week", slot + page, slot), List.of(), List.of(ITEM, other), List.of()));

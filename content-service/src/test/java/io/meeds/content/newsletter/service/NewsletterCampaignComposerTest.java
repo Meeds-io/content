@@ -77,6 +77,7 @@ import io.meeds.content.newsletter.model.NewsletterComposition;
 import io.meeds.content.newsletter.model.NewsletterContentLinkReader;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.util.NewsletterContentLinkUtils;
+import io.meeds.content.newsletter.util.NewsletterEmailSlotUtils;
 import io.meeds.content.newsletter.model.NewsletterDraftPage;
 import io.meeds.layout.model.ApplicationSettingsContext;
 import io.meeds.layout.model.AudienceAccess;
@@ -183,6 +184,20 @@ class NewsletterCampaignComposerTest {
     assertSame(AUDIENCE, context.getValue().audienceAccess());
     assertEquals("https://platform.example", context.getValue().baseUrl());
     assertEquals(Map.of("name", "setting"), context.getValue().preferences());
+  }
+
+  /** After the page's link, at the bottom of the email, saying what it does for each kind of recipient */
+  @Test
+  void testTheEmailEndsWithThePlaceOfTheUnsubscribeLink() throws Exception {
+    page(section("grid-cols-xl-12", cell(12, window("a/A", "<p>1</p>"))));
+
+    NewsletterEmailContent email = composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE).email();
+
+    String slots = NewsletterEmailSlotUtils.toPageLinkSlot("Read this newsletter online")
+        + NewsletterEmailSlotUtils.toUnsubscribeSlot("Unsubscribe",
+                                                     "{0} to stop receiving newsletters by email.",
+                                                     "{0} to stop receiving this newsletter.");
+    assertTrue(email.html().contains(slots + "</td>"), email.html());
   }
 
   @Test
