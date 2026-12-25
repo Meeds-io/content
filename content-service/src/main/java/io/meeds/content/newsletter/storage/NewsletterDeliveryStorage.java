@@ -46,11 +46,14 @@ import io.meeds.content.newsletter.dao.NewsletterCampaignItemDAO;
 import io.meeds.content.newsletter.dao.NewsletterCampaignLinkReaderDAO;
 import io.meeds.content.newsletter.dao.NewsletterCampaignStatDAO;
 import io.meeds.content.newsletter.dao.NewsletterDeliveryDAO;
+import io.meeds.content.newsletter.dao.NewsletterEmailDAO;
+import io.meeds.content.newsletter.dao.NewsletterUnsubscriptionDAO;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignItemEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignLinkReaderEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignStatEntity;
 import io.meeds.content.newsletter.entity.NewsletterDeliveryEntity;
+import io.meeds.content.newsletter.entity.NewsletterUnsubscriptionEntity;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
 import io.meeds.content.newsletter.model.NewsletterContentLinkReader;
 import io.meeds.content.newsletter.model.NewsletterDelivery;
@@ -85,6 +88,12 @@ public class NewsletterDeliveryStorage {
 
   @Autowired
   private NewsletterCampaignStatDAO       newsletterCampaignStatDAO;
+
+  @Autowired
+  private NewsletterUnsubscriptionDAO     newsletterUnsubscriptionDAO;
+
+  @Autowired
+  private NewsletterEmailDAO              newsletterEmailDAO;
 
   /** What a campaign's deliveries check and count, written with its email */
   void createCampaignRows(long campaignId, List<NewsletterCampaignItem> items, List<NewsletterContentLinkReader> linkReaders) {
@@ -166,7 +175,8 @@ public class NewsletterDeliveryStorage {
                                                                                       DeliveryStatus.PENDING,
                                                                                       0,
                                                                                       null,
-                                                                                      null))
+                                                                                      null,
+                                                                                      false))
                                               .toList());
     return true;
   }
@@ -205,6 +215,14 @@ public class NewsletterDeliveryStorage {
   /** Gives a claimed delivery back, no attempt counted */
   public void release(long id, Instant claim) {
     newsletterDeliveryDAO.move(id, DeliveryStatus.CLAIMED, claim, DeliveryStatus.PENDING, null);
+  }
+
+  /**
+   * @return whether the delivery's onsite notification is to be handed now:
+   *         once, while the claim holds it
+   */
+  public boolean markNotified(long id, Instant claim) {
+    return newsletterDeliveryDAO.markNotified(id, DeliveryStatus.CLAIMED, claim) > 0;
   }
 
   /**
@@ -267,6 +285,23 @@ public class NewsletterDeliveryStorage {
    */
   public List<Long> getCampaignsSentBefore(Instant before, int limit) {
     return newsletterCampaignDAO.findSentBefore(CampaignKind.CAMPAIGN, CampaignStatus.SENT, before, PageRequest.of(0, limit));
+  }
+
+  /**
+   * Records that a recipient unsubscribed from a campaign and counts it, the
+   * first time alone, and marks the address when the recipient is one
+   */
+  public void unsubscribe(long campaignId, DeliveryRecipientType type, long recipientId, Instant now) {
+    if (!newsletterUnsubscriptionDAO.existsByCampaignIdAndRecipientTypeAndRecipientId(campaignId, type, recipientId)) {
+      newsletterUnsubscriptionDAO.saveAndFlush(new NewsletterUnsubscriptionEntity(null, campaignId, type, recipientId, now));
+      if (newsletterCampaignStatDAO.increment(campaignId, CampaignStat.UNSUBSCRIBED) == 0) {
+        // Sent before that counter existed
+        newsletterCampaignStatDAO.save(new NewsletterCampaignStatEntity(null, campaignId, CampaignStat.UNSUBSCRIBED, 1));
+      }
+    }
+    if (type == DeliveryRecipientType.EMAIL) {
+      newsletterEmailDAO.unsubscribe(recipientId);
+    }
   }
 
   public void deleteDeliveries(long campaignId) {

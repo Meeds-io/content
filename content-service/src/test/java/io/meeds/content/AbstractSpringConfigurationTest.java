@@ -60,6 +60,7 @@ import io.meeds.content.newsletter.dao.NewsletterLiveSettingDAO;
 import io.meeds.content.newsletter.dao.NewsletterManagingSpaceDAO;
 import io.meeds.content.newsletter.dao.NewsletterPageDAO;
 import io.meeds.content.newsletter.dao.NewsletterSiteDAO;
+import io.meeds.content.newsletter.dao.NewsletterUnsubscriptionDAO;
 import io.meeds.kernel.test.AbstractSpringTest;
 import io.meeds.spring.AvailableIntegration;
 import io.meeds.spring.kernel.KernelSchedulingConfiguration;
@@ -149,6 +150,9 @@ public abstract class AbstractSpringConfigurationTest extends AbstractSpringTest
   public NewsletterDeliveryDAO         newsletterDeliveryDAO;
 
   @Autowired
+  public NewsletterUnsubscriptionDAO   newsletterUnsubscriptionDAO;
+
+  @Autowired
   public NewsletterPageDAO             newsletterPageDAO;
 
   @Autowired
@@ -185,6 +189,7 @@ public abstract class AbstractSpringConfigurationTest extends AbstractSpringTest
     restartTransaction();
     contentBlockDAO.deleteAll();
     restartTransaction();
+    newsletterUnsubscriptionDAO.deleteAll();
     newsletterDeliveryDAO.deleteAll();
     newsletterCampaignItemDAO.deleteAll();
     newsletterCampaignLinkReaderDAO.deleteAll();

@@ -322,7 +322,7 @@ public class NewsletterCampaignStorage {
    * @return the secret signing the addresses of the pictures of a campaign
    *         being sent or sent, null for any other
    */
-  public String getPicturesSecret(long id) {
+  public String getLinksSecret(long id) {
     return newsletterCampaignDAO.findSecret(id, List.of(CampaignStatus.SENDING, CampaignStatus.SENT));
   }
 

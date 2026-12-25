@@ -164,7 +164,7 @@ public class NewsletterDeliveryStorageTest extends AbstractSpringConfigurationTe
     NewsletterCampaignItem item = newsletterDeliveryStorage.getItems(id).getFirst();
     assertEquals(new NewsletterCampaignItem(item.id(), "news", "7", CampaignItemAccess.ALL_USERS, 0, false, new ActivityListItemNumbers(24, 8), false), item);
     assertEquals(List.of(LINK), newsletterDeliveryStorage.getLinkReaders(id));
-    assertEquals(Map.of(CampaignStat.RECEIVED, 0L, CampaignStat.FAILED, 0L, CampaignStat.SKIPPED, 0L), getStats(id));
+    assertEquals(Map.of(CampaignStat.RECEIVED, 0L, CampaignStat.FAILED, 0L, CampaignStat.SKIPPED, 0L, CampaignStat.UNSUBSCRIBED, 0L), getStats(id));
     assertEquals(EMAIL, newsletterCampaignStorage.getEmail(id));
   }
 
@@ -446,7 +446,7 @@ public class NewsletterDeliveryStorageTest extends AbstractSpringConfigurationTe
 
     restartTransaction();
     assertEquals(0, newsletterDeliveryDAO.count());
-    assertEquals(3, newsletterCampaignStatDAO.count());
+    assertEquals(CampaignStat.values().length, newsletterCampaignStatDAO.count());
     assertTrue(newsletterDeliveryStorage.getCampaignsSentBefore(future, 10).isEmpty());
   }
 

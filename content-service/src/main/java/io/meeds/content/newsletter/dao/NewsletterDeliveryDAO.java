@@ -72,6 +72,14 @@ public interface NewsletterDeliveryDAO extends JpaRepository<NewsletterDeliveryE
            @Param("to") DeliveryStatus to,
            @Param("newClaim") Instant newClaim);
 
+  /** @return 1 the first time, 0 once notified or when the claim no longer holds the delivery */
+  @Modifying
+  @Query("""
+      UPDATE NewsletterDelivery d SET d.notified = true
+      WHERE d.id = :id AND d.notified = false AND d.status = :claimed AND d.claimDate = :claim
+      """)
+  int markNotified(@Param("id") long id, @Param("claimed") DeliveryStatus claimed, @Param("claim") Instant claim);
+
   /** Counts a failed attempt that leaves another one */
   @Modifying
   @Query("""

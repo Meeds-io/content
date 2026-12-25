@@ -69,6 +69,7 @@ import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.model.Newsletter;
+import io.meeds.content.newsletter.model.NewsletterAddressedEmail;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
 import io.meeds.content.newsletter.model.NewsletterComposedLink;
@@ -277,27 +278,27 @@ class NewsletterCampaignServiceTest {
     assertFalse(email.getValue().html().contains("ref-1"));
     assertEquals("text (mark)", email.getValue().text());
     verify(newsletterCampaignComposer).compose(eq(PageKey.parse("portal::newsletters::nl3_abc")), eq("This week"), any(), any(), eq("editor"), any());
-    verify(newsletterMailSender).send(email.getValue(), "a@example.com");
-    verify(newsletterMailSender).send(email.getValue(), "b@example.com");
+    verify(newsletterMailSender).send(new NewsletterAddressedEmail(email.getValue(), "a@example.com", null));
+    verify(newsletterMailSender).send(new NewsletterAddressedEmail(email.getValue(), "b@example.com", null));
     verify(newsletterCampaignWriter).markSent(TEST_ID);
     verify(newsletterPictureService, never()).deleteCopies(anyList());
   }
 
   @Test
   void testAnAddressThatCantBeReachedKeepsTheTestFromNoOther() throws Exception {
-    doThrow(new IllegalStateException("smtp")).when(newsletterMailSender).send(any(), eq("a@example.com"));
+    doThrow(new IllegalStateException("smtp")).when(newsletterMailSender).send(to("a@example.com"));
     service.prepare(TEST_ID);
-    verify(newsletterMailSender).send(any(), eq("b@example.com"));
+    verify(newsletterMailSender).send(to("b@example.com"));
     verify(newsletterCampaignWriter).markSent(TEST_ID);
   }
 
   @Test
   void testATestThatReachesNoAddressIsSkippedAndNotTriedAgain() throws Exception {
-    doThrow(new IllegalStateException("smtp")).when(newsletterMailSender).send(any(), anyString());
+    doThrow(new IllegalStateException("smtp")).when(newsletterMailSender).send(any());
     service.prepare(TEST_ID);
     verify(newsletterCampaignWriter).skipFailed(TEST_ID);
     verify(newsletterCampaignWriter, never()).markSent(anyLong());
-    verify(newsletterMailSender, times(2)).send(any(), anyString());
+    verify(newsletterMailSender, times(2)).send(any());
   }
 
   @Test
@@ -309,7 +310,7 @@ class NewsletterCampaignServiceTest {
     verify(newsletterCampaignComposer, times(3)).compose(any(), anyString(), any(), any(), anyString(), any());
     verify(newsletterCampaignWriter, times(3)).releaseClaim(eq(TEST_ID), anyInt());
     verify(newsletterCampaignWriter).skipSpent(eq(TEST_ID), eq(3), any());
-    verify(newsletterMailSender, never()).send(any(), anyString());
+    verify(newsletterMailSender, never()).send(any());
   }
 
   @Test
@@ -382,17 +383,17 @@ class NewsletterCampaignServiceTest {
 
     verify(newsletterCampaignWriter, never()).skipFailed(anyLong());
     verify(newsletterCampaignWriter, never()).releaseClaim(anyLong(), anyInt());
-    verify(newsletterMailSender, times(2)).send(any(), anyString());
+    verify(newsletterMailSender, times(2)).send(any());
   }
 
   @Test
   void testAnErrorAtOneAddressKeepsTheTestFromNoOtherAndNeverSkipsIt() throws Exception {
     when(newsletterCampaignWriter.claim(eq(TEST_ID), eq(3), any())).thenReturn(1, 0);
-    lenient().doThrow(new NoClassDefFoundError("mail")).when(newsletterMailSender).send(any(), eq("b@example.com"));
+    lenient().doThrow(new NoClassDefFoundError("mail")).when(newsletterMailSender).send(to("b@example.com"));
 
     service.prepare(TEST_ID);
 
-    verify(newsletterMailSender).send(any(), eq("a@example.com"));
+    verify(newsletterMailSender).send(to("a@example.com"));
     verify(newsletterCampaignWriter).markSent(TEST_ID);
     verify(newsletterCampaignWriter, never()).skipFailed(anyLong());
   }
@@ -503,7 +504,7 @@ class NewsletterCampaignServiceTest {
     verify(newsletterCampaignWriter).startCampaign(eq(CAMPAIGN_ID), eq(1), eq(2), email.capture(), eq(List.of(51L)), eq(List.of(ITEM)), eq(List.of(READER)));
     assertTrue(email.getValue().html().contains("p/campaign-token"), email.getValue().html());
     assertFalse(email.getValue().html().contains("Secret") || email.getValue().html().contains("link-1"), email.getValue().html());
-    verify(newsletterMailSender, never()).send(any(), anyString());
+    verify(newsletterMailSender, never()).send(any());
     verify(newsletterCampaignWriter, never()).markSent(anyLong());
   }
 
@@ -603,6 +604,10 @@ class NewsletterCampaignServiceTest {
   private void assertRefused(String code, List<String> addresses) {
     assertEquals(code,
                  assertThrows(IllegalArgumentException.class, () -> service.sendTest(ID, "click-1", addresses, "requester")).getMessage());
+  }
+
+  private static NewsletterAddressedEmail to(String address) {
+    return org.mockito.ArgumentMatchers.argThat(email -> email != null && address.equals(email.address()));
   }
 
 }

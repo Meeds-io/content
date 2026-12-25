@@ -29,13 +29,23 @@ import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
  * @param email       its email, each content link a placeholder
  * @param items       the contents it lists, with who may open them now
  * @param linkReaders who the title of each content link is for now
- * @param pageAddress its web page
+ * @param name        the newsletter's name
+ * @param domain      the platform's address, with no trailing slash
+ * @param pagePath    the path of its web page
+ * @param secret      signs the addresses its email holds
  */
 public record NewsletterSending(List<NewsletterAudience> audience,
                                 NewsletterEmailContent email,
                                 List<NewsletterCampaignItem> items,
                                 List<NewsletterContentLinkReader> linkReaders,
-                                String pageAddress) {
+                                String name,
+                                String domain,
+                                String pagePath,
+                                String secret) {
+
+  public String pageAddress() {
+    return domain + pagePath;
+  }
 
   public boolean isPublic() {
     return audience.stream().anyMatch(entry -> entry.kind() == NewsletterAudienceKind.PUBLIC);

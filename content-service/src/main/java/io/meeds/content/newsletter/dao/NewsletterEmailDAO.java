@@ -23,6 +23,7 @@ import java.util.List;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -41,6 +42,11 @@ public interface NewsletterEmailDAO extends JpaRepository<NewsletterEmailEntity,
                                @Param("afterId") long afterId,
                                @Param("lastId") long lastId,
                                Pageable pageable);
+
+  /** Marks an address, never deleted: added again, it stays unsubscribed */
+  @Modifying
+  @Query("UPDATE NewsletterEmail e SET e.unsubscribed = true WHERE e.id = :id")
+  int unsubscribe(@Param("id") long id);
 
   /**
    * @return the id of the last address added to the newsletter, 0 when it has

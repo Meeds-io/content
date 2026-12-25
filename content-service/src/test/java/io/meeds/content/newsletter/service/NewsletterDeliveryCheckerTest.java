@@ -19,6 +19,7 @@
 package io.meeds.content.newsletter.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -75,6 +76,7 @@ import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.model.Newsletter;
+import io.meeds.content.newsletter.model.NewsletterAddressedEmail;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaign;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
@@ -85,7 +87,9 @@ import io.meeds.content.newsletter.model.NewsletterDelivery;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.model.NewsletterNarrowing;
 import io.meeds.content.newsletter.model.NewsletterPreparation;
+import io.meeds.content.newsletter.model.NewsletterRecipientCheck;
 import io.meeds.content.newsletter.model.NewsletterSending;
+import io.meeds.content.newsletter.plugin.NewsletterCampaignPlugin;
 import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
 import io.meeds.content.newsletter.storage.NewsletterDeliveryStorage;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
@@ -128,7 +132,15 @@ class NewsletterDeliveryCheckerTest {
 
   private static final NewsletterContentLinkReader ADDRESS  = new NewsletterContentLinkReader("notes", "9", ContentLinkReaderKind.ADDRESS, "");
 
-  private static final String                      PAGE     = StringUtils.removeEnd(CommonsUtils.getCurrentDomain(), "/") + "/newsletter/weekly/2026-12-24";
+  private static final String                      NAME     = "Weekly";
+
+  private static final String                      DOMAIN   = StringUtils.removeEnd(CommonsUtils.getCurrentDomain(), "/");
+
+  private static final String                      PATH     = "/newsletter/weekly/2026-12-24";
+
+  private static final String                      PAGE     = DOMAIN + PATH;
+
+  private static final String                      SECRET   = "c2VjcmV0";
 
   private static final ActivityListSelection       ARTICLE  = new ActivityListSelection("news", "7");
 
@@ -199,6 +211,9 @@ class NewsletterDeliveryCheckerTest {
     lenient().when(userSettingService.get("mary")).thenReturn(setting);
     lenient().when(setting.isEnabled()).thenReturn(true);
     lenient().when(setting.isChannelGloballyActive(MailChannel.ID)).thenReturn(true);
+    lenient().when(pluginSettingService.isActive(MailChannel.ID, NewsletterCampaignPlugin.ID)).thenReturn(true);
+    lenient().when(userSettingService.isChannelPluginStoredActive("mary", MailChannel.ID, NewsletterCampaignPlugin.ID)).thenReturn(true);
+    lenient().when(newsletterCampaignStorage.getLinksSecret(CAMPAIGN)).thenReturn(SECRET);
     lenient().when(spaceService.getSpaceById(5L)).thenReturn(space);
     lenient().when(newsletterStorage.getSubscribedAddress(11)).thenReturn("ext@example.com");
     LocaleConfig locale = mock(LocaleConfig.class);
@@ -215,7 +230,7 @@ class NewsletterDeliveryCheckerTest {
 
   @Test
   void testAUserGetsTheTitleOfALinkOnlyWhileAStoredReaderAdmitsThem() {
-    assertEquals("mary@example.com", checker.getEmail(TO_USER, sending(List.of(EVERYONE))).address());
+    assertEquals("mary@example.com", email(TO_USER, sending(List.of(EVERYONE))).address());
     assertEquals("Title (https://users)", text(TO_USER, EVERYONE));
     assertEquals("(mark)", text(TO_USER, GROUP));
     when(aclIdentity.isMemberOf("/spaces/a")).thenReturn(true);
@@ -227,7 +242,7 @@ class NewsletterDeliveryCheckerTest {
 
   @Test
   void testAnAddressGetsTheTitleOfALinkOnlyWhenItOpensWithNoSignIn() {
-    assertEquals("ext@example.com", checker.getEmail(TO_EMAIL, sending(List.of())).address());
+    assertEquals("ext@example.com", email(TO_EMAIL, sending(List.of())).address());
     assertEquals("Title (https://open)", text(TO_EMAIL, ADDRESS));
     assertEquals("(mark)", text(TO_EMAIL, GROUP, EVERYONE));
   }
@@ -235,57 +250,57 @@ class NewsletterDeliveryCheckerTest {
   @Test
   void testAUserWhoNoLongerReceivesItIsSkipped() {
     NewsletterSending sending = sending(List.of());
-    assertNotNull(checker.getEmail(TO_USER, sending));
+    assertNotNull(email(TO_USER, sending));
 
     mary.setEnable(false);
-    assertNull(checker.getEmail(TO_USER, sending));
+    assertNull(email(TO_USER, sending));
     mary.setEnable(true);
     mary.setDeleted(true);
-    assertNull(checker.getEmail(TO_USER, sending));
+    assertNull(email(TO_USER, sending));
     mary.setDeleted(false);
 
     when(newsletterService.isInAudience(AUDIENCE, aclIdentity, "mary")).thenReturn(false, true);
-    assertNull(checker.getEmail(TO_USER, sending));
+    assertNull(email(TO_USER, sending));
     when(pluginSettingService.isChannelActive(MailChannel.ID)).thenReturn(false, true);
-    assertNull(checker.getEmail(TO_USER, sending));
+    assertNull(email(TO_USER, sending));
     when(setting.isEnabled()).thenReturn(false, true);
-    assertNull(checker.getEmail(TO_USER, sending));
+    assertNull(email(TO_USER, sending));
     when(setting.isChannelGloballyActive(MailChannel.ID)).thenReturn(false, true);
-    assertNull(checker.getEmail(TO_USER, sending));
+    assertNull(email(TO_USER, sending));
     when(userSettingService.get("mary")).thenReturn(null, setting);
-    assertNull(checker.getEmail(TO_USER, sending));
+    assertNull(email(TO_USER, sending));
     mary.getProfile().setProperty(Profile.EMAIL, "not an address");
-    assertNull(checker.getEmail(TO_USER, sending));
+    assertNull(email(TO_USER, sending));
     mary.getProfile().setProperty(Profile.EMAIL, "mary@example.com");
-    assertNotNull(checker.getEmail(TO_USER, sending));
+    assertNotNull(email(TO_USER, sending));
 
     when(userAcl.getUserIdentity("mary")).thenReturn(null);
-    assertNull(checker.getEmail(TO_USER, sending));
+    assertNull(email(TO_USER, sending));
     when(identityManager.getIdentity(11L)).thenReturn(null);
-    assertNull(checker.getEmail(TO_USER, sending));
+    assertNull(email(TO_USER, sending));
   }
 
   @Test
   void testAUserWhoCantOpenAListedItemIsSkipped() {
-    assertNotNull(checker.getEmail(TO_USER, sending(List.of(), item(CampaignItemAccess.ALL_USERS, 0, true))));
-    assertNull(checker.getEmail(TO_USER, sending(List.of(), item(CampaignItemAccess.ALL_USERS, 0, false), item(CampaignItemAccess.NO_USER, 0, false))));
+    assertNotNull(email(TO_USER, sending(List.of(), item(CampaignItemAccess.ALL_USERS, 0, true))));
+    assertNull(email(TO_USER, sending(List.of(), item(CampaignItemAccess.ALL_USERS, 0, false), item(CampaignItemAccess.NO_USER, 0, false))));
 
     NewsletterSending toSpace = sending(List.of(), item(CampaignItemAccess.SPACE, 5, false));
-    assertNull(checker.getEmail(TO_USER, toSpace));
+    assertNull(email(TO_USER, toSpace));
     when(spaceService.isMember(space, "mary")).thenReturn(true);
-    assertNotNull(checker.getEmail(TO_USER, toSpace));
+    assertNotNull(email(TO_USER, toSpace));
     when(spaceService.isMember(space, "mary")).thenReturn(false);
     when(spaceService.isSuperManager("mary")).thenReturn(true);
-    assertNotNull(checker.getEmail(TO_USER, toSpace));
-    assertNull(checker.getEmail(TO_USER, sending(List.of(), item(CampaignItemAccess.SPACE, 6, false))));
+    assertNotNull(email(TO_USER, toSpace));
+    assertNull(email(TO_USER, sending(List.of(), item(CampaignItemAccess.SPACE, 6, false))));
   }
 
   @Test
   void testAnAddressThatUnsubscribedOrWhoseItemsAreClosedIsSkipped() {
-    assertNotNull(checker.getEmail(TO_EMAIL, sending(List.of(), item(CampaignItemAccess.SPACE, 5, false))));
-    assertNull(checker.getEmail(TO_EMAIL, sending(List.of(), item(CampaignItemAccess.ALL_USERS, 0, true))));
+    assertNotNull(email(TO_EMAIL, sending(List.of(), item(CampaignItemAccess.SPACE, 5, false))));
+    assertNull(email(TO_EMAIL, sending(List.of(), item(CampaignItemAccess.ALL_USERS, 0, true))));
     when(newsletterStorage.getSubscribedAddress(11)).thenReturn(null);
-    assertNull(checker.getEmail(TO_EMAIL, sending(List.of())));
+    assertNull(email(TO_EMAIL, sending(List.of())));
   }
 
   @Test
@@ -368,26 +383,26 @@ class NewsletterDeliveryCheckerTest {
   @Test
   void testAnEmailOfABatchDoesNotLeaveOnceItsCampaignEndedOrItsNewsletterWasDeleted() {
     NewsletterSending sending = sending(List.of());
-    assertNotNull(checker.getEmail(TO_USER, sending));
+    assertNotNull(email(TO_USER, sending));
 
     when(newsletterStorage.getNewsletter(ID)).thenReturn(newsletter(true));
-    assertNull(checker.getEmail(TO_USER, sending));
+    assertNull(email(TO_USER, sending));
     when(newsletterStorage.getNewsletter(ID)).thenReturn(newsletter(false));
-    assertNotNull(checker.getEmail(TO_USER, sending));
+    assertNotNull(email(TO_USER, sending));
     when(newsletterStorage.getCampaign(CAMPAIGN)).thenReturn(campaign(CampaignStatus.CANCELLED));
-    assertNull(checker.getEmail(TO_USER, sending));
+    assertNull(email(TO_USER, sending));
   }
 
   @Test
   void testAUserAndAnyoneOnAPublicNewsletterGetTheLinkToThePageAndOtherAddressesNone() {
     NewsletterEmailContent email = new NewsletterEmailContent("s", "<p>x</p>" + NewsletterEmailSlotUtils.toPageLinkSlot("Read"), "x");
-    NewsletterSending toUsers = new NewsletterSending(AUDIENCE, email, List.of(), List.of(), PAGE);
-    assertTrue(checker.getEmail(TO_USER, toUsers).email().html().contains("<a href=\"" + PAGE + "\" rel=\"noopener noreferrer\">Read</a>"));
-    assertEquals("x\n\nRead: " + PAGE, checker.getEmail(TO_USER, toUsers).email().text());
-    assertEquals(new NewsletterEmailContent("s", "<p>x</p>", "x"), checker.getEmail(TO_EMAIL, toUsers).email());
+    NewsletterSending toUsers = new NewsletterSending(AUDIENCE, email, List.of(), List.of(), NAME, DOMAIN, PATH, SECRET);
+    assertTrue(email(TO_USER, toUsers).email().html().contains("<a href=\"" + PAGE + "\" rel=\"noopener noreferrer\">Read</a>"));
+    assertEquals("x\n\nRead: " + PAGE, email(TO_USER, toUsers).email().text());
+    assertEquals(new NewsletterEmailContent("s", "<p>x</p>", "x"), email(TO_EMAIL, toUsers).email());
 
-    NewsletterSending toAnyone = new NewsletterSending(List.of(new NewsletterAudience(NewsletterAudienceKind.PUBLIC, null)), email, List.of(), List.of(), PAGE);
-    assertEquals("x\n\nRead: " + PAGE, checker.getEmail(TO_EMAIL, toAnyone).email().text());
+    NewsletterSending toAnyone = new NewsletterSending(List.of(new NewsletterAudience(NewsletterAudienceKind.PUBLIC, null)), email, List.of(), List.of(), NAME, DOMAIN, PATH, SECRET);
+    assertEquals("x\n\nRead: " + PAGE, email(TO_EMAIL, toAnyone).email().text());
   }
 
   @Test
@@ -395,10 +410,10 @@ class NewsletterDeliveryCheckerTest {
     String slot = ActivityListNumbersUtils.toSlot("news", "7", "{0} & {1}");
     NewsletterEmailContent email = new NewsletterEmailContent("s", slot, slot);
     NewsletterCampaignItem item = item(CampaignItemAccess.ALL_USERS, 0, false).withNumbers(new ActivityListItemNumbers(24, 8));
-    NewsletterSending sending = new NewsletterSending(AUDIENCE, email, List.of(item), List.of(), PAGE);
+    NewsletterSending sending = new NewsletterSending(AUDIENCE, email, List.of(item), List.of(), NAME, DOMAIN, PATH, SECRET);
 
-    assertEquals(new NewsletterEmailContent("s", "24 &amp; 8", "24 & 8"), checker.getEmail(TO_USER, sending).email());
-    assertEquals(new NewsletterEmailContent("s", "24 &amp; 8", "24 & 8"), checker.getEmail(TO_EMAIL, sending).email());
+    assertEquals(new NewsletterEmailContent("s", "24 &amp; 8", "24 & 8"), email(TO_USER, sending).email());
+    assertEquals(new NewsletterEmailContent("s", "24 &amp; 8", "24 & 8"), email(TO_EMAIL, sending).email());
     verify(activityListService, never()).getItemNumbers(any());
   }
 
@@ -474,14 +489,55 @@ class NewsletterDeliveryCheckerTest {
     assertEquals(List.of(closed), checker.readNarrowing(CAMPAIGN).readers());
   }
 
+  /** The settings of the email channel stop the email alone: the onsite one follows its own */
+  @Test
+  void testAUserWhoGetsNoEmailIsStillNotified() {
+    NewsletterSending sending = sending(List.of());
+    assertEquals("mary", checker.check(TO_USER, sending).username());
+
+    when(userSettingService.isChannelPluginStoredActive("mary", MailChannel.ID, NewsletterCampaignPlugin.ID)).thenReturn(false, true);
+    assertEquals(new NewsletterRecipientCheck("mary", null), checker.check(TO_USER, sending));
+    when(pluginSettingService.isActive(MailChannel.ID, NewsletterCampaignPlugin.ID)).thenReturn(false, true);
+    assertEquals(new NewsletterRecipientCheck("mary", null), checker.check(TO_USER, sending));
+    when(pluginSettingService.isChannelActive(MailChannel.ID)).thenReturn(false, true);
+    assertEquals(new NewsletterRecipientCheck("mary", null), checker.check(TO_USER, sending));
+    mary.getProfile().setProperty(Profile.EMAIL, null);
+    assertEquals(new NewsletterRecipientCheck("mary", null), checker.check(TO_USER, sending));
+
+    when(newsletterService.isInAudience(AUDIENCE, aclIdentity, "mary")).thenReturn(false);
+    assertNull(checker.check(TO_USER, sending));
+    assertNull(checker.check(TO_EMAIL, sending).username());
+  }
+
+  @Test
+  void testEachRecipientHasTheirOwnUnsubscribeLinkSayingWhatItDoesForThem() {
+    String slot = NewsletterEmailSlotUtils.toUnsubscribeSlot("Unsubscribe", "{0} by email.", "{0} this newsletter.");
+    NewsletterSending sending = new NewsletterSending(AUDIENCE, new NewsletterEmailContent("s", slot, "x"), List.of(), List.of(), NAME, DOMAIN, PATH, SECRET);
+
+    NewsletterAddressedEmail user = checker.check(TO_USER, sending).email();
+    NewsletterAddressedEmail address = checker.check(TO_EMAIL, sending).email();
+
+    assertEquals(DOMAIN + NewsletterUnsubscribeService.getPath(TO_USER, SECRET), user.unsubscribeAddress());
+    assertEquals(DOMAIN + NewsletterUnsubscribeService.getPath(TO_EMAIL, SECRET), address.unsubscribeAddress());
+    assertNotEquals(user.unsubscribeAddress(), address.unsubscribeAddress());
+    assertEquals("x\n\nUnsubscribe by email.\n" + user.unsubscribeAddress(), user.email().text());
+    assertEquals("x\n\nUnsubscribe this newsletter.\n" + address.unsubscribeAddress(), address.email().text());
+    assertTrue(user.email().html().contains("href=\"" + user.unsubscribeAddress() + "\""), user.email().html());
+  }
+
+  private NewsletterAddressedEmail email(NewsletterDelivery delivery, NewsletterSending sending) {
+    NewsletterRecipientCheck check = checker.check(delivery, sending);
+    return check == null ? null : check.email();
+  }
+
   private String text(NewsletterDelivery delivery, NewsletterContentLinkReader... readers) {
-    NewsletterEmailContent email = checker.getEmail(delivery, sending(List.of(readers))).email();
+    NewsletterEmailContent email = email(delivery, sending(List.of(readers))).email();
     assertEquals(email.html().contains("Title"), email.text().contains("Title"), email.html());
     return email.text();
   }
 
   private static NewsletterSending sending(List<NewsletterContentLinkReader> readers, NewsletterCampaignItem... items) {
-    return new NewsletterSending(AUDIENCE, EMAIL, List.of(items), readers, PAGE);
+    return new NewsletterSending(AUDIENCE, EMAIL, List.of(items), readers, NAME, DOMAIN, PATH, SECRET);
   }
 
   private static NewsletterCampaignItem item(CampaignItemAccess access, long spaceId, boolean closedToAddresses) {
