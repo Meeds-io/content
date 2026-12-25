@@ -73,7 +73,7 @@ public class NewsletterRestEntity {
   /**
    * After a save, whether the campaigns are skipped until a manager saves the
    * design, the last one who saved it no longer managing the newsletter; null
-   * on a read.
+   * on a creation or a read.
    */
   private Boolean                            campaignsSkipped;
 

@@ -832,24 +832,33 @@ class ActivityListServiceTest {
     draft.setId("9");
     draft.setTitle("Not published yet");
     when(newsService.getNewsArticleById("9")).thenReturn(draft);
-    when(newsService.canViewNews(draft, VIEWER)).thenReturn(true);
+    lenient().when(newsService.canViewNews(draft, VIEWER)).thenReturn(true);
     News hidden = article("5", "draft", false, null);
     hidden.setId("8");
     hidden.setTitle("Nobody else's draft");
     when(newsService.getNewsArticleById("8")).thenReturn(hidden);
+    News untitled = article("5", "draft", false, null);
+    untitled.setId("7");
+    untitled.setTitle(" ");
+    when(newsService.getNewsArticleById("7")).thenReturn(untitled);
+    lenient().when(newsService.canViewNews(untitled, VIEWER)).thenReturn(true);
     activity("1", null, "Out of reach");
     ActivityListSettings settings = new ActivityListSettings(ActivityListType.SELECTED, List.of(), List.of(), List.of(), List.of(),
                                                              ActivityListPeriod.CUSTOM, null, null,
                                                              List.of(new ActivityListSelection("news", "9"),
-                                                                     new ActivityListSelection("activity", "1"),
                                                                      new ActivityListSelection("news", "8"),
+                                                                     new ActivityListSelection("news", "7"),
+                                                                     new ActivityListSelection("activity", "1"),
                                                                      new ActivityListSelection("activity", "404")),
                                                              3, null, false, null);
     ActivityListResult result = service.getItems(settings, ActivityListAudience.lastEditor(VIEWER).toldTo(VIEWER), Locale.ENGLISH, TODAY);
     assertTrue(result.items().isEmpty());
     assertEquals(List.of(new ActivityListLeftOutItem("Not published yet", ActivityListLeftOutReason.NOT_PUBLISHED),
+                         new ActivityListLeftOutItem(result.leftOut().get(1).title(), ActivityListLeftOutReason.NOT_PUBLISHED),
                          new ActivityListLeftOutItem(null, ActivityListLeftOutReason.EDITOR)),
                  result.leftOut());
+    // An item with no title is told by its address
+    assertTrue(result.leftOut().get(1).title().startsWith("/"), result.leftOut().get(1).title());
   }
 
   private void stubIds(List<String> ids) {

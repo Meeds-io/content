@@ -20,9 +20,9 @@ package io.meeds.content.activitylist.constant;
 
 /**
  * Why a newsletter's Activity List leaves out an item its settings admit: it
- * is an article that is not published, a user recipient can't open it, or,
- * for a newsletter sent to no user in particular, the manager who edits it
- * can't
+ * is an article that is not published, nothing establishes that every user
+ * recipient can open it, or, for a newsletter sent to no user in particular,
+ * the manager who edits it can't
  */
 public enum ActivityListLeftOutReason {
   NOT_PUBLISHED, RECIPIENTS, EDITOR;
