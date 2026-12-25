@@ -23,7 +23,6 @@ import static io.meeds.content.activitylist.constant.ActivityListConstants.*;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -203,7 +202,7 @@ public class ActivityListService {
       }
     }
     boolean hasMore = items.size() > settings.limit();
-    return new ActivityListResult(List.copyOf(hasMore ? items.subList(0, settings.limit()) : items), hasMore, !hasMore && sourcesCut, toList(leftOut));
+    return new ActivityListResult(List.copyOf(hasMore ? items.subList(0, settings.limit()) : items), hasMore, !hasMore && sourcesCut, List.copyOf(leftOut.values()));
   }
 
   /**
@@ -339,7 +338,7 @@ public class ActivityListService {
       }
     }
     boolean hasMore = items.size() > settings.limit();
-    return new ActivityListResult(List.copyOf(hasMore ? items.subList(0, settings.limit()) : items), hasMore, false, toList(leftOut));
+    return new ActivityListResult(List.copyOf(hasMore ? items.subList(0, settings.limit()) : items), hasMore, false, List.copyOf(leftOut.values()));
   }
 
   /**
@@ -455,10 +454,8 @@ public class ActivityListService {
       return toItem(activity, article, settings, audience, locale);
     }
     if (leftOut != null && StringUtils.isNotBlank(audience.manager())) {
-      ActivityListLeftOutItem item = toLeftOutItem(activity, article, audience, locale);
-      // Those the manager can't open share one key: neither their number nor their place in the list is told
-      leftOut.putIfAbsent(item.title() == null ? "" : getItemKey(activity == null ? null : activity.getId(), article == null ? null : article.getId()),
-                          item);
+      leftOut.putIfAbsent(getItemKey(activity == null ? null : activity.getId(), article == null ? null : article.getId()),
+                          toLeftOutItem(activity, article, audience, locale));
     }
     return null;
   }
@@ -515,17 +512,10 @@ public class ActivityListService {
     return items.size() < settings.limit() ? leftOut : null;
   }
 
-  /** The entry of those the manager can't open comes last, wherever they were met */
-  private List<ActivityListLeftOutItem> toList(Map<String, ActivityListLeftOutItem> leftOut) {
-    return leftOut.values()
-                  .stream()
-                  .sorted(Comparator.comparing(item -> item.title() == null))
-                  .toList();
-  }
-
   /**
-   * What a manager is told of an item left out: its title, and that it is not
-   * published, only when they can open it themselves
+   * What a manager is told of an item left out: its title and why it is left
+   * out; of an item they can't open, only what its audience requires, as a
+   * restricted content link tells nothing of its content
    */
   private ActivityListLeftOutItem toLeftOutItem(ExoSocialActivity activity, News article, ActivityListAudience audience, Locale locale) {
     ActivityListLeftOutReason reason = audience.kind() == ActivityListAudienceKind.EVERY_USER_RECIPIENT ? ActivityListLeftOutReason.RECIPIENTS

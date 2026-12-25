@@ -787,8 +787,8 @@ class ActivityListServiceTest {
 
   /**
    * The manager who edits a newsletter is told each item its recipients keep
-   * from being listed by its title when they can open it themselves, once
-   * and last for all the others, and nothing of those met once the list is full
+   * from being listed, by its title only when they can open it themselves,
+   * and nothing of those met once the list is full
    */
   @Test
   void theManagerIsToldWhatTheRecipientsLeaveOutOfTheList() throws Exception {
@@ -812,7 +812,8 @@ class ActivityListServiceTest {
 
     ActivityListResult told = service.getItems(settings, recipients.toldTo(VIEWER), Locale.ENGLISH, TODAY);
     assertEquals(List.of("3"), told.items().stream().map(ActivityListItem::activityId).toList());
-    assertEquals(List.of(new ActivityListLeftOutItem("Readable by the manager", ActivityListLeftOutReason.RECIPIENTS),
+    assertEquals(List.of(new ActivityListLeftOutItem(null, ActivityListLeftOutReason.RECIPIENTS),
+                         new ActivityListLeftOutItem("Readable by the manager", ActivityListLeftOutReason.RECIPIENTS),
                          new ActivityListLeftOutItem(null, ActivityListLeftOutReason.RECIPIENTS)),
                  told.leftOut());
 
@@ -823,7 +824,7 @@ class ActivityListServiceTest {
 
   /**
    * Among selected items, one that is not published is told as such, by its
-   * title, to a manager who can open it only; for a newsletter sent to no user in
+   * title only to a manager who can open it; for a newsletter sent to no user in
    * particular, the manager's own access is what leaves an item out
    */
   @Test
@@ -854,11 +855,12 @@ class ActivityListServiceTest {
     ActivityListResult result = service.getItems(settings, ActivityListAudience.lastEditor(VIEWER).toldTo(VIEWER), Locale.ENGLISH, TODAY);
     assertTrue(result.items().isEmpty());
     assertEquals(List.of(new ActivityListLeftOutItem("Not published yet", ActivityListLeftOutReason.NOT_PUBLISHED),
-                         new ActivityListLeftOutItem(result.leftOut().get(1).title(), ActivityListLeftOutReason.NOT_PUBLISHED),
+                         new ActivityListLeftOutItem(null, ActivityListLeftOutReason.EDITOR),
+                         new ActivityListLeftOutItem(result.leftOut().get(2).title(), ActivityListLeftOutReason.NOT_PUBLISHED),
                          new ActivityListLeftOutItem(null, ActivityListLeftOutReason.EDITOR)),
                  result.leftOut());
     // An item with no title is told by its address
-    assertTrue(result.leftOut().get(1).title().startsWith("/"), result.leftOut().get(1).title());
+    assertTrue(result.leftOut().get(2).title().startsWith("/"), result.leftOut().get(2).title());
   }
 
   private void stubIds(List<String> ids) {

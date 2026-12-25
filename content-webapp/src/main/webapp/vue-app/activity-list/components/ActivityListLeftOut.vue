@@ -42,14 +42,12 @@
     </v-btn>
     <ul v-if="expanded" class="activity-list-left-out-items ps-0 mb-0">
       <li
-        v-for="(item, index) in titled"
+        v-for="(item, index) in items"
         :key="index"
         class="activity-list-left-out-item py-1">
-        <div :title="item.title" class="text-body text-truncate">{{ item.title }}</div>
+        <!-- The server gives no title for an item the manager can't open -->
+        <div :title="item.title" class="text-body text-truncate">{{ item.title || $t('activityList.leftOut.restricted') }}</div>
         <div class="text-subtitle">{{ $t(`activityList.leftOut.${item.reason}`) }}</div>
-      </li>
-      <li v-if="hidden" class="activity-list-left-out-hidden text-subtitle py-1">
-        {{ $t(`activityList.leftOut.hidden.${hidden.reason}`) }}
       </li>
     </ul>
   </div>
@@ -65,14 +63,5 @@ export default {
   data: () => ({
     expanded: false,
   }),
-  computed: {
-    titled() {
-      return this.items.filter(item => item.title);
-    },
-    hidden() {
-      // The server answers one entry without a title for all those the manager can't open
-      return this.items.find(item => !item.title);
-    },
-  },
 };
 </script>

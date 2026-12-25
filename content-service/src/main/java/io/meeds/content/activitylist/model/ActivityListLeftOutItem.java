@@ -26,12 +26,12 @@ import io.meeds.content.activitylist.constant.ActivityListLeftOutReason;
 
 /**
  * An item the settings of a newsletter's Activity List admit and its audience
- * does not. All those the manager who is told can't open make one entry, which
- * says neither how many they are nor whether they are published
+ * does not
  *
- * @param title  its title, its address when it has none; null in the entry of
- *                 those the manager can't open
- * @param reason why it is left out
+ * @param title  its title, its address when it has none; null when the manager
+ *                 who is told can't open the item
+ * @param reason why it is left out; for an item without title, never that it is
+ *                 not published
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ActivityListLeftOutItem(String title, ActivityListLeftOutReason reason) implements Serializable {
