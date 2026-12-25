@@ -338,7 +338,7 @@ class NewsletterRecipientsServiceTest {
   @Test
   void aCampaignIsReadAsWhoAskedForItUntilItsDesignIsSaved() {
     when(identityManager.getIdentity(7L)).thenReturn(new Identity("organization", "requester"));
-    when(identityManager.getIdentity("8")).thenReturn(new Identity("organization", "editor"));
+    when(identityManager.getIdentity(8L)).thenReturn(new Identity("organization", "editor"));
     assertEquals("requester", service.getCampaignEditor(newsletter(0), 7));
     assertEquals("editor", service.getCampaignEditor(newsletter(8), 7));
     assertNull(service.getCampaignEditor(newsletter(0), 9));
@@ -350,7 +350,8 @@ class NewsletterRecipientsServiceTest {
 
   @SuppressWarnings("unchecked")
   private void users(String groupId, String... usernames) throws Exception {
-    lenient().when(groupHandler.findGroupById(groupId)).thenReturn(mock(Group.class));
+    Group group = mock(Group.class);
+    lenient().when(groupHandler.findGroupById(groupId)).thenReturn(group);
     User[] users = Stream.of(usernames).map(username -> {
       User user = mock(User.class);
       lenient().when(user.getUserName()).thenReturn(username);

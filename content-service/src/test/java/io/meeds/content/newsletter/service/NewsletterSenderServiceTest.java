@@ -395,7 +395,7 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
 
   private void awaitIdle(NewsletterSenderService node) throws InterruptedException {
     for (int i = 0; i < 1500 && isBusy(node); i++) {
-      Thread.sleep(20);
+      Thread.sleep(20); // NOSONAR polls the end of the turn
     }
     assertFalse("The turn did not end", isBusy(node));
   }

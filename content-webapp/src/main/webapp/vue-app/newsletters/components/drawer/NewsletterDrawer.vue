@@ -397,27 +397,25 @@ export default {
         return Promise.resolve(false);
       }
       const use = this.uses;
-      return this.save().then(saved => {
-        if (!saved || use !== this.uses) {
-          return false;
-        }
-        this.saving = true;
-        return this.$newsletterService.countRecipients(this.newsletterId)
-          .then(count => this.during(use, () => {
-            this.recipientsCount = count;
+      return this.save().then(saved => saved && use === this.uses && this.confirmSending(use));
+    },
+    confirmSending(use) {
+      this.saving = true;
+      return this.$newsletterService.countRecipients(this.newsletterId)
+        .then(count => this.during(use, () => {
+          this.recipientsCount = count;
+          this.saving = false;
+          this.$refs.sendDialog.open();
+          return true;
+        }))
+        .catch(() => {
+          this.alert(this.$t('newsletters.error'), 'error');
+          this.during(use, () => {
             this.saving = false;
-            this.$refs.sendDialog.open();
-            return true;
-          }))
-          .catch(() => {
-            this.alert(this.$t('newsletters.error'), 'error');
-            this.during(use, () => {
-              this.saving = false;
-              this.focusOpenStep();
-            });
-            return false;
+            this.focusOpenStep();
           });
-      });
+          return false;
+        });
     },
     // Closed without sending, the dialog gives the focus back to the button that asked, disabled meanwhile
     returnFocusToSend() {

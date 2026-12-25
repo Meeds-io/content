@@ -61,6 +61,7 @@ import io.meeds.content.newsletter.model.NewsletterContentLinkReader;
 import io.meeds.content.newsletter.model.NewsletterContentLinkVersions;
 import io.meeds.content.newsletter.model.NewsletterDelivery;
 import io.meeds.content.newsletter.model.NewsletterNarrowing;
+import io.meeds.content.newsletter.model.NewsletterPreparation;
 import io.meeds.content.newsletter.model.NewsletterSending;
 import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
 import io.meeds.content.newsletter.storage.NewsletterDeliveryStorage;
@@ -128,13 +129,16 @@ public class NewsletterDeliveryChecker {
    * Reads again who may open a campaign's contents, once for all the
    * recipients of a turn. An item that no longer exists stays as it is.
    *
-   * @return what is narrower than stored
+   * @return what is narrower than stored, nothing when the campaign is gone
    */
   public NewsletterNarrowing readNarrowing(long campaignId) {
     List<NewsletterCampaignItem> narrowed = new ArrayList<>();
     List<Long> closed = new ArrayList<>();
     List<NewsletterCampaignItem> items = newsletterDeliveryStorage.getItems(campaignId);
     AudienceAccess access = items.isEmpty() ? null : getAccess(campaignId);
+    if (access == null && !items.isEmpty()) {
+      return new NewsletterNarrowing(narrowed, closed, List.of());
+    }
     for (NewsletterCampaignItem item : items) {
       ActivityListSelection selection = new ActivityListSelection(item.objectType(), item.objectId());
       NewsletterCampaignItem current = narrow(item, activityListService.getItemAccess(selection));
@@ -248,13 +252,19 @@ public class NewsletterDeliveryChecker {
     return space != null && (spaceService.isMember(space, username) || spaceService.isSuperManager(username));
   }
 
-  /** For whom the campaign's contents are read, its newsletter's last editor being the one of now */
+  /**
+   * @return for whom the campaign's contents are read, its newsletter's last
+   *         editor being the one of now, null when the campaign is gone
+   */
   private AudienceAccess getAccess(long campaignId) {
-    NewsletterCampaign campaign = newsletterStorage.getCampaign(campaignId);
-    Newsletter newsletter = newsletterStorage.getNewsletter(campaign.newsletterId());
+    NewsletterPreparation preparation = newsletterCampaignStorage.getPreparation(campaignId);
+    if (preparation == null) {
+      return null;
+    }
+    Newsletter newsletter = newsletterStorage.getNewsletter(preparation.newsletterId());
     List<NewsletterAudience> audience = newsletterStorage.getCampaignAudience(campaignId);
-    long requesterId = newsletterCampaignStorage.getPreparation(campaignId).requesterId();
-    return newsletterRecipientsService.getCampaignAccess(audience, newsletterRecipientsService.getCampaignEditor(newsletter, requesterId));
+    return newsletterRecipientsService.getCampaignAccess(audience,
+                                                         newsletterRecipientsService.getCampaignEditor(newsletter, preparation.requesterId()));
   }
 
   /** @return the item itself unless its access is narrower now */

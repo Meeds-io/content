@@ -86,8 +86,8 @@ public class NewsletterRecipientReader {
                                          ids.size() < PAGE_SIZE);
     }
     List<String> usernames = getUsernames(audience.get(index), after, PAGE_SIZE, members);
-    String next = usernames.size() < PAGE_SIZE ? toPlace(index + 1 < audience.size() ? String.valueOf(index + 1) : EMAILS, "")
-                                               : toPlace(String.valueOf(index), usernames.getLast());
+    String nextEntry = index + 1 < audience.size() ? String.valueOf(index + 1) : EMAILS;
+    String next = usernames.size() < PAGE_SIZE ? toPlace(nextEntry, "") : toPlace(String.valueOf(index), usernames.getLast());
     return new NewsletterRecipientPage(next,
                                        DeliveryRecipientType.USER,
                                        usernames.stream().map(this::getEnabledUserId).filter(Objects::nonNull).distinct().toList(),

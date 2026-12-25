@@ -175,12 +175,11 @@ public class NewsletterCampaignStorage {
    */
   public NewsletterPreparation getPreparation(long id) {
     NewsletterCampaignEntity campaign = newsletterCampaignDAO.findById(id).orElse(null);
-    return campaign == null ? null
-                            : new NewsletterPreparation(id,
-                                                        campaign.getNewsletterId(),
-                                                        campaign.getKind(),
-                                                        campaign.getRequesterId() == null ? 0 : campaign.getRequesterId(),
-                                                        campaign.getSecret());
+    if (campaign == null) {
+      return null;
+    }
+    long requesterId = campaign.getRequesterId() == null ? 0 : campaign.getRequesterId();
+    return new NewsletterPreparation(id, campaign.getNewsletterId(), campaign.getKind(), requesterId, campaign.getSecret());
   }
 
   /**

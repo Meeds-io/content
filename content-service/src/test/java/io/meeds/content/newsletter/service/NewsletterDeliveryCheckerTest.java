@@ -163,14 +163,16 @@ class NewsletterDeliveryCheckerTest {
   @Mock
   private ContentLinkPlugin                        contentLinkPlugin;
 
+  @Mock
+  private org.exoplatform.services.security.Identity aclIdentity;
+
+  @Mock
+  private UserSetting                              setting;
+
   @InjectMocks
   private NewsletterDeliveryChecker                checker;
 
   private final Identity                           mary     = new Identity("organization", "mary");
-
-  private final org.exoplatform.services.security.Identity aclIdentity = mock(org.exoplatform.services.security.Identity.class);
-
-  private final UserSetting                        setting  = mock(UserSetting.class);
 
   private final Space                              space    = new Space();
 
@@ -301,10 +303,20 @@ class NewsletterDeliveryCheckerTest {
     when(newsletterRecipientsService.getCampaignAccess(AUDIENCE, "editor")).thenReturn(AudienceAccess.editor("editor"));
     when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of(item(CampaignItemAccess.ALL_USERS, 0, false)));
     when(activityListService.getItemAccess(selection)).thenReturn(ActivityListItemAccess.ofSpace(5));
-    when(activityListService.isItemOpen(eq(selection), eq(ActivityListAudience.lastEditor("editor")))).thenReturn(true, false);
+    when(activityListService.isItemOpen(selection, ActivityListAudience.lastEditor("editor"))).thenReturn(true, false);
 
     assertEquals(new NewsletterNarrowing(List.of(item(CampaignItemAccess.SPACE, 5, false)), List.of(), List.of()), checker.readNarrowing(CAMPAIGN));
     assertEquals(List.of(1L), checker.readNarrowing(CAMPAIGN).closed());
+  }
+
+  /** Deleted during a turn, a campaign leaves nothing to narrow: the turn then finds it is no longer sent */
+  @Test
+  void testACampaignThatIsGoneNarrowsNothing() {
+    when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of(item(CampaignItemAccess.ALL_USERS, 0, false)));
+    when(newsletterCampaignStorage.getPreparation(CAMPAIGN)).thenReturn(null);
+    when(newsletterStorage.getCampaign(CAMPAIGN)).thenReturn(null);
+    assertTrue(checker.readNarrowing(CAMPAIGN).isEmpty());
+    assertNull(checker.readSending(CAMPAIGN));
   }
 
   @Test
@@ -367,7 +379,7 @@ class NewsletterDeliveryCheckerTest {
 
   private String text(NewsletterDelivery delivery, NewsletterContentLinkReader... readers) {
     NewsletterEmailContent email = checker.getEmail(delivery, sending(List.of(readers))).email();
-    assertTrue(email.html().contains("Title") == email.text().contains("Title"), email.html());
+    assertEquals(email.html().contains("Title"), email.text().contains("Title"), email.html());
     return email.text();
   }
 

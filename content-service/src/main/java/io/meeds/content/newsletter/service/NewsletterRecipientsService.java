@@ -423,7 +423,7 @@ public class NewsletterRecipientsService {
    *                    before the first Save
    */
   public String getLastEditor(Newsletter newsletter, String username) {
-    Identity lastEditor = newsletter.lastEditorId() > 0 ? identityManager.getIdentity(String.valueOf(newsletter.lastEditorId())) : null;
+    Identity lastEditor = newsletter.lastEditorId() > 0 ? identityManager.getIdentity(newsletter.lastEditorId()) : null;
     return lastEditor == null || StringUtils.isBlank(lastEditor.getRemoteId()) ? username : lastEditor.getRemoteId();
   }
 

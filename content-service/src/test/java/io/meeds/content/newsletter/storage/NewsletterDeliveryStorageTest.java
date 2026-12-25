@@ -173,7 +173,9 @@ public class NewsletterDeliveryStorageTest extends AbstractSpringConfigurationTe
     restartTransaction();
 
     List<NewsletterCampaignItem> items = List.of(ITEM, ITEM);
-    assertThrows(RuntimeException.class, () -> newsletterCampaignWriter.startCampaign(id, 1, 0, EMAIL, List.of(51L), items, List.of(LINK)));
+    List<Long> pictures = List.of(51L);
+    List<NewsletterContentLinkReader> readers = List.of(LINK);
+    assertThrows(RuntimeException.class, () -> newsletterCampaignWriter.startCampaign(id, 1, 0, EMAIL, pictures, items, readers));
 
     restartTransaction();
     assertEquals(CampaignStatus.PREPARING, newsletterStorage.getCampaign(id).status());
