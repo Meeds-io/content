@@ -89,7 +89,8 @@ public class NewsletterUnsubscribeService {
    * @param  token                   the end of an unsubscribe path
    * @return                         what it is about
    * @throws ObjectNotFoundException for a token no campaign made, or whose
-   *                                   campaign or user no longer exists
+   *                                   campaign, user or email address no
+   *                                   longer exists
    */
   public NewsletterUnsubscription getUnsubscription(String token) throws ObjectNotFoundException {
     return getUnsubscription(getDelivery(token));
@@ -104,7 +105,8 @@ public class NewsletterUnsubscribeService {
    * @param  token                   the end of an unsubscribe path
    * @return                         what it was about
    * @throws ObjectNotFoundException for a token no campaign made, or whose
-   *                                   campaign or user no longer exists
+   *                                   campaign, user or email address no
+   *                                   longer exists
    */
   public NewsletterUnsubscription unsubscribe(String token) throws ObjectNotFoundException {
     NewsletterDelivery delivery = getDelivery(token);
@@ -112,21 +114,28 @@ public class NewsletterUnsubscribeService {
     if (unsubscription.username() != null) {
       userSettingService.disableChannelPlugin(unsubscription.username(), MailChannel.ID, NewsletterCampaignPlugin.ID);
     }
-    try {
-      newsletterDeliveryWriter.unsubscribe(delivery.campaignId(), delivery.recipientType(), delivery.recipientId());
-    } catch (RuntimeException e) {
-      LOG.debug("An unsubscription from campaign {} was refused, as when asked twice at once: it is recorded again", delivery.campaignId(), e);
-      newsletterDeliveryWriter.unsubscribe(delivery.campaignId(), delivery.recipientType(), delivery.recipientId());
+    if (!record(delivery)) {
+      throw notFound();
     }
     return unsubscription;
+  }
+
+  private boolean record(NewsletterDelivery delivery) {
+    try {
+      return newsletterDeliveryWriter.unsubscribe(delivery.campaignId(), delivery.recipientType(), delivery.recipientId());
+    } catch (RuntimeException e) {
+      LOG.debug("An unsubscription from campaign {} was refused, as when asked twice at once: it is recorded again", delivery.campaignId(), e);
+      return newsletterDeliveryWriter.unsubscribe(delivery.campaignId(), delivery.recipientType(), delivery.recipientId());
+    }
   }
 
   private NewsletterUnsubscription getUnsubscription(NewsletterDelivery delivery) throws ObjectNotFoundException {
     NewsletterCampaign campaign = newsletterStorage.getCampaign(delivery.campaignId());
     Newsletter newsletter = campaign == null ? null : newsletterStorage.getNewsletter(campaign.newsletterId());
-    if (newsletter == null) {
+    boolean address = delivery.recipientType() == DeliveryRecipientType.EMAIL;
+    if (newsletter == null || address && !newsletterStorage.hasEmail(delivery.recipientId())) {
       throw notFound();
-    } else if (delivery.recipientType() == DeliveryRecipientType.EMAIL) {
+    } else if (address) {
       return new NewsletterUnsubscription(newsletter.name(), null);
     }
     Identity identity = identityManager.getIdentity(delivery.recipientId());

@@ -31,9 +31,10 @@ import org.exoplatform.container.xml.InitParams;
 /**
  * The notification of a campaign to one of its user recipients. It is the one
  * setting of all newsletters, onsite and by email, but it is handed for the
- * onsite notification alone: the email channel has no template for it, so it
- * sends nothing, and the newsletters' own sender sends the campaign's email
- * under that same setting.
+ * onsite notification alone: the newsletters' own sender sends the campaign's
+ * email under that same setting, and
+ * {@link NewsletterNoMessageTemplateProvider} keeps the other channels from
+ * sending one.
  */
 public class NewsletterCampaignPlugin extends BaseNotificationPlugin {
 

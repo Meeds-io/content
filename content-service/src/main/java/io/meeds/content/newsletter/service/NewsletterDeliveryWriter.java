@@ -81,10 +81,15 @@ public class NewsletterDeliveryWriter {
     return newsletterDeliveryStorage.markNotified(deliveryId, claim);
   }
 
-  /** Records and counts an unsubscription, and marks its address, or writes nothing */
+  /**
+   * Records and counts an unsubscription, and marks its address, or writes nothing
+   *
+   * @return false when the recipient is an address its newsletter no longer
+   *         holds: nothing is written
+   */
   @ContainerTransactional(atomic = true)
-  public void unsubscribe(long campaignId, DeliveryRecipientType type, long recipientId) {
-    newsletterDeliveryStorage.unsubscribe(campaignId, type, recipientId, Instant.now());
+  public boolean unsubscribe(long campaignId, DeliveryRecipientType type, long recipientId) {
+    return newsletterDeliveryStorage.unsubscribe(campaignId, type, recipientId, Instant.now());
   }
 
   @ContainerTransactional(atomic = true)

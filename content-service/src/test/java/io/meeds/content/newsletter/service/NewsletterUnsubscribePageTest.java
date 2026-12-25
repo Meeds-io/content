@@ -89,8 +89,9 @@ class NewsletterUnsubscribePageTest {
   @Test
   void testAUserIsLedToTheirSettingsAndAnAddressNowhere() {
     try (MockedStatic<LinkProviderUtils> links = mockStatic(LinkProviderUtils.class)) {
-      links.when(() -> LinkProviderUtils.getRedirectUrl("notification_settings", "mary")).thenReturn("https://x.example/settings?a=1&b=2");
+      links.when(() -> LinkProviderUtils.getRedirectUrl("notification_settings", "me")).thenReturn("https://x.example/settings?a=1&b=2");
       assertEquals("https://x.example/settings?a=1&b=2", Jsoup.parse(page.toDone(MARY)).select("a").attr("href"));
+      assertFalse(page.toDone(MARY).contains("mary"));
     }
     Document address = Jsoup.parse(page.toDone(ADDRESS));
     assertTrue(address.select("a, form").isEmpty());

@@ -60,6 +60,7 @@ public class NewsletterUnsubscribePage {
                       + escape(getLabel("newsletter.unsubscribe.button", "Unsubscribe")) + "</button></form>");
   }
 
+  /** Its link names no user: the page is open to whoever holds the email */
   public String toDone(NewsletterUnsubscription unsubscription) {
     boolean user = unsubscription.username() != null;
     return toPage(unsubscription.newsletterName(),
@@ -67,7 +68,7 @@ public class NewsletterUnsubscribePage {
                   user ? "You no longer receive newsletters by email. Your notifications on the platform do not change."
                        : "You no longer receive this newsletter.",
                   user ? "<p><a id=\"newsletterNotificationSettings\" href=\""
-                      + escape(LinkProviderUtils.getRedirectUrl("notification_settings", unsubscription.username())) + "\">"
+                      + escape(LinkProviderUtils.getRedirectUrl("notification_settings", "me")) + "\">"
                       + escape(getLabel("newsletter.unsubscribe.settings", "Change your notification settings")) + "</a></p>"
                        : "");
   }

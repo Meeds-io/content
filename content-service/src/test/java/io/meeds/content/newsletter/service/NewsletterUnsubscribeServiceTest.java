@@ -23,6 +23,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
@@ -43,11 +44,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.commons.lang3.StringUtils;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import org.exoplatform.commons.api.notification.service.setting.UserSettingService;
@@ -62,6 +65,7 @@ import io.meeds.content.newsletter.constant.CampaignStat;
 import io.meeds.content.newsletter.constant.DeliveryRecipientType;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
+import io.meeds.content.newsletter.dao.NewsletterUnsubscriptionDAO;
 import io.meeds.content.newsletter.entity.NewsletterCampaignStatEntity;
 import io.meeds.content.newsletter.entity.NewsletterEmailEntity;
 import io.meeds.content.newsletter.entity.NewsletterEntity;
@@ -159,6 +163,25 @@ public class NewsletterUnsubscribeServiceTest extends AbstractSpringConfiguratio
     verify(userSettingService, never()).disableChannelPlugin(any(), any(), any());
   }
 
+  /** Added again, the address has another id: telling it is unsubscribed would be wrong */
+  @Test
+  public void testAnAddressTakenOutSinceIsNotToldItIsUnsubscribed() throws Exception {
+    long emailId = createEmail("ext@example.com");
+    String token = token(DeliveryRecipientType.EMAIL, emailId);
+    newsletterEmailDAO.deleteById(emailId);
+    restartTransaction();
+    long addedAgain = createEmail("ext@example.com");
+
+    assertThrows(ObjectNotFoundException.class, () -> service.getUnsubscription(token));
+    assertThrows(ObjectNotFoundException.class, () -> service.unsubscribe(token));
+    // Taken out between the page's check and the write
+    assertFalse(newsletterDeliveryWriter.unsubscribe(campaignId, DeliveryRecipientType.EMAIL, emailId));
+
+    assertEquals(0, getUnsubscribed(campaignId));
+    assertEquals(0, newsletterUnsubscriptionDAO.count());
+    assertFalse(newsletterEmailDAO.findById(addedAgain).orElseThrow().isUnsubscribed());
+  }
+
   /** What a mail scanner does with the links of an email */
   @Test
   public void testOpeningTheLinkChangesNothing() throws Exception {
@@ -252,16 +275,27 @@ public class NewsletterUnsubscribeServiceTest extends AbstractSpringConfiguratio
     assertEquals(1, getUnsubscribed(campaignId));
   }
 
+  /** Both calls read that nothing is recorded before either writes: the unique key refuses one, which is made again */
   @Test
   public void testAskedForTwiceAtOnceItIsCountedOnce() throws Exception {
     String token = token(DeliveryRecipientType.USER, 11);
-    CyclicBarrier start = new CyclicBarrier(2);
+    CyclicBarrier read = new CyclicBarrier(2);
+    AtomicInteger reads = new AtomicInteger();
+    NewsletterUnsubscriptionDAO racingDao = mock(NewsletterUnsubscriptionDAO.class, delegatesTo(newsletterUnsubscriptionDAO));
+    doAnswer(call -> {
+      boolean recorded = newsletterUnsubscriptionDAO.existsByCampaignIdAndRecipientTypeAndRecipientId(call.getArgument(0), call.getArgument(1), call.getArgument(2));
+      if (reads.incrementAndGet() <= 2) {
+        read.await(20, TimeUnit.SECONDS);
+      }
+      return recorded;
+    }).when(racingDao).existsByCampaignIdAndRecipientTypeAndRecipientId(anyLong(), any(), anyLong());
+    NewsletterDeliveryStorage target = AopTestUtils.getUltimateTargetObject(newsletterDeliveryStorage);
+    ReflectionTestUtils.setField(target, "newsletterUnsubscriptionDAO", racingDao);
     try (ExecutorService clicks = Executors.newFixedThreadPool(2)) {
       List<Future<Object>> results = new ArrayList<>();
       for (int i = 0; i < 2; i++) {
         results.add(clicks.submit(() -> {
           ExoContainerContext.setCurrentContainer(getContainer());
-          start.await(20, TimeUnit.SECONDS);
           newsletterRequestRunner.call(() -> service.unsubscribe(token));
           return null;
         }));
@@ -269,8 +303,11 @@ public class NewsletterUnsubscribeServiceTest extends AbstractSpringConfiguratio
       for (Future<Object> result : results) {
         result.get(30, TimeUnit.SECONDS);
       }
+    } finally {
+      ReflectionTestUtils.setField(target, "newsletterUnsubscriptionDAO", newsletterUnsubscriptionDAO);
     }
 
+    assertEquals("One of the two is made again", 3, reads.get());
     assertEquals(1, getUnsubscribed(campaignId));
     assertEquals(1, newsletterUnsubscriptionDAO.count());
   }

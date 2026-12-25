@@ -290,8 +290,15 @@ public class NewsletterDeliveryStorage {
   /**
    * Records that a recipient unsubscribed from a campaign and counts it, the
    * first time alone, and marks the address when the recipient is one
+   *
+   * @return false when that address is no longer stored: removed from the
+   *         newsletter, it may have been added again under another id, which
+   *         this one can't unsubscribe. Nothing is written then
    */
-  public void unsubscribe(long campaignId, DeliveryRecipientType type, long recipientId, Instant now) {
+  public boolean unsubscribe(long campaignId, DeliveryRecipientType type, long recipientId, Instant now) {
+    if (type == DeliveryRecipientType.EMAIL && newsletterEmailDAO.unsubscribe(recipientId) == 0) {
+      return false;
+    }
     if (!newsletterUnsubscriptionDAO.existsByCampaignIdAndRecipientTypeAndRecipientId(campaignId, type, recipientId)) {
       newsletterUnsubscriptionDAO.saveAndFlush(new NewsletterUnsubscriptionEntity(null, campaignId, type, recipientId, now));
       if (newsletterCampaignStatDAO.increment(campaignId, CampaignStat.UNSUBSCRIBED) == 0) {
@@ -299,9 +306,7 @@ public class NewsletterDeliveryStorage {
         newsletterCampaignStatDAO.save(new NewsletterCampaignStatEntity(null, campaignId, CampaignStat.UNSUBSCRIBED, 1));
       }
     }
-    if (type == DeliveryRecipientType.EMAIL) {
-      newsletterEmailDAO.unsubscribe(recipientId);
-    }
+    return true;
   }
 
   public void deleteDeliveries(long campaignId) {

@@ -105,7 +105,6 @@
     </component-plugin>
   </external-component-plugins>
 
-  <!-- With no template for the email channel: the newsletters' own sender sends the campaign's email -->
   <external-component-plugins>
     <target-component>org.exoplatform.commons.api.notification.service.setting.PluginContainer</target-component>
     <component-plugin profiles="layout">
@@ -145,6 +144,35 @@
             </field>
           </object>
         </object-param>
+      </init-params>
+    </component-plugin>
+  </external-component-plugins>
+
+  <!-- A channel with no template for a type sends an empty message -->
+  <external-component-plugins>
+    <target-component>org.exoplatform.commons.api.notification.channel.ChannelManager</target-component>
+    <component-plugin profiles="layout">
+      <name>newsletters.no.message</name>
+      <set-method>registerTemplateProvider</set-method>
+      <type>io.meeds.content.newsletter.plugin.NewsletterNoMessageTemplateProvider</type>
+      <description>Sends no email: the newsletters' own sender sends the campaign's</description>
+      <init-params>
+        <value-param>
+          <name>channel-id</name>
+          <value>MAIL_CHANNEL</value>
+        </value-param>
+      </init-params>
+    </component-plugin>
+    <component-plugin profiles="push-notifications">
+      <name>newsletters.no.message</name>
+      <set-method>registerTemplateProvider</set-method>
+      <type>io.meeds.content.newsletter.plugin.NewsletterNoMessageTemplateProvider</type>
+      <description>Sends nothing to the mobile application: a campaign is notified onsite and by email</description>
+      <init-params>
+        <value-param>
+          <name>channel-id</name>
+          <value>PUSH_CHANNEL</value>
+        </value-param>
       </init-params>
     </component-plugin>
   </external-component-plugins>

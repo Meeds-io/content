@@ -267,8 +267,9 @@ class NewsletterDeliveryCheckerTest {
     assertNull(email(TO_USER, sending));
     when(setting.isChannelGloballyActive(MailChannel.ID)).thenReturn(false, true);
     assertNull(email(TO_USER, sending));
+    // A failed read is no refusal: the delivery is tried again, with its onsite notification
     when(userSettingService.get("mary")).thenReturn(null, setting);
-    assertNull(email(TO_USER, sending));
+    assertThrows(IllegalStateException.class, () -> checker.check(TO_USER, sending));
     mary.getProfile().setProperty(Profile.EMAIL, "not an address");
     assertNull(email(TO_USER, sending));
     mary.getProfile().setProperty(Profile.EMAIL, "mary@example.com");

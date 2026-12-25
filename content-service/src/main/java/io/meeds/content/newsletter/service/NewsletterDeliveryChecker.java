@@ -273,8 +273,11 @@ public class NewsletterDeliveryChecker {
       return false;
     }
     UserSetting setting = userSettingService.get(username);
-    return setting != null
-           && setting.isEnabled()
+    if (setting == null) {
+      // The platform's answer for a failed read: the delivery is tried again
+      throw new IllegalStateException(String.format("The notification settings of user %s can't be read", username));
+    }
+    return setting.isEnabled()
            && setting.isChannelGloballyActive(MailChannel.ID)
            && userSettingService.isChannelPluginStoredActive(username, MailChannel.ID, NewsletterCampaignPlugin.ID);
   }
