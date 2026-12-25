@@ -26,6 +26,7 @@ const config = {
     analyticsExtensionContent: './src/main/webapp/vue-app/content-analytics-extension/main.js',
     links: './src/main/webapp/vue-app/links/main.js',
     newsletters: './src/main/webapp/vue-app/newsletters/main.js',
+    newsletterCampaign: './src/main/webapp/vue-app/newsletter-campaign/main.js',
     newsletterBuilder: './src/main/webapp/vue-app/newsletter-builder/main.js',
     image: './src/main/webapp/vue-app/image/main.js',
     blockButton: './src/main/webapp/vue-app/blocks/button/main.js',

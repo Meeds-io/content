@@ -86,7 +86,7 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
 
   private static final NewsletterEmailContent EMAIL     = new NewsletterEmailContent("Weekly", "<p>Hello</p>", "Hello");
 
-  private static final NewsletterSending      SENDING   = new NewsletterSending(List.of(), EMAIL, List.of(), List.of());
+  private static final NewsletterSending      SENDING   = new NewsletterSending(List.of(), EMAIL, List.of(), List.of(), "https://platform/newsletter/weekly/2026-12-24");
 
   private static final NewsletterNarrowing    UNCHANGED = new NewsletterNarrowing(List.of(), List.of(), List.of());
 

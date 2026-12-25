@@ -18,20 +18,24 @@
  */
 package io.meeds.content.newsletter.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,6 +60,7 @@ import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaign;
+import io.meeds.content.newsletter.model.NewsletterReader;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
 import io.meeds.social.space.template.service.SpaceTemplateService;
 
@@ -68,7 +73,15 @@ class NewsletterServiceTest {
 
   private static final long    NEWSLETTER_ID = 3;
 
-  private static final long    CAMPAIGN_ID   = 11;
+  private static final NewsletterCampaign CAMPAIGN = new NewsletterCampaign(11,
+                                                                            NEWSLETTER_ID,
+                                                                            CampaignKind.CAMPAIGN,
+                                                                            LocalDate.of(2026, 12, 14),
+                                                                            1,
+                                                                            "request",
+                                                                            CampaignStatus.SENT,
+                                                                            Instant.now(),
+                                                                            Instant.now());
 
   @Mock
   private NewsletterStorage    newsletterStorage;
@@ -219,133 +232,122 @@ class NewsletterServiceTest {
   }
 
   @Test
-  void testPublicCampaignIsReadByAnyoneAnonymousIncluded() {
-    mockCampaign(new NewsletterAudience(NewsletterAudienceKind.PUBLIC, null));
-
-    assertTrue(newsletterService.canViewCampaign(CAMPAIGN_ID, IdentityConstants.ANONIM));
-    assertTrue(newsletterService.canViewCampaign(CAMPAIGN_ID, null));
-    assertTrue(newsletterService.canViewCampaign(CAMPAIGN_ID, USERNAME));
-  }
-
-  @Test
-  void testAnonymousReadsNoCampaignToUsers() {
-    mockCampaign(new NewsletterAudience(NewsletterAudienceKind.ALL_USERS, null));
-
-    assertFalse(newsletterService.canViewCampaign(CAMPAIGN_ID, IdentityConstants.ANONIM));
-    assertFalse(newsletterService.canViewCampaign(CAMPAIGN_ID, null));
-  }
-
-  @Test
-  void testManagerReadsACampaignTheAudienceDoesNotAdmit() {
-    mockCampaign(new NewsletterAudience(NewsletterAudienceKind.GROUP, "/platform/finance"));
-    when(newsletterStorage.getNewsletter(NEWSLETTER_ID)).thenReturn(newsletter(NewsletterAudienceType.GROUPS, 0));
-    when(userAcl.isAdministrator(aclIdentity)).thenReturn(true);
-
-    assertTrue(newsletterService.canViewCampaign(CAMPAIGN_ID, USERNAME));
-    verify(aclIdentity, never()).isMemberOf(anyString());
-  }
-
-  @Test
   void testAllUsersAdmitsAnEnabledUserOnly() {
-    mockNotManager(new NewsletterAudience(NewsletterAudienceKind.ALL_USERS, null));
+    NewsletterAudience[] audience = { new NewsletterAudience(NewsletterAudienceKind.ALL_USERS, null) };
     mockUserIdentity(true, false);
-    assertTrue(newsletterService.canViewCampaign(CAMPAIGN_ID, USERNAME));
+    assertTrue(isInAudience(audience));
 
     mockUserIdentity(false, false);
-    assertFalse(newsletterService.canViewCampaign(CAMPAIGN_ID, USERNAME));
+    assertFalse(isInAudience(audience));
 
     mockUserIdentity(true, true);
-    assertFalse(newsletterService.canViewCampaign(CAMPAIGN_ID, USERNAME));
+    assertFalse(isInAudience(audience));
   }
 
   @Test
   void testInternalUsersAdmitsEveryoneButGuests() {
-    mockNotManager(new NewsletterAudience(NewsletterAudienceKind.INTERNAL, null));
+    NewsletterAudience[] audience = { new NewsletterAudience(NewsletterAudienceKind.INTERNAL, null) };
     when(userAcl.isUserInGroup(aclIdentity, SpaceUtils.PLATFORM_EXTERNALS_GROUP)).thenReturn(false);
-    assertTrue(newsletterService.canViewCampaign(CAMPAIGN_ID, USERNAME));
+    assertTrue(isInAudience(audience));
 
     when(userAcl.isUserInGroup(aclIdentity, SpaceUtils.PLATFORM_EXTERNALS_GROUP)).thenReturn(true);
-    assertFalse(newsletterService.canViewCampaign(CAMPAIGN_ID, USERNAME));
+    assertFalse(isInAudience(audience));
   }
 
   @Test
   void testGuestsAdmitsGuestsOnly() {
-    mockNotManager(new NewsletterAudience(NewsletterAudienceKind.GUESTS, null));
+    NewsletterAudience[] audience = { new NewsletterAudience(NewsletterAudienceKind.GUESTS, null) };
     when(userAcl.isUserInGroup(aclIdentity, SpaceUtils.PLATFORM_EXTERNALS_GROUP)).thenReturn(true);
-    assertTrue(newsletterService.canViewCampaign(CAMPAIGN_ID, USERNAME));
+    assertTrue(isInAudience(audience));
 
     when(userAcl.isUserInGroup(aclIdentity, SpaceUtils.PLATFORM_EXTERNALS_GROUP)).thenReturn(false);
-    assertFalse(newsletterService.canViewCampaign(CAMPAIGN_ID, USERNAME));
+    assertFalse(isInAudience(audience));
   }
 
   @Test
   void testGroupAdmitsItsMembersAsTheyAreNow() {
-    mockNotManager(new NewsletterAudience(NewsletterAudienceKind.GROUP, "/platform/finance"));
+    NewsletterAudience[] audience = { new NewsletterAudience(NewsletterAudienceKind.GROUP, "/platform/finance") };
     when(aclIdentity.isMemberOf("/platform/finance")).thenReturn(true);
-    assertTrue(newsletterService.canViewCampaign(CAMPAIGN_ID, USERNAME));
+    assertTrue(isInAudience(audience));
 
     when(aclIdentity.isMemberOf("/platform/finance")).thenReturn(false);
-    assertFalse(newsletterService.canViewCampaign(CAMPAIGN_ID, USERNAME));
+    assertFalse(isInAudience(audience));
   }
 
   @Test
   void testSpaceAdmitsItsMembersAsTheyAreNow() {
-    mockNotManager(new NewsletterAudience(NewsletterAudienceKind.SPACE, "8"));
+    NewsletterAudience[] audience = { new NewsletterAudience(NewsletterAudienceKind.SPACE, "8") };
     Space space = new Space();
     space.setId(8L);
     when(spaceService.getSpaceById(8L)).thenReturn(space);
     when(spaceService.isMember(space, USERNAME)).thenReturn(true);
-    assertTrue(newsletterService.canViewCampaign(CAMPAIGN_ID, USERNAME));
+    assertTrue(isInAudience(audience));
 
     when(spaceService.isMember(space, USERNAME)).thenReturn(false);
-    assertFalse(newsletterService.canViewCampaign(CAMPAIGN_ID, USERNAME));
+    assertFalse(isInAudience(audience));
   }
 
   @Test
   void testASpaceThatIsGoneAdmitsNoOne() {
-    mockNotManager(new NewsletterAudience(NewsletterAudienceKind.SPACE, "8"));
+    NewsletterAudience[] audience = { new NewsletterAudience(NewsletterAudienceKind.SPACE, "8") };
     when(spaceService.getSpaceById(8L)).thenReturn(null);
 
-    assertFalse(newsletterService.canViewCampaign(CAMPAIGN_ID, USERNAME));
+    assertFalse(isInAudience(audience));
   }
 
   @Test
   void testOneAdmittingEntryIsEnough() {
-    mockNotManager(new NewsletterAudience(NewsletterAudienceKind.GROUP, "/platform/finance"),
-                   new NewsletterAudience(NewsletterAudienceKind.GROUP, "/platform/sales"));
+    NewsletterAudience[] audience = { new NewsletterAudience(NewsletterAudienceKind.GROUP, "/platform/finance"), new NewsletterAudience(NewsletterAudienceKind.GROUP, "/platform/sales") };
     when(aclIdentity.isMemberOf("/platform/finance")).thenReturn(false);
     when(aclIdentity.isMemberOf("/platform/sales")).thenReturn(true);
 
-    assertTrue(newsletterService.canViewCampaign(CAMPAIGN_ID, USERNAME));
+    assertTrue(isInAudience(audience));
   }
 
   @Test
-  void testEmptyAudienceOrUnknownCampaignAdmitsNoOne() {
-    mockNotManager();
-    assertFalse(newsletterService.canViewCampaign(CAMPAIGN_ID, USERNAME));
-
-    when(newsletterStorage.getCampaign(CAMPAIGN_ID)).thenReturn(null);
-    assertFalse(newsletterService.canViewCampaign(CAMPAIGN_ID, USERNAME));
+  void testAnEmptyAudienceAdmitsNoOneAndAPublicOneAnyUser() {
+    assertFalse(isInAudience());
+    assertTrue(isInAudience(new NewsletterAudience(NewsletterAudienceKind.PUBLIC, null)));
   }
 
-  private void mockCampaign(NewsletterAudience... audience) {
-    when(newsletterStorage.getCampaign(CAMPAIGN_ID)).thenReturn(new NewsletterCampaign(CAMPAIGN_ID,
-                                                                                       NEWSLETTER_ID,
-                                                                                       CampaignKind.CAMPAIGN,
-                                                                                       LocalDate.of(2026, 12, 14),
-                                                                                       1,
-                                                                                       "request",
-                                                                                       CampaignStatus.SENT,
-                                                                                       Instant.now(),
-                                                                                       Instant.now()));
-    lenient().when(newsletterStorage.getCampaignAudience(CAMPAIGN_ID)).thenReturn(List.of(audience));
+  /** The storage alone decides what a reader gets: a visitor is given to it as one nothing but Public admits */
+  @Test
+  void testAVisitorReadsAsSomeoneOnlyAPublicAudienceAdmits() {
+    NewsletterReader visitor = new NewsletterReader(false, List.of(), 0, List.of(NewsletterAudienceKind.PUBLIC), List.of(), List.of(), false);
+    when(newsletterStorage.getReadableCampaigns(visitor, "weekly-news")).thenReturn(List.of(CAMPAIGN));
+
+    assertEquals(List.of(CAMPAIGN), newsletterService.getReadableCampaigns("weekly-news", null));
+    assertEquals(List.of(CAMPAIGN), newsletterService.getReadableCampaigns("weekly-news", IdentityConstants.ANONIM));
+    verify(userAcl, never()).getUserIdentity(nullable(String.class));
   }
 
-  private void mockNotManager(NewsletterAudience... audience) {
-    mockCampaign(audience);
-    when(newsletterStorage.getNewsletter(NEWSLETTER_ID)).thenReturn(newsletter(NewsletterAudienceType.GROUPS, 0));
-    when(userAcl.isAdministrator(aclIdentity)).thenReturn(false);
-    when(newsletterStorage.getManagingSpaceIds(NEWSLETTER_ID)).thenReturn(List.of());
+  @Test
+  void testAUserReadsTheCampaignsOfAnAddressWithTheirOwnMemberships() {
+    mockUserIdentity(true, false);
+    when(aclIdentity.getGroups()).thenReturn(Set.of("/platform/finance"));
+    when(spaceService.getMemberSpacesIds(USERNAME, 0, -1)).thenReturn(List.of("8"));
+    when(newsletterStorage.getReadableCampaigns(new NewsletterReader(false,
+                                                                     List.of(),
+                                                                     0,
+                                                                     List.of(NewsletterAudienceKind.INTERNAL, NewsletterAudienceKind.ALL_USERS),
+                                                                     Set.of("/platform/finance"),
+                                                                     List.of(8L),
+                                                                     false),
+                                                "weekly-news")).thenReturn(List.of(CAMPAIGN));
+
+    assertEquals(List.of(CAMPAIGN), newsletterService.getReadableCampaigns("weekly-news", USERNAME));
+  }
+
+  @Test
+  void testAUserThePlatformNoLongerKnowsReadsNothing() {
+    when(userAcl.getUserIdentity(USERNAME)).thenReturn(null);
+
+    assertTrue(newsletterService.getReadableCampaigns("weekly-news", USERNAME).isEmpty());
+    verifyNoInteractions(newsletterStorage);
+  }
+
+  private boolean isInAudience(NewsletterAudience... audience) {
+    return newsletterService.isInAudience(List.of(audience), aclIdentity, USERNAME);
   }
 
   private void mockUserIdentity(boolean enabled, boolean deleted) {

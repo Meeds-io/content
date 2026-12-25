@@ -65,4 +65,13 @@ public class NewsletterCampaignItemEntity implements Serializable {
   @Column(name = "CLOSED_TO_ADDRESSES", nullable = false)
   private boolean closedToAddresses;
 
+  @Column(name = "REACTIONS_COUNT")
+  private Integer reactionsCount;
+
+  @Column(name = "COMMENTS_COUNT")
+  private Integer commentsCount;
+
+  @Column(name = "NARROWED", nullable = false)
+  private boolean narrowed;
+
 }
