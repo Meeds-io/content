@@ -24,8 +24,10 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -55,6 +57,7 @@ import org.exoplatform.social.core.space.spi.SpaceService;
 import org.exoplatform.social.metadata.model.MetadataItem;
 
 import io.meeds.content.activitylist.constant.ActivityListAudienceKind;
+import io.meeds.content.activitylist.constant.ActivityListLeftOutReason;
 import io.meeds.content.activitylist.constant.ActivityListType;
 import io.meeds.content.activitylist.model.ActivityListAudience;
 import io.meeds.content.activitylist.model.ActivityListCandidate;
@@ -62,6 +65,7 @@ import io.meeds.content.activitylist.model.ActivityListCandidatePage;
 import io.meeds.content.activitylist.model.ActivityListItem;
 import io.meeds.content.activitylist.model.ActivityListItemAccess;
 import io.meeds.content.activitylist.model.ActivityListItemNumbers;
+import io.meeds.content.activitylist.model.ActivityListLeftOutItem;
 import io.meeds.content.activitylist.model.ActivityListPeriodRange;
 import io.meeds.content.activitylist.model.ActivityListResult;
 import io.meeds.content.activitylist.model.ActivityListSelection;
@@ -127,7 +131,9 @@ public class ActivityListService {
    * @param  locale        the language of the titles
    * @param  referenceDate the day the week, month or quarter holds
    * @return               the items the settings and the audience's access
-   *                       admit, the limit at most
+   *                       admit, the limit at most; when the audience names
+   *                       a manager to tell, with those it leaves out, until
+   *                       the list is full
    */
   public ActivityListResult getItems(ActivityListSettings settings,
                                      ActivityListAudience audience,
@@ -163,6 +169,7 @@ public class ActivityListService {
     // pages at most and examines ten pages of candidates at most
     AtomicInteger pageBudget = new AtomicInteger(MAX_PAGES);
     List<ActivityListItem> items = new ArrayList<>();
+    Map<String, ActivityListLeftOutItem> leftOut = new LinkedHashMap<>();
     Set<String> listedActivityIds = new HashSet<>();
     int examined = 0;
     boolean sourcesCut = false;
@@ -189,13 +196,13 @@ public class ActivityListService {
         break;
       }
       newestCursor.take();
-      ActivityListItem item = toItem(candidate, settings, audience, locale, filterCategoriesByItem);
+      ActivityListItem item = toItem(candidate, settings, audience, locale, filterCategoriesByItem, getLeftOut(leftOut, items, settings));
       if (item != null && listedActivityIds.add(getItemKey(item))) {
         items.add(item);
       }
     }
     boolean hasMore = items.size() > settings.limit();
-    return new ActivityListResult(List.copyOf(hasMore ? items.subList(0, settings.limit()) : items), hasMore, !hasMore && sourcesCut);
+    return new ActivityListResult(List.copyOf(hasMore ? items.subList(0, settings.limit()) : items), hasMore, !hasMore && sourcesCut, List.copyOf(leftOut.values()));
   }
 
   /**
@@ -313,6 +320,7 @@ public class ActivityListService {
 
   private ActivityListResult getSelectedItems(ActivityListSettings settings, ActivityListAudience audience, Locale locale) {
     List<ActivityListItem> items = new ArrayList<>();
+    Map<String, ActivityListLeftOutItem> leftOut = new LinkedHashMap<>();
     Set<String> listedKeys = new HashSet<>();
     for (ActivityListSelection selection : settings.selections()) {
       if (items.size() > settings.limit()) {
@@ -324,13 +332,13 @@ public class ActivityListService {
                                                                                             : new ActivityListCandidate(0,
                                                                                                                         null,
                                                                                                                         selection.objectId());
-      ActivityListItem item = toItem(candidate, settings, audience, locale, false);
+      ActivityListItem item = toItem(candidate, settings, audience, locale, false, getLeftOut(leftOut, items, settings));
       if (item != null && listedKeys.add(getItemKey(item))) {
         items.add(item);
       }
     }
     boolean hasMore = items.size() > settings.limit();
-    return new ActivityListResult(List.copyOf(hasMore ? items.subList(0, settings.limit()) : items), hasMore, false);
+    return new ActivityListResult(List.copyOf(hasMore ? items.subList(0, settings.limit()) : items), hasMore, false, List.copyOf(leftOut.values()));
   }
 
   /**
@@ -416,7 +424,8 @@ public class ActivityListService {
                                   ActivityListSettings settings,
                                   ActivityListAudience audience,
                                   Locale locale,
-                                  boolean filterCategories) {
+                                  boolean filterCategories,
+                                  Map<String, ActivityListLeftOutItem> leftOut) {
     ExoSocialActivity activity = null;
     News article;
     if (candidate.activityId() != null) {
@@ -441,7 +450,14 @@ public class ActivityListService {
     if (filterCategories && !isInCategories(settings, activity, article)) {
       return null;
     }
-    return isOpen(audience, activity, article) ? toItem(activity, article, settings, audience, locale) : null;
+    if (isOpen(audience, activity, article)) {
+      return toItem(activity, article, settings, audience, locale);
+    }
+    if (leftOut != null && StringUtils.isNotBlank(audience.manager())) {
+      leftOut.putIfAbsent(getItemKey(activity == null ? null : activity.getId(), article == null ? null : article.getId()),
+                          toLeftOutItem(activity, article, audience, locale));
+    }
+    return null;
   }
 
   private String getNewsId(ExoSocialActivity activity) {
@@ -479,7 +495,44 @@ public class ActivityListService {
    * another sequence, so each id is kept with its kind
    */
   private String getItemKey(ActivityListItem item) {
-    return item.activityId() == null ? ARTICLE_OBJECT_TYPE + ":" + item.objectId() : ACTIVITY_OBJECT_TYPE + ":" + item.activityId();
+    return getItemKey(item.activityId(), item.objectId());
+  }
+
+  private String getItemKey(String activityId, String objectId) {
+    return activityId == null ? ARTICLE_OBJECT_TYPE + ":" + objectId : ACTIVITY_OBJECT_TYPE + ":" + activityId;
+  }
+
+  /**
+   * @return where an item the audience leaves out is kept, null once the list
+   *         is full: a later one takes no place in it
+   */
+  private Map<String, ActivityListLeftOutItem> getLeftOut(Map<String, ActivityListLeftOutItem> leftOut,
+                                                          List<ActivityListItem> items,
+                                                          ActivityListSettings settings) {
+    return items.size() < settings.limit() ? leftOut : null;
+  }
+
+  /**
+   * What a manager is told of an item left out: its title and why it is left
+   * out; of an item they can't open, only what its audience requires, as a
+   * restricted content link tells nothing of its content
+   */
+  private ActivityListLeftOutItem toLeftOutItem(ExoSocialActivity activity, News article, ActivityListAudience audience, Locale locale) {
+    ActivityListLeftOutReason reason = audience.kind() == ActivityListAudienceKind.EVERY_USER_RECIPIENT ? ActivityListLeftOutReason.RECIPIENTS
+                                                                                                        : ActivityListLeftOutReason.EDITOR;
+    ActivityListAudience manager = ActivityListAudience.viewer(audience.manager());
+    boolean readable = article == null ? isOpen(manager, activity, null) : newsService.canViewNews(article, audience.manager());
+    if (!readable) {
+      return new ActivityListLeftOutItem(null, reason);
+    }
+    String title = article == null ? getActivityTitle(audience, activity, locale) : StringUtils.trimToEmpty(article.getTitle());
+    if (StringUtils.isBlank(title)) {
+      title = article == null ? LinkProvider.getSingleActivityUrl(activity.getId()) : getArticleUrl(manager, article);
+    }
+    boolean unpublished = article != null
+                          && StringUtils.isNotEmpty(article.getPublicationState())
+                          && !NewsService.POSTED.equals(article.getPublicationState());
+    return new ActivityListLeftOutItem(title, unpublished ? ActivityListLeftOutReason.NOT_PUBLISHED : reason);
   }
 
   private boolean isInCategories(ActivityListSettings settings, ExoSocialActivity activity, News article) {

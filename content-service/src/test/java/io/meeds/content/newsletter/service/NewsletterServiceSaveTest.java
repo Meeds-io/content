@@ -20,6 +20,7 @@ package io.meeds.content.newsletter.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -434,6 +435,35 @@ class NewsletterServiceSaveTest {
     assertFalse(write.getValue().publicManagerIsSaver());
   }
 
+  /**
+   * A save that ends the management of the last person who saved the design
+   * says its campaigns are skipped: a space they do not administer added, an
+   * entry that is no space, the audience made Public. One that leaves them
+   * managing it, or a newsletter whose design no one saved yet, says nothing.
+   */
+  @Test
+  void testASaveTellsWhenTheLastEditorNoLongerManagesTheNewsletter() throws Exception {
+    mockPlatformAdministrator();
+    Space marketing = mockSpace(5);
+    Space sales = mockSpace(6);
+    org.exoplatform.social.core.identity.model.Identity john = new org.exoplatform.social.core.identity.model.Identity("8");
+    john.setRemoteId("john");
+    lenient().when(identityManager.getIdentity(8L)).thenReturn(john);
+    lenient().when(identityManager.getOrCreateUserIdentity("john")).thenReturn(john);
+    lenient().when(spaceService.canManageSpace(marketing, "john")).thenReturn(true);
+    lenient().when(spaceService.canManageSpace(sales, "john")).thenReturn(false);
+    lenient().when(spaceService.getManagerSpacesCount("john")).thenReturn(1);
+    when(newsletterStorage.getNewsletter(NEWSLETTER_ID)).thenReturn(stored(NewsletterAudienceType.GROUPS, false));
+
+    assertFalse(isSkippedAfterSave(8, 0, NewsletterAudienceType.SPACES, 5L));
+    assertTrue(isSkippedAfterSave(8, 0, NewsletterAudienceType.SPACES, 5L, 6L));
+    assertTrue(isSkippedAfterSave(8, 0, NewsletterAudienceType.ALL_USERS));
+    assertTrue(isSkippedAfterSave(8, 9, NewsletterAudienceType.PUBLIC));
+    assertFalse(isSkippedAfterSave(8, 8, NewsletterAudienceType.PUBLIC));
+    assertFalse(isSkippedAfterSave(0, 0, NewsletterAudienceType.ALL_USERS));
+    assertNull(newsletterService.getNewsletter(NEWSLETTER_ID, USERNAME).skipped());
+  }
+
   @Test
   void testADeletedOrUnknownNewsletterIsNotFound() {
     mockPlatformAdministrator();
@@ -663,6 +693,20 @@ class NewsletterServiceSaveTest {
     ArgumentCaptor<NewsletterWrite> write = ArgumentCaptor.forClass(NewsletterWrite.class);
     verify(newsletterWriter).create(write.capture());
     return write.getValue();
+  }
+
+  /** A platform administrator's save, the audience and its managing spaces stored as given */
+  private boolean isSkippedAfterSave(long lastEditorId,
+                                     long publicManagerId,
+                                     NewsletterAudienceType audienceType,
+                                     Long... spaceIds) throws Exception {
+    lenient().when(newsletterStorage.getManagingSpaceIds(NEWSLETTER_ID)).thenReturn(List.of(spaceIds));
+    when(newsletterWriter.update(anyLong(), any())).thenReturn(new Newsletter(NEWSLETTER_ID, "Name", "Subject", "address", audienceType, USER_ID,
+                                                                             publicManagerId, lastEditorId, NewsletterStatus.DRAFT, false, NOW, NOW));
+    NewsletterAudience[] audience = java.util.Arrays.stream(spaceIds)
+                                                    .map(id -> new NewsletterAudience(NewsletterAudienceKind.SPACE, String.valueOf(id)))
+                                                    .toArray(NewsletterAudience[]::new);
+    return newsletterService.updateNewsletter(NEWSLETTER_ID, save(audienceType, audience), USERNAME).skipped();
   }
 
   private void assertInvalid(String messageCode, NewsletterSave save) {

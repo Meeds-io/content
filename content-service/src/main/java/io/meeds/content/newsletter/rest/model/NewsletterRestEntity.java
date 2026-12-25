@@ -70,4 +70,11 @@ public class NewsletterRestEntity {
   /** The Newsletter template content ships, preselected by the stepper; null in a row of the list. */
   private Long                               defaultTemplateId;
 
+  /**
+   * After a save, whether the campaigns are skipped until a manager saves the
+   * design, the last one who saved it no longer managing the newsletter; null
+   * on a creation or a read.
+   */
+  private Boolean                            campaignsSkipped;
+
 }

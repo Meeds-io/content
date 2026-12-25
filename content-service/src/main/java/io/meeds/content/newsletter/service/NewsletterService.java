@@ -302,7 +302,9 @@ public class NewsletterService {
    * @param  newsletterId             the newsletter
    * @param  save                     the stepper's save
    * @param  username                 the user
-   * @return                          the saved newsletter
+   * @return                          the saved newsletter, telling whether its
+   *                                    campaigns are skipped until a manager
+   *                                    saves its design
    * @throws ObjectNotFoundException  when the newsletter does not exist, is
    *                                    deleted or is not managed by the user
    * @throws IllegalAccessException   when the user may not save this audience
@@ -318,7 +320,10 @@ public class NewsletterService {
     if (updated == null) {
       throw new ObjectNotFoundException(String.format(NOT_FOUND, newsletterId));
     }
-    return toDetails(updated);
+    return new NewsletterDetails(updated,
+                                 newsletterStorage.getAudience(newsletterId),
+                                 newsletterStorage.getEmails(newsletterId),
+                                 !isManagedByItsLastEditor(updated));
   }
 
   /**
@@ -393,6 +398,12 @@ public class NewsletterService {
       throw new ObjectNotFoundException(String.format(NOT_FOUND, newsletterId));
     }
     return newsletter;
+  }
+
+  /** A design never saved in the page builder has no last editor: the manager who sends it answers for it */
+  private boolean isManagedByItsLastEditor(Newsletter newsletter) {
+    org.exoplatform.social.core.identity.model.Identity lastEditor = newsletter.lastEditorId() > 0 ? identityManager.getIdentity(newsletter.lastEditorId()) : null;
+    return lastEditor == null || StringUtils.isBlank(lastEditor.getRemoteId()) || canManage(newsletter, lastEditor.getRemoteId());
   }
 
   private NewsletterDetails toDetails(Newsletter newsletter) {

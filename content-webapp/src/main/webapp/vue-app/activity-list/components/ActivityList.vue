@@ -63,6 +63,9 @@
           class="activity-list-see-all d-inline-block primary--text mt-2">
           {{ $t('activityList.seeAll') }}
         </a>
+        <activity-list-left-out
+          v-if="inBuilder && leftOut.length"
+          :items="leftOut" />
       </div>
     </v-hover>
     <activity-list-settings-drawer
@@ -75,6 +78,8 @@ export default {
   data: () => ({
     items: [],
     hasMore: false,
+    leftOut: [],
+    inBuilder: false,
     loading: true,
     buttonFocused: false,
   }),
@@ -103,6 +108,10 @@ export default {
   created() {
     this.retrieveItems();
   },
+  mounted() {
+    // The draft's Preview shows what the recipients get: only the page builder tells what is left out
+    this.inBuilder = this.canEdit && !!this.$root.$el?.closest?.('#layoutEditor');
+  },
   methods: {
     retrieveItems() {
       this.loading = true;
@@ -110,10 +119,12 @@ export default {
         .then(result => {
           this.items = result?.items || [];
           this.hasMore = !!result?.hasMore;
+          this.leftOut = result?.leftOut || [];
         })
         .catch(() => {
           this.items = [];
           this.hasMore = false;
+          this.leftOut = [];
         })
         .finally(() => this.loading = false);
     },

@@ -43,6 +43,7 @@ import io.meeds.content.activitylist.model.ActivityListResult;
 import io.meeds.content.activitylist.util.ActivityListPreferenceUtils;
 import io.meeds.layout.model.AudienceAccess;
 import io.meeds.layout.service.LayoutAclService;
+import io.meeds.layout.service.LayoutDraftService;
 import io.meeds.layout.service.PageAudienceService;
 import io.meeds.layout.service.PageLayoutService;
 import io.meeds.social.util.JsonUtils;
@@ -195,10 +196,15 @@ public class ActivityListWindowService {
     AudienceAccess access = pageAudienceService.getAudienceAccess(pageKey, username);
     if (access == null) {
       return ActivityListAudience.viewer(username);
-    } else if (access.isEveryUserRecipient()) {
-      return ActivityListAudience.everyUserRecipient(access.recipientsAccess()::noUserRecipientOutside);
     }
-    return ActivityListAudience.lastEditor(access.editor());
+    ActivityListAudience audience = access.isEveryUserRecipient() ? ActivityListAudience.everyUserRecipient(access.recipientsAccess()::noUserRecipientOutside)
+                                                                  : ActivityListAudience.lastEditor(access.editor());
+    // Only the requester's own draft tells them which items are left out, and
+    // not while the answer is a failing plugin's: it says nothing of recipients
+    boolean told = StringUtils.isNotBlank(username)
+                   && pageKey.getName().endsWith(LayoutDraftService.DRAFT_NAME_MARKER + username)
+                   && !PageAudienceService.isFailed(access);
+    return told ? audience.toldTo(username) : audience;
   }
 
   private Map<String, String> getWindowPreferences(PageKey pageKey,
