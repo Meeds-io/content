@@ -38,6 +38,7 @@ import io.meeds.content.newsletter.dao.NewsletterCampaignAudienceDAO;
 import io.meeds.content.newsletter.dao.NewsletterCampaignDAO;
 import io.meeds.content.newsletter.dao.NewsletterCampaignEmailDAO;
 import io.meeds.content.newsletter.dao.NewsletterCampaignFileDAO;
+import io.meeds.content.newsletter.dao.NewsletterEmailDAO;
 
 /**
  * Behind a real cache manager: a key that would mix two campaigns shows with
@@ -62,6 +63,9 @@ class NewsletterPageNumbersCacheTest {
 
   @MockitoBean
   private NewsletterAudienceDAO              newsletterAudienceDAO;
+
+  @MockitoBean
+  private NewsletterEmailDAO                 newsletterEmailDAO;
 
   @MockitoBean
   private NewsletterDeliveryStorage          newsletterDeliveryStorage;

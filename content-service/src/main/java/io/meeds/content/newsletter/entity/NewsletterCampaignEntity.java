@@ -117,6 +117,14 @@ public class NewsletterCampaignEntity implements Serializable {
   @Column(name = "RECIPIENTS_COUNT")
   private Integer recipientsCount;
 
+  /**
+   * The newsletter's last email address when the campaign was asked for, 0 for
+   * none: one added later is for the next campaign. Null for a test, and for a
+   * campaign stored without it, which is for every address
+   */
+  @Column(name = "LAST_EMAIL_ID")
+  private Long lastEmailId;
+
   public NewsletterCampaignEntity(Long id, // NOSONAR the columns of a campaign not prepared yet
                                   Long newsletterId,
                                   CampaignKind kind,
@@ -126,7 +134,7 @@ public class NewsletterCampaignEntity implements Serializable {
                                   CampaignStatus status,
                                   Instant sentDate,
                                   Instant createdDate) {
-    this(id, newsletterId, kind, campaignDate, dateSuffix, requestId, status, sentDate, createdDate, null, null, 0, null, null, null, null, null, null, null);
+    this(id, newsletterId, kind, campaignDate, dateSuffix, requestId, status, sentDate, createdDate, null, null, 0, null, null, null, null, null, null, null, null);
   }
 
 }

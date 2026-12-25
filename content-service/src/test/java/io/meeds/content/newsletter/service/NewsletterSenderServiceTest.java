@@ -23,6 +23,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -65,11 +66,13 @@ import io.meeds.content.newsletter.constant.DeliveryRecipientType;
 import io.meeds.content.newsletter.constant.DeliveryStatus;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
+import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignStatEntity;
 import io.meeds.content.newsletter.entity.NewsletterDeliveryEntity;
 import io.meeds.content.newsletter.entity.NewsletterEntity;
 import io.meeds.content.newsletter.model.NewsletterAddressedEmail;
 import io.meeds.content.newsletter.model.NewsletterDelivery;
+import io.meeds.content.newsletter.model.NewsletterDeliveryBatch;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.model.NewsletterNarrowing;
 import io.meeds.content.newsletter.model.NewsletterRecipientPage;
@@ -153,6 +156,54 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
     assertEquals(Map.of(CampaignStat.RECEIVED, 3L, CampaignStat.FAILED, 0L, CampaignStat.SKIPPED, 0L), getStats(id));
     run();
     verify(mailSender, times(3)).send(any(), anyString());
+  }
+
+  @Test
+  public void testABatchHoldsUpToAHundredThousandEmails() throws Exception {
+    NewsletterDeliveryWriter writer = mock(NewsletterDeliveryWriter.class);
+    when(writer.claimBatch(anyInt(), any(), any())).thenReturn(new NewsletterDeliveryBatch(Instant.now(), List.of()));
+    ReflectionTestUtils.setField(service, "newsletterDeliveryWriter", writer);
+
+    environment.setProperty(NewsletterSenderService.BATCH_SIZE_PROPERTY, "100000");
+    service.runScheduled();
+    verify(writer).claimBatch(eq(100000), any(), any());
+
+    environment.setProperty(NewsletterSenderService.BATCH_SIZE_PROPERTY, "100001");
+    service.runScheduled();
+    verify(writer).claimBatch(eq(300), any(), any());
+  }
+
+  @Test
+  public void testAnEmailIsTriedUpToAHundredThousandTimes() throws Exception {
+    NewsletterDeliveryWriter writer = mock(NewsletterDeliveryWriter.class);
+    ReflectionTestUtils.setField(service, "newsletterDeliveryWriter", writer);
+    when(checker.readNarrowing(1)).thenThrow(new IllegalStateException("storage"));
+    NewsletterDeliveryBatch batch = new NewsletterDeliveryBatch(Instant.now(),
+                                                                List.of(new NewsletterDelivery(5, 1, DeliveryRecipientType.USER, 11)));
+
+    environment.setProperty(NewsletterSenderService.MAX_ATTEMPTS_PROPERTY, "100000");
+    service.send(batch);
+    verify(writer).failAttempts(any(), any(), any(), eq(100000));
+
+    environment.setProperty(NewsletterSenderService.MAX_ATTEMPTS_PROPERTY, "100001");
+    service.send(batch);
+    verify(writer).failAttempts(any(), any(), any(), eq(3));
+  }
+
+  @Test
+  public void testEachPageIsReadUpToTheCampaignsLastAddress() throws Exception {
+    long id = createSending("sender-last");
+    NewsletterCampaignEntity campaign = newsletterCampaignDAO.findById(id).orElseThrow();
+    campaign.setLastEmailId(42L);
+    newsletterCampaignDAO.save(campaign);
+    restartTransaction();
+    when(reader.read(anyLong(), any(), eq(42L), eq(""), any())).thenReturn(new NewsletterRecipientPage("e:20", DeliveryRecipientType.EMAIL, List.of(20L), false));
+    when(reader.read(anyLong(), any(), eq(42L), eq("e:20"), any())).thenReturn(new NewsletterRecipientPage("e:42", DeliveryRecipientType.EMAIL, List.of(42L), true));
+
+    run();
+    restartTransaction();
+
+    assertEquals(Integer.valueOf(2), newsletterCampaignDAO.findById(id).orElseThrow().getRecipientsCount());
   }
 
   @Test
@@ -303,7 +354,7 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
     long failingNewsletter = newsletterStorage.getCampaign(failing).newsletterId();
     long other = createSending("sender-10");
     recipients(11);
-    when(reader.read(eq(failingNewsletter), any(), anyString(), any())).thenThrow(new IllegalStateException("organization down"));
+    when(reader.read(eq(failingNewsletter), any(), anyLong(), anyString(), any())).thenThrow(new IllegalStateException("organization down"));
 
     run();
     run();
@@ -323,11 +374,11 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
   @Test
   public void testAListingLongerThanATurnGoesOnFromWhereItWas() throws Exception {
     long id = createSending("sender-11");
-    when(reader.read(anyLong(), any(), eq(""), any())).thenAnswer(_ -> {
+    when(reader.read(anyLong(), any(), anyLong(), eq(""), any())).thenAnswer(_ -> {
       minute += 6;
       return new NewsletterRecipientPage("0:a", DeliveryRecipientType.USER, List.of(11L), false);
     });
-    when(reader.read(anyLong(), any(), eq("0:a"), any())).thenReturn(new NewsletterRecipientPage("e:", DeliveryRecipientType.USER, List.of(12L), true));
+    when(reader.read(anyLong(), any(), anyLong(), eq("0:a"), any())).thenReturn(new NewsletterRecipientPage("e:", DeliveryRecipientType.USER, List.of(12L), true));
 
     run();
     restartTransaction();
@@ -335,7 +386,7 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
     run();
     restartTransaction();
     assertEquals(Integer.valueOf(2), newsletterCampaignDAO.findById(id).orElseThrow().getRecipientsCount());
-    verify(reader, times(1)).read(anyLong(), any(), eq(""), any());
+    verify(reader, times(1)).read(anyLong(), any(), anyLong(), eq(""), any());
   }
 
   @Test
@@ -405,7 +456,7 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
   }
 
   private void recipients(long... ids) {
-    when(reader.read(anyLong(), any(), anyString(), any())).thenReturn(new NewsletterRecipientPage("e:",
+    when(reader.read(anyLong(), any(), anyLong(), anyString(), any())).thenReturn(new NewsletterRecipientPage("e:",
                                                                                                    DeliveryRecipientType.USER,
                                                                                                    LongStream.of(ids).boxed().toList(),
                                                                                                    true));

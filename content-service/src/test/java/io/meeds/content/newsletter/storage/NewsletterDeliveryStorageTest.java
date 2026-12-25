@@ -59,8 +59,10 @@ import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.entity.NewsletterAudienceEntity;
+import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignStatEntity;
 import io.meeds.content.newsletter.entity.NewsletterDeliveryEntity;
+import io.meeds.content.newsletter.entity.NewsletterEmailEntity;
 import io.meeds.content.newsletter.entity.NewsletterEntity;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
@@ -188,22 +190,85 @@ public class NewsletterDeliveryStorageTest extends AbstractSpringConfigurationTe
   public void testRecipientsAreListedPageByPageEachOnce() {
     long id = createSending("delivery-6");
     NewsletterResolution first = newsletterDeliveryWriter.takeResolution(NOW, STALE);
-    assertEquals(new NewsletterResolution(id, first.newsletterId(), "", NOW), first);
+    assertEquals(new NewsletterResolution(id, first.newsletterId(), 0, "", NOW), first);
     assertNull(newsletterDeliveryWriter.takeResolution(NOW.plusSeconds(1), STALE));
 
     assertTrue(newsletterDeliveryWriter.addRecipients(first, "1:bob", DeliveryRecipientType.USER, List.of(11L, 12L, 11L), false));
     // The page read before that one was stored: refused, nothing is written
     assertFalse(newsletterDeliveryWriter.addRecipients(first, "1:zoe", DeliveryRecipientType.USER, List.of(13L), false));
-    NewsletterResolution second = new NewsletterResolution(id, first.newsletterId(), "1:bob", NOW);
+    NewsletterResolution second = new NewsletterResolution(id, first.newsletterId(), 0, "1:bob", NOW);
     assertTrue(newsletterDeliveryWriter.addRecipients(second, "e:0", DeliveryRecipientType.USER, List.of(12L, 14L), false));
     assertTrue(newsletterDeliveryStorage.getDeliveredCampaigns(10).isEmpty());
-    NewsletterResolution third = new NewsletterResolution(id, first.newsletterId(), "e:0", NOW);
+    NewsletterResolution third = new NewsletterResolution(id, first.newsletterId(), 0, "e:0", NOW);
     assertTrue(newsletterDeliveryWriter.addRecipients(third, "e:12", DeliveryRecipientType.EMAIL, List.of(12L), true));
 
     restartTransaction();
     assertEquals(4, newsletterDeliveryDAO.count());
     assertEquals(Integer.valueOf(4), newsletterCampaignDAO.findById(id).orElseThrow().getRecipientsCount());
     assertNull(newsletterDeliveryWriter.takeResolution(NOW, NOW.plusSeconds(60)));
+  }
+
+  @Test
+  public void testAnAddressAddedAfterTheCampaignIsForTheNextOne() {
+    long newsletterId = createNewsletter("delivery-late");
+    long otherId = createNewsletter("delivery-late-other");
+    long first = addEmail(newsletterId, "first@example.com");
+    long second = addEmail(newsletterId, "second@example.com");
+    // Another newsletter's address, the last of all, bounds nothing here
+    addEmail(otherId, "other@example.com");
+    startSending(newsletterId, "request-1", 1);
+    long late = addEmail(newsletterId, "late@example.com");
+
+    NewsletterResolution resolution = newsletterDeliveryWriter.takeResolution(NOW, STALE);
+    assertEquals(second, resolution.lastEmailId());
+    assertEquals(List.of(first, second), newsletterStorage.getSubscribedEmailIds(newsletterId, 0, resolution.lastEmailId(), 10));
+    assertEquals(List.of(second), newsletterStorage.getSubscribedEmailIds(newsletterId, first, resolution.lastEmailId(), 10));
+    newsletterDeliveryWriter.addRecipients(resolution, "e:" + second, DeliveryRecipientType.EMAIL, List.of(first, second), true);
+
+    startSending(newsletterId, "request-2", 2);
+    NewsletterResolution next = newsletterDeliveryWriter.takeResolution(NOW, STALE);
+    assertEquals(List.of(first, second, late), newsletterStorage.getSubscribedEmailIds(newsletterId, 0, next.lastEmailId(), 10));
+  }
+
+  /** Adding it again is a change of the newsletter as any other */
+  @Test
+  public void testAnAddressRemovedThenAddedAgainIsForTheNextCampaign() {
+    long newsletterId = createNewsletter("delivery-again");
+    long kept = addEmail(newsletterId, "kept@example.com");
+    long removed = addEmail(newsletterId, "again@example.com");
+    startSending(newsletterId, "request-1", 1);
+    newsletterEmailDAO.deleteById(removed);
+    restartTransaction();
+    addEmail(newsletterId, "again@example.com");
+
+    NewsletterResolution resolution = newsletterDeliveryWriter.takeResolution(NOW, STALE);
+    assertEquals(List.of(kept), newsletterStorage.getSubscribedEmailIds(newsletterId, 0, resolution.lastEmailId(), 10));
+  }
+
+  @Test
+  public void testACampaignAskedForWithNoAddressTakesNoneAddedLater() {
+    long newsletterId = createNewsletter("delivery-none");
+    startSending(newsletterId, "request-1", 1);
+    addEmail(newsletterId, "late@example.com");
+
+    NewsletterResolution resolution = newsletterDeliveryWriter.takeResolution(NOW, STALE);
+    assertEquals(0, resolution.lastEmailId());
+    assertTrue(newsletterStorage.getSubscribedEmailIds(newsletterId, 0, resolution.lastEmailId(), 10).isEmpty());
+  }
+
+  /** One stored before the column existed */
+  @Test
+  public void testACampaignStoredWithoutItsLastAddressTakesThemAll() {
+    long newsletterId = createNewsletter("delivery-old");
+    long id = startSending(newsletterId, "request-1", 1);
+    long email = addEmail(newsletterId, "late@example.com");
+    NewsletterCampaignEntity campaign = newsletterCampaignDAO.findById(id).orElseThrow();
+    campaign.setLastEmailId(null);
+    newsletterCampaignDAO.save(campaign);
+    restartTransaction();
+
+    NewsletterResolution resolution = newsletterDeliveryWriter.takeResolution(NOW, STALE);
+    assertEquals(List.of(email), newsletterStorage.getSubscribedEmailIds(newsletterId, 0, resolution.lastEmailId(), 10));
   }
 
   @Test
@@ -216,7 +281,7 @@ public class NewsletterDeliveryStorageTest extends AbstractSpringConfigurationTe
     NewsletterResolution resumed = newsletterDeliveryWriter.takeResolution(NOW, STALE);
     assertEquals("1:bob", resumed.resolvedUntil());
     // The stopped one comes back late, at the right place and under its old claim
-    NewsletterResolution late = new NewsletterResolution(id, stopped.newsletterId(), "1:bob", stopped.claim());
+    NewsletterResolution late = new NewsletterResolution(id, stopped.newsletterId(), 0, "1:bob", stopped.claim());
     assertFalse(newsletterDeliveryWriter.addRecipients(late, "1:zoe", DeliveryRecipientType.USER, List.of(12L), true));
 
     newsletterDeliveryWriter.releaseResolution(late);
@@ -418,7 +483,17 @@ public class NewsletterDeliveryStorageTest extends AbstractSpringConfigurationTe
   }
 
   private long createSending(String address) {
-    long id = newsletterCampaignWriter.createCampaign(createNewsletter(address), "request-1", 7, "secret", DATE, 1);
+    return startSending(createNewsletter(address), "request-1", 1);
+  }
+
+  private long addEmail(long newsletterId, String address) {
+    long id = newsletterEmailDAO.save(new NewsletterEmailEntity(null, newsletterId, address, address, false)).getId();
+    restartTransaction();
+    return id;
+  }
+
+  private long startSending(long newsletterId, String requestId, int suffix) {
+    long id = newsletterCampaignWriter.createCampaign(newsletterId, requestId, 7, "secret", DATE, suffix);
     assertEquals(1, newsletterCampaignWriter.claim(id, 3, STALE));
     assertTrue(newsletterCampaignWriter.startCampaign(id, 1, 0, EMAIL, List.of(), List.of(ITEM), List.of(LINK)));
     restartTransaction();

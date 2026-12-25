@@ -29,7 +29,10 @@ import org.exoplatform.services.log.Log;
  */
 public final class NewsletterPropertyUtils {
 
-  private static final Log LOG = ExoLogger.getLogger(NewsletterPropertyUtils.class);
+  /** The greatest number a property accepts, unless its reader names another */
+  public static final int  MAX_NUMBER = 100000;
+
+  private static final Log LOG        = ExoLogger.getLogger(NewsletterPropertyUtils.class);
 
   private NewsletterPropertyUtils() {
     // Utility class
