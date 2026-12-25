@@ -28,15 +28,20 @@ import io.meeds.content.activitylist.constant.ActivityListAudienceKind;
  *                           recipient
  * @param recipientsAccess for every user recipient: whether all of them are
  *                           members of a space
+ * @param manager          the manager told which items this audience leaves
+ *                           out, null for none
  */
-public record ActivityListAudience(ActivityListAudienceKind kind, String username, RecipientsAccess recipientsAccess) {
+public record ActivityListAudience(ActivityListAudienceKind kind,
+                                   String username,
+                                   RecipientsAccess recipientsAccess,
+                                   String manager) {
 
   /**
    * @param  username the user viewing a page
    * @return          an audience whose own access decides each item
    */
   public static ActivityListAudience viewer(String username) {
-    return new ActivityListAudience(ActivityListAudienceKind.VIEWER, username, null);
+    return new ActivityListAudience(ActivityListAudienceKind.VIEWER, username, null, null);
   }
 
   /**
@@ -46,7 +51,7 @@ public record ActivityListAudience(ActivityListAudienceKind kind, String usernam
    *                          recipient can open are listed
    */
   public static ActivityListAudience everyUserRecipient(RecipientsAccess recipientsAccess) {
-    return new ActivityListAudience(ActivityListAudienceKind.EVERY_USER_RECIPIENT, null, recipientsAccess);
+    return new ActivityListAudience(ActivityListAudienceKind.EVERY_USER_RECIPIENT, null, recipientsAccess, null);
   }
 
   /**
@@ -56,7 +61,16 @@ public record ActivityListAudience(ActivityListAudienceKind kind, String usernam
    *                  item
    */
   public static ActivityListAudience lastEditor(String username) {
-    return new ActivityListAudience(ActivityListAudienceKind.LAST_EDITOR, username, null);
+    return new ActivityListAudience(ActivityListAudienceKind.LAST_EDITOR, username, null, null);
+  }
+
+  /**
+   * @param  username the manager who edits the newsletter
+   * @return          the same audience, that manager being told which items it
+   *                  leaves out
+   */
+  public ActivityListAudience toldTo(String username) {
+    return new ActivityListAudience(kind, this.username, recipientsAccess, username);
   }
 
 }

@@ -20,6 +20,7 @@ package io.meeds.content.activitylist.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -137,6 +138,32 @@ class ActivityListWindowServiceTest {
     service.getWindowItems(PAGE_REF, 7L, USER, Locale.ENGLISH);
     assertEquals(ActivityListAudienceKind.LAST_EDITOR, audience.getValue().kind());
     assertEquals("mary", audience.getValue().username());
+  }
+
+  /**
+   * Only the requester's own draft, the page builder's, tells them which items
+   * are left out: neither the live page nor a regular page's draft does
+   */
+  @Test
+  void onlyTheBuilderTellsItsManagerWhatIsLeftOut() throws Exception {
+    PageKey draft = PageKey.parse(PAGE_REF + "_draft_" + USER);
+    when(pageLayoutService.getPageApplicationLayout(any(), eq(7L), eq(USER))).thenReturn(window("content/ActivityList", Map.of()));
+    ArgumentCaptor<ActivityListAudience> audience = ArgumentCaptor.forClass(ActivityListAudience.class);
+    when(activityListService.getItems(any(), audience.capture(), any(), any())).thenReturn(ActivityListResult.empty());
+    when(pageAudienceService.getAudienceAccess(draft, USER)).thenReturn(AudienceAccess.everyUserRecipient(spaceId -> false),
+                                                                      AudienceAccess.editor(USER),
+                                                                      (AudienceAccess) null);
+    when(pageAudienceService.getAudienceAccess(PAGE_KEY, USER)).thenReturn(AudienceAccess.everyUserRecipient(spaceId -> false));
+
+    service.getWindowItems(draft.format(), 7L, USER, Locale.ENGLISH);
+    assertEquals(USER, audience.getValue().manager());
+    assertEquals(ActivityListAudienceKind.EVERY_USER_RECIPIENT, audience.getValue().kind());
+    service.getWindowItems(draft.format(), 7L, USER, Locale.ENGLISH);
+    assertEquals(USER, audience.getValue().manager());
+    service.getWindowItems(draft.format(), 7L, USER, Locale.ENGLISH);
+    assertNull(audience.getValue().manager());
+    service.getWindowItems(PAGE_REF, 7L, USER, Locale.ENGLISH);
+    assertNull(audience.getValue().manager());
   }
 
   @Test

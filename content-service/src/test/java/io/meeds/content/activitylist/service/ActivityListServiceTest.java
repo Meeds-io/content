@@ -69,10 +69,12 @@ import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.core.space.spi.SpaceService;
 import org.exoplatform.social.metadata.model.MetadataItem;
 
+import io.meeds.content.activitylist.constant.ActivityListLeftOutReason;
 import io.meeds.content.activitylist.constant.ActivityListPeriod;
 import io.meeds.content.activitylist.constant.ActivityListType;
 import io.meeds.content.activitylist.model.ActivityListAudience;
 import io.meeds.content.activitylist.model.ActivityListItem;
+import io.meeds.content.activitylist.model.ActivityListLeftOutItem;
 import io.meeds.content.activitylist.model.ActivityListItemAccess;
 import io.meeds.content.activitylist.model.ActivityListItemNumbers;
 import io.meeds.content.activitylist.model.ActivityListResult;
@@ -781,6 +783,66 @@ class ActivityListServiceTest {
     assertNull(service.getItemNumbers(new ActivityListSelection("news", "1")));
     assertNull(service.getItemNumbers(new ActivityListSelection("news", "2")));
     assertNull(service.getItemNumbers(new ActivityListSelection("activity", "10")));
+  }
+
+  /**
+   * The manager who edits a newsletter is told each item its recipients keep
+   * from being listed, by its title only when they can open it themselves,
+   * and nothing of those that follow the last item listed
+   */
+  @Test
+  void theManagerIsToldWhatTheRecipientsLeaveOutOfTheList() throws Exception {
+    ExoSocialActivity readable = activity("1", null, "Readable by the manager");
+    activity("2", null, "Unknown to the manager");
+    ExoSocialActivity listed = activity("3", "news", "Listed");
+    when(listed.getTemplateParams()).thenReturn(Map.of(NewsService.NEWS_ID, "33"));
+    activity("4", null, "After the last one listed");
+    stubIds(List.of("1", "2", "3", "4"));
+    News article = article("5", NewsService.POSTED, true, "all");
+    article.setId("33");
+    article.setActivityId("3");
+    article.setTitle("Listed");
+    when(newsService.getNewsArticleById("33")).thenReturn(article);
+    when(activityManager.isActivityViewable(readable, viewerIdentity)).thenReturn(true);
+    lenient().when(activityManager.getActivityTitle(any(ExoSocialActivity.class))).thenAnswer(i -> ((ExoSocialActivity) i.getArgument(0)).getTitle());
+    ActivityListSettings settings = withLimit(settings(ActivityListType.ANY_ACTIVITY, List.of(), List.of()), 1);
+    ActivityListAudience recipients = ActivityListAudience.everyUserRecipient(spaceId -> false);
+
+    ActivityListResult told = service.getItems(settings, recipients.toldTo(VIEWER), Locale.ENGLISH, TODAY);
+    assertEquals(List.of("3"), told.items().stream().map(ActivityListItem::activityId).toList());
+    assertEquals(List.of(new ActivityListLeftOutItem("Readable by the manager", ActivityListLeftOutReason.RECIPIENTS),
+                         new ActivityListLeftOutItem(null, ActivityListLeftOutReason.RECIPIENTS)),
+                 told.leftOut());
+
+    ActivityListResult untold = service.getItems(settings, recipients, Locale.ENGLISH, TODAY);
+    assertEquals(told.items(), untold.items());
+    assertTrue(untold.leftOut().isEmpty());
+  }
+
+  /**
+   * Among selected items, one that is not published is told as such, by its
+   * title to a manager who can open it; for a newsletter sent to no user in
+   * particular, the manager's own access is what leaves an item out
+   */
+  @Test
+  void theReasonOfASelectedItemLeftOutIsTold() {
+    News draft = article("5", "draft", false, null);
+    draft.setId("9");
+    draft.setTitle("Not published yet");
+    when(newsService.getNewsArticleById("9")).thenReturn(draft);
+    when(newsService.canViewNews(draft, VIEWER)).thenReturn(true);
+    activity("1", null, "Out of reach");
+    ActivityListSettings settings = new ActivityListSettings(ActivityListType.SELECTED, List.of(), List.of(), List.of(), List.of(),
+                                                             ActivityListPeriod.CUSTOM, null, null,
+                                                             List.of(new ActivityListSelection("news", "9"),
+                                                                     new ActivityListSelection("activity", "1"),
+                                                                     new ActivityListSelection("activity", "404")),
+                                                             3, null, false, null);
+    ActivityListResult result = service.getItems(settings, ActivityListAudience.lastEditor(VIEWER).toldTo(VIEWER), Locale.ENGLISH, TODAY);
+    assertTrue(result.items().isEmpty());
+    assertEquals(List.of(new ActivityListLeftOutItem("Not published yet", ActivityListLeftOutReason.NOT_PUBLISHED),
+                         new ActivityListLeftOutItem(null, ActivityListLeftOutReason.EDITOR)),
+                 result.leftOut());
   }
 
   private void stubIds(List<String> ids) {

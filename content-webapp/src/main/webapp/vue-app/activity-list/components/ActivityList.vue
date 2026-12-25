@@ -63,6 +63,9 @@
           class="activity-list-see-all d-inline-block primary--text mt-2">
           {{ $t('activityList.seeAll') }}
         </a>
+        <activity-list-left-out
+          v-if="canEdit && leftOut.length"
+          :items="leftOut" />
       </div>
     </v-hover>
     <activity-list-settings-drawer
@@ -75,6 +78,7 @@ export default {
   data: () => ({
     items: [],
     hasMore: false,
+    leftOut: [],
     loading: true,
     buttonFocused: false,
   }),
@@ -110,10 +114,12 @@ export default {
         .then(result => {
           this.items = result?.items || [];
           this.hasMore = !!result?.hasMore;
+          this.leftOut = result?.leftOut || [];
         })
         .catch(() => {
           this.items = [];
           this.hasMore = false;
+          this.leftOut = [];
         })
         .finally(() => this.loading = false);
     },

@@ -27,7 +27,17 @@ import java.util.List;
  * @param newsletter the newsletter
  * @param audience   its audience rows
  * @param emails     its email addresses
+ * @param skipped    after a save, whether its campaigns are skipped until a
+ *                     manager saves its design: the last one who saved it no
+ *                     longer manages the newsletter
  */
-public record NewsletterDetails(Newsletter newsletter, List<NewsletterAudience> audience, List<NewsletterEmail> emails)
+public record NewsletterDetails(Newsletter newsletter,
+                                List<NewsletterAudience> audience,
+                                List<NewsletterEmail> emails,
+                                boolean skipped)
     implements Serializable {
+
+  public NewsletterDetails(Newsletter newsletter, List<NewsletterAudience> audience, List<NewsletterEmail> emails) {
+    this(newsletter, audience, emails, false);
+  }
 }

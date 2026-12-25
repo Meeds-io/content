@@ -19,7 +19,9 @@
 package io.meeds.content.newsletter.rest.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
@@ -32,6 +34,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 
 import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.core.space.spi.SpaceService;
@@ -46,14 +49,24 @@ import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaign;
 import io.meeds.content.newsletter.model.NewsletterCampaignPage;
 import io.meeds.content.newsletter.model.NewsletterCampaignSummary;
+import io.meeds.content.newsletter.model.NewsletterDetails;
+import io.meeds.content.newsletter.model.NewsletterSummary;
 import io.meeds.content.newsletter.rest.model.NewsletterAudienceRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterCampaignRestEntity;
+import io.meeds.content.newsletter.service.NewsletterDesignService;
+import io.meeds.content.newsletter.service.NewsletterTemplateService;
 
 @ExtendWith(MockitoExtension.class)
 class NewsletterRestEntityBuilderTest {
 
   @Mock
   private SpaceService                spaceService;
+
+  @Mock
+  private NewsletterDesignService     newsletterDesignService;
+
+  @Mock
+  private ObjectProvider<NewsletterTemplateService> newsletterTemplateService;
 
   @InjectMocks
   private NewsletterRestEntityBuilder builder;
@@ -100,6 +113,16 @@ class NewsletterRestEntityBuilderTest {
     assertEquals(List.of("/platform/finance"),
                  toRestEntity(false, audience).audience().stream().map(NewsletterAudienceRestEntity::getReference).toList());
     assertEquals(2, toRestEntity(true, audience).audience().size());
+  }
+
+  /** The stepper warns its saver from this answer: a row of the list says nothing */
+  @Test
+  void testASaveTellsWhetherTheCampaignsAreSkipped() {
+    Newsletter newsletter = new Newsletter(3, "Weekly", "This week", "weekly", NewsletterAudienceType.PUBLIC, 1, 0, 8,
+                                           NewsletterStatus.DRAFT, false, Instant.EPOCH, Instant.EPOCH);
+    assertTrue(builder.toRestEntity(new NewsletterDetails(newsletter, List.of(), List.of(), true)).getCampaignsSkipped());
+    assertFalse(builder.toRestEntity(new NewsletterDetails(newsletter, List.of(), List.of())).getCampaignsSkipped());
+    assertNull(builder.toRestEntity(new NewsletterSummary(newsletter, List.of(), 0, 0)).getCampaignsSkipped());
   }
 
   private NewsletterCampaignRestEntity toRestEntity(boolean manager, NewsletterAudience... audience) {

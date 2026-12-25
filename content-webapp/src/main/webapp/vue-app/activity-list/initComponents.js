@@ -18,6 +18,7 @@
  */
 import ActivityList from './components/ActivityList.vue';
 import ActivityListItem from './components/ActivityListItem.vue';
+import ActivityListLeftOut from './components/ActivityListLeftOut.vue';
 import ActivityListSettingsDrawer from './components/ActivityListSettingsDrawer.vue';
 import ActivityListDisplaySettings from './components/ActivityListDisplaySettings.vue';
 import ActivityListContentSettings from './components/ActivityListContentSettings.vue';
@@ -28,6 +29,7 @@ import ContentListCategoryPicker from '../content-list-view/components/ContentLi
 const components = {
   'activity-list': ActivityList,
   'activity-list-item': ActivityListItem,
+  'activity-list-left-out': ActivityListLeftOut,
   'activity-list-settings-drawer': ActivityListSettingsDrawer,
   'activity-list-display-settings': ActivityListDisplaySettings,
   'activity-list-content-settings': ActivityListContentSettings,

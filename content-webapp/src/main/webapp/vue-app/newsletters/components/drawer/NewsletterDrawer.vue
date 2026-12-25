@@ -223,7 +223,9 @@ export default {
       }
       return save
         .then(newsletter => {
-          this.alert(this.$t('newsletters.saved'), 'success');
+          // Saved, but the last person who saved the design no longer manages the newsletter
+          this.alert(this.$t(newsletter.campaignsSkipped ? 'newsletters.savedCampaignsSkipped' : 'newsletters.saved'),
+            newsletter.campaignsSkipped ? 'warning' : 'success');
           this.$emit('saved');
           return this.during(use, () => {
             this.newsletterId = newsletter.id;
