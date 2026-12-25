@@ -309,10 +309,14 @@ class NewsletterDeliveryCheckerTest {
     assertEquals(List.of(1L), checker.readNarrowing(CAMPAIGN).closed());
   }
 
-  /** Deleted during a turn, a campaign leaves nothing to narrow: the turn then finds it is no longer sent */
+  /** Deleted during a turn, a campaign or its newsletter leaves nothing to narrow: the turn then finds it is no longer sent */
   @Test
-  void testACampaignThatIsGoneNarrowsNothing() {
+  void testACampaignThatIsGoneOrWhoseNewsletterIsNarrowsNothing() {
     when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of(item(CampaignItemAccess.ALL_USERS, 0, false)));
+    when(newsletterStorage.getNewsletter(ID)).thenReturn(null);
+    assertTrue(checker.readNarrowing(CAMPAIGN).isEmpty());
+    assertNull(checker.readSending(CAMPAIGN));
+
     when(newsletterCampaignStorage.getPreparation(CAMPAIGN)).thenReturn(null);
     when(newsletterStorage.getCampaign(CAMPAIGN)).thenReturn(null);
     assertTrue(checker.readNarrowing(CAMPAIGN).isEmpty());

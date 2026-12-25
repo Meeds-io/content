@@ -129,7 +129,8 @@ public class NewsletterDeliveryChecker {
    * Reads again who may open a campaign's contents, once for all the
    * recipients of a turn. An item that no longer exists stays as it is.
    *
-   * @return what is narrower than stored, nothing when the campaign is gone
+   * @return what is narrower than stored, nothing when the campaign or
+   *         its newsletter is gone
    */
   public NewsletterNarrowing readNarrowing(long campaignId) {
     List<NewsletterCampaignItem> narrowed = new ArrayList<>();
@@ -254,14 +255,15 @@ public class NewsletterDeliveryChecker {
 
   /**
    * @return for whom the campaign's contents are read, its newsletter's last
-   *         editor being the one of now, null when the campaign is gone
+   *         editor being the one of now, null when the campaign or its
+   *         newsletter is gone
    */
   private AudienceAccess getAccess(long campaignId) {
     NewsletterPreparation preparation = newsletterCampaignStorage.getPreparation(campaignId);
-    if (preparation == null) {
+    Newsletter newsletter = preparation == null ? null : newsletterStorage.getNewsletter(preparation.newsletterId());
+    if (newsletter == null) {
       return null;
     }
-    Newsletter newsletter = newsletterStorage.getNewsletter(preparation.newsletterId());
     List<NewsletterAudience> audience = newsletterStorage.getCampaignAudience(campaignId);
     return newsletterRecipientsService.getCampaignAccess(audience,
                                                          newsletterRecipientsService.getCampaignEditor(newsletter, preparation.requesterId()));
