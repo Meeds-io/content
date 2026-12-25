@@ -19,6 +19,7 @@
 package io.meeds.content.newsletter.service;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,8 @@ import org.springframework.stereotype.Component;
 
 import io.meeds.common.ContainerTransactional;
 import io.meeds.content.newsletter.constant.CampaignSkipReason;
+import io.meeds.content.newsletter.model.NewsletterCampaignItem;
+import io.meeds.content.newsletter.model.NewsletterContentLinkReader;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
 
@@ -47,6 +50,16 @@ public class NewsletterCampaignWriter {
   @ContainerTransactional(atomic = true)
   public long createTest(long newsletterId, String requestId, long requesterId, String secret, List<String> addresses) {
     return newsletterCampaignStorage.createTest(newsletterId, requestId, requesterId, secret, addresses, Instant.now());
+  }
+
+  /**
+   * Stores a campaign with its audience, or nothing
+   *
+   * @return its id
+   */
+  @ContainerTransactional(atomic = true)
+  public long createCampaign(long newsletterId, String requestId, long requesterId, String secret, LocalDate date, int suffix) {
+    return newsletterCampaignStorage.createCampaign(newsletterId, requestId, requesterId, secret, date, suffix, Instant.now());
   }
 
   @ContainerTransactional(atomic = true)
@@ -79,6 +92,21 @@ public class NewsletterCampaignWriter {
   @ContainerTransactional(atomic = true)
   public boolean startSending(long id, int attempt, int designVersion, NewsletterEmailContent email, List<Long> fileIds) {
     return newsletterCampaignStorage.startSending(id, attempt, designVersion, email, fileIds);
+  }
+
+  /**
+   * Freezes the composed campaign with everything its deliveries check, or
+   * writes nothing
+   */
+  @ContainerTransactional(atomic = true)
+  public boolean startCampaign(long id,
+                               int attempt,
+                               int designVersion,
+                               NewsletterEmailContent email,
+                               List<Long> fileIds,
+                               List<NewsletterCampaignItem> items,
+                               List<NewsletterContentLinkReader> linkReaders) {
+    return newsletterCampaignStorage.startCampaign(id, attempt, designVersion, email, fileIds, items, linkReaders);
   }
 
   @ContainerTransactional(atomic = true)

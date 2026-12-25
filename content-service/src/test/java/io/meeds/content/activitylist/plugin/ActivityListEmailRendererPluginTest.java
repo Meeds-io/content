@@ -49,12 +49,15 @@ import org.exoplatform.services.security.Identity;
 import io.meeds.content.activitylist.constant.ActivityListAudienceKind;
 import io.meeds.content.activitylist.model.ActivityListAudience;
 import io.meeds.content.activitylist.model.ActivityListItem;
+import io.meeds.content.activitylist.model.ActivityListItemAccess;
 import io.meeds.content.activitylist.model.ActivityListResult;
+import io.meeds.content.activitylist.model.ActivityListSelection;
 import io.meeds.content.activitylist.model.ActivityListSettings;
 import io.meeds.content.activitylist.service.ActivityListService;
 import io.meeds.content.activitylist.service.ActivityListSettingsService;
 import io.meeds.layout.model.AudienceAccess;
 import io.meeds.layout.model.EmailBlock;
+import io.meeds.layout.model.EmailListedItem;
 import io.meeds.layout.model.EmailRenderContext;
 
 @ExtendWith(MockitoExtension.class)
@@ -94,6 +97,25 @@ class ActivityListEmailRendererPluginTest {
     assertTrue(block.html().contains(">/portal/post</a></p>"), block.html());
     assertTrue(block.html().endsWith("<p><a href=\"/portal/news\">See All</a></p>"), block.html());
     assertEquals(List.of("Travel <policy>"), block.items());
+  }
+
+  @Test
+  void testEachItemIsToldWithWhoMayOpenIt() {
+    settings(null, null);
+    result(false,
+           new ActivityListItem("news", "1", "11", "One", "/1", null, null),
+           new ActivityListItem("news", "2", "12", "Two", "/2", null, null),
+           new ActivityListItem("activity", "3", "3", "Three", "/3", null, null),
+           new ActivityListItem("activity", "4", "4", "Four", "/4", null, null));
+    when(activityListService.getItemAccess(new ActivityListSelection("news", "1"))).thenReturn(ActivityListItemAccess.ALL_USERS);
+    when(activityListService.getItemAccess(new ActivityListSelection("news", "2"))).thenReturn(ActivityListItemAccess.ofSpace(5));
+    when(activityListService.getItemAccess(new ActivityListSelection("activity", "3"))).thenReturn(ActivityListItemAccess.NO_USER);
+
+    assertEquals(List.of(EmailListedItem.ofAllUsers("news", "1"),
+                         EmailListedItem.ofSpace("news", "2", 5),
+                         EmailListedItem.ofNoUser("activity", "3"),
+                         EmailListedItem.ofNoUser("activity", "4")),
+                 plugin.render(context(AudienceAccess.editor("editor"))).listed());
   }
 
   @Test

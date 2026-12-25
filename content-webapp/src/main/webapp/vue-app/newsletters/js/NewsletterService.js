@@ -32,10 +32,55 @@ function refuse(resp) {
   throw new Error(String(resp?.status || 0));
 }
 
-export function getNewsletters(status, offset, limit) {
-  const params = new URLSearchParams({status, offset, limit}).toString();
+/**
+ * @param {string} status DRAFT or SCHEDULED
+ * @param {string} query what their name holds, empty for any
+ * @param {number} offset how many newsletters to skip
+ * @param {number} limit how many to read
+ * @returns {Promise} the newsletters the user manages: `newsletters` and `hasMore`
+ */
+export function getNewsletters(status, query, offset, limit) {
+  const params = new URLSearchParams({status, query: query || '', offset, limit}).toString();
   return fetch(`${BASE_URL}?${params}`, {credentials: 'include'})
     .then(resp => (resp?.ok ? resp.json() : refuse(resp)));
+}
+
+/**
+ * @param {string} query what the newsletter's name holds, empty for any
+ * @param {number} offset how many campaigns to skip
+ * @param {number} limit how many to read
+ * @returns {Promise} the sent campaigns the user reads, newest first: `campaigns` and `hasMore`
+ */
+export function getCampaigns(query, offset, limit) {
+  const params = new URLSearchParams({query: query || '', offset, limit}).toString();
+  return fetch(`${BASE_URL}/campaigns?${params}`, {credentials: 'include'})
+    .then(resp => (resp?.ok ? resp.json() : refuse(resp)));
+}
+
+/**
+ * @param {number} id the newsletter
+ * @returns {Promise} how many users and email addresses a sending of it, as last saved, reaches now
+ */
+export function countRecipients(id) {
+  return fetch(`${BASE_URL}/${id}/recipients/count`, {credentials: 'include'})
+    .then(resp => (resp?.ok ? resp.json() : refuse(resp)))
+    .then(recipients => recipients.count);
+}
+
+/**
+ * Queues a campaign of the newsletter's design, as last saved, to its recipients
+ *
+ * @param {number} id the newsletter
+ * @param {string} requestId names the click: sent again, it sends no second campaign
+ * @returns {Promise} once the campaign is queued: it is composed and sent afterwards
+ */
+export function sendNow(id, requestId) {
+  return fetch(`${BASE_URL}/${id}/send`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({requestId}),
+  }).then(resp => resp?.ok || refuse(resp));
 }
 
 export function getNewsletter(id) {

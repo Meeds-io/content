@@ -21,14 +21,15 @@ package io.meeds.content.newsletter.service;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.UUID;
-import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -41,6 +42,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
 
+import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.commons.file.model.FileItem;
 import org.exoplatform.commons.file.services.FileService;
 import org.exoplatform.commons.file.services.FileStorageException;
@@ -58,19 +60,27 @@ import org.exoplatform.services.security.Identity;
 import org.exoplatform.social.attachment.AttachmentService;
 import org.exoplatform.social.attachment.model.ObjectAttachmentDetail;
 
+import io.meeds.content.newsletter.constant.CampaignItemAccess;
+import io.meeds.content.newsletter.constant.ContentLinkReaderKind;
+import io.meeds.content.newsletter.model.NewsletterCampaignItem;
+import io.meeds.content.newsletter.model.NewsletterComposedLink;
 import io.meeds.content.newsletter.model.NewsletterComposition;
-import io.meeds.content.newsletter.model.NewsletterContentLink;
+import io.meeds.content.newsletter.model.NewsletterContentLinkReader;
+import io.meeds.content.newsletter.model.NewsletterContentLinkVersions;
 import io.meeds.content.newsletter.model.NewsletterDraftPage;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.util.NewsletterEmailHtmlUtils;
 import io.meeds.layout.model.ApplicationSettingsContext;
 import io.meeds.layout.model.AudienceAccess;
 import io.meeds.layout.model.EmailBlock;
+import io.meeds.layout.model.EmailListedItem;
 import io.meeds.layout.model.EmailPicture;
 import io.meeds.layout.model.EmailRenderContext;
 import io.meeds.layout.plugin.EmailRendererPlugin;
 import io.meeds.layout.service.EmailRendererService;
 import io.meeds.layout.service.LayoutDescriptionService;
+import io.meeds.portal.permlink.model.PermanentLinkObject;
+import io.meeds.portal.permlink.service.PermanentLinkService;
 import io.meeds.social.cms.model.ContentLinkReaders;
 import io.meeds.social.cms.plugin.ContentLinkPlugin;
 import io.meeds.social.cms.service.ContentLinkPluginService;
@@ -122,6 +132,9 @@ public class NewsletterCampaignComposer {
   private ContentLinkPluginService  contentLinkPluginService;
 
   @Autowired
+  private PermanentLinkService      permanentLinkService;
+
+  @Autowired
   private FileService               fileService;
 
   @Autowired
@@ -137,6 +150,8 @@ public class NewsletterCampaignComposer {
    * @param  livePage       the newsletter's live page
    * @param  subject        the email's subject
    * @param  audienceAccess for whom a list of contents is shown
+   * @param  usersInside    whether every user recipient is a member of one of
+   *                          the groups given
    * @param  editor         the user every content is read as
    * @param  deadline       when a block that waits for an answer, or for its
    *                          add-on to start, is left out
@@ -147,6 +162,7 @@ public class NewsletterCampaignComposer {
   public NewsletterComposition compose(PageKey livePage,
                                        String subject,
                                        AudienceAccess audienceAccess,
+                                       Predicate<List<String>> usersInside,
                                        String editor,
                                        Instant deadline) throws Exception { // NOSONAR a renderer declares Exception
     NewsletterDraftPage page = newsletterLayout.readLivePage(livePage, editor);
@@ -156,13 +172,15 @@ public class NewsletterCampaignComposer {
     Locale locale = localeConfigService.getDefaultLocaleConfig().getLocale();
     String baseUrl = StringUtils.removeEnd(CommonsUtils.getCurrentDomain(), "/");
     Identity identity = userAcl.getUserIdentity(editor);
-    Map<String, NewsletterContentLink> resolvedLinks = new HashMap<>();
-    Function<String, NewsletterContentLink> contentLinks = name -> resolvedLinks.computeIfAbsent(name, n -> resolveContentLink(n, locale));
+    Map<String, NewsletterComposedLink> resolvedLinks = new LinkedHashMap<>();
+    UnaryOperator<String> contentLinks = name -> resolvedLinks.computeIfAbsent(name, n -> resolveContentLink(n, usersInside, baseUrl, locale))
+                                                              .reference();
 
     List<EmailPicture> pictures = new ArrayList<>();
     String[] texts = new String[page.applications().size()];
     Map<Application, String> blocks = new IdentityHashMap<>();
     List<String> items = new ArrayList<>();
+    Map<String, NewsletterCampaignItem> listedItems = new LinkedHashMap<>();
     List<Integer> lastWindows = new ArrayList<>();
     for (int i = 0; i < page.applications().size(); i++) {
       ApplicationSettingsContext window = page.windows().get(i);
@@ -171,6 +189,7 @@ public class NewsletterCampaignComposer {
         EmailBlock block = renderer.render(new EmailRenderContext(window.getPreferences(), locale, baseUrl, audienceAccess, identity));
         if (isShown(block)) {
           items.addAll(block.items());
+          block.listed().forEach(item -> listedItems.merge(item.objectType() + ":" + item.objectId(), toItem(item), this::getNarrower));
           texts[i] = addBlock(page.applications().get(i), block, blocks, pictures, contentLinks, baseUrl, identity);
         }
       } else if (renderer != null) {
@@ -190,7 +209,28 @@ public class NewsletterCampaignComposer {
       }
     }
     String text = Stream.of(texts).filter(StringUtils::isNotBlank).collect(Collectors.joining("\n\n"));
-    return new NewsletterComposition(new NewsletterEmailContent(subject, toDocument(subject, locale, renderChildren(page.page(), blocks)), text), pictures);
+    return new NewsletterComposition(new NewsletterEmailContent(subject, toDocument(subject, locale, renderChildren(page.page(), blocks)), text),
+                                     pictures,
+                                     List.copyOf(listedItems.values()),
+                                     List.copyOf(resolvedLinks.values()));
+  }
+
+  private static NewsletterCampaignItem toItem(EmailListedItem item) {
+    CampaignItemAccess access = item.spaceId() > 0 ? CampaignItemAccess.SPACE : CampaignItemAccess.NO_USER;
+    return new NewsletterCampaignItem(0,
+                                      item.objectType(),
+                                      item.objectId(),
+                                      item.allUsers() ? CampaignItemAccess.ALL_USERS : access,
+                                      item.allUsers() ? 0 : item.spaceId(),
+                                      false);
+  }
+
+  /** Two lists read one item one after the other: it may have changed in between */
+  private NewsletterCampaignItem getNarrower(NewsletterCampaignItem first, NewsletterCampaignItem second) {
+    if (first.access() == CampaignItemAccess.SPACE && second.access() == CampaignItemAccess.SPACE && first.spaceId() != second.spaceId()) {
+      return new NewsletterCampaignItem(0, first.objectType(), first.objectId(), CampaignItemAccess.NO_USER, 0, false);
+    }
+    return first.access().compareTo(second.access()) >= 0 ? first : second;
   }
 
   void pause() throws InterruptedException {
@@ -217,7 +257,7 @@ public class NewsletterCampaignComposer {
                           EmailBlock block,
                           Map<Application, String> blocks,
                           List<EmailPicture> pictures,
-                          Function<String, NewsletterContentLink> contentLinks,
+                          UnaryOperator<String> contentLinks,
                           String baseUrl,
                           Identity identity) {
     Element body = NewsletterEmailHtmlUtils.toEmailBody(block.html(), contentLinks, baseUrl);
@@ -353,21 +393,48 @@ public class NewsletterCampaignComposer {
   }
 
   /**
-   * The title of a content that opens with no sign-in, at that address; the
-   * mark for any other: whoever holds a test's email may read it
+   * The two versions of a link and who gets each title. A content that can't
+   * be read, or that nobody is known to open, shows the mark to everyone.
    */
-  private NewsletterContentLink resolveContentLink(String name, Locale locale) {
+  private NewsletterComposedLink resolveContentLink(String name, Predicate<List<String>> usersInside, String baseUrl, Locale locale) {
+    String type = StringUtils.substringBefore(name, ":");
+    String id = StringUtils.substringAfter(name, ":");
+    String reference = "content-link-" + UUID.randomUUID();
     ContentLinkPlugin plugin = null;
     try {
-      plugin = contentLinkPluginService.getPlugin(StringUtils.substringBefore(name, ":"));
-      ContentLinkReaders readers = plugin == null ? ContentLinkReaders.UNKNOWN : plugin.getReaders(StringUtils.substringAfter(name, ":"), locale);
-      if (StringUtils.isNotBlank(readers.address())) {
-        return new NewsletterContentLink(readers.title(), readers.address());
+      plugin = contentLinkPluginService.getPlugin(type);
+      ContentLinkReaders readers = plugin == null ? ContentLinkReaders.UNKNOWN : plugin.getReaders(id, locale);
+      String publicAddress = NewsletterEmailHtmlUtils.toContentAddress(readers.address(), baseUrl);
+      boolean shownToUsers = readers.allUsers() || !readers.groups().isEmpty() && usersInside.test(readers.groups());
+      String usersAddress = shownToUsers ? getUsersAddress(type, id, baseUrl) : null;
+      List<NewsletterContentLinkReader> rows = new ArrayList<>();
+      if (usersAddress != null && readers.allUsers()) {
+        rows.add(new NewsletterContentLinkReader(type, id, ContentLinkReaderKind.ALL_USERS, ""));
+      } else if (usersAddress != null) {
+        readers.groups().stream().distinct().forEach(group -> rows.add(new NewsletterContentLinkReader(type, id, ContentLinkReaderKind.GROUP, group)));
       }
+      if (publicAddress != null) {
+        rows.add(new NewsletterContentLinkReader(type, id, ContentLinkReaderKind.ADDRESS, ""));
+      }
+      return new NewsletterComposedLink(reference,
+                                        new NewsletterContentLinkVersions(type,
+                                                                          id,
+                                                                          getRestrictedMark(plugin, locale),
+                                                                          rows.isEmpty() ? null : readers.title(),
+                                                                          usersAddress,
+                                                                          publicAddress),
+                                        rows);
     } catch (Exception e) {
       LOG.debug("The readers of the content {} can't be read, its link is shown as restricted", name, e);
+      return new NewsletterComposedLink(reference,
+                                        new NewsletterContentLinkVersions(type, id, getRestrictedMark(plugin, locale), null, null, null),
+                                        List.of());
     }
-    return new NewsletterContentLink(getRestrictedMark(plugin, locale), null);
+  }
+
+  /** The address the platform's own content links lead to: opening it checks the user's access again */
+  private String getUsersAddress(String type, String id, String baseUrl) throws ObjectNotFoundException {
+    return NewsletterEmailHtmlUtils.toContentAddress(permanentLinkService.getLink(new PermanentLinkObject(type, id)), baseUrl);
   }
 
   private String getRestrictedMark(ContentLinkPlugin plugin, Locale locale) {

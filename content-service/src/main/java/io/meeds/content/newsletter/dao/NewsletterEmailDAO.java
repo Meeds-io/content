@@ -21,6 +21,7 @@ package io.meeds.content.newsletter.dao;
 import java.util.Collection;
 import java.util.List;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -30,6 +31,13 @@ import io.meeds.content.newsletter.entity.NewsletterEmailEntity;
 public interface NewsletterEmailDAO extends JpaRepository<NewsletterEmailEntity, Long> {
 
   List<NewsletterEmailEntity> findByNewsletterIdOrderByIdAsc(Long newsletterId);
+
+  @Query("""
+      SELECT e.id FROM NewsletterEmail e
+      WHERE e.newsletterId = :newsletterId AND e.unsubscribed = false AND e.id > :afterId
+      ORDER BY e.id ASC
+      """)
+  List<Long> findSubscribedIds(@Param("newsletterId") long newsletterId, @Param("afterId") long afterId, Pageable pageable);
 
   /**
    * @param  newsletterIds newsletters, one at least

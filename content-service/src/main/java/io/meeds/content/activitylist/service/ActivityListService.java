@@ -60,6 +60,7 @@ import io.meeds.content.activitylist.model.ActivityListAudience;
 import io.meeds.content.activitylist.model.ActivityListCandidate;
 import io.meeds.content.activitylist.model.ActivityListCandidatePage;
 import io.meeds.content.activitylist.model.ActivityListItem;
+import io.meeds.content.activitylist.model.ActivityListItemAccess;
 import io.meeds.content.activitylist.model.ActivityListPeriodRange;
 import io.meeds.content.activitylist.model.ActivityListResult;
 import io.meeds.content.activitylist.model.ActivityListSelection;
@@ -224,18 +225,8 @@ public class ActivityListService {
     }
     switch (audience.kind()) {
     case EVERY_USER_RECIPIENT -> {
-      if (article != null) {
-        boolean openToAll = NewsService.POSTED.equals(article.getPublicationState())
-                            && article.isPublished()
-                            && (StringUtils.isBlank(article.getAudience())
-                                || NewsUtils.ALL_NEWS_AUDIENCE.equals(article.getAudience()));
-        return openToAll || isSpaceOpenToRecipients(audience, NumberUtils.toLong(article.getSpaceId()));
-      }
-      if (activityManager.isActivityViewDecidedByType(activity)) {
-        return false;
-      }
-      Space space = getStreamSpace(activity);
-      return space != null && isSpaceOpenToRecipients(audience, Long.parseLong(space.getId()));
+      ActivityListItemAccess access = getAccess(activity, article);
+      return access.allUsers() || isSpaceOpenToRecipients(audience, access.spaceId());
     }
     default -> {
       if (StringUtils.isBlank(audience.username())) {
@@ -247,6 +238,55 @@ public class ActivityListService {
       return aclIdentity != null && activityManager.isActivityViewable(activity, aclIdentity);
     }
     }
+  }
+
+  /**
+   * @param  item an item already listed
+   * @return      who may open it now, null when it no longer exists
+   */
+  public ActivityListItemAccess getItemAccess(ActivityListSelection item) {
+    if (ACTIVITY_OBJECT_TYPE.equals(item.objectType())) {
+      ExoSocialActivity activity = activityManager.getActivity(item.objectId());
+      return activity == null ? null : getAccess(activity, null);
+    }
+    // A read that fails throws: it is not an article that no longer exists
+    News article = newsService.buildArticle(item.objectId());
+    return article == null ? null : getAccess(null, article);
+  }
+
+  /**
+   * @param  item     an item already listed
+   * @param  audience for whom it is checked
+   * @return          whether it is open to the audience now, true for one that
+   *                  no longer exists: nothing is left to protect
+   */
+  public boolean isItemOpen(ActivityListSelection item, ActivityListAudience audience) {
+    if (ACTIVITY_OBJECT_TYPE.equals(item.objectType())) {
+      ExoSocialActivity activity = activityManager.getActivity(item.objectId());
+      return activity == null || isOpen(audience, activity, null);
+    }
+    // A read that fails throws: it is not an article that no longer exists
+    News article = newsService.buildArticle(item.objectId());
+    return article == null || isOpen(audience, null, article);
+  }
+
+  /** The classes of the access predicate: all users, the item's source space, or no user */
+  private ActivityListItemAccess getAccess(ExoSocialActivity activity, News article) {
+    if (article != null) {
+      boolean posted = NewsService.POSTED.equals(article.getPublicationState());
+      if (!posted && StringUtils.isNotEmpty(article.getPublicationState())) {
+        return ActivityListItemAccess.NO_USER;
+      }
+      boolean openToAll = posted
+                          && article.isPublished()
+                          && (StringUtils.isBlank(article.getAudience())
+                              || NewsUtils.ALL_NEWS_AUDIENCE.equals(article.getAudience()));
+      return openToAll ? ActivityListItemAccess.ALL_USERS : ActivityListItemAccess.ofSpace(NumberUtils.toLong(article.getSpaceId()));
+    } else if (activityManager.isActivityViewDecidedByType(activity)) {
+      return ActivityListItemAccess.NO_USER;
+    }
+    Space space = getStreamSpace(activity);
+    return space == null ? ActivityListItemAccess.NO_USER : ActivityListItemAccess.ofSpace(Long.parseLong(space.getId()));
   }
 
   private ActivityListResult getSelectedItems(ActivityListSettings settings, ActivityListAudience audience, Locale locale) {

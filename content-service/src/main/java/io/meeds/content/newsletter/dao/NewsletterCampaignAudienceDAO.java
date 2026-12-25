@@ -18,6 +18,7 @@
  */
 package io.meeds.content.newsletter.dao;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -27,5 +28,7 @@ import io.meeds.content.newsletter.entity.NewsletterCampaignAudienceEntity;
 public interface NewsletterCampaignAudienceDAO extends JpaRepository<NewsletterCampaignAudienceEntity, Long> {
 
   List<NewsletterCampaignAudienceEntity> findByCampaignIdOrderByIdAsc(Long campaignId);
+
+  List<NewsletterCampaignAudienceEntity> findByCampaignIdInOrderByIdAsc(Collection<Long> campaignIds);
 
 }

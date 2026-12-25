@@ -19,6 +19,7 @@
 package io.meeds.content.newsletter.util;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Set;
@@ -101,6 +102,16 @@ public final class NewsletterAddressUtils {
 
   private static String cut(String address, int length) {
     return StringUtils.stripEnd(StringUtils.left(address, length), SEPARATOR);
+  }
+
+  /**
+   * @param  address the newsletter's address
+   * @param  date    the day the campaign is sent on
+   * @param  suffix  its rank among that day's campaigns, from 1
+   * @return         the path of the campaign's web page
+   */
+  public static String toCampaignPath(String address, LocalDate date, int suffix) {
+    return "/newsletter/" + address + "/" + date + (suffix > 1 ? "-" + suffix : "");
   }
 
 }

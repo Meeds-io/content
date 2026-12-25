@@ -33,12 +33,15 @@ import org.exoplatform.services.resources.ResourceBundleService;
 
 import io.meeds.content.activitylist.model.ActivityListAudience;
 import io.meeds.content.activitylist.model.ActivityListItem;
+import io.meeds.content.activitylist.model.ActivityListItemAccess;
 import io.meeds.content.activitylist.model.ActivityListResult;
+import io.meeds.content.activitylist.model.ActivityListSelection;
 import io.meeds.content.activitylist.model.ActivityListSettings;
 import io.meeds.content.activitylist.service.ActivityListService;
 import io.meeds.content.activitylist.service.ActivityListSettingsService;
 import io.meeds.layout.model.AudienceAccess;
 import io.meeds.layout.model.EmailBlock;
+import io.meeds.layout.model.EmailListedItem;
 import io.meeds.layout.model.EmailRenderContext;
 import io.meeds.layout.plugin.EmailRendererPlugin;
 
@@ -100,7 +103,17 @@ public class ActivityListEmailRendererPlugin implements EmailRendererPlugin {
     return new EmailBlock(html.toString(), null, items.stream()
                                                       .filter(item -> StringUtils.isNotBlank(item.title()) && !item.title().equals(item.url()))
                                                       .map(ActivityListItem::title)
-                                                      .toList(), null);
+                                                      .toList(), null, items.stream().map(this::toListedItem).toList());
+  }
+
+  /** One gone since it was listed is open to no user: what it was open to is not known */
+  private EmailListedItem toListedItem(ActivityListItem item) {
+    ActivityListItemAccess access = activityListService.getItemAccess(new ActivityListSelection(item.objectType(), item.objectId()));
+    if (access != null && access.allUsers()) {
+      return EmailListedItem.ofAllUsers(item.objectType(), item.objectId());
+    }
+    return access == null || access.spaceId() <= 0 ? EmailListedItem.ofNoUser(item.objectType(), item.objectId())
+                                                   : EmailListedItem.ofSpace(item.objectType(), item.objectId(), access.spaceId());
   }
 
   private String renderItem(ActivityListItem item, Locale locale) {

@@ -81,6 +81,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
 </template>
 <script>
 import NewsletterEmailsInput from './drawer/NewsletterEmailsInput.vue';
+import {newRequestId} from '../js/NewsletterForm.js';
 import {sendTest} from '../js/NewsletterService.js';
 
 // The refusals the field shows; any other is told in an alert
@@ -134,7 +135,7 @@ export default {
       const use = ++this.uses;
       this.addresses = [];
       this.error = null;
-      this.requestId = this.newRequestId();
+      this.requestId = newRequestId();
       this.dialog = true;
       return this.$userService.getUser(eXo.env.portal.userName)
         .then(user => {
@@ -150,7 +151,7 @@ export default {
     change(addresses) {
       this.addresses = addresses;
       this.error = null;
-      this.requestId = this.newRequestId();
+      this.requestId = newRequestId();
     },
     // What is typed and not added yet is added first; a text that is no address stops here, with its message
     confirm() {
@@ -175,10 +176,6 @@ export default {
           return false;
         })
         .finally(() => this.sending = false);
-    },
-    // crypto.randomUUID exists on a secure address only, which a platform served over http is not
-    newRequestId() {
-      return Array.from(window.crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
     },
     alert(message, type) {
       document.dispatchEvent(new CustomEvent('alert-message', {detail: {alertType: type, alertMessage: message}}));

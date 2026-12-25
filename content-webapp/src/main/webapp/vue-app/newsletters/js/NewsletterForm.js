@@ -151,6 +151,15 @@ export function openRefusalKey(code) {
 }
 
 /**
+ * @param {string} code what a refused sending answered: a message code, else an HTTP status
+ * @returns {string} the label that tells it
+ */
+export function sendRefusalKey(code) {
+  return ['newsletter.send.noDesign', 'newsletter.send.lastEditorNoLongerManages', 'newsletter.send.tryAgain'].includes(code)
+    ? code : 'newsletters.error';
+}
+
+/**
  * @param {string} text a text a user wrote
  * @returns {string} the text as HTML that shows it as written: for a message a component renders
  *   as HTML
@@ -159,6 +168,32 @@ export function escapeHtml(text) {
   const element = document.createElement('div');
   element.textContent = text;
   return element.innerHTML;
+}
+
+/**
+ * @returns {string} an id that names one click, so that asking twice for it does it once.
+ *   crypto.randomUUID exists on a secure address only, which a platform served over http is not
+ */
+export function newRequestId() {
+  return Array.from(window.crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * @param {number} number a number
+ * @returns {string} the number as the user's language writes it
+ */
+export function formatNumber(number) {
+  return new Intl.NumberFormat(eXo.env.portal.language.replace('_', '-')).format(number);
+}
+
+/**
+ * @param {string} date a day, as yyyy-MM-dd
+ * @returns {number} its midnight where the user is: read as a date alone, it would be the day
+ *   before for a user west of Greenwich
+ */
+export function toLocalTime(date) {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(year, month - 1, day).getTime();
 }
 
 /** The step names a page address carries */

@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 import org.junit.jupiter.api.Test;
 
@@ -71,6 +72,13 @@ class NewsletterAddressUtilsTest {
     }
     assertFalse(NewsletterAddressUtils.isReserved("rest-2"));
     assertFalse(NewsletterAddressUtils.isReserved("weekly-news"));
+  }
+
+  @Test
+  void testACampaignsPathTellsApartTwoSendingsOfADay() {
+    LocalDate date = LocalDate.of(2026, 1, 5);
+    assertEquals("/newsletter/weekly/2026-01-05", NewsletterAddressUtils.toCampaignPath("weekly", date, 1));
+    assertEquals("/newsletter/weekly/2026-01-05-2", NewsletterAddressUtils.toCampaignPath("weekly", date, 2));
   }
 
 }

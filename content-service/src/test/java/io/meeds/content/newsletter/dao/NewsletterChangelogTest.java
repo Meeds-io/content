@@ -51,6 +51,10 @@ import io.meeds.content.newsletter.entity.NewsletterCampaignAudienceEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEmailEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignFileEntity;
+import io.meeds.content.newsletter.entity.NewsletterCampaignItemEntity;
+import io.meeds.content.newsletter.entity.NewsletterCampaignLinkReaderEntity;
+import io.meeds.content.newsletter.entity.NewsletterCampaignStatEntity;
+import io.meeds.content.newsletter.entity.NewsletterDeliveryEntity;
 import io.meeds.content.newsletter.entity.NewsletterEmailEntity;
 import io.meeds.content.newsletter.entity.NewsletterEntity;
 import io.meeds.content.newsletter.entity.NewsletterLiveSettingEntity;
@@ -103,6 +107,10 @@ class NewsletterChangelogTest {
                                                                    "NEWSLETTER_CAMPAIGN_AUDIENCE",
                                                                    "NEWSLETTER_CAMPAIGN_EMAILS",
                                                                    "NEWSLETTER_CAMPAIGN_FILES",
+                                                                   "NEWSLETTER_CAMPAIGN_ITEMS",
+                                                                   "NEWSLETTER_CAMPAIGN_LINK_READERS",
+                                                                   "NEWSLETTER_DELIVERIES",
+                                                                   "NEWSLETTER_CAMPAIGN_STATS",
                                                                    "NEWSLETTER_PAGES",
                                                                    "NEWSLETTER_LIVE_SETTINGS",
                                                                    "NEWSLETTER_SITE");
@@ -130,7 +138,17 @@ class NewsletterChangelogTest {
                                                                    "DESIGN_DRAFTED_VERSION");
 
   /** The changesets the newsletter changelog holds */
-  private static final int          CHANGESETS           = 24;
+  private static final int          CHANGESETS           = 31;
+
+  /** The first changeset of the campaigns' sending */
+  private static final String       FIRST_SENDING_CHANGESET = "1.0.0-exip-8.0.0.64-25";
+
+  private static final List<String> SENDING_TABLES       = List.of("NEWSLETTER_CAMPAIGN_ITEMS",
+                                                                   "NEWSLETTER_CAMPAIGN_LINK_READERS",
+                                                                   "NEWSLETTER_DELIVERIES",
+                                                                   "NEWSLETTER_CAMPAIGN_STATS");
+
+  private static final List<String> SENDING_COLUMNS      = List.of("RESOLVED_UNTIL", "RECIPIENTS_COUNT");
 
   private Connection                connection;
 
@@ -208,6 +226,50 @@ class NewsletterChangelogTest {
     }
   }
 
+  /** The changesets of the sending roll back alone, on a database that holds a campaign */
+  @Test
+  void testSendingChangesetsRollBackAloneAndApplyAgain() throws Exception {
+    liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
+    insertNewsletter(1, "weekly-news");
+    insertCampaign(1, "CAMPAIGN", "DATE '2026-12-14'", 1, "request-1");
+    connection.commit();
+
+    liquibase(MASTER_CHANGELOG).rollback(changesetsSince(FIRST_SENDING_CHANGESET), new Contexts(), new LabelExpression());
+    assertSendingSchema(false);
+    assertEquals(1, count("SELECT COUNT(*) FROM NEWSLETTER_CAMPAIGNS"));
+
+    liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
+    assertSendingSchema(true);
+  }
+
+  @Test
+  void testEngineRefusesARecipientAnItemAReaderAndACounterTwiceInOneCampaign() throws Exception {
+    liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
+    insertNewsletter(1, "weekly-news");
+    insertCampaign(1, "CAMPAIGN", "DATE '2026-12-14'", 1, "request-1");
+    String delivery = "INSERT INTO NEWSLETTER_DELIVERIES (ID, CAMPAIGN_ID, RECIPIENT_TYPE, RECIPIENT_ID, STATUS) VALUES (%s, %s, '%s', 5, 'PENDING')";
+    execute(delivery.formatted(1, 1, "USER"));
+    execute(delivery.formatted(2, 1, "EMAIL"));
+    assertRefused("UK_NEWSLETTER_DELIVERIES_RECIPIENT", () -> execute(delivery.formatted(3, 1, "USER")));
+    assertRefused("FK_NEWSLETTER_DELIVERIES_CAMPAIGN", () -> execute(delivery.formatted(4, 99, "USER")));
+
+    String item = "INSERT INTO NEWSLETTER_CAMPAIGN_ITEMS (ID, CAMPAIGN_ID, OBJECT_TYPE, OBJECT_ID, ACCESS_RANK) VALUES (%s, %s, 'news', '7', 0)";
+    execute(item.formatted(1, 1));
+    assertRefused("UK_NEWSLETTER_CAMPAIGN_ITEMS_OBJECT", () -> execute(item.formatted(2, 1)));
+    assertRefused("FK_NEWSLETTER_CAMPAIGN_ITEMS_CAMPAIGN", () -> execute(item.formatted(3, 99)));
+
+    String reader = "INSERT INTO NEWSLETTER_CAMPAIGN_LINK_READERS (ID, CAMPAIGN_ID, OBJECT_TYPE, OBJECT_ID, READER_KIND, READER) VALUES (%s, %s, 'notes', '7', 'GROUP', '%s')";
+    execute(reader.formatted(1, 1, "/spaces/a"));
+    execute(reader.formatted(2, 1, "/spaces/b"));
+    assertRefused("UK_NEWSLETTER_CAMPAIGN_LINK_READERS", () -> execute(reader.formatted(3, 1, "/spaces/a")));
+    assertRefused("FK_NEWSLETTER_CAMPAIGN_LINK_READERS_CAMPAIGN", () -> execute(reader.formatted(4, 99, "/spaces/a")));
+
+    String stat = "INSERT INTO NEWSLETTER_CAMPAIGN_STATS (ID, CAMPAIGN_ID, STAT_KEY) VALUES (%s, %s, 'RECEIVED')";
+    execute(stat.formatted(1, 1));
+    assertRefused("UK_NEWSLETTER_CAMPAIGN_STATS_KEY", () -> execute(stat.formatted(2, 1)));
+    assertRefused("FK_NEWSLETTER_CAMPAIGN_STATS_CAMPAIGN", () -> execute(stat.formatted(3, 99)));
+  }
+
   @Test
   void testTablesHoldEveryColumnTheEntitiesMap() throws Exception {
     liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
@@ -216,13 +278,17 @@ class NewsletterChangelogTest {
                                                   NewsletterAudienceEntity.class, 4,
                                                   NewsletterManagingSpaceEntity.class, 3,
                                                   NewsletterEmailEntity.class, 5,
-                                                  NewsletterCampaignEntity.class, 17,
+                                                  NewsletterCampaignEntity.class, 19,
                                                   NewsletterCampaignAudienceEntity.class, 4,
                                                   NewsletterPageEntity.class, 5,
                                                   NewsletterLiveSettingEntity.class, 4,
                                                   NewsletterSiteEntity.class, 2));
     mappedColumns.put(NewsletterCampaignEmailEntity.class, 4);
     mappedColumns.put(NewsletterCampaignFileEntity.class, 4);
+    mappedColumns.put(NewsletterCampaignItemEntity.class, 7);
+    mappedColumns.put(NewsletterCampaignLinkReaderEntity.class, 6);
+    mappedColumns.put(NewsletterDeliveryEntity.class, 8);
+    mappedColumns.put(NewsletterCampaignStatEntity.class, 4);
     for (Map.Entry<Class<?>, Integer> entity : mappedColumns.entrySet()) {
       String table = entity.getKey().getAnnotation(Table.class).name();
       int mapped = 0;
@@ -392,6 +458,16 @@ class NewsletterChangelogTest {
     }
     for (String sequence : SEQUENCES) {
       assertEquals(present, sequenceExists(sequence), sequence);
+    }
+  }
+
+  private void assertSendingSchema(boolean present) throws SQLException {
+    for (String table : SENDING_TABLES) {
+      assertEquals(present, tableExists(table), table);
+      assertEquals(present, sequenceExists("SEQ_" + table + "_ID"), table);
+    }
+    for (String column : SENDING_COLUMNS) {
+      assertEquals(present, columnExists("NEWSLETTER_CAMPAIGNS", column), column);
     }
   }
 

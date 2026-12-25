@@ -36,6 +36,27 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
     </template>
     <v-list dense>
       <v-list-item
+        v-if="newsletter.path"
+        :href="newsletter.path"
+        class="newsletterOpenMenuItem px-3"
+        dense>
+        <v-list-item-icon class="me-2 justify-center">
+          <v-icon size="14">fa-eye</v-icon>
+        </v-list-item-icon>
+        <v-list-item-title>{{ $t('newsletters.menu.open') }}</v-list-item-title>
+      </v-list-item>
+      <v-list-item
+        v-if="newsletter.path"
+        class="newsletterCopyLinkMenuItem px-3"
+        dense
+        @click="$emit('copy-link')">
+        <v-list-item-icon class="me-2 justify-center">
+          <v-icon size="14">fa-link</v-icon>
+        </v-list-item-icon>
+        <v-list-item-title>{{ $t('newsletters.menu.copyLink') }}</v-list-item-title>
+      </v-list-item>
+      <v-list-item
+        v-if="!newsletter.path || newsletter.manager"
         class="newsletterEditMenuItem px-3"
         dense
         @click="$emit('edit')">
@@ -45,6 +66,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
         <v-list-item-title>{{ $t('newsletters.menu.edit') }}</v-list-item-title>
       </v-list-item>
       <v-list-item
+        v-if="!newsletter.path"
         class="newsletterDeleteMenuItem px-3"
         dense
         @click="$emit('delete')">
@@ -57,6 +79,8 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
   </v-menu>
 </template>
 <script>
+// The options of a row: a newsletter its manager edits or deletes, or a sent campaign, which alone has a
+// path, that its readers open and whose newsletter its manager edits
 export default {
   props: {
     newsletter: {

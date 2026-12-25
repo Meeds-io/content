@@ -491,4 +491,169 @@
     </rollback>
   </changeSet>
 
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-25" dbms="postgresql,hsqldb">
+    <createSequence sequenceName="SEQ_NEWSLETTER_CAMPAIGN_ITEMS_ID" startValue="1" incrementBy="1" />
+    <createSequence sequenceName="SEQ_NEWSLETTER_CAMPAIGN_LINK_READERS_ID" startValue="1" incrementBy="1" />
+    <createSequence sequenceName="SEQ_NEWSLETTER_DELIVERIES_ID" startValue="1" incrementBy="1" />
+    <createSequence sequenceName="SEQ_NEWSLETTER_CAMPAIGN_STATS_ID" startValue="1" incrementBy="1" />
+    <rollback>
+      <dropSequence sequenceName="SEQ_NEWSLETTER_CAMPAIGN_STATS_ID" />
+      <dropSequence sequenceName="SEQ_NEWSLETTER_DELIVERIES_ID" />
+      <dropSequence sequenceName="SEQ_NEWSLETTER_CAMPAIGN_LINK_READERS_ID" />
+      <dropSequence sequenceName="SEQ_NEWSLETTER_CAMPAIGN_ITEMS_ID" />
+    </rollback>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-26" dbms="mysql,postgresql,hsqldb">
+    <addColumn tableName="NEWSLETTER_CAMPAIGNS">
+      <column name="RESOLVED_UNTIL" type="VARCHAR(300)" />
+      <column name="RECIPIENTS_COUNT" type="INT" />
+    </addColumn>
+    <rollback>
+      <dropColumn tableName="NEWSLETTER_CAMPAIGNS" columnName="RECIPIENTS_COUNT" />
+      <dropColumn tableName="NEWSLETTER_CAMPAIGNS" columnName="RESOLVED_UNTIL" />
+    </rollback>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-27" dbms="mysql,postgresql,hsqldb">
+    <createTable tableName="NEWSLETTER_CAMPAIGN_ITEMS">
+      <column name="ID" type="BIGINT" autoIncrement="${autoIncrement}" startWith="1">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="PK_NEWSLETTER_CAMPAIGN_ITEMS" />
+      </column>
+      <column name="CAMPAIGN_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="OBJECT_TYPE" type="VARCHAR(50)">
+        <constraints nullable="false" />
+      </column>
+      <column name="OBJECT_ID" type="VARCHAR(200)">
+        <constraints nullable="false" />
+      </column>
+      <column name="ACCESS_RANK" type="INT">
+        <constraints nullable="false" />
+      </column>
+      <column name="SPACE_ID" type="BIGINT" defaultValueNumeric="0">
+        <constraints nullable="false" />
+      </column>
+      <column name="CLOSED_TO_ADDRESSES" type="BOOLEAN" defaultValueBoolean="false">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <rollback>
+      <dropTable tableName="NEWSLETTER_CAMPAIGN_ITEMS" />
+    </rollback>
+    <modifySql dbms="mysql">
+      <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
+    </modifySql>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-28" dbms="mysql,postgresql,hsqldb">
+    <createTable tableName="NEWSLETTER_CAMPAIGN_LINK_READERS">
+      <column name="ID" type="BIGINT" autoIncrement="${autoIncrement}" startWith="1">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="PK_NEWSLETTER_CAMPAIGN_LINK_READERS" />
+      </column>
+      <column name="CAMPAIGN_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="OBJECT_TYPE" type="VARCHAR(50)">
+        <constraints nullable="false" />
+      </column>
+      <column name="OBJECT_ID" type="VARCHAR(200)">
+        <constraints nullable="false" />
+      </column>
+      <column name="READER_KIND" type="VARCHAR(20)">
+        <constraints nullable="false" />
+      </column>
+      <column name="READER" type="VARCHAR(255)">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <rollback>
+      <dropTable tableName="NEWSLETTER_CAMPAIGN_LINK_READERS" />
+    </rollback>
+    <modifySql dbms="mysql">
+      <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
+    </modifySql>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-29" dbms="mysql,postgresql,hsqldb">
+    <createTable tableName="NEWSLETTER_DELIVERIES">
+      <column name="ID" type="BIGINT" autoIncrement="${autoIncrement}" startWith="1">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="PK_NEWSLETTER_DELIVERIES" />
+      </column>
+      <column name="CAMPAIGN_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="RECIPIENT_TYPE" type="VARCHAR(20)">
+        <constraints nullable="false" />
+      </column>
+      <column name="RECIPIENT_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="STATUS" type="VARCHAR(20)">
+        <constraints nullable="false" />
+      </column>
+      <column name="ATTEMPTS" type="INT" defaultValueNumeric="0">
+        <constraints nullable="false" />
+      </column>
+      <column name="CLAIM_DATE" type="TIMESTAMP" />
+      <column name="FAILURE" type="VARCHAR(20)" />
+    </createTable>
+    <rollback>
+      <dropTable tableName="NEWSLETTER_DELIVERIES" />
+    </rollback>
+    <modifySql dbms="mysql">
+      <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
+    </modifySql>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-30" dbms="mysql,postgresql,hsqldb">
+    <createTable tableName="NEWSLETTER_CAMPAIGN_STATS">
+      <column name="ID" type="BIGINT" autoIncrement="${autoIncrement}" startWith="1">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="PK_NEWSLETTER_CAMPAIGN_STATS" />
+      </column>
+      <column name="CAMPAIGN_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="STAT_KEY" type="VARCHAR(50)">
+        <constraints nullable="false" />
+      </column>
+      <column name="STAT_VALUE" type="BIGINT" defaultValueNumeric="0">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <rollback>
+      <dropTable tableName="NEWSLETTER_CAMPAIGN_STATS" />
+    </rollback>
+    <modifySql dbms="mysql">
+      <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
+    </modifySql>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-31" dbms="mysql,postgresql,hsqldb">
+    <addUniqueConstraint tableName="NEWSLETTER_CAMPAIGN_ITEMS" columnNames="CAMPAIGN_ID, OBJECT_TYPE, OBJECT_ID" constraintName="UK_NEWSLETTER_CAMPAIGN_ITEMS_OBJECT" />
+    <addForeignKeyConstraint baseTableName="NEWSLETTER_CAMPAIGN_ITEMS" baseColumnNames="CAMPAIGN_ID" constraintName="FK_NEWSLETTER_CAMPAIGN_ITEMS_CAMPAIGN" referencedTableName="NEWSLETTER_CAMPAIGNS" referencedColumnNames="ID" />
+    <addUniqueConstraint tableName="NEWSLETTER_CAMPAIGN_LINK_READERS" columnNames="CAMPAIGN_ID, OBJECT_TYPE, OBJECT_ID, READER_KIND, READER" constraintName="UK_NEWSLETTER_CAMPAIGN_LINK_READERS" />
+    <addForeignKeyConstraint baseTableName="NEWSLETTER_CAMPAIGN_LINK_READERS" baseColumnNames="CAMPAIGN_ID" constraintName="FK_NEWSLETTER_CAMPAIGN_LINK_READERS_CAMPAIGN" referencedTableName="NEWSLETTER_CAMPAIGNS" referencedColumnNames="ID" />
+    <addUniqueConstraint tableName="NEWSLETTER_DELIVERIES" columnNames="CAMPAIGN_ID, RECIPIENT_TYPE, RECIPIENT_ID" constraintName="UK_NEWSLETTER_DELIVERIES_RECIPIENT" />
+    <addForeignKeyConstraint baseTableName="NEWSLETTER_DELIVERIES" baseColumnNames="CAMPAIGN_ID" constraintName="FK_NEWSLETTER_DELIVERIES_CAMPAIGN" referencedTableName="NEWSLETTER_CAMPAIGNS" referencedColumnNames="ID" />
+    <addUniqueConstraint tableName="NEWSLETTER_CAMPAIGN_STATS" columnNames="CAMPAIGN_ID, STAT_KEY" constraintName="UK_NEWSLETTER_CAMPAIGN_STATS_KEY" />
+    <addForeignKeyConstraint baseTableName="NEWSLETTER_CAMPAIGN_STATS" baseColumnNames="CAMPAIGN_ID" constraintName="FK_NEWSLETTER_CAMPAIGN_STATS_CAMPAIGN" referencedTableName="NEWSLETTER_CAMPAIGNS" referencedColumnNames="ID" />
+    <createIndex tableName="NEWSLETTER_DELIVERIES" indexName="IDX_NEWSLETTER_DELIVERIES_STATUS">
+      <column name="STATUS" />
+      <column name="ID" />
+    </createIndex>
+    <rollback>
+      <dropIndex tableName="NEWSLETTER_DELIVERIES" indexName="IDX_NEWSLETTER_DELIVERIES_STATUS" />
+      <dropForeignKeyConstraint baseTableName="NEWSLETTER_CAMPAIGN_STATS" constraintName="FK_NEWSLETTER_CAMPAIGN_STATS_CAMPAIGN" />
+      <dropUniqueConstraint tableName="NEWSLETTER_CAMPAIGN_STATS" constraintName="UK_NEWSLETTER_CAMPAIGN_STATS_KEY" />
+      <dropForeignKeyConstraint baseTableName="NEWSLETTER_DELIVERIES" constraintName="FK_NEWSLETTER_DELIVERIES_CAMPAIGN" />
+      <dropUniqueConstraint tableName="NEWSLETTER_DELIVERIES" constraintName="UK_NEWSLETTER_DELIVERIES_RECIPIENT" />
+      <dropForeignKeyConstraint baseTableName="NEWSLETTER_CAMPAIGN_LINK_READERS" constraintName="FK_NEWSLETTER_CAMPAIGN_LINK_READERS_CAMPAIGN" />
+      <dropUniqueConstraint tableName="NEWSLETTER_CAMPAIGN_LINK_READERS" constraintName="UK_NEWSLETTER_CAMPAIGN_LINK_READERS" />
+      <dropForeignKeyConstraint baseTableName="NEWSLETTER_CAMPAIGN_ITEMS" constraintName="FK_NEWSLETTER_CAMPAIGN_ITEMS_CAMPAIGN" />
+      <dropUniqueConstraint tableName="NEWSLETTER_CAMPAIGN_ITEMS" constraintName="UK_NEWSLETTER_CAMPAIGN_ITEMS_OBJECT" />
+    </rollback>
+  </changeSet>
+
 </databaseChangeLog>

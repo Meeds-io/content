@@ -50,41 +50,69 @@ public interface NewsletterDAO extends JpaRepository<NewsletterEntity, Long> {
    */
   boolean existsByAddress(String address);
 
-  List<NewsletterEntity> findByStatusAndDeletedFalse(NewsletterStatus status, Pageable pageable);
+  /**
+   * What the managers' lists have in common: not deleted, of a status, by its
+   * name, and no draft that was sent or is being sent
+   */
+  String LISTED = """
+      n.deleted = false
+        AND n.status = :status
+        AND LOWER(n.name) LIKE :name ESCAPE '!'
+        AND (n.status <> io.meeds.content.newsletter.constant.NewsletterStatus.DRAFT
+             OR NOT EXISTS (SELECT c.id FROM NewsletterCampaign c
+                            WHERE c.newsletterId = n.id
+                              AND c.kind = io.meeds.content.newsletter.constant.CampaignKind.CAMPAIGN
+                              AND c.status NOT IN (io.meeds.content.newsletter.constant.CampaignStatus.SKIPPED,
+                                               io.meeds.content.newsletter.constant.CampaignStatus.CANCELLED)))
+      """;
+
+  /**
+   * The newsletters whose every managing space is among the given ones, never
+   * one with no managing space, and those of the given audience type whose
+   * Public manager is the given identity
+   */
+  String MANAGED = """
+      ((EXISTS (SELECT m.id FROM NewsletterManagingSpace m WHERE m.newsletterId = n.id)
+        AND NOT EXISTS (SELECT o.id FROM NewsletterManagingSpace o
+                        WHERE o.newsletterId = n.id AND o.spaceId NOT IN :managedSpaceIds))
+       OR (n.audienceType = io.meeds.content.newsletter.constant.NewsletterAudienceType.PUBLIC
+           AND n.publicManagerId = :publicManagerId))
+      """;
+
+  @Query("SELECT n FROM Newsletter n WHERE " + LISTED)
+  List<NewsletterEntity> findListed(@Param("status") NewsletterStatus status, @Param("name") String name, Pageable pageable);
 
   /**
    * The newsletters of a status one user manages without being a platform
-   * administrator: those whose every managing space is among the given ones,
-   * never one with no managing space, and those of the given audience type
-   * whose Public manager is the given identity.
+   * administrator
    *
    * @param  status          the status
-   * @param  spaceIds        the spaces the user can manage, one at least
-   * @param  publicType      the Public audience type
+   * @param  name            the pattern their lower-case name follows
+   * @param  managedSpaceIds the spaces the user can manage, one at least
    * @param  publicManagerId the identity id of a user who administers a
    *                           space, 0 when that user has no identity
    * @param  pageable        the page and its order
    * @return                 the newsletters, none deleted
    */
-  @Query("""
-      SELECT n FROM Newsletter n
-      WHERE n.deleted = false
-        AND n.status = :status
-        AND ((EXISTS (SELECT m.id FROM NewsletterManagingSpace m WHERE m.newsletterId = n.id)
-              AND NOT EXISTS (SELECT o.id FROM NewsletterManagingSpace o
-                              WHERE o.newsletterId = n.id AND o.spaceId NOT IN :spaceIds))
-             OR (n.audienceType = :publicType AND n.publicManagerId = :publicManagerId))
-      """)
+  @Query("SELECT n FROM Newsletter n WHERE " + LISTED + " AND " + MANAGED)
   List<NewsletterEntity> findManaged(@Param("status") NewsletterStatus status,
-                                     @Param("spaceIds") Collection<Long> spaceIds,
-                                     @Param("publicType") NewsletterAudienceType publicType,
+                                     @Param("name") String name,
+                                     @Param("managedSpaceIds") Collection<Long> managedSpaceIds,
                                      @Param("publicManagerId") Long publicManagerId,
                                      Pageable pageable);
 
-  List<NewsletterEntity> findByStatusAndDeletedFalseAndAudienceTypeAndPublicManagerId(NewsletterStatus status,
-                                                                                      NewsletterAudienceType audienceType,
-                                                                                      Long publicManagerId,
-                                                                                      Pageable pageable);
+  /**
+   * @param  ids             newsletters, one at least
+   * @param  managedSpaceIds the spaces the user can manage, one at least
+   * @param  publicManagerId the identity id of a user who administers a
+   *                           space, 0 when that user has no identity
+   * @return                 those of them the user manages and that are not
+   *                         deleted
+   */
+  @Query("SELECT n.id FROM Newsletter n WHERE n.deleted = false AND n.id IN :ids AND " + MANAGED)
+  List<Long> findManagedIds(@Param("ids") Collection<Long> ids,
+                            @Param("managedSpaceIds") Collection<Long> managedSpaceIds,
+                            @Param("publicManagerId") Long publicManagerId);
 
   /**
    * @param  newsletterId the newsletter

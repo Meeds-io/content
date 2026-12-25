@@ -18,14 +18,16 @@
  */
 package io.meeds.content.newsletter.model;
 
+import io.meeds.content.newsletter.constant.CampaignKind;
+
 /**
- * A test composed and not frozen yet
+ * A campaign or a test to prepare
  *
- * @param test          the test
- * @param attempt       the attempt that composed it
- * @param designVersion the design's version it was composed from
- * @param editor        the user its contents were read as
- * @param composition   the email, its pictures not copied yet
+ * @param id           the campaign or test
+ * @param newsletterId the newsletter it shows
+ * @param kind         whether it is a campaign or a test
+ * @param requesterId  the social identity id of the manager who asked for it
+ * @param secret       signs the addresses of its pictures
  */
-public record NewsletterPreparedTest(NewsletterTest test, int attempt, int designVersion, String editor, NewsletterComposition composition) {
+public record NewsletterPreparation(long id, long newsletterId, CampaignKind kind, long requesterId, String secret) {
 }

@@ -20,7 +20,7 @@ package io.meeds.content.newsletter.util;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -38,7 +38,6 @@ import org.jsoup.select.NodeVisitor;
 
 import org.exoplatform.commons.utils.HTMLSanitizer;
 
-import io.meeds.content.newsletter.model.NewsletterContentLink;
 import io.meeds.content.utils.ApplicationSettingsUtils;
 
 /**
@@ -93,15 +92,19 @@ public final class NewsletterEmailHtmlUtils {
    * @param  html         a block's stored HTML
    * @param  contentLinks answers for the {@code type:id} a link to a content of
    *                      the platform names, any text: what stands for it whole,
-   *                      the title its writer saw included
+   *                      the title its writer saw and any link around it
+   *                      included
    * @param  baseUrl      the platform's address
    * @return              its elements as an email may carry them, the pictures
    *                      left to the caller: an anchor whose address is not
    *                      accepted keeps its content only
    */
-  public static Element toEmailBody(String html, Function<String, NewsletterContentLink> contentLinks, String baseUrl) {
+  public static Element toEmailBody(String html, UnaryOperator<String> contentLinks, String baseUrl) {
     Element stored = Jsoup.parseBodyFragment(StringUtils.defaultString(html)).body();
-    stored.select(CONTENT_LINKS).forEach(link -> link.replaceWith(toNode(contentLinks.apply(getContentName(link)))));
+    for (Element link : stored.select(CONTENT_LINKS)) {
+      link.parents().select("a").not(CONTENT_LINKS).unwrap();
+      link.replaceWith(new TextNode(contentLinks.apply(getContentName(link))));
+    }
     stored.select(REMOVED_ELEMENTS).remove();
     linkAddresses(stored, baseUrl);
     // What the platform shows on a page, then what an email does not carry of it
@@ -136,6 +139,16 @@ public final class NewsletterEmailHtmlUtils {
    */
   public static boolean hasContentLink(String html) {
     return !Jsoup.parseBodyFragment(StringUtils.defaultString(html)).select(CONTENT_LINKS).isEmpty();
+  }
+
+  /**
+   * @param  target  where a content of the platform opens
+   * @param  baseUrl the platform's address
+   * @return         the address an email links, null when it is not accepted
+   */
+  public static String toContentAddress(String target, String baseUrl) {
+    String address = toLinkAddress(target, baseUrl);
+    return address == null ? null : encodeUnexpected(address);
   }
 
   /**
@@ -230,11 +243,6 @@ public final class NewsletterEmailHtmlUtils {
 
   private static String getContentName(Element link) {
     return link.hasAttr("data-object") ? link.attr("data-object").strip() : StringUtils.removeStart(link.text().strip(), "/");
-  }
-
-  private static Node toNode(NewsletterContentLink link) {
-    return link.address() == null ? new TextNode(link.text())
-                                  : new Element("a").attr("href", link.address()).text(StringUtils.defaultIfBlank(link.text(), link.address()));
   }
 
   private static void linkAddresses(Element body, String baseUrl) {

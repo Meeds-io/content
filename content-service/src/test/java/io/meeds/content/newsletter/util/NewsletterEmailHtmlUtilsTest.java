@@ -32,7 +32,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import io.meeds.content.newsletter.model.NewsletterContentLink;
 
 class NewsletterEmailHtmlUtilsTest {
 
@@ -132,6 +131,13 @@ class NewsletterEmailHtmlUtilsTest {
     assertFalse(text.contains("Secret title") || text.contains("notes:5"), text);
   }
 
+  /** What stands for it may be a link of its own: none is written inside another */
+  @Test
+  void testALinkAroundAContentLinkIsRemoved() {
+    assertEquals("<p>See (Access is restricted) now</p>",
+                 toEmailBody("<p><a href=\"https://example.com\">See <content-link>/notes:5</content-link> now</a></p>", MARK, BASE).html());
+  }
+
   @ParameterizedTest
   @CsvSource({
     "https://example.com/a?b=1, https://example.com/a?b=1",
@@ -189,7 +195,7 @@ class NewsletterEmailHtmlUtilsTest {
   }
 
   private static org.jsoup.nodes.Element toEmailBody(String html, String mark, String baseUrl) {
-    return NewsletterEmailHtmlUtils.toEmailBody(html, _ -> new NewsletterContentLink(mark, null), baseUrl);
+    return NewsletterEmailHtmlUtils.toEmailBody(html, _ -> mark, baseUrl);
   }
 
 }

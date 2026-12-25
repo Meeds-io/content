@@ -19,6 +19,7 @@
 package io.meeds.content.newsletter.storage;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 
@@ -29,13 +30,19 @@ import org.springframework.stereotype.Component;
 import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.CampaignStatus;
+import io.meeds.content.newsletter.dao.NewsletterAudienceDAO;
+import io.meeds.content.newsletter.dao.NewsletterCampaignAudienceDAO;
 import io.meeds.content.newsletter.dao.NewsletterCampaignDAO;
 import io.meeds.content.newsletter.dao.NewsletterCampaignEmailDAO;
 import io.meeds.content.newsletter.dao.NewsletterCampaignFileDAO;
+import io.meeds.content.newsletter.entity.NewsletterCampaignAudienceEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEmailEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignFileEntity;
+import io.meeds.content.newsletter.model.NewsletterCampaignItem;
+import io.meeds.content.newsletter.model.NewsletterContentLinkReader;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
+import io.meeds.content.newsletter.model.NewsletterPreparation;
 import io.meeds.content.newsletter.model.NewsletterTest;
 
 /**
@@ -54,6 +61,15 @@ public class NewsletterCampaignStorage {
 
   @Autowired
   private NewsletterCampaignFileDAO  newsletterCampaignFileDAO;
+
+  @Autowired
+  private NewsletterCampaignAudienceDAO newsletterCampaignAudienceDAO;
+
+  @Autowired
+  private NewsletterAudienceDAO      newsletterAudienceDAO;
+
+  @Autowired
+  private NewsletterDeliveryStorage  newsletterDeliveryStorage;
 
   /**
    * @return whether the newsletter has a campaign or a test of that request
@@ -91,6 +107,54 @@ public class NewsletterCampaignStorage {
   }
 
   /**
+   * Stores a campaign to prepare with the newsletter's audience as saved now:
+   * a later change of it is for the next campaign
+   *
+   * @param  suffix its place among the campaigns of that date
+   * @return        its id
+   */
+  public long createCampaign(long newsletterId, // NOSONAR what a campaign not prepared yet is made of
+                             String requestId,
+                             long requesterId,
+                             String secret,
+                             LocalDate date,
+                             int suffix,
+                             Instant now) {
+    NewsletterCampaignEntity campaign = new NewsletterCampaignEntity(null,
+                                                                     newsletterId,
+                                                                     CampaignKind.CAMPAIGN,
+                                                                     date,
+                                                                     suffix,
+                                                                     requestId,
+                                                                     CampaignStatus.PREPARING,
+                                                                     null,
+                                                                     now);
+    campaign.setRequesterId(requesterId);
+    campaign.setSecret(secret);
+    long id = newsletterCampaignDAO.saveAndFlush(campaign).getId();
+    newsletterCampaignAudienceDAO.saveAll(newsletterAudienceDAO.findByNewsletterIdOrderByIdAsc(newsletterId)
+                                                               .stream()
+                                                               .map(entry -> new NewsletterCampaignAudienceEntity(null,
+                                                                                                                  id,
+                                                                                                                  entry.getKind(),
+                                                                                                                  entry.getReference()))
+                                                               .toList());
+    return id;
+  }
+
+  /**
+   * @return the first suffix no campaign of the newsletter took on that date
+   */
+  public int getNextSuffix(long newsletterId, LocalDate date) {
+    Integer last = newsletterCampaignDAO.findLastSuffix(newsletterId, date);
+    return last == null ? 1 : last + 1;
+  }
+
+  public boolean isSuffixTaken(long newsletterId, LocalDate date, int suffix) {
+    return newsletterCampaignDAO.existsByNewsletterIdAndCampaignDateAndDateSuffix(newsletterId, date, suffix);
+  }
+
+  /**
    * @return the test, null when no test has that id
    */
   public NewsletterTest getTest(long id) {
@@ -106,6 +170,19 @@ public class NewsletterCampaignStorage {
   }
 
   /**
+   * @return the campaign or test as its preparation reads it, null when none
+   *         has that id
+   */
+  public NewsletterPreparation getPreparation(long id) {
+    NewsletterCampaignEntity campaign = newsletterCampaignDAO.findById(id).orElse(null);
+    if (campaign == null) {
+      return null;
+    }
+    long requesterId = campaign.getRequesterId() == null ? 0 : campaign.getRequesterId();
+    return new NewsletterPreparation(id, campaign.getNewsletterId(), campaign.getKind(), requesterId, campaign.getSecret());
+  }
+
+  /**
    * @param  staleBefore a preparation taken before that date has stopped
    * @return             the attempt taken, which names its claim, 0 for none
    */
@@ -118,15 +195,15 @@ public class NewsletterCampaignStorage {
   }
 
   /**
-   * @return the tests to prepare: those nobody prepares, or whose preparation
-   *         stopped
+   * @return the campaigns of a kind to prepare: those nobody prepares, or
+   *         whose preparation stopped
    */
-  public List<Long> getUnpreparedTests(int maxAttempts, Instant staleBefore, int limit) {
-    return newsletterCampaignDAO.findUnprepared(CampaignKind.TEST, CampaignStatus.PREPARING, maxAttempts, staleBefore, PageRequest.of(0, limit));
+  public List<Long> getUnprepared(CampaignKind kind, int maxAttempts, Instant staleBefore, int limit) {
+    return newsletterCampaignDAO.findUnprepared(kind, CampaignStatus.PREPARING, maxAttempts, staleBefore, PageRequest.of(0, limit));
   }
 
-  public List<Long> getSpentTests(int maxAttempts, Instant staleBefore, int limit) {
-    return newsletterCampaignDAO.findSpent(CampaignKind.TEST, CampaignStatus.PREPARING, maxAttempts, staleBefore, PageRequest.of(0, limit));
+  public List<Long> getSpent(CampaignKind kind, int maxAttempts, Instant staleBefore, int limit) {
+    return newsletterCampaignDAO.findSpent(kind, CampaignStatus.PREPARING, maxAttempts, staleBefore, PageRequest.of(0, limit));
   }
 
   public boolean skipSpent(long id, int maxAttempts, Instant staleBefore) {
@@ -143,7 +220,7 @@ public class NewsletterCampaignStorage {
   }
 
   /**
-   * Deletes a campaign with its addresses and its pictures' records
+   * Deletes a test with its addresses and its pictures' records
    *
    * @return the pictures' files, for the caller to delete once this is
    *         committed
@@ -179,6 +256,32 @@ public class NewsletterCampaignStorage {
       newsletterCampaignFileDAO.save(new NewsletterCampaignFileEntity(null, id, i, fileIds.get(i)));
     }
     return true;
+  }
+
+  /**
+   * Freezes a campaign's email with what each delivery checks again: the
+   * contents it lists and the readers of its content links
+   *
+   * @return whether it was still being prepared from the design's current
+   *         version: nothing is written otherwise
+   */
+  public boolean startCampaign(long id,
+                               int attempt,
+                               int designVersion,
+                               NewsletterEmailContent email,
+                               List<Long> fileIds,
+                               List<NewsletterCampaignItem> items,
+                               List<NewsletterContentLinkReader> linkReaders) {
+    if (!startSending(id, attempt, designVersion, email, fileIds)) {
+      return false;
+    }
+    newsletterDeliveryStorage.createCampaignRows(id, items, linkReaders);
+    return true;
+  }
+
+  public NewsletterEmailContent getEmail(long id) {
+    NewsletterCampaignEntity campaign = newsletterCampaignDAO.findById(id).orElse(null);
+    return campaign == null ? null : new NewsletterEmailContent(campaign.getEmailSubject(), campaign.getEmailHtml(), campaign.getEmailText());
   }
 
   public boolean markSent(long id, Instant now) {

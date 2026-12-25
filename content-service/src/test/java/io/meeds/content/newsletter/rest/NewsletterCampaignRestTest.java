@@ -49,10 +49,12 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.commons.file.model.FileItem;
 
+import io.meeds.content.newsletter.rest.model.NewsletterSendRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterTestRestEntity;
 import io.meeds.content.newsletter.service.NewsletterCampaignService;
 import io.meeds.content.newsletter.service.NewsletterDesignConflictException;
 import io.meeds.content.newsletter.service.NewsletterPictureService;
+import io.meeds.content.newsletter.service.NewsletterSendRefusedException;
 
 @ExtendWith(MockitoExtension.class)
 class NewsletterCampaignRestTest {
@@ -95,6 +97,40 @@ class NewsletterCampaignRestTest {
   }
 
   @Test
+  void testASendingIsAcceptedAndEachRefusalHasItsStatusAndItsCode() throws Exception {
+    assertSending(202, "");
+    verify(newsletterCampaignService).sendNow(org.mockito.ArgumentMatchers.eq(3L), org.mockito.ArgumentMatchers.eq("click-1"), any());
+
+    doThrow(new IllegalArgumentException("newsletter.send.invalidRequest")).when(newsletterCampaignService).sendNow(anyLong(), anyString(), any());
+    assertSending(400, "newsletter.send.invalidRequest");
+    doThrow(new NewsletterSendRefusedException("newsletter.send.noDesign")).when(newsletterCampaignService).sendNow(anyLong(), anyString(), any());
+    assertSending(409, "newsletter.send.noDesign");
+    doThrow(new ObjectNotFoundException("hidden")).when(newsletterCampaignService).sendNow(anyLong(), anyString(), any());
+    assertSending(404, "");
+  }
+
+  @Test
+  void testTheRecipientsAreCountedForAManagerOnly() throws Exception {
+    when(newsletterCampaignService.countRecipients(org.mockito.ArgumentMatchers.eq(3L), any())).thenReturn(1248L);
+    MockHttpServletResponse response = mockMvc.perform(get("/newsletters/3/recipients/count")).andReturn().getResponse();
+    assertEquals(200, response.getStatus());
+    assertEquals("{\"count\":1248}", response.getContentAsString());
+    assertEquals("no-store, private", response.getHeader("Cache-Control"));
+
+    when(newsletterCampaignService.countRecipients(org.mockito.ArgumentMatchers.eq(3L), any())).thenThrow(new ObjectNotFoundException("hidden"));
+    assertEquals(404, mockMvc.perform(get("/newsletters/3/recipients/count")).andReturn().getResponse().getStatus());
+  }
+
+  private void assertSending(int status, String body) throws Exception {
+    MockHttpServletResponse response = mockMvc.perform(post("/newsletters/3/send").contentType(MediaType.APPLICATION_JSON).content("{\"requestId\":\"click-1\"}"))
+                                              .andReturn()
+                                              .getResponse();
+    assertEquals(status, response.getStatus());
+    assertEquals(body, response.getContentAsString());
+    assertEquals("no-store, private", response.getHeader("Cache-Control"));
+  }
+
+  @Test
   void testAPictureIsServedWithItsTypeForItsReaderOnly() throws Exception {
     when(newsletterPictureService.getPicture("a.b")).thenReturn(new FileItem(9L, "p", "image/png", "newsletter", 2, null, "", false, new ByteArrayInputStream(new byte[] { 1, 2 })));
 
@@ -116,6 +152,10 @@ class NewsletterCampaignRestTest {
     assertNull(NewsletterCampaignRest.class.getMethod("getPicture", String.class).getAnnotation(Secured.class));
     assertArrayEquals(new String[] { "users" },
                       NewsletterCampaignRest.class.getMethod("sendTest", long.class, NewsletterTestRestEntity.class).getAnnotation(Secured.class).value());
+    assertArrayEquals(new String[] { "users" },
+                      NewsletterCampaignRest.class.getMethod("sendNow", long.class, NewsletterSendRestEntity.class).getAnnotation(Secured.class).value());
+    assertArrayEquals(new String[] { "users" },
+                      NewsletterCampaignRest.class.getMethod("countRecipients", long.class).getAnnotation(Secured.class).value());
   }
 
   private void assertRefused(Exception refusal, int status, String body) throws Exception {
