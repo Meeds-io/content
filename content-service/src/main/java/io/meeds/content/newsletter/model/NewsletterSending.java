@@ -20,6 +20,8 @@ package io.meeds.content.newsletter.model;
 
 import java.util.List;
 
+import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
+
 /**
  * What one turn of a campaign's sending checks each delivery against
  *
@@ -27,9 +29,16 @@ import java.util.List;
  * @param email       its email, each content link a placeholder
  * @param items       the contents it lists, with who may open them now
  * @param linkReaders who the title of each content link is for now
+ * @param pageAddress its web page
  */
 public record NewsletterSending(List<NewsletterAudience> audience,
                                 NewsletterEmailContent email,
                                 List<NewsletterCampaignItem> items,
-                                List<NewsletterContentLinkReader> linkReaders) {
+                                List<NewsletterContentLinkReader> linkReaders,
+                                String pageAddress) {
+
+  public boolean isPublic() {
+    return audience.stream().anyMatch(entry -> entry.kind() == NewsletterAudienceKind.PUBLIC);
+  }
+
 }

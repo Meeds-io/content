@@ -46,15 +46,14 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
       """;
 
   /**
-   * The sent campaigns one user reads: every one for a platform administrator,
-   * the Public ones, those of a newsletter they manage, a deleted one
-   * included, and those whose audience admits them while none of its listed
-   * items refuses them
+   * The campaigns one user reads, whatever their status: every one for a
+   * platform administrator, the Public ones, those of a newsletter they
+   * manage, a deleted one included, and those whose audience admits them while
+   * none of its listed items refuses them
    */
-  String READABLE = """
+  String READER = """
       n.id = c.newsletterId
         AND c.kind = io.meeds.content.newsletter.constant.CampaignKind.CAMPAIGN
-        AND c.status = io.meeds.content.newsletter.constant.CampaignStatus.SENT
         AND (:administrator = true
              OR EXISTS (SELECT p.id FROM NewsletterCampaignAudience p
                         WHERE p.campaignId = c.id
@@ -72,6 +71,9 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
                                    AND (i.accessRank > 1
                                         OR (i.accessRank = 1 AND :everySpace = false AND i.spaceId NOT IN :spaceIds)))))
       """;
+
+  /** The sent ones among them */
+  String READABLE = READER + " AND c.status = io.meeds.content.newsletter.constant.CampaignStatus.SENT ";
 
   /**
    * @param  newsletterIds newsletters, one at least
@@ -297,6 +299,20 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
                                             @Param("spaceIds") Collection<Long> spaceIds,
                                             @Param("everySpace") boolean everySpace,
                                             Pageable pageable);
+
+  /** Those of one newsletter, newest first */
+  @Query("SELECT " + SUMMARY + " FROM NewsletterCampaign c, Newsletter n WHERE n.address = :address AND c.status IN :statuses AND " + READER
+      + " ORDER BY c.campaignDate DESC, c.dateSuffix DESC")
+  List<NewsletterCampaign> findReadableByAddress(@Param("address") String address, // NOSONAR
+                                                 @Param("statuses") Collection<CampaignStatus> statuses,
+                                                 @Param("administrator") boolean administrator,
+                                                 @Param("managedSpaceIds") Collection<Long> managedSpaceIds,
+                                                 @Param("publicManagerId") Long publicManagerId,
+                                                 @Param("kinds") Collection<NewsletterAudienceKind> kinds,
+                                                 @Param("groupIds") Collection<String> groupIds,
+                                                 @Param("spaceReferences") Collection<String> spaceReferences,
+                                                 @Param("spaceIds") Collection<Long> spaceIds,
+                                                 @Param("everySpace") boolean everySpace);
 
   /** The newsletters' ids, each with how many of its campaigns the user reads */
   @Query("SELECT c.newsletterId, COUNT(c) FROM NewsletterCampaign c, Newsletter n WHERE c.newsletterId IN :newsletterIds AND " + READABLE

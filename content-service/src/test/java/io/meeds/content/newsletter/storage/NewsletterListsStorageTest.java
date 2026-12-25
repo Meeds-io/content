@@ -120,7 +120,7 @@ public class NewsletterListsStorageTest extends AbstractSpringConfigurationTest 
     NewsletterReader spacesManager = new NewsletterReader(false, List.of(4L, 5L), 0, INTERNAL, List.of(), List.of(), false);
     assertRead(spacesManager, sent);
     assertRead(new NewsletterReader(false, List.of(4L), MANAGER, INTERNAL, List.of(), List.of(), false), ofPublic);
-    assertEquals(List.of(4L, 5L), newsletterStorage.getManagingSpaceIdsOfSentCampaigns().stream().sorted().toList());
+    assertEquals(List.of(4L, 5L), newsletterStorage.getManagingSpaceIdsOfCampaigns().stream().sorted().toList());
     List<Long> ids = List.of(ofSpaces, ofNone, ofManager);
     assertEquals(List.of(ofSpaces), newsletterStorage.getManagedNewsletterIds(ids, List.of(4L, 5L), 0));
     assertEquals(List.of(ofManager), newsletterStorage.getManagedNewsletterIds(ids, List.of(), MANAGER));
@@ -199,6 +199,48 @@ public class NewsletterListsStorageTest extends AbstractSpringConfigurationTest 
     assertEquals(1, newsletterStorage.getManagedNewsletters(NewsletterStatus.SCHEDULED, "week", List.of(4L), 0, 0, 10).size());
   }
 
+  /** The first campaign of a newsletter is the only one that names its managers */
+  @Test
+  public void testAManagerOutsideTheAudienceReadsTheFirstCampaignWhileItIsSent() {
+    long id = newsletter("Starting", 0, 7);
+    String address = newsletterDAO.findById(id).orElseThrow().getAddress();
+    campaign(id, CampaignKind.CAMPAIGN, CampaignStatus.PREPARING, DATE.minusDays(1), NewsletterAudienceKind.GUESTS, null);
+    assertTrue(newsletterStorage.getManagingSpaceIdsOfCampaigns().isEmpty());
+
+    long sending = campaign(id, CampaignKind.CAMPAIGN, CampaignStatus.SENDING, DATE, NewsletterAudienceKind.GUESTS, null);
+    assertEquals(List.of(7L), newsletterStorage.getManagingSpaceIdsOfCampaigns());
+    NewsletterReader manager = new NewsletterReader(false, List.of(7L), 0, INTERNAL, List.of(), List.of(), false);
+    assertEquals(List.of(sending), ids(newsletterStorage.getReadableCampaigns(manager, address)));
+    assertTrue(newsletterStorage.getReadableCampaigns(ANYONE, address).isEmpty());
+    assertRead(manager);
+  }
+
+  /** Its first emails link to the page while the others leave */
+  @Test
+  public void testTheCampaignsOfAnAddressAreReadFromTheStartOfTheirSendingByTheSameRule() {
+    long id = newsletter("Weekly", 0);
+    String address = newsletterDAO.findById(id).orElseThrow().getAddress();
+    long open = campaign(id, NewsletterAudienceKind.PUBLIC, null);
+    long inSpace = campaign(id, NewsletterAudienceKind.ALL_USERS, null);
+    item(inSpace, CampaignItemAccess.SPACE, 5);
+    long latest = campaign(id, CampaignKind.CAMPAIGN, CampaignStatus.SENDING, DATE.plusDays(1), NewsletterAudienceKind.ALL_USERS, null);
+    long oldest = campaign(id, CampaignKind.CAMPAIGN, CampaignStatus.SENT, DATE.minusDays(1), NewsletterAudienceKind.ALL_USERS, null);
+    for (CampaignStatus status : CampaignStatus.values()) {
+      if (status != CampaignStatus.SENT && status != CampaignStatus.SENDING) {
+        campaign(id, CampaignKind.CAMPAIGN, status, DATE, NewsletterAudienceKind.PUBLIC, null);
+      }
+    }
+    campaign(id, CampaignKind.TEST, CampaignStatus.SENT, null, NewsletterAudienceKind.PUBLIC, null);
+    campaign(newsletter("Other", 0), NewsletterAudienceKind.PUBLIC, null);
+
+    NewsletterReader visitor = new NewsletterReader(false, List.of(), 0, List.of(NewsletterAudienceKind.PUBLIC), List.of(), List.of(), false);
+    assertEquals(List.of(open), ids(newsletterStorage.getReadableCampaigns(visitor, address)));
+    assertEquals(List.of(latest, open, oldest), ids(newsletterStorage.getReadableCampaigns(ANYONE, address)));
+    NewsletterReader member = new NewsletterReader(false, List.of(), 0, INTERNAL, List.of(), List.of(5L), false);
+    assertEquals(List.of(latest, inSpace, open, oldest), ids(newsletterStorage.getReadableCampaigns(member, address)));
+    assertTrue(newsletterStorage.getReadableCampaigns(ANYONE, "unknown").isEmpty());
+  }
+
   private void assertSearch(String query, long... ids) {
     List<Long> expected = LongStream.of(ids).boxed().sorted().toList();
     assertEquals(expected, newsletterStorage.getNewsletters(NewsletterStatus.DRAFT, query, 0, 10).stream().map(Newsletter::id).sorted().toList());
@@ -253,7 +295,7 @@ public class NewsletterListsStorageTest extends AbstractSpringConfigurationTest 
   }
 
   private void item(long campaignId, CampaignItemAccess access, long spaceId) {
-    newsletterCampaignItemDAO.save(new NewsletterCampaignItemEntity(null, campaignId, "news", "item-" + ++suffix, access.ordinal(), spaceId, false));
+    newsletterCampaignItemDAO.save(new NewsletterCampaignItemEntity(null, campaignId, "news", "item-" + ++suffix, access.ordinal(), spaceId, false, null, null, false));
     restartTransaction();
   }
 

@@ -74,6 +74,7 @@ import io.meeds.content.activitylist.constant.ActivityListType;
 import io.meeds.content.activitylist.model.ActivityListAudience;
 import io.meeds.content.activitylist.model.ActivityListItem;
 import io.meeds.content.activitylist.model.ActivityListItemAccess;
+import io.meeds.content.activitylist.model.ActivityListItemNumbers;
 import io.meeds.content.activitylist.model.ActivityListResult;
 import io.meeds.content.activitylist.model.ActivityListSelection;
 import io.meeds.content.activitylist.model.ActivityListSettings;
@@ -760,6 +761,26 @@ class ActivityListServiceTest {
     assertEquals("/portal/news-detail?newsId=9&type=article",
                  service.getItems(settings, ActivityListAudience.lastEditor(VIEWER), Locale.FRENCH, LocalDate.now()).items().getFirst().url());
     assertTrue(service.getItems(settings, ActivityListAudience.lastEditor(VIEWER), Locale.FRENCH, LocalDate.now()).items().getFirst().url().startsWith("/portal/dw/"));
+  }
+
+  @Test
+  void anItemsNumbersAreItsActivitysAndNoneOnceItIsGone() {
+    ExoSocialActivity post = activity("9", null, "Post");
+    lenient().when(post.getNumberOfLikes()).thenReturn(24);
+    when(activityManager.getActivity("9")).thenReturn(post);
+    when(activityManager.getNumberOfAllComments("9")).thenReturn(8);
+    News article = article("5", NewsService.POSTED, true, "all");
+    when(newsService.buildArticle("1")).thenReturn(article);
+
+    assertEquals(new ActivityListItemNumbers(24, 8), service.getItemNumbers(new ActivityListSelection("activity", "9")));
+    article.setActivityId("9");
+    assertEquals(new ActivityListItemNumbers(24, 8), service.getItemNumbers(new ActivityListSelection("news", "1")));
+    article.setActivityId(null);
+    assertEquals(new ActivityListItemNumbers(0, 0), service.getItemNumbers(new ActivityListSelection("news", "1")));
+    article.setActivityId("10");
+    assertNull(service.getItemNumbers(new ActivityListSelection("news", "1")));
+    assertNull(service.getItemNumbers(new ActivityListSelection("news", "2")));
+    assertNull(service.getItemNumbers(new ActivityListSelection("activity", "10")));
   }
 
   private void stubIds(List<String> ids) {

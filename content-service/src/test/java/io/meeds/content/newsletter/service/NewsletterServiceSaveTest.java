@@ -598,13 +598,13 @@ class NewsletterServiceSaveTest {
                                       Set.of("/platform/users"),
                                       List.of(4L, 5L),
                                       false));
-    verify(newsletterStorage, never()).getManagingSpaceIdsOfSentCampaigns();
+    verify(newsletterStorage, never()).getManagingSpaceIdsOfCampaigns();
     verify(newsletterStorage, never()).getManagedNewsletterIds(any(), any(), anyLong());
 
     identity.setEnable(false);
     when(userAcl.isUserInGroup(aclIdentity, "/platform/externals")).thenReturn(true);
     when(spaceService.isSuperManager(USERNAME)).thenReturn(true);
-    when(newsletterStorage.getManagingSpaceIdsOfSentCampaigns()).thenReturn(List.of(4L, 6L));
+    when(newsletterStorage.getManagingSpaceIdsOfCampaigns()).thenReturn(List.of(4L, 6L));
     when(spaceService.canManageSpace(mockSpace(4), USERNAME)).thenReturn(true);
     newsletterService.getSentCampaigns(null, 0, 20, USERNAME);
     assertReader(new NewsletterReader(false,

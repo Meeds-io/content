@@ -18,6 +18,7 @@
  */
 package io.meeds.content.newsletter.dao;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -52,9 +53,9 @@ public interface NewsletterManagingSpaceDAO extends JpaRepository<NewsletterMana
   @Query("""
       SELECT DISTINCT m.spaceId FROM NewsletterManagingSpace m
       WHERE EXISTS (SELECT c.id FROM NewsletterCampaign c
-                    WHERE c.newsletterId = m.newsletterId AND c.kind = :kind AND c.status = :status)
+                    WHERE c.newsletterId = m.newsletterId AND c.kind = :kind AND c.status IN :statuses)
       """)
-  List<Long> findSpaceIdsByCampaign(@Param("kind") CampaignKind kind, @Param("status") CampaignStatus status);
+  List<Long> findSpaceIdsByCampaign(@Param("kind") CampaignKind kind, @Param("statuses") Collection<CampaignStatus> statuses);
 
   @Modifying
   @Query("DELETE FROM NewsletterManagingSpace m WHERE m.newsletterId = :newsletterId")

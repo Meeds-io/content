@@ -138,7 +138,7 @@ class NewsletterChangelogTest {
                                                                    "DESIGN_DRAFTED_VERSION");
 
   /** The changesets the newsletter changelog holds */
-  private static final int          CHANGESETS           = 31;
+  private static final int          CHANGESETS           = 32;
 
   /** The first changeset of the campaigns' sending */
   private static final String       FIRST_SENDING_CHANGESET = "1.0.0-exip-8.0.0.64-25";
@@ -285,7 +285,7 @@ class NewsletterChangelogTest {
                                                   NewsletterSiteEntity.class, 2));
     mappedColumns.put(NewsletterCampaignEmailEntity.class, 4);
     mappedColumns.put(NewsletterCampaignFileEntity.class, 4);
-    mappedColumns.put(NewsletterCampaignItemEntity.class, 7);
+    mappedColumns.put(NewsletterCampaignItemEntity.class, 10);
     mappedColumns.put(NewsletterCampaignLinkReaderEntity.class, 6);
     mappedColumns.put(NewsletterDeliveryEntity.class, 8);
     mappedColumns.put(NewsletterCampaignStatEntity.class, 4);

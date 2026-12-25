@@ -35,7 +35,6 @@ import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import io.meeds.content.block.constant.ContentBlockScope;
@@ -61,7 +60,7 @@ class ContentBlockStorageTest {
   @Autowired
   private CacheManager        cacheManager;
 
-  @Configuration
+  /** Named by this test alone: a scan of the package takes no configuration of it */
   @EnableCaching
   static class CacheTestConfiguration {
     @Bean

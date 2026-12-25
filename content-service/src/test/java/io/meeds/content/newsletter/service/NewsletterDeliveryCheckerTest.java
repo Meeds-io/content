@@ -27,6 +27,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -35,7 +36,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
+import org.apache.commons.lang3.StringUtils;
+import org.exoplatform.commons.utils.CommonsUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -58,8 +62,10 @@ import org.exoplatform.social.core.space.spi.SpaceService;
 
 import io.meeds.content.activitylist.model.ActivityListAudience;
 import io.meeds.content.activitylist.model.ActivityListItemAccess;
+import io.meeds.content.activitylist.model.ActivityListItemNumbers;
 import io.meeds.content.activitylist.model.ActivityListSelection;
 import io.meeds.content.activitylist.service.ActivityListService;
+import io.meeds.content.activitylist.util.ActivityListNumbersUtils;
 import io.meeds.content.newsletter.constant.CampaignItemAccess;
 import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.CampaignStatus;
@@ -84,6 +90,7 @@ import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
 import io.meeds.content.newsletter.storage.NewsletterDeliveryStorage;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
 import io.meeds.content.newsletter.util.NewsletterContentLinkUtils;
+import io.meeds.content.newsletter.util.NewsletterEmailSlotUtils;
 import io.meeds.layout.model.AudienceAccess;
 import io.meeds.social.cms.model.ContentLinkReaders;
 import io.meeds.social.cms.plugin.ContentLinkPlugin;
@@ -120,6 +127,10 @@ class NewsletterDeliveryCheckerTest {
   private static final NewsletterContentLinkReader EVERYONE = new NewsletterContentLinkReader("notes", "9", ContentLinkReaderKind.ALL_USERS, "");
 
   private static final NewsletterContentLinkReader ADDRESS  = new NewsletterContentLinkReader("notes", "9", ContentLinkReaderKind.ADDRESS, "");
+
+  private static final String                      PAGE     = StringUtils.removeEnd(CommonsUtils.getCurrentDomain(), "/") + "/newsletter/weekly/2026-12-24";
+
+  private static final ActivityListSelection       ARTICLE  = new ActivityListSelection("news", "7");
 
   @Mock
   private NewsletterService                        newsletterService;
@@ -285,11 +296,11 @@ class NewsletterDeliveryCheckerTest {
 
     assertNarrowed(open, ActivityListItemAccess.ALL_USERS, null);
     assertNarrowed(open, null, null);
-    assertNarrowed(open, ActivityListItemAccess.ofSpace(5), inSpace);
-    assertNarrowed(open, ActivityListItemAccess.NO_USER, item(CampaignItemAccess.NO_USER, 0, false));
+    assertNarrowed(open, ActivityListItemAccess.ofSpace(5), open.narrowedTo(CampaignItemAccess.SPACE, 5));
+    assertNarrowed(open, ActivityListItemAccess.NO_USER, open.narrowedTo(CampaignItemAccess.NO_USER, 0));
     assertNarrowed(inSpace, ActivityListItemAccess.ALL_USERS, null);
     assertNarrowed(inSpace, ActivityListItemAccess.ofSpace(5), null);
-    assertNarrowed(inSpace, ActivityListItemAccess.ofSpace(6), item(CampaignItemAccess.NO_USER, 0, false));
+    assertNarrowed(inSpace, ActivityListItemAccess.ofSpace(6), inSpace.narrowedTo(CampaignItemAccess.NO_USER, 0));
     assertNarrowed(closed, ActivityListItemAccess.ofSpace(5), null);
 
     when(activityListService.getItemAccess(any())).thenThrow(new IllegalStateException("database down"));
@@ -305,7 +316,7 @@ class NewsletterDeliveryCheckerTest {
     when(activityListService.getItemAccess(selection)).thenReturn(ActivityListItemAccess.ofSpace(5));
     when(activityListService.isItemOpen(selection, ActivityListAudience.lastEditor("editor"))).thenReturn(true, false);
 
-    assertEquals(new NewsletterNarrowing(List.of(item(CampaignItemAccess.SPACE, 5, false)), List.of(), List.of()), checker.readNarrowing(CAMPAIGN));
+    assertEquals(new NewsletterNarrowing(List.of(item(CampaignItemAccess.ALL_USERS, 0, false).narrowedTo(CampaignItemAccess.SPACE, 5)), List.of(), List.of()), checker.readNarrowing(CAMPAIGN));
     assertEquals(List.of(1L), checker.readNarrowing(CAMPAIGN).closed());
   }
 
@@ -367,6 +378,88 @@ class NewsletterDeliveryCheckerTest {
     assertNull(checker.getEmail(TO_USER, sending));
   }
 
+  @Test
+  void testAUserAndAnyoneOnAPublicNewsletterGetTheLinkToThePageAndOtherAddressesNone() {
+    NewsletterEmailContent email = new NewsletterEmailContent("s", "<p>x</p>" + NewsletterEmailSlotUtils.toPageLinkSlot("Read"), "x");
+    NewsletterSending toUsers = new NewsletterSending(AUDIENCE, email, List.of(), List.of(), PAGE);
+    assertTrue(checker.getEmail(TO_USER, toUsers).email().html().contains("<a href=\"" + PAGE + "\" rel=\"noopener noreferrer\">Read</a>"));
+    assertEquals("x\n\nRead: " + PAGE, checker.getEmail(TO_USER, toUsers).email().text());
+    assertEquals(new NewsletterEmailContent("s", "<p>x</p>", "x"), checker.getEmail(TO_EMAIL, toUsers).email());
+
+    NewsletterSending toAnyone = new NewsletterSending(List.of(new NewsletterAudience(NewsletterAudienceKind.PUBLIC, null)), email, List.of(), List.of(), PAGE);
+    assertEquals("x\n\nRead: " + PAGE, checker.getEmail(TO_EMAIL, toAnyone).email().text());
+  }
+
+  @Test
+  void testAnEmailShowsTheNumbersOfItsSending() {
+    String slot = ActivityListNumbersUtils.toSlot("news", "7", "{0} & {1}");
+    NewsletterEmailContent email = new NewsletterEmailContent("s", slot, slot);
+    NewsletterCampaignItem item = item(CampaignItemAccess.ALL_USERS, 0, false).withNumbers(new ActivityListItemNumbers(24, 8));
+    NewsletterSending sending = new NewsletterSending(AUDIENCE, email, List.of(item), List.of(), PAGE);
+
+    assertEquals(new NewsletterEmailContent("s", "24 &amp; 8", "24 & 8"), checker.getEmail(TO_USER, sending).email());
+    assertEquals(new NewsletterEmailContent("s", "24 &amp; 8", "24 & 8"), checker.getEmail(TO_EMAIL, sending).email());
+    verify(activityListService, never()).getItemNumbers(any());
+  }
+
+  @Test
+  void testThePageShowsTheCurrentNumbersOfAnItemWhileItIsAsOpenAsStored() {
+    when(activityListService.getItemNumbers(ARTICLE)).thenReturn(new ActivityListItemNumbers(30, 9));
+
+    assertPageNumbers(30, CampaignItemAccess.ALL_USERS, 0, false, ActivityListItemAccess.ALL_USERS);
+    assertPageNumbers(24, CampaignItemAccess.ALL_USERS, 0, false, ActivityListItemAccess.ofSpace(5));
+    assertPageNumbers(24, CampaignItemAccess.ALL_USERS, 0, false, ActivityListItemAccess.NO_USER);
+    assertPageNumbers(30, CampaignItemAccess.SPACE, 5, false, ActivityListItemAccess.ofSpace(5));
+    assertPageNumbers(24, CampaignItemAccess.SPACE, 5, false, ActivityListItemAccess.ofSpace(6));
+    assertPageNumbers(24, CampaignItemAccess.SPACE, 5, true, ActivityListItemAccess.ofSpace(5));
+  }
+
+  /** What a Public campaign lists is what its last editor may open */
+  @Test
+  void testThePageOfAPublicCampaignShowsCurrentNumbersWhileItsLastEditorOpensTheItem() {
+    when(newsletterRecipientsService.getCampaignAccess(AUDIENCE, "editor")).thenReturn(AudienceAccess.editor("editor"));
+    when(activityListService.getItemNumbers(ARTICLE)).thenReturn(new ActivityListItemNumbers(30, 9));
+    when(activityListService.isItemOpen(ARTICLE, ActivityListAudience.lastEditor("editor"))).thenReturn(true, false);
+
+    assertPageNumbers(30, CampaignItemAccess.NO_USER, 0, false, ActivityListItemAccess.NO_USER);
+    assertPageNumbers(24, CampaignItemAccess.NO_USER, 0, false, ActivityListItemAccess.NO_USER);
+  }
+
+  @Test
+  void testThePageShowsNoNumbersOfAnItemThatIsGoneAndTheStoredOnesWhenItCantBeRead() {
+    NewsletterCampaignItem item = item(CampaignItemAccess.ALL_USERS, 0, true).withNumbers(new ActivityListItemNumbers(24, 8));
+    when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of(item));
+    assertTrue(checker.readPageNumbers(CAMPAIGN).isEmpty());
+
+    when(activityListService.getItemNumbers(ARTICLE)).thenThrow(new IllegalStateException("storage"));
+    assertEquals(Map.of(ARTICLE, new ActivityListItemNumbers(24, 8)), checker.readPageNumbers(CAMPAIGN));
+
+    when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of(item.withNumbers(null)));
+    assertTrue(checker.readPageNumbers(CAMPAIGN).isEmpty());
+  }
+
+  /** Read again, an item restricted during the sending is as open as it is stored: its page still keeps to the numbers of the sending */
+  @Test
+  void testThePageOfAPublicCampaignKeepsTheNumbersOfAnItemRestrictedDuringItsSending() {
+    NewsletterCampaignItem item = item(CampaignItemAccess.ALL_USERS, 0, false).withNumbers(new ActivityListItemNumbers(24, 8));
+    when(newsletterRecipientsService.getCampaignAccess(AUDIENCE, "editor")).thenReturn(AudienceAccess.editor("editor"));
+    when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of(item));
+    when(activityListService.getItemAccess(ARTICLE)).thenReturn(ActivityListItemAccess.ofSpace(5));
+    when(activityListService.isItemOpen(ARTICLE, ActivityListAudience.lastEditor("editor"))).thenReturn(true);
+    when(activityListService.getItemNumbers(ARTICLE)).thenReturn(new ActivityListItemNumbers(30, 9));
+    NewsletterNarrowing narrowing = checker.readNarrowing(CAMPAIGN);
+    assertTrue(narrowing.closed().isEmpty());
+
+    when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(narrowing.items());
+    assertEquals(Map.of(ARTICLE, new ActivityListItemNumbers(24, 8)), checker.readPageNumbers(CAMPAIGN));
+  }
+
+  private void assertPageNumbers(int reactions, CampaignItemAccess stored, long spaceId, boolean closedToAddresses, ActivityListItemAccess current) {
+    when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of(item(stored, spaceId, closedToAddresses).withNumbers(new ActivityListItemNumbers(24, 8))));
+    lenient().when(activityListService.getItemAccess(ARTICLE)).thenReturn(current);
+    assertEquals(reactions, checker.readPageNumbers(CAMPAIGN).get(ARTICLE).reactions());
+  }
+
   private void assertNarrowed(NewsletterCampaignItem item, ActivityListItemAccess access, NewsletterCampaignItem narrowed) {
     when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of(item));
     when(activityListService.getItemAccess(new ActivityListSelection("news", "7"))).thenReturn(access);
@@ -388,7 +481,7 @@ class NewsletterDeliveryCheckerTest {
   }
 
   private static NewsletterSending sending(List<NewsletterContentLinkReader> readers, NewsletterCampaignItem... items) {
-    return new NewsletterSending(AUDIENCE, EMAIL, List.of(items), readers);
+    return new NewsletterSending(AUDIENCE, EMAIL, List.of(items), readers, PAGE);
   }
 
   private static NewsletterCampaignItem item(CampaignItemAccess access, long spaceId, boolean closedToAddresses) {

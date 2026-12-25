@@ -47,6 +47,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.exoplatform.container.ExoContainerContext;
 
 import io.meeds.content.AbstractSpringConfigurationTest;
+import io.meeds.content.activitylist.model.ActivityListItemNumbers;
 import io.meeds.content.newsletter.constant.CampaignItemAccess;
 import io.meeds.content.newsletter.constant.CampaignStat;
 import io.meeds.content.newsletter.constant.CampaignStatus;
@@ -87,7 +88,7 @@ public class NewsletterDeliveryStorageTest extends AbstractSpringConfigurationTe
 
   private static final Instant                     STALE = NOW.minusSeconds(600);
 
-  private static final NewsletterCampaignItem      ITEM  = new NewsletterCampaignItem(0, "news", "7", CampaignItemAccess.ALL_USERS, 0, false);
+  private static final NewsletterCampaignItem      ITEM  = new NewsletterCampaignItem(0, "news", "7", CampaignItemAccess.ALL_USERS, 0, false, new ActivityListItemNumbers(24, 8), false);
 
   private static final NewsletterContentLinkReader LINK  = new NewsletterContentLinkReader("notes", "9", ContentLinkReaderKind.GROUP, "/spaces/a");
 
@@ -159,7 +160,7 @@ public class NewsletterDeliveryStorageTest extends AbstractSpringConfigurationTe
     long id = createSending("delivery-4");
 
     NewsletterCampaignItem item = newsletterDeliveryStorage.getItems(id).getFirst();
-    assertEquals(new NewsletterCampaignItem(item.id(), "news", "7", CampaignItemAccess.ALL_USERS, 0, false), item);
+    assertEquals(new NewsletterCampaignItem(item.id(), "news", "7", CampaignItemAccess.ALL_USERS, 0, false, new ActivityListItemNumbers(24, 8), false), item);
     assertEquals(List.of(LINK), newsletterDeliveryStorage.getLinkReaders(id));
     assertEquals(Map.of(CampaignStat.RECEIVED, 0L, CampaignStat.FAILED, 0L, CampaignStat.SKIPPED, 0L), getStats(id));
     assertEquals(EMAIL, newsletterCampaignStorage.getEmail(id));
@@ -355,13 +356,13 @@ public class NewsletterDeliveryStorageTest extends AbstractSpringConfigurationTe
     narrow(id, new NewsletterCampaignItem(itemId, "news", "7", CampaignItemAccess.SPACE, 5, false));
     narrow(id, new NewsletterCampaignItem(itemId, "news", "7", CampaignItemAccess.ALL_USERS, 0, false));
     narrow(id, new NewsletterCampaignItem(itemId, "news", "7", CampaignItemAccess.SPACE, 6, false));
-    assertEquals(new NewsletterCampaignItem(itemId, "news", "7", CampaignItemAccess.SPACE, 5, false),
+    assertEquals(new NewsletterCampaignItem(itemId, "news", "7", CampaignItemAccess.SPACE, 5, false, new ActivityListItemNumbers(24, 8), true),
                  newsletterDeliveryStorage.getItems(id).getFirst());
 
     narrow(id, new NewsletterCampaignItem(itemId, "news", "7", CampaignItemAccess.NO_USER, 0, false));
     newsletterDeliveryWriter.narrow(id, List.of(), List.of(itemId), List.of(LINK));
     restartTransaction();
-    assertEquals(new NewsletterCampaignItem(itemId, "news", "7", CampaignItemAccess.NO_USER, 0, true),
+    assertEquals(new NewsletterCampaignItem(itemId, "news", "7", CampaignItemAccess.NO_USER, 0, true, new ActivityListItemNumbers(24, 8), true),
                  newsletterDeliveryStorage.getItems(id).getFirst());
     assertTrue(newsletterDeliveryStorage.getLinkReaders(id).isEmpty());
   }
