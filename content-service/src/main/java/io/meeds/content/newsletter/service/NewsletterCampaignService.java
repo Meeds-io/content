@@ -282,7 +282,7 @@ public class NewsletterCampaignService {
         turn(() -> newsletterCampaignWriter.skipSpent(id, MAX_ATTEMPTS, staleBefore), "the end of preparation " + id);
       }
     }
-    Instant purgeBefore = Instant.now().minus(NewsletterPropertyUtils.getNumber(environment, RETENTION_PROPERTY, DEFAULT_RETENTION_DAYS, 100000), ChronoUnit.DAYS);
+    Instant purgeBefore = Instant.now().minus(NewsletterPropertyUtils.getNumber(environment, RETENTION_PROPERTY, DEFAULT_RETENTION_DAYS, NewsletterPropertyUtils.MAX_NUMBER), ChronoUnit.DAYS);
     for (Long id : newsletterCampaignStorage.getTestsCreatedBefore(purgeBefore, RUN_LIMIT)) {
       turn(() -> newsletterPictureService.deleteCopies(newsletterCampaignWriter.delete(id)), "the purge of test " + id);
     }
@@ -344,7 +344,7 @@ public class NewsletterCampaignService {
   }
 
   private int getAiTimeoutSeconds() {
-    return NewsletterPropertyUtils.getNumber(environment, AI_TIMEOUT_PROPERTY, DEFAULT_AI_TIMEOUT, 100000);
+    return NewsletterPropertyUtils.getNumber(environment, AI_TIMEOUT_PROPERTY, DEFAULT_AI_TIMEOUT, NewsletterPropertyUtils.MAX_NUMBER);
   }
 
   /** A preparation taken before that date has stopped: none lasts longer */
@@ -553,7 +553,7 @@ public class NewsletterCampaignService {
     }
     if (addresses.isEmpty()) {
       throw new IllegalArgumentException(NewsletterMessages.TEST_NO_ADDRESS);
-    } else if (addresses.size() > NewsletterPropertyUtils.getNumber(environment, MAX_ADDRESSES_PROPERTY, DEFAULT_MAX_ADDRESSES, 100000)) {
+    } else if (addresses.size() > NewsletterPropertyUtils.getNumber(environment, MAX_ADDRESSES_PROPERTY, DEFAULT_MAX_ADDRESSES, NewsletterPropertyUtils.MAX_NUMBER)) {
       throw new IllegalArgumentException(NewsletterMessages.TEST_TOO_MANY_ADDRESSES);
     }
     return List.copyOf(addresses.values());

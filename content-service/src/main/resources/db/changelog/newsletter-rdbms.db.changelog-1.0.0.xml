@@ -666,4 +666,10 @@
     </addColumn>
   </changeSet>
 
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-33" dbms="mysql,postgresql,hsqldb">
+    <addColumn tableName="NEWSLETTER_CAMPAIGNS">
+      <column name="LAST_EMAIL_ID" type="BIGINT" />
+    </addColumn>
+  </changeSet>
+
 </databaseChangeLog>

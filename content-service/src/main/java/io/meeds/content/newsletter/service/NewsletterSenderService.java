@@ -77,8 +77,6 @@ public class NewsletterSenderService {
 
   private static final int          DEFAULT_BATCH_SIZE    = 300;
 
-  private static final int          MAX_BATCH_SIZE        = 10000;
-
   private static final int          DEFAULT_MAX_ATTEMPTS  = 3;
 
   /** The most campaigns or interrupted deliveries one run ends */
@@ -177,11 +175,11 @@ public class NewsletterSenderService {
       NewsletterResolution current = resolution;
       while (now().isBefore(end)) {
         String from = current.resolvedUntil();
-        NewsletterRecipientPage page = newsletterRequestRunner.call(() -> newsletterRecipientReader.read(resolution.newsletterId(), audience, from, members));
+        NewsletterRecipientPage page = newsletterRequestRunner.call(() -> newsletterRecipientReader.read(resolution.newsletterId(), audience, resolution.lastEmailId(), from, members));
         if (!newsletterDeliveryWriter.addRecipients(current, page.next(), page.type(), page.recipientIds(), page.last()) || page.last()) {
           return;
         }
-        current = new NewsletterResolution(resolution.campaignId(), resolution.newsletterId(), page.next(), resolution.claim());
+        current = new NewsletterResolution(resolution.campaignId(), resolution.newsletterId(), resolution.lastEmailId(), page.next(), resolution.claim());
       }
       newsletterDeliveryWriter.releaseResolution(current);
     } catch (Throwable e) { // NOSONAR an Error too leaves the listing to a next turn
@@ -255,7 +253,10 @@ public class NewsletterSenderService {
       newsletterDeliveryWriter.failAttempts(deliveries,
                                             from,
                                             claim,
-                                            NewsletterPropertyUtils.getNumber(environment, MAX_ATTEMPTS_PROPERTY, DEFAULT_MAX_ATTEMPTS, 100));
+                                            NewsletterPropertyUtils.getNumber(environment,
+                                                                              MAX_ATTEMPTS_PROPERTY,
+                                                                              DEFAULT_MAX_ATTEMPTS,
+                                                                              NewsletterPropertyUtils.MAX_NUMBER));
     } catch (RuntimeException e) {
       LOG.warn("The failed attempts of {} newsletter deliveries can't be recorded, their claim ends in {}", deliveries.size(), CLAIM_LIFE, e);
     }
@@ -274,7 +275,7 @@ public class NewsletterSenderService {
     if (resolution != null) {
       return execute(() -> list(resolution), () -> newsletterDeliveryWriter.releaseResolution(resolution));
     }
-    int batchSize = NewsletterPropertyUtils.getNumber(environment, BATCH_SIZE_PROPERTY, DEFAULT_BATCH_SIZE, MAX_BATCH_SIZE);
+    int batchSize = NewsletterPropertyUtils.getNumber(environment, BATCH_SIZE_PROPERTY, DEFAULT_BATCH_SIZE, NewsletterPropertyUtils.MAX_NUMBER);
     NewsletterDeliveryBatch batch = newsletterDeliveryWriter.claimBatch(batchSize, claim, staleBefore);
     return !batch.deliveries().isEmpty() && execute(() -> send(batch), () -> newsletterDeliveryWriter.release(batch.deliveries(), claim));
   }

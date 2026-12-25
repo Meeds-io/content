@@ -67,19 +67,26 @@ public class NewsletterRecipientReader {
 
   /**
    * @param  newsletterId the newsletter, whose email addresses are read as they
-   *                        are now
+   *                        are now, up to the last one
    * @param  audience     the campaign's audience entries, always in one order
+   * @param  lastEmailId  the last email address the campaign is for: one added
+   *                        later is for the next campaign
    * @param  from         where the page starts, empty for the first one
    * @param  members      the members already read, kept by the caller for one
    *                        turn
    * @return              the page
    */
-  public NewsletterRecipientPage read(long newsletterId, List<NewsletterAudience> audience, String from, Map<String, SortedSet<String>> members) {
+  public NewsletterRecipientPage read(long newsletterId,
+                                      List<NewsletterAudience> audience,
+                                      long lastEmailId,
+                                      String from,
+                                      Map<String, SortedSet<String>> members) {
     String place = StringUtils.substringBefore(from, ":");
     String after = StringUtils.trimToNull(StringUtils.substringAfter(from, ":"));
     int index = place.isEmpty() ? 0 : getIndex(place, audience.size());
     if (index >= audience.size()) {
-      List<Long> ids = newsletterStorage.getSubscribedEmailIds(newsletterId, EMAILS.equals(place) && after != null ? Long.parseLong(after) : 0, PAGE_SIZE);
+      long afterId = EMAILS.equals(place) && after != null ? Long.parseLong(after) : 0;
+      List<Long> ids = newsletterStorage.getSubscribedEmailIds(newsletterId, afterId, lastEmailId, PAGE_SIZE);
       return new NewsletterRecipientPage(toPlace(EMAILS, ids.isEmpty() ? StringUtils.defaultString(after) : String.valueOf(ids.getLast())),
                                          DeliveryRecipientType.EMAIL,
                                          ids,

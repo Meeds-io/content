@@ -138,7 +138,7 @@ class NewsletterChangelogTest {
                                                                    "DESIGN_DRAFTED_VERSION");
 
   /** The changesets the newsletter changelog holds */
-  private static final int          CHANGESETS           = 32;
+  private static final int          CHANGESETS           = 33;
 
   /** The first changeset of the campaigns' sending */
   private static final String       FIRST_SENDING_CHANGESET = "1.0.0-exip-8.0.0.64-25";
@@ -148,7 +148,7 @@ class NewsletterChangelogTest {
                                                                    "NEWSLETTER_DELIVERIES",
                                                                    "NEWSLETTER_CAMPAIGN_STATS");
 
-  private static final List<String> SENDING_COLUMNS      = List.of("RESOLVED_UNTIL", "RECIPIENTS_COUNT");
+  private static final List<String> SENDING_COLUMNS      = List.of("RESOLVED_UNTIL", "RECIPIENTS_COUNT", "LAST_EMAIL_ID");
 
   private Connection                connection;
 
@@ -278,7 +278,7 @@ class NewsletterChangelogTest {
                                                   NewsletterAudienceEntity.class, 4,
                                                   NewsletterManagingSpaceEntity.class, 3,
                                                   NewsletterEmailEntity.class, 5,
-                                                  NewsletterCampaignEntity.class, 19,
+                                                  NewsletterCampaignEntity.class, 20,
                                                   NewsletterCampaignAudienceEntity.class, 4,
                                                   NewsletterPageEntity.class, 5,
                                                   NewsletterLiveSettingEntity.class, 4,
