@@ -151,7 +151,8 @@ public class NewsletterRestTest extends AbstractSpringConfigurationTest { // NOS
            .andExpect(jsonPath("$.name").value("Monthly news"))
            .andExpect(jsonPath("$.address").value("weekly-news"))
            .andExpect(jsonPath("$.audienceType").value("PUBLIC"))
-           .andExpect(jsonPath("$.emails").isEmpty());
+           .andExpect(jsonPath("$.emails").isEmpty())
+           .andExpect(jsonPath("$.campaignsSkipped").value(false));
 
     mockMvc.perform(delete(REST_PATH + "/" + id).with(administrator()))
            .andExpect(status().isNoContent())

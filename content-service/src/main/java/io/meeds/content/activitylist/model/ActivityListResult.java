@@ -29,8 +29,17 @@ import java.util.List;
  *                  "See All" link
  * @param cut     whether the candidates read stopped at their bound before
  *                  their end: the list keeps what it found
+ * @param leftOut the items the audience alone keeps from being listed, empty
+ *                  unless the audience names a manager to tell
  */
-public record ActivityListResult(List<ActivityListItem> items, boolean hasMore, boolean cut) implements Serializable {
+public record ActivityListResult(List<ActivityListItem> items,
+                                 boolean hasMore,
+                                 boolean cut,
+                                 List<ActivityListLeftOutItem> leftOut) implements Serializable {
+
+  public ActivityListResult(List<ActivityListItem> items, boolean hasMore, boolean cut) {
+    this(items, hasMore, cut, List.of());
+  }
 
   public static ActivityListResult empty() {
     return new ActivityListResult(List.of(), false, false);

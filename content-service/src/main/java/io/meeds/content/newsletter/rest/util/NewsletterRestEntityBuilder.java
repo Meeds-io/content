@@ -110,6 +110,7 @@ public class NewsletterRestEntityBuilder {
     NewsletterDesign design = newsletterDesignService.getDesign(details.newsletter().id());
     boolean hasDesign = design != null && StringUtils.isNotBlank(design.pageName());
     entity.setHasDesign(hasDesign);
+    entity.setCampaignsSkipped(details.skipped());
     entity.setTemplateId(hasDesign ? design.templateId() : null);
     // The template pick exists only where the layout add-on runs
     NewsletterTemplateService templateService = newsletterTemplateService.getIfAvailable();
@@ -147,6 +148,7 @@ public class NewsletterRestEntityBuilder {
                                     campaignsCount,
                                     newsletter.status(),
                                     newsletter.updatedDate().toEpochMilli(),
+                                    null,
                                     null,
                                     null,
                                     null);
