@@ -59,6 +59,8 @@ class NewsletterRecipientReaderTest {
 
   private static final int                     PAGE      = NewsletterRecipientReader.PAGE_SIZE;
 
+  private static final long                    LAST      = 1000;
+
   private static final NewsletterAudience      SPACE     = new NewsletterAudience(NewsletterAudienceKind.SPACE, "5");
 
   private static final NewsletterAudience      GROUP     = new NewsletterAudience(NewsletterAudienceKind.GROUP, "/g");
@@ -98,7 +100,7 @@ class NewsletterRecipientReaderTest {
   void testEachEntryIsListedThenTheAddresses() {
     when(newsletterRecipientsService.getEnabledMembers(SPACE)).thenReturn(new TreeSet<>(List.of("u2", "u1", "disabled3", "deleted4", "unknown")));
     when(newsletterRecipientsService.getEnabledMembers(GROUP)).thenReturn(new TreeSet<>());
-    when(newsletterStorage.getSubscribedEmailIds(ID, 0, PAGE)).thenReturn(List.of(7L, 9L));
+    when(newsletterStorage.getSubscribedEmailIds(ID, 0, LAST, PAGE)).thenReturn(List.of(7L, 9L));
 
     assertEquals(new NewsletterRecipientPage("1:", DeliveryRecipientType.USER, List.of(1L, 2L), false), read("", SPACE, GROUP));
     assertEquals(new NewsletterRecipientPage("e:", DeliveryRecipientType.USER, List.of(), false), read("1:", SPACE, GROUP));
@@ -130,8 +132,8 @@ class NewsletterRecipientReaderTest {
   @Test
   void testTheAddressesOfANewsletterAreListedByPages() {
     List<Long> page = LongStream.rangeClosed(1, PAGE).boxed().toList();
-    when(newsletterStorage.getSubscribedEmailIds(ID, 0, PAGE)).thenReturn(page);
-    when(newsletterStorage.getSubscribedEmailIds(ID, PAGE, PAGE)).thenReturn(List.of());
+    when(newsletterStorage.getSubscribedEmailIds(ID, 0, LAST, PAGE)).thenReturn(page);
+    when(newsletterStorage.getSubscribedEmailIds(ID, PAGE, LAST, PAGE)).thenReturn(List.of());
     NewsletterAudience everyone = new NewsletterAudience(NewsletterAudienceKind.PUBLIC, null);
 
     assertEquals("e:", read("", everyone).next());
@@ -162,7 +164,7 @@ class NewsletterRecipientReaderTest {
   }
 
   private NewsletterRecipientPage read(String from, NewsletterAudience... audience) {
-    return reader.read(ID, List.of(audience), from, members);
+    return reader.read(ID, List.of(audience), LAST, from, members);
   }
 
 }

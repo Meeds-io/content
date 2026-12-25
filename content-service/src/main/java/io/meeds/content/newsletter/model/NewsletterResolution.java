@@ -25,8 +25,9 @@ import java.time.Instant;
  *
  * @param campaignId the campaign
  * @param newsletterId its newsletter
+ * @param lastEmailId the last of the newsletter's email addresses the campaign is for
  * @param resolvedUntil the last recipient whose delivery is stored, empty before the first
  * @param claim names the claim that holds it
  */
-public record NewsletterResolution(long campaignId, long newsletterId, String resolvedUntil, Instant claim) {
+public record NewsletterResolution(long campaignId, long newsletterId, long lastEmailId, String resolvedUntil, Instant claim) {
 }

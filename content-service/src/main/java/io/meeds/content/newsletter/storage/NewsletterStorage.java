@@ -385,11 +385,12 @@ public class NewsletterStorage {
 
   /**
    * @param  afterId the id after which the list starts, 0 from the first one
+   * @param  lastId  the id the list never goes past
    * @return         the ids of the newsletter's addresses that did not
    *                 unsubscribe, in ascending order
    */
-  public List<Long> getSubscribedEmailIds(long newsletterId, long afterId, int limit) {
-    return newsletterEmailDAO.findSubscribedIds(newsletterId, afterId, PageRequest.of(0, limit));
+  public List<Long> getSubscribedEmailIds(long newsletterId, long afterId, long lastId, int limit) {
+    return newsletterEmailDAO.findSubscribedIds(newsletterId, afterId, lastId, PageRequest.of(0, limit));
   }
 
   /**

@@ -40,6 +40,7 @@ import io.meeds.content.newsletter.dao.NewsletterCampaignAudienceDAO;
 import io.meeds.content.newsletter.dao.NewsletterCampaignDAO;
 import io.meeds.content.newsletter.dao.NewsletterCampaignEmailDAO;
 import io.meeds.content.newsletter.dao.NewsletterCampaignFileDAO;
+import io.meeds.content.newsletter.dao.NewsletterEmailDAO;
 import io.meeds.content.newsletter.entity.NewsletterCampaignAudienceEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEmailEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
@@ -75,6 +76,9 @@ public class NewsletterCampaignStorage {
 
   @Autowired
   private NewsletterAudienceDAO      newsletterAudienceDAO;
+
+  @Autowired
+  private NewsletterEmailDAO         newsletterEmailDAO;
 
   @Autowired
   private NewsletterDeliveryStorage  newsletterDeliveryStorage;
@@ -115,8 +119,9 @@ public class NewsletterCampaignStorage {
   }
 
   /**
-   * Stores a campaign to prepare with the newsletter's audience as saved now:
-   * a later change of it is for the next campaign
+   * Stores a campaign to prepare with the newsletter's audience and its last
+   * email address as saved now: a later change of the audience, or an address
+   * added later, is for the next campaign
    *
    * @param  suffix its place among the campaigns of that date
    * @return        its id
@@ -139,6 +144,7 @@ public class NewsletterCampaignStorage {
                                                                      now);
     campaign.setRequesterId(requesterId);
     campaign.setSecret(secret);
+    campaign.setLastEmailId(newsletterEmailDAO.findLastId(newsletterId));
     long id = newsletterCampaignDAO.saveAndFlush(campaign).getId();
     newsletterCampaignAudienceDAO.saveAll(newsletterAudienceDAO.findByNewsletterIdOrderByIdAsc(newsletterId)
                                                                .stream()

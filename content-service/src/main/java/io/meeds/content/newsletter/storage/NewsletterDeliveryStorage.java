@@ -129,6 +129,7 @@ public class NewsletterDeliveryStorage {
     NewsletterCampaignEntity campaign = newsletterCampaignDAO.findById(ids.getFirst()).orElseThrow();
     return new NewsletterResolution(campaign.getId(),
                                     campaign.getNewsletterId(),
+                                    campaign.getLastEmailId() == null ? Long.MAX_VALUE : campaign.getLastEmailId(),
                                     campaign.getResolvedUntil() == null ? "" : campaign.getResolvedUntil(),
                                     claim);
   }

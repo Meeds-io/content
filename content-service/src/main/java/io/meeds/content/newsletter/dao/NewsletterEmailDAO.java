@@ -34,10 +34,20 @@ public interface NewsletterEmailDAO extends JpaRepository<NewsletterEmailEntity,
 
   @Query("""
       SELECT e.id FROM NewsletterEmail e
-      WHERE e.newsletterId = :newsletterId AND e.unsubscribed = false AND e.id > :afterId
+      WHERE e.newsletterId = :newsletterId AND e.unsubscribed = false AND e.id > :afterId AND e.id <= :lastId
       ORDER BY e.id ASC
       """)
-  List<Long> findSubscribedIds(@Param("newsletterId") long newsletterId, @Param("afterId") long afterId, Pageable pageable);
+  List<Long> findSubscribedIds(@Param("newsletterId") long newsletterId,
+                               @Param("afterId") long afterId,
+                               @Param("lastId") long lastId,
+                               Pageable pageable);
+
+  /**
+   * @return the id of the last address added to the newsletter, 0 when it has
+   *         none
+   */
+  @Query("SELECT COALESCE(MAX(e.id), 0) FROM NewsletterEmail e WHERE e.newsletterId = :newsletterId")
+  long findLastId(@Param("newsletterId") long newsletterId);
 
   /**
    * @param  newsletterIds newsletters, one at least
