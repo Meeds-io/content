@@ -105,7 +105,7 @@ public class NewsletterCampaignEntity implements Serializable {
   @Column(name = "EMAIL_TEXT")
   private String emailText;
 
-  /** Signs the addresses of its pictures: deleting it ends them all */
+  /** Signs the addresses of its pictures and of its Unsubscribe links: deleting it ends them all */
   @Column(name = "SECRET")
   private String secret;
 

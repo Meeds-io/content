@@ -55,10 +55,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @Tag(name = "/content/rest/newsletters", description = "Managing newsletters")
 public class NewsletterUnsubscribeRest {
 
-  private static final Log             LOG    = ExoLogger.getLogger(NewsletterUnsubscribeRest.class);
-
   /** The page loads nothing, posts to itself alone and is shown in no other */
   static final String                  POLICY = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+
+  private static final Log             LOG    = ExoLogger.getLogger(NewsletterUnsubscribeRest.class);
 
   private static final MediaType       HTML   = new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8);
 
