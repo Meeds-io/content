@@ -1376,10 +1376,11 @@ public class NewsService {
         news.getProperties().setDraft(true);
       }
       // The draft takes the author, the title and the body of the stored
-      // article, whatever the request holds
+      // article, whatever the request holds. The original body holds the
+      // mentions, the displayed one only their links
       news.setAuthor(existingNews.getAuthor());
       news.setTitle(existingNews.getTitle());
-      news.setBody(existingNews.getBody());
+      news.setBody(existingNews.getOriginalBody());
       boolean ownStagedArticle = isOwnStagedArticle(existingNews, space, articleCreator);
       String originChain = ownStagedArticle ? extendOriginChain(new ArticleRef(existingNews.getId(), false),
                                                                 readOriginChain(NEWS_METADATA_PAGE_OBJECT_TYPE,
