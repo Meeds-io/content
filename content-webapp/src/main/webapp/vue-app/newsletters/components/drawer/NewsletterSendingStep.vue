@@ -17,11 +17,28 @@ along with this program; if not, write to the Free Software Foundation,
 Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
 -->
 <template>
-  <div class="d-flex flex-wrap pt-2">
+  <div class="px-4 pb-4">
+    <v-radio-group
+      ref="choices"
+      :disabled="saving"
+      value="now"
+      class="mt-0 pt-0"
+      hide-details>
+      <v-radio
+        id="newsletterSendNow"
+        :label="$t('newsletters.sending.now')"
+        value="now" />
+      <!-- Disabled: a newsletter has no schedule yet -->
+      <v-radio
+        id="newsletterSendOnSchedule"
+        :label="$t('newsletters.sending.schedule')"
+        value="schedule"
+        disabled />
+    </v-radio-group>
     <v-btn
       id="newsletterSendTestButton"
       :disabled="saving || !hasDesign"
-      class="px-0"
+      class="px-0 mt-2"
       color="primary"
       text
       @click="$emit('send-test')">
@@ -31,7 +48,8 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
   </div>
 </template>
 <script>
-// The Sending step. A test shows the newsletter's design: there is none to send before a template is picked
+// The Sending step: when the newsletter is sent, and a test of it. A test shows the newsletter's design:
+// there is none to send before a template is picked
 export default {
   props: {
     hasDesign: {
@@ -42,6 +60,10 @@ export default {
       type: Boolean,
       default: false,
     },
+  },
+  mounted() {
+    // v-radio-group names its radiogroup by a legend it renders only with a label: the step's header names it
+    this.$refs.choices.$el.querySelector?.('[role="radiogroup"]')?.setAttribute('aria-labelledby', 'newsletterSendingStep');
   },
 };
 </script>

@@ -38,9 +38,11 @@ import static org.mockito.Mockito.when;
 
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
@@ -64,11 +66,17 @@ import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.core.space.spi.SpaceService;
 
+import io.meeds.content.newsletter.constant.CampaignKind;
+import io.meeds.content.newsletter.constant.CampaignStatus;
 import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.model.Newsletter;
+import io.meeds.content.newsletter.model.NewsletterReader;
+import io.meeds.content.newsletter.model.NewsletterCampaignSummary;
+import io.meeds.content.newsletter.model.NewsletterCampaignPage;
+import io.meeds.content.newsletter.model.NewsletterCampaign;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterEmail;
 import io.meeds.content.newsletter.model.NewsletterPage;
@@ -477,12 +485,12 @@ class NewsletterServiceSaveTest {
     mockPlatformAdministrator();
     Newsletter newsletter = stored(NewsletterAudienceType.ALL_USERS, false);
     List<NewsletterAudience> audience = List.of(new NewsletterAudience(NewsletterAudienceKind.ALL_USERS, null));
-    when(newsletterStorage.getNewsletters(NewsletterStatus.DRAFT, 0, 21)).thenReturn(List.of(newsletter));
+    when(newsletterStorage.getNewsletters(NewsletterStatus.DRAFT, null, 0, 21)).thenReturn(List.of(newsletter));
     when(newsletterStorage.getAudiences(List.of(NEWSLETTER_ID))).thenReturn(Map.of(NEWSLETTER_ID, audience));
     when(newsletterStorage.countEmails(List.of(NEWSLETTER_ID))).thenReturn(Map.of(NEWSLETTER_ID, 4L));
     when(newsletterStorage.countSentCampaigns(List.of(NEWSLETTER_ID))).thenReturn(Map.of());
 
-    NewsletterPage page = newsletterService.getManagedNewsletters(NewsletterStatus.DRAFT, 0, 20, USERNAME);
+    NewsletterPage page = newsletterService.getManagedNewsletters(NewsletterStatus.DRAFT, null, 0, 20, USERNAME);
 
     assertFalse(page.hasMore());
     assertEquals(1, page.newsletters().size());
@@ -490,23 +498,23 @@ class NewsletterServiceSaveTest {
     assertEquals(audience, page.newsletters().get(0).audience());
     assertEquals(4, page.newsletters().get(0).emailsCount());
     assertEquals(0, page.newsletters().get(0).campaignsCount());
-    verify(newsletterStorage, never()).getManagedNewsletters(any(), anyCollection(), anyLong(), anyInt(), anyInt());
+    verify(newsletterStorage, never()).getManagedNewsletters(any(), any(), anyCollection(), anyLong(), anyInt(), anyInt());
   }
 
   @Test
   void testAPageSaysWhetherANewsletterFollowsItAndIsBounded() {
     mockPlatformAdministrator();
     Newsletter newsletter = stored(NewsletterAudienceType.ALL_USERS, false);
-    when(newsletterStorage.getNewsletters(NewsletterStatus.DRAFT, 4, 3)).thenReturn(List.of(newsletter, newsletter, newsletter));
+    when(newsletterStorage.getNewsletters(NewsletterStatus.DRAFT, null, 4, 3)).thenReturn(List.of(newsletter, newsletter, newsletter));
 
-    NewsletterPage page = newsletterService.getManagedNewsletters(NewsletterStatus.DRAFT, 4, 2, USERNAME);
+    NewsletterPage page = newsletterService.getManagedNewsletters(NewsletterStatus.DRAFT, null, 4, 2, USERNAME);
     assertTrue(page.hasMore());
     assertEquals(2, page.newsletters().size());
 
-    newsletterService.getManagedNewsletters(NewsletterStatus.DRAFT, -5, 1000, USERNAME);
-    verify(newsletterStorage).getNewsletters(NewsletterStatus.DRAFT, 0, NewsletterService.MAX_LIST_LIMIT + 1);
-    newsletterService.getManagedNewsletters(NewsletterStatus.DRAFT, 0, 0, USERNAME);
-    verify(newsletterStorage).getNewsletters(NewsletterStatus.DRAFT, 0, 2);
+    newsletterService.getManagedNewsletters(NewsletterStatus.DRAFT, null, -5, 1000, USERNAME);
+    verify(newsletterStorage).getNewsletters(NewsletterStatus.DRAFT, null, 0, NewsletterService.MAX_LIST_LIMIT + 1);
+    newsletterService.getManagedNewsletters(NewsletterStatus.DRAFT, null, 0, 0, USERNAME);
+    verify(newsletterStorage).getNewsletters(NewsletterStatus.DRAFT, null, 0, 2);
   }
 
   @Test
@@ -517,12 +525,12 @@ class NewsletterServiceSaveTest {
     when(spaceService.canManageSpace(mockSpace(5), USERNAME)).thenReturn(false);
     when(spaceService.getSpaceById(6L)).thenReturn(null);
     when(spaceService.canManageSpace(null, USERNAME)).thenReturn(false);
-    when(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, List.of(4L), USER_ID, 0, 21)).thenReturn(List.of());
+    when(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, null, List.of(4L), USER_ID, 0, 21)).thenReturn(List.of());
 
-    assertTrue(newsletterService.getManagedNewsletters(NewsletterStatus.DRAFT, 0, 20, USERNAME).newsletters().isEmpty());
+    assertTrue(newsletterService.getManagedNewsletters(NewsletterStatus.DRAFT, null, 0, 20, USERNAME).newsletters().isEmpty());
 
-    verify(newsletterStorage).getManagedNewsletters(NewsletterStatus.DRAFT, List.of(4L), USER_ID, 0, 21);
-    verify(newsletterStorage, never()).getNewsletters(any(), anyInt(), anyInt());
+    verify(newsletterStorage).getManagedNewsletters(NewsletterStatus.DRAFT, null, List.of(4L), USER_ID, 0, 21);
+    verify(newsletterStorage, never()).getNewsletters(any(), any(), anyInt(), anyInt());
   }
 
   /**
@@ -532,12 +540,98 @@ class NewsletterServiceSaveTest {
    */
   @Test
   void testAUserWhoAdministersNoSpaceAndAnAnonymousUserAreListedNothing() {
-    assertTrue(newsletterService.getManagedNewsletters(NewsletterStatus.DRAFT, 0, 20, USERNAME).newsletters().isEmpty());
-    assertTrue(newsletterService.getManagedNewsletters(NewsletterStatus.DRAFT, 0, 20, IdentityConstants.ANONIM).newsletters().isEmpty());
-    assertTrue(newsletterService.getManagedNewsletters(null, 0, 20, USERNAME).newsletters().isEmpty());
+    assertTrue(newsletterService.getManagedNewsletters(NewsletterStatus.DRAFT, null, 0, 20, USERNAME).newsletters().isEmpty());
+    assertTrue(newsletterService.getManagedNewsletters(NewsletterStatus.DRAFT, null, 0, 20, IdentityConstants.ANONIM).newsletters().isEmpty());
+    assertTrue(newsletterService.getManagedNewsletters(null, null, 0, 20, USERNAME).newsletters().isEmpty());
     verify(newsletterStorage, never()).getManagingSpaceIds(any(NewsletterStatus.class));
-    verify(newsletterStorage, never()).getManagedNewsletters(any(), anyCollection(), anyLong(), anyInt(), anyInt());
-    verify(newsletterStorage, never()).getNewsletters(any(), anyInt(), anyInt());
+    verify(newsletterStorage, never()).getManagedNewsletters(any(), any(), anyCollection(), anyLong(), anyInt(), anyInt());
+    verify(newsletterStorage, never()).getNewsletters(any(), any(), anyInt(), anyInt());
+  }
+
+  // The sent campaigns
+
+  @Test
+  void testAnAnonymousVisitorIsListedNoCampaign() {
+    assertTrue(newsletterService.getSentCampaigns(null, 0, 20, IdentityConstants.ANONIM).campaigns().isEmpty());
+    when(userAcl.getUserIdentity(USERNAME)).thenReturn(null);
+    assertTrue(newsletterService.getSentCampaigns(null, 0, 20, USERNAME).campaigns().isEmpty());
+    verify(newsletterStorage, never()).getReadableCampaigns(any(), any(), anyInt(), anyInt());
+  }
+
+  @Test
+  void testACampaignIsListedWithItsOwnAudienceAndItsReadersCount() {
+    mockPlatformAdministrator();
+    Newsletter newsletter = stored(NewsletterAudienceType.ALL_USERS, false);
+    NewsletterCampaign first = campaign(90);
+    NewsletterCampaign second = campaign(91);
+    List<NewsletterAudience> audience = List.of(new NewsletterAudience(NewsletterAudienceKind.GUESTS, null));
+    NewsletterReader administrator = new NewsletterReader(true, List.of(), 0, List.of(NewsletterAudienceKind.PUBLIC), List.of(), List.of(), true);
+    when(newsletterStorage.getReadableCampaigns(administrator, "week", 3, 2)).thenReturn(List.of(first, second));
+    when(newsletterStorage.getNewslettersById(Set.of(NEWSLETTER_ID))).thenReturn(Map.of(NEWSLETTER_ID, newsletter));
+    when(newsletterStorage.getCampaignAudiences(List.of(90L))).thenReturn(Map.of(90L, audience));
+    when(newsletterStorage.countEmails(Set.of(NEWSLETTER_ID))).thenReturn(Map.of(NEWSLETTER_ID, 2L));
+    when(newsletterStorage.countReadableCampaigns(administrator, Set.of(NEWSLETTER_ID))).thenReturn(Map.of(NEWSLETTER_ID, 5L));
+
+    assertEquals(new NewsletterCampaignPage(List.of(new NewsletterCampaignSummary(first, newsletter, audience, 2, 5, true)), true),
+                 newsletterService.getSentCampaigns("week", 3, 1, USERNAME));
+
+    when(newsletterStorage.getNewslettersById(Set.of(NEWSLETTER_ID))).thenReturn(Map.of(NEWSLETTER_ID, stored(NewsletterAudienceType.ALL_USERS, true)));
+    assertFalse(newsletterService.getSentCampaigns("week", 3, 1, USERNAME).campaigns().getFirst().manager());
+    when(newsletterStorage.getReadableCampaigns(administrator, "full", 0, 2)).thenReturn(List.of(first));
+    assertFalse(newsletterService.getSentCampaigns("full", 0, 1, USERNAME).hasMore());
+    newsletterService.getSentCampaigns(null, -1, 1000, USERNAME);
+    verify(newsletterStorage).getReadableCampaigns(administrator, null, 0, NewsletterService.MAX_LIST_LIMIT + 1);
+  }
+
+  @Test
+  void testAReaderIsKnownByTheirGroupsTheirSpacesAndWhatTheyManage() {
+    org.exoplatform.social.core.identity.model.Identity identity = new org.exoplatform.social.core.identity.model.Identity(String.valueOf(USER_ID));
+    identity.setEnable(true);
+    when(identityManager.getOrCreateUserIdentity(USERNAME)).thenReturn(identity);
+    when(aclIdentity.getGroups()).thenReturn(Set.of("/platform/users"));
+    when(spaceService.getMemberSpacesIds(USERNAME, 0, -1)).thenReturn(List.of("4", "5"));
+    newsletterService.getSentCampaigns(null, 0, 20, USERNAME);
+    assertReader(new NewsletterReader(false,
+                                      List.of(),
+                                      0,
+                                      List.of(NewsletterAudienceKind.INTERNAL, NewsletterAudienceKind.ALL_USERS),
+                                      Set.of("/platform/users"),
+                                      List.of(4L, 5L),
+                                      false));
+    verify(newsletterStorage, never()).getManagingSpaceIdsOfSentCampaigns();
+    verify(newsletterStorage, never()).getManagedNewsletterIds(any(), any(), anyLong());
+
+    identity.setEnable(false);
+    when(userAcl.isUserInGroup(aclIdentity, "/platform/externals")).thenReturn(true);
+    when(spaceService.isSuperManager(USERNAME)).thenReturn(true);
+    when(newsletterStorage.getManagingSpaceIdsOfSentCampaigns()).thenReturn(List.of(4L, 6L));
+    when(spaceService.canManageSpace(mockSpace(4), USERNAME)).thenReturn(true);
+    newsletterService.getSentCampaigns(null, 0, 20, USERNAME);
+    assertReader(new NewsletterReader(false,
+                                      List.of(4L),
+                                      USER_ID,
+                                      List.of(NewsletterAudienceKind.GUESTS),
+                                      Set.of("/platform/users"),
+                                      List.of(4L, 5L),
+                                      true));
+  }
+
+  @Test
+  void testOnlyAManagerOfTheNewsletterIsToldToManageIt() {
+    mockSpaceAdministrator();
+    when(newsletterStorage.getReadableCampaigns(any(), any(), anyInt(), anyInt())).thenReturn(List.of(campaign(90)));
+    when(newsletterStorage.getNewslettersById(any())).thenReturn(Map.of(NEWSLETTER_ID, stored(NewsletterAudienceType.PUBLIC, false)));
+    when(newsletterStorage.getManagedNewsletterIds(Set.of(NEWSLETTER_ID), List.of(), USER_ID)).thenReturn(List.of(NEWSLETTER_ID), List.of());
+    assertTrue(newsletterService.getSentCampaigns(null, 0, 20, USERNAME).campaigns().getFirst().manager());
+    assertFalse(newsletterService.getSentCampaigns(null, 0, 20, USERNAME).campaigns().getFirst().manager());
+  }
+
+  private void assertReader(NewsletterReader reader) {
+    verify(newsletterStorage).getReadableCampaigns(reader, null, 0, 21);
+  }
+
+  private static NewsletterCampaign campaign(long id) {
+    return new NewsletterCampaign(id, NEWSLETTER_ID, CampaignKind.CAMPAIGN, LocalDate.of(2026, 12, 24), 1, "click", CampaignStatus.SENT, NOW, NOW);
   }
 
   private void mockPlatformAdministrator() {

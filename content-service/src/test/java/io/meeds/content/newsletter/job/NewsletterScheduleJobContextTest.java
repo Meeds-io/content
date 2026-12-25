@@ -36,9 +36,13 @@ public class NewsletterScheduleJobContextTest extends AbstractSpringConfiguratio
   @Autowired
   private NewsletterScheduleJob newsletterScheduleJob;
 
+  @Autowired
+  private NewsletterMailJob     newsletterMailJob;
+
   @Test
   public void testTheJobIsRegisteredWithTheClusterSchedulerInTheModulesContext() {
     assertNotNull(newsletterScheduleJob);
+    assertNotNull(newsletterMailJob);
   }
 
 }

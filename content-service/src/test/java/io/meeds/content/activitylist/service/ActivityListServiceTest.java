@@ -73,6 +73,7 @@ import io.meeds.content.activitylist.constant.ActivityListPeriod;
 import io.meeds.content.activitylist.constant.ActivityListType;
 import io.meeds.content.activitylist.model.ActivityListAudience;
 import io.meeds.content.activitylist.model.ActivityListItem;
+import io.meeds.content.activitylist.model.ActivityListItemAccess;
 import io.meeds.content.activitylist.model.ActivityListResult;
 import io.meeds.content.activitylist.model.ActivityListSelection;
 import io.meeds.content.activitylist.model.ActivityListSettings;
@@ -297,6 +298,46 @@ class ActivityListServiceTest {
     when(userStream.getType()).thenReturn(ActivityStream.Type.USER);
     when(userPost.getActivityStream()).thenReturn(userStream);
     assertFalse(service.isOpen(audience, userPost, null));
+  }
+
+  /** The classes the campaign stores: all users, the source space, or no user */
+  @Test
+  void anItemsAccessIsReadForNoUserInParticular() {
+    when(newsService.buildArticle("1")).thenReturn(article("5", NewsService.POSTED, true, "all"));
+    when(newsService.buildArticle("2")).thenReturn(article("5", NewsService.POSTED, true, "space"));
+    when(newsService.buildArticle("3")).thenReturn(article("5", NewsService.DRAFT, true, "all"));
+    assertEquals(ActivityListItemAccess.ALL_USERS, service.getItemAccess(new ActivityListSelection("news", "1")));
+    assertEquals(new ActivityListItemAccess(false, 5), service.getItemAccess(new ActivityListSelection("news", "2")));
+    assertEquals(ActivityListItemAccess.NO_USER, service.getItemAccess(new ActivityListSelection("news", "3")));
+    assertNull(service.getItemAccess(new ActivityListSelection("news", "4")));
+
+    ExoSocialActivity post = activity("1", null, "Post");
+    ActivityStream stream = mock(ActivityStream.class);
+    when(stream.getType()).thenReturn(ActivityStream.Type.SPACE);
+    when(stream.getPrettyId()).thenReturn("marketing");
+    when(post.getActivityStream()).thenReturn(stream);
+    when(activityManager.getActivity("1")).thenReturn(post);
+    assertEquals(new ActivityListItemAccess(false, 5), service.getItemAccess(new ActivityListSelection("activity", "1")));
+    when(activityManager.isActivityViewDecidedByType(post)).thenReturn(true);
+    assertEquals(ActivityListItemAccess.NO_USER, service.getItemAccess(new ActivityListSelection("activity", "1")));
+    assertNull(service.getItemAccess(new ActivityListSelection("activity", "2")));
+  }
+
+  @Test
+  void aListedItemIsCheckedAgainForItsAudienceUnlessItIsGone() {
+    News article = article("5", NewsService.POSTED, true, "space");
+    when(newsService.buildArticle("1")).thenReturn(article);
+    assertFalse(service.isItemOpen(new ActivityListSelection("news", "1"), viewer()));
+    when(newsService.canViewNews(article, VIEWER)).thenReturn(true);
+    assertTrue(service.isItemOpen(new ActivityListSelection("news", "1"), viewer()));
+    assertTrue(service.isItemOpen(new ActivityListSelection("news", "2"), viewer()));
+
+    ExoSocialActivity post = activity("1", null, "Post");
+    when(activityManager.getActivity("1")).thenReturn(post);
+    assertFalse(service.isItemOpen(new ActivityListSelection("activity", "1"), viewer()));
+    when(activityManager.isActivityViewable(post, viewerIdentity)).thenReturn(true);
+    assertTrue(service.isItemOpen(new ActivityListSelection("activity", "1"), viewer()));
+    assertTrue(service.isItemOpen(new ActivityListSelection("activity", "2"), viewer()));
   }
 
   /**

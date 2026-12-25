@@ -124,6 +124,14 @@ public class NewsletterRestTest extends AbstractSpringConfigurationTest { // NOS
            .andExpect(jsonPath("$.newsletters[0].id").value(id))
            .andExpect(jsonPath("$.newsletters[0].emailsCount").value(1))
            .andExpect(jsonPath("$.newsletters[0].campaignsCount").value(0));
+    mockMvc.perform(get(REST_PATH + "?query=WEEK").with(administrator())).andExpect(jsonPath("$.newsletters[0].id").value(id));
+    mockMvc.perform(get(REST_PATH + "?query=nothing").with(administrator())).andExpect(jsonPath("$.newsletters").isEmpty());
+    // Its path is one of the newsletters' own: it is never read as a newsletter's id
+    mockMvc.perform(get(REST_PATH + "/campaigns?query=week&offset=0&limit=10").with(administrator()))
+           .andExpect(status().isOk())
+           .andExpect(header().string("Cache-Control", NO_STORE))
+           .andExpect(jsonPath("$.campaigns").isEmpty())
+           .andExpect(jsonPath("$.hasMore").value(false));
     mockMvc.perform(get(REST_PATH + "?status=SCHEDULED").with(administrator()))
            .andExpect(status().isOk())
            .andExpect(jsonPath("$.newsletters").isEmpty());
@@ -220,6 +228,7 @@ public class NewsletterRestTest extends AbstractSpringConfigurationTest { // NOS
   @Test
   public void testASignedOutRequestIsRefused() throws Exception {
     ConversationState.setCurrent(null);
+    mockMvc.perform(get(REST_PATH + "/campaigns")).andExpect(status().isForbidden());
     mockMvc.perform(get(REST_PATH)).andExpect(status().isForbidden());
     mockMvc.perform(get(REST_PATH + "/1")).andExpect(status().isForbidden());
     mockMvc.perform(post(REST_PATH).content(toJsonString(save("Weekly News", NewsletterAudienceType.PUBLIC)))

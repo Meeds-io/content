@@ -123,7 +123,7 @@ class NewsletterPageAudienceTest {
     details(NewsletterAudienceType.PUBLIC, 12L);
     Identity john = mock(Identity.class);
     when(john.getRemoteId()).thenReturn("john");
-    when(identityManager.getIdentity("12")).thenReturn(john);
+    when(identityManager.getIdentity(12L)).thenReturn(john);
     assertEquals(AudienceAccess.editor("john"), plugin.getPageAudienceAccess(LIVE_PAGE, MARY));
 
     details(NewsletterAudienceType.PUBLIC, 0L);
@@ -139,7 +139,7 @@ class NewsletterPageAudienceTest {
     details(NewsletterAudienceType.PUBLIC, 12L);
     Identity john = mock(Identity.class);
     lenient().when(john.getRemoteId()).thenReturn("john");
-    lenient().when(identityManager.getIdentity("12")).thenReturn(john);
+    lenient().when(identityManager.getIdentity(12L)).thenReturn(john);
     assertEquals(AudienceAccess.editor(MARY), plugin.getPageAudienceAccess(MARYS, MARY), "the editing manager, not the last editor");
   }
 
@@ -153,7 +153,7 @@ class NewsletterPageAudienceTest {
     details(NewsletterAudienceType.GROUPS, 12L);
     Identity john = mock(Identity.class);
     lenient().when(john.getRemoteId()).thenReturn("john");
-    lenient().when(identityManager.getIdentity("12")).thenReturn(john);
+    lenient().when(identityManager.getIdentity(12L)).thenReturn(john);
     doReturn(false).when(plugin).hasUserRecipient(AUDIENCE);
 
     assertEquals(AudienceAccess.editor(MARY), plugin.getPageAudienceAccess(MARYS, MARY), "the editing manager");

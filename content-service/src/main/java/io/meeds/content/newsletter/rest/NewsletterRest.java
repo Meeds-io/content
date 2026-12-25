@@ -40,6 +40,7 @@ import org.exoplatform.social.rest.api.RestUtils;
 
 import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
+import io.meeds.content.newsletter.rest.model.NewsletterCampaignListRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterListRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterSaveRestEntity;
@@ -76,14 +77,34 @@ public class NewsletterRest {
     @ApiResponse(responseCode = "200", description = "Request fulfilled"),
   })
   public ResponseEntity<NewsletterListRestEntity> getNewsletters(@Parameter(description = "Status of the newsletters: DRAFT or SCHEDULED") @RequestParam(name = "status", required = false, defaultValue = "DRAFT") NewsletterStatus status,
+                                                                 @Parameter(description = "What their name holds, whatever its case") @RequestParam(name = "query", required = false) String query,
                                                                  @Parameter(description = "How many newsletters to skip") @RequestParam(name = "offset", required = false, defaultValue = "0") int offset,
                                                                  @Parameter(description = "How many newsletters to return, 100 at most") @RequestParam(name = "limit", required = false, defaultValue = "20") int limit) {
     return ResponseEntity.ok()
                          .cacheControl(CACHE_CONTROL)
                          .body(newsletterRestEntityBuilder.toRestEntity(newsletterService.getManagedNewsletters(status,
+                                                                                                                query,
                                                                                                                 offset,
                                                                                                                 limit,
                                                                                                                 RestUtils.getCurrentUser())));
+  }
+
+  @GetMapping(path = "campaigns", produces = MediaType.APPLICATION_JSON_VALUE)
+  @Secured("users")
+  @Operation(summary = "Lists the sent campaigns the user reads",
+             method = "GET",
+             description = "Returns, newest first, the sent campaigns whose audience holds the authenticated user now and whose contents they can open, "
+                 + "the Public ones and those of the newsletters they manage.")
+  @ApiResponses(value = {
+    @ApiResponse(responseCode = "200", description = "Request fulfilled"),
+  })
+  public ResponseEntity<NewsletterCampaignListRestEntity> getCampaigns(@Parameter(description = "What the newsletter's name holds, whatever its case") @RequestParam(name = "query", required = false) String query,
+                                                                       @Parameter(description = "How many campaigns to skip") @RequestParam(name = "offset", required = false, defaultValue = "0") int offset,
+                                                                       @Parameter(description = "How many campaigns to return, 100 at most") @RequestParam(name = "limit", required = false, defaultValue = "20") int limit) {
+    String username = RestUtils.getCurrentUser();
+    return ResponseEntity.ok()
+                         .cacheControl(CACHE_CONTROL)
+                         .body(newsletterRestEntityBuilder.toRestEntity(newsletterService.getSentCampaigns(query, offset, limit, username), username));
   }
 
   @GetMapping(path = "{id}", produces = MediaType.APPLICATION_JSON_VALUE)

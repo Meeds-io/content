@@ -85,7 +85,7 @@ public class NewsletterCampaignEntity implements Serializable {
   @Column(name = "SKIP_REASON")
   private CampaignSkipReason skipReason;
 
-  /** When its preparation was taken, null while nobody prepares it */
+  /** When its preparation, then the listing of its recipients, was taken, null while nobody runs it */
   @Column(name = "CLAIM_DATE")
   private Instant claimDate;
 
@@ -109,6 +109,14 @@ public class NewsletterCampaignEntity implements Serializable {
   @Column(name = "SECRET")
   private String secret;
 
+  /** The last recipient whose delivery is stored, null before the first */
+  @Column(name = "RESOLVED_UNTIL")
+  private String resolvedUntil;
+
+  /** How many deliveries it has, null until each recipient has one */
+  @Column(name = "RECIPIENTS_COUNT")
+  private Integer recipientsCount;
+
   public NewsletterCampaignEntity(Long id, // NOSONAR the columns of a campaign not prepared yet
                                   Long newsletterId,
                                   CampaignKind kind,
@@ -118,7 +126,7 @@ public class NewsletterCampaignEntity implements Serializable {
                                   CampaignStatus status,
                                   Instant sentDate,
                                   Instant createdDate) {
-    this(id, newsletterId, kind, campaignDate, dateSuffix, requestId, status, sentDate, createdDate, null, null, 0, null, null, null, null, null);
+    this(id, newsletterId, kind, campaignDate, dateSuffix, requestId, status, sentDate, createdDate, null, null, 0, null, null, null, null, null, null, null);
   }
 
 }

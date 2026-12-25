@@ -18,6 +18,7 @@
  */
 package io.meeds.content.newsletter.storage;
 
+import org.apache.commons.lang3.StringUtils;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -25,9 +26,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
@@ -49,6 +52,7 @@ import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaign;
 import io.meeds.content.newsletter.model.NewsletterEmail;
+import io.meeds.content.newsletter.model.NewsletterReader;
 import io.meeds.content.newsletter.model.NewsletterWrite;
 import io.meeds.content.newsletter.util.NewsletterEntityMapper;
 import io.meeds.content.newsletter.util.OffsetPageRequest;
@@ -89,46 +93,116 @@ public class NewsletterStorage {
 
   /**
    * @param  status the status
+   * @param  query  what their name holds, whatever its case, blank for any
    * @param  offset how many newsletters to skip
    * @param  limit  how many to return at most
-   * @return        the newsletters of that status, none deleted, the one
-   *                changed last first
+   * @return        the newsletters of that status, none deleted and no draft
+   *                that was sent or is being sent, the one changed last first
    */
-  public List<Newsletter> getNewsletters(NewsletterStatus status, int offset, int limit) {
-    return toNewsletters(newsletterDAO.findByStatusAndDeletedFalse(status, rows(offset, limit)));
+  public List<Newsletter> getNewsletters(NewsletterStatus status, String query, int offset, int limit) {
+    return toNewsletters(newsletterDAO.findListed(status, toNamePattern(query), rows(offset, limit)));
   }
 
   /**
    * @param  status          the status
+   * @param  query           what their name holds, whatever its case, blank for
+   *                           any
    * @param  spaceIds        the spaces the user can manage, possibly none
    * @param  publicManagerId the identity id of a user who administers a
    *                           space, 0 when that user has no identity
    * @param  offset          how many newsletters to skip
    * @param  limit           how many to return at most
-   * @return                 the newsletters of that status whose every
-   *                         managing space is among the given ones, never one
-   *                         with no managing space, and the Public ones whose
-   *                         Public manager is the given identity; none
-   *                         deleted, the one changed last first
+   * @return                 among the newsletters {@link #getNewsletters}
+   *                         reads, those whose every managing space is among
+   *                         the given ones, never one with no managing space,
+   *                         and the Public ones whose Public manager is the
+   *                         given identity
    */
   public List<Newsletter> getManagedNewsletters(NewsletterStatus status,
+                                                String query,
                                                 Collection<Long> spaceIds,
                                                 long publicManagerId,
                                                 int offset,
                                                 int limit) {
-    Pageable rows = rows(offset, limit);
-    List<NewsletterEntity> entities;
-    if (spaceIds.isEmpty()) {
-      entities = publicManagerId > 0 ?
-                                     newsletterDAO.findByStatusAndDeletedFalseAndAudienceTypeAndPublicManagerId(status,
-                                                                                                                NewsletterAudienceType.PUBLIC,
-                                                                                                                publicManagerId,
-                                                                                                                rows) :
-                                     List.of();
-    } else {
-      entities = newsletterDAO.findManaged(status, spaceIds, NewsletterAudienceType.PUBLIC, publicManagerId, rows);
+    return toNewsletters(newsletterDAO.findManaged(status, toNamePattern(query), orNoId(spaceIds), publicManagerId, rows(offset, limit)));
+  }
+
+  /**
+   * @return the ids of those newsletters the user manages and that are not
+   *         deleted
+   */
+  public List<Long> getManagedNewsletterIds(Collection<Long> newsletterIds, Collection<Long> spaceIds, long publicManagerId) {
+    return newsletterIds.isEmpty() ? List.of() : newsletterDAO.findManagedIds(newsletterIds, orNoId(spaceIds), publicManagerId);
+  }
+
+  /**
+   * @param  reader what decides the campaigns the user reads
+   * @param  query  what the newsletter's name holds, whatever its case, blank
+   *                  for any
+   * @param  offset how many campaigns to skip
+   * @param  limit  how many to return at most
+   * @return        the sent campaigns the user reads, newest first
+   */
+  public List<NewsletterCampaign> getReadableCampaigns(NewsletterReader reader, String query, int offset, int limit) {
+    return newsletterCampaignDAO.findReadable(toNamePattern(query),
+                                              reader.administrator(),
+                                              orNoId(reader.managedSpaceIds()),
+                                              reader.publicManagerId(),
+                                              reader.kinds(),
+                                              orNoReference(reader.groupIds()),
+                                              toReferences(reader.spaceIds()),
+                                              orNoId(reader.spaceIds()),
+                                              reader.everySpace(),
+                                              new OffsetPageRequest(offset, limit, Sort.unsorted()));
+  }
+
+  /**
+   * @return how many sent campaigns the user reads of each newsletter that has
+   *         some, by newsletter id
+   */
+  public Map<Long, Long> countReadableCampaigns(NewsletterReader reader, Collection<Long> newsletterIds) {
+    return newsletterIds.isEmpty() ? Map.of() :
+                                   toCounts(newsletterCampaignDAO.countReadable(newsletterIds,
+                                                                                reader.administrator(),
+                                                                                orNoId(reader.managedSpaceIds()),
+                                                                                reader.publicManagerId(),
+                                                                                reader.kinds(),
+                                                                                orNoReference(reader.groupIds()),
+                                                                                toReferences(reader.spaceIds()),
+                                                                                orNoId(reader.spaceIds()),
+                                                                                reader.everySpace()));
+  }
+
+  /**
+   * @return the newsletters by id, the deleted ones included
+   */
+  public Map<Long, Newsletter> getNewslettersById(Collection<Long> newsletterIds) {
+    return newsletterDAO.findAllById(newsletterIds)
+                        .stream()
+                        .map(NewsletterEntityMapper::fromEntity)
+                        .collect(Collectors.toMap(Newsletter::id, Function.identity()));
+  }
+
+  /**
+   * @return the audience rows of each campaign that has some, by campaign id
+   */
+  public Map<Long, List<NewsletterAudience>> getCampaignAudiences(Collection<Long> campaignIds) {
+    if (campaignIds.isEmpty()) {
+      return Map.of();
     }
-    return toNewsletters(entities);
+    return newsletterCampaignAudienceDAO.findByCampaignIdInOrderByIdAsc(campaignIds)
+                                        .stream()
+                                        .collect(Collectors.groupingBy(entity -> entity.getCampaignId(),
+                                                                       Collectors.mapping(NewsletterEntityMapper::fromEntity,
+                                                                                          Collectors.toList())));
+  }
+
+  /**
+   * @return the spaces that manage a newsletter with a sent campaign, a deleted
+   *         one included, each once
+   */
+  public List<Long> getManagingSpaceIdsOfSentCampaigns() {
+    return newsletterManagingSpaceDAO.findSpaceIdsByCampaign(CampaignKind.CAMPAIGN, CampaignStatus.SENT);
   }
 
   public List<NewsletterAudience> getAudience(long newsletterId) {
@@ -288,8 +362,24 @@ public class NewsletterStorage {
     return newsletterDAO.markDeleted(newsletterId, now) > 0;
   }
 
+  /**
+   * @param  afterId the id after which the list starts, 0 from the first one
+   * @return         the ids of the newsletter's addresses that did not
+   *                 unsubscribe, in ascending order
+   */
+  public List<Long> getSubscribedEmailIds(long newsletterId, long afterId, int limit) {
+    return newsletterEmailDAO.findSubscribedIds(newsletterId, afterId, PageRequest.of(0, limit));
+  }
+
+  /**
+   * @return the address, null when its row no longer exists or it unsubscribed
+   */
+  public String getSubscribedAddress(long emailId) {
+    return newsletterEmailDAO.findById(emailId).filter(email -> !email.isUnsubscribed()).map(NewsletterEmailEntity::getAddress).orElse(null);
+  }
+
   public NewsletterCampaign getCampaign(long campaignId) {
-    return NewsletterEntityMapper.fromEntity(newsletterCampaignDAO.findById(campaignId).orElse(null));
+    return newsletterCampaignDAO.findCampaign(campaignId);
   }
 
   public List<NewsletterAudience> getCampaignAudience(long campaignId) {
@@ -331,6 +421,25 @@ public class NewsletterStorage {
                                                                                              address.getKey(),
                                                                                              false))
                                                    .toList());
+  }
+
+  /** A name that holds the query as typed: neither % nor _ stands for anything else */
+  private static String toNamePattern(String query) {
+    String name = StringUtils.trimToEmpty(query).toLowerCase(Locale.ROOT);
+    return "%" + name.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+  }
+
+  /** No row has the id 0: a list of a query is never empty */
+  private static Collection<Long> orNoId(Collection<Long> ids) {
+    return ids.isEmpty() ? List.of(0L) : ids;
+  }
+
+  private static Collection<String> orNoReference(Collection<String> references) {
+    return references.isEmpty() ? List.of("-") : references;
+  }
+
+  private static Collection<String> toReferences(Collection<Long> ids) {
+    return orNoId(ids).stream().map(String::valueOf).toList();
   }
 
   private static Pageable rows(int offset, int limit) {

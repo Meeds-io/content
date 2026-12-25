@@ -20,6 +20,7 @@ package io.meeds.content.newsletter.service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,6 +33,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,28 +48,37 @@ import org.exoplatform.portal.mop.SiteKey;
 import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
-import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
+import io.meeds.content.activitylist.service.ActivityListService;
+import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.model.Newsletter;
+import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterComposition;
 import io.meeds.content.newsletter.model.NewsletterDesign;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
-import io.meeds.content.newsletter.model.NewsletterPreparedTest;
+import io.meeds.content.newsletter.model.NewsletterPreparation;
+import io.meeds.content.newsletter.model.NewsletterPreparedEmail;
 import io.meeds.content.newsletter.model.NewsletterTest;
 import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
+import io.meeds.content.newsletter.storage.NewsletterDeliveryStorage;
 import io.meeds.content.newsletter.storage.NewsletterDesignStorage;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
+import io.meeds.content.newsletter.util.NewsletterContentLinkUtils;
 import io.meeds.content.newsletter.util.NewsletterEmailAddressUtils;
 import io.meeds.content.newsletter.util.NewsletterEmailHtmlUtils;
+import io.meeds.content.newsletter.util.NewsletterPropertyUtils;
+
+import io.meeds.layout.model.AudienceAccess;
 
 import jakarta.annotation.PreDestroy;
 
 /**
- * Prepares and sends a newsletter's test. The request stores the test and
- * queues it; it is composed from the design as last saved, frozen, then sent
- * on this node's own threads.
+ * Prepares a newsletter's campaigns and tests. The request stores one and
+ * queues it; it is composed from the design as last saved and frozen on this
+ * node's own threads, which send a test at once. A campaign's recipients are
+ * the sender's: {@link NewsletterSenderService}.
  */
 @Service
 @Profile("layout")
@@ -84,7 +95,10 @@ public class NewsletterCampaignService {
 
   static final int                  MAX_ATTEMPTS            = 3;
 
-  /** The most tests of each kind one run of the schedule job takes */
+  /** How many times a campaign's place among those of its day is asked for */
+  private static final int          MAX_SUFFIX_ATTEMPTS     = 3;
+
+  /** The most campaigns or tests one turn of the schedule job takes */
   static final int                  RUN_LIMIT               = 100;
 
   private static final int          DEFAULT_AI_TIMEOUT      = 120;
@@ -113,6 +127,9 @@ public class NewsletterCampaignService {
   private NewsletterRecipientsService newsletterRecipientsService;
 
   @Autowired
+  private NewsletterRecipientReader  newsletterRecipientReader;
+
+  @Autowired
   private NewsletterSiteService      newsletterSiteService;
 
   @Autowired
@@ -128,7 +145,16 @@ public class NewsletterCampaignService {
   private NewsletterCampaignWriter   newsletterCampaignWriter;
 
   @Autowired
+  private NewsletterDeliveryStorage  newsletterDeliveryStorage;
+
+  @Autowired
+  private NewsletterDeliveryWriter   newsletterDeliveryWriter;
+
+  @Autowired
   private NewsletterCampaignComposer newsletterCampaignComposer;
+
+  @Autowired
+  private ActivityListService        activityListService;
 
   @Autowired
   private NewsletterPictureService   newsletterPictureService;
@@ -194,19 +220,71 @@ public class NewsletterCampaignService {
   }
 
   /**
-   * One run of the schedule job for the tests: those nobody prepares any more
-   * are queued again on this node, those whose attempts are spent end, and the
-   * old ones are deleted with their pictures. Each has its own transaction.
+   * Stores a campaign of today and queues its preparation. A request already
+   * stored is a retry: it stores and sends nothing more.
+   *
+   * @param  newsletterId                   the newsletter
+   * @param  requestId                      names the click, chosen by the
+   *                                          client
+   * @param  username                       the requester
+   * @throws ObjectNotFoundException        when the requester does not manage
+   *                                          the newsletter
+   * @throws NewsletterSendRefusedException when it can't be sent as it is, with
+   *                                          its message code
+   * @throws IllegalArgumentException       with the refused value's message code
+   */
+  public void sendNow(long newsletterId, String requestId, String username) throws ObjectNotFoundException, NewsletterSendRefusedException {
+    Newsletter newsletter = newsletterService.getNewsletter(newsletterId, username).newsletter();
+    if (StringUtils.isBlank(requestId) || requestId.length() > MAX_REQUEST_ID_LENGTH) {
+      throw new IllegalArgumentException(NewsletterMessages.SEND_INVALID_REQUEST);
+    } else if (newsletterCampaignStorage.isRequested(newsletterId, requestId)) {
+      return;
+    }
+    NewsletterDesign design = newsletterDesignStorage.getDesign(newsletterId);
+    if (design == null || StringUtils.isBlank(design.pageName())) {
+      throw new NewsletterSendRefusedException(NewsletterMessages.SEND_NO_DESIGN);
+    } else if (!newsletterService.canManage(newsletterId, newsletterRecipientsService.getLastEditor(newsletter, username))) {
+      throw new NewsletterSendRefusedException(NewsletterMessages.SEND_LAST_EDITOR_NO_LONGER_MANAGES);
+    }
+    long campaignId = createCampaign(newsletterId, requestId, Long.parseLong(identityManager.getOrCreateUserIdentity(username).getId()));
+    if (campaignId > 0) {
+      queue(campaignId);
+    }
+  }
+
+  /**
+   * @param  newsletterId            the newsletter
+   * @param  username                the requester
+   * @return                         how many users and email addresses a
+   *                                 sending of it reaches now, as last saved
+   * @throws ObjectNotFoundException when the requester does not manage the
+   *                                 newsletter
+   */
+  public long countRecipients(long newsletterId, String username) throws ObjectNotFoundException {
+    return newsletterRecipientReader.count(newsletterId, newsletterService.getNewsletter(newsletterId, username).audience());
+  }
+
+  /**
+   * One run of the schedule job: the campaigns and tests nobody prepares any
+   * more are queued again on this node, those whose attempts are spent end,
+   * the old tests are deleted with their pictures and the deliveries of the
+   * campaigns sent long ago too. Each has its own transaction.
    */
   public void runScheduled() {
     Instant staleBefore = getStaleBefore();
-    turn(() -> newsletterCampaignStorage.getUnpreparedTests(MAX_ATTEMPTS, staleBefore, RUN_LIMIT).forEach(this::queue), "the tests to prepare again");
-    for (Long id : newsletterCampaignStorage.getSpentTests(MAX_ATTEMPTS, staleBefore, RUN_LIMIT)) {
-      turn(() -> newsletterCampaignWriter.skipSpent(id, MAX_ATTEMPTS, staleBefore), "the end of test " + id);
+    for (CampaignKind kind : CampaignKind.values()) {
+      turn(() -> newsletterCampaignStorage.getUnprepared(kind, MAX_ATTEMPTS, staleBefore, RUN_LIMIT).forEach(this::queue),
+           "the preparations to take again of kind " + kind);
+      for (Long id : newsletterCampaignStorage.getSpent(kind, MAX_ATTEMPTS, staleBefore, RUN_LIMIT)) {
+        turn(() -> newsletterCampaignWriter.skipSpent(id, MAX_ATTEMPTS, staleBefore), "the end of preparation " + id);
+      }
     }
-    Instant purgeBefore = Instant.now().minus(getIntProperty(RETENTION_PROPERTY, DEFAULT_RETENTION_DAYS, 100000), ChronoUnit.DAYS);
+    Instant purgeBefore = Instant.now().minus(NewsletterPropertyUtils.getNumber(environment, RETENTION_PROPERTY, DEFAULT_RETENTION_DAYS, 100000), ChronoUnit.DAYS);
     for (Long id : newsletterCampaignStorage.getTestsCreatedBefore(purgeBefore, RUN_LIMIT)) {
       turn(() -> newsletterPictureService.deleteCopies(newsletterCampaignWriter.delete(id)), "the purge of test " + id);
+    }
+    for (Long id : newsletterDeliveryStorage.getCampaignsSentBefore(purgeBefore, RUN_LIMIT)) {
+      turn(() -> newsletterDeliveryWriter.deleteDeliveries(id), "the purge of the deliveries of campaign " + id);
     }
   }
 
@@ -224,23 +302,46 @@ public class NewsletterCampaignService {
     }
   }
 
-  /** Once per node at a time: the job may find a test this node has queued and not taken yet */
-  private void queue(long testId) {
-    if (queued.add(testId)) {
+  /**
+   * @return the campaign's id, 0 when another call of the same click stored it
+   *         in between
+   */
+  private long createCampaign(long newsletterId, String requestId, long requesterId) throws NewsletterSendRefusedException {
+    LocalDate date = LocalDate.now(activityListService.getZone());
+    String secret = newsletterPictureService.newSecret();
+    for (int attempt = 0; attempt < MAX_SUFFIX_ATTEMPTS; attempt++) {
+      int suffix = newsletterCampaignStorage.getNextSuffix(newsletterId, date);
+      try {
+        return newsletterCampaignWriter.createCampaign(newsletterId, requestId, requesterId, secret, date, suffix);
+      } catch (RuntimeException e) {
+        if (newsletterCampaignStorage.isRequested(newsletterId, requestId)) {
+          return 0;
+        } else if (!newsletterCampaignStorage.isSuffixTaken(newsletterId, date, suffix)) {
+          throw e;
+        }
+        LOG.debug("The place {} of newsletter {} on {} was taken in between", suffix, newsletterId, date, e);
+      }
+    }
+    throw new NewsletterSendRefusedException(NewsletterMessages.SEND_TRY_AGAIN);
+  }
+
+  /** Once per node at a time: the job may find one this node has queued and not taken yet */
+  private void queue(long id) {
+    if (queued.add(id)) {
       try {
         getExecutor().execute(() -> {
-          queued.remove(testId);
-          runTest(testId);
+          queued.remove(id);
+          prepare(id);
         });
       } catch (RuntimeException e) {
-        queued.remove(testId);
+        queued.remove(id);
         throw e;
       }
     }
   }
 
   private int getAiTimeoutSeconds() {
-    return getIntProperty(AI_TIMEOUT_PROPERTY, DEFAULT_AI_TIMEOUT, 100000);
+    return NewsletterPropertyUtils.getNumber(environment, AI_TIMEOUT_PROPERTY, DEFAULT_AI_TIMEOUT, 100000);
   }
 
   /** A preparation taken before that date has stopped: none lasts longer */
@@ -263,29 +364,31 @@ public class NewsletterCampaignService {
    * the page again rather than the one an earlier attempt loaded, and what is
    * checked before the email is frozen is read after the composition.
    */
-  void runTest(long testId) {
+  void prepare(long id) {
     Instant deadline = Instant.now().plusSeconds(getAiTimeoutSeconds());
     boolean taken = false;
     int attempt;
-    while ((attempt = newsletterCampaignWriter.claim(testId, MAX_ATTEMPTS, getStaleBefore())) > 0) {
+    while ((attempt = newsletterCampaignWriter.claim(id, MAX_ATTEMPTS, getStaleBefore())) > 0) {
       taken = true;
       int current = attempt;
       try {
-        NewsletterPreparedTest prepared = newsletterRequestRunner.call(() -> prepare(testId, current, deadline));
+        NewsletterPreparedEmail prepared = newsletterRequestRunner.call(() -> compose(id, current, deadline));
         NewsletterEmailContent email = newsletterRequestRunner.call(() -> freeze(prepared));
-        sendOnce(prepared.test(), email);
+        if (prepared.preparation().kind() == CampaignKind.TEST) {
+          sendOnce(id, email);
+        }
         return;
       } catch (InterruptedException _) {
         Thread.currentThread().interrupt();
-        newsletterCampaignWriter.releaseClaim(testId, current);
+        newsletterCampaignWriter.releaseClaim(id, current);
         return;
-      } catch (Throwable e) { // NOSONAR a renderer of another add-on may fail with an Error, which would leave the test claimed
-        LOG.warn("The newsletter test {} can't be prepared", testId, e);
-        newsletterCampaignWriter.releaseClaim(testId, current);
+      } catch (Throwable e) { // NOSONAR a renderer of another add-on may fail with an Error, which would leave the claim held
+        LOG.warn("The newsletter campaign or test {} can't be prepared", id, e);
+        newsletterCampaignWriter.releaseClaim(id, current);
       }
     }
     if (taken) {
-      newsletterCampaignWriter.skipSpent(testId, MAX_ATTEMPTS, getStaleBefore());
+      newsletterCampaignWriter.skipSpent(id, MAX_ATTEMPTS, getStaleBefore());
     }
   }
 
@@ -293,56 +396,73 @@ public class NewsletterCampaignService {
    * Nothing past this point prepares the test again or ends it as failed for
    * an error of its own: emails may have left, whose pictures stay served
    */
-  private void sendOnce(NewsletterTest test, NewsletterEmailContent email) {
+  private void sendOnce(long testId, NewsletterEmailContent email) {
     try {
       newsletterRequestRunner.call(() -> {
-        send(test, email);
+        send(newsletterCampaignStorage.getTest(testId), email);
         return null;
       });
     } catch (Throwable e) { // NOSONAR an Error too leaves the emails that left as they are
-      LOG.warn("The end of the sending of newsletter test {} can't be recorded", test.id(), e);
+      LOG.warn("The end of the sending of newsletter test {} can't be recorded", testId, e);
     }
   }
 
   /** Composes the design as last saved */
-  private NewsletterPreparedTest prepare(long testId, int attempt, Instant deadline) throws Exception {
-    NewsletterTest test = newsletterCampaignStorage.getTest(testId);
-    if (test == null) {
-      throw new IllegalStateException(String.format("Newsletter test %s was deleted meanwhile", testId));
+  private NewsletterPreparedEmail compose(long id, int attempt, Instant deadline) throws Exception {
+    NewsletterPreparation preparation = newsletterCampaignStorage.getPreparation(id);
+    if (preparation == null) {
+      throw new IllegalStateException(String.format("Newsletter campaign or test %s was deleted meanwhile", id));
     }
-    int version = awaitPublishedDesign(test.newsletterId());
-    Newsletter newsletter = newsletterStorage.getNewsletter(test.newsletterId());
-    NewsletterDesign design = newsletterDesignStorage.getDesign(test.newsletterId());
+    long newsletterId = preparation.newsletterId();
+    int version = awaitPublishedDesign(newsletterId);
+    Newsletter newsletter = newsletterStorage.getNewsletter(newsletterId);
+    NewsletterDesign design = newsletterDesignStorage.getDesign(newsletterId);
     if (newsletter == null || newsletter.deleted() || design == null || StringUtils.isBlank(design.pageName())) {
-      throw new IllegalStateException(String.format("Newsletter %s has no page to compose", test.newsletterId()));
+      throw new IllegalStateException(String.format("Newsletter %s has no page to compose", newsletterId));
     }
-    String editor = newsletterRecipientsService.getLastEditor(newsletter, getUsername(test.requesterId()));
-    requireManager(test.newsletterId(), editor);
+    String editor = newsletterRecipientsService.getCampaignEditor(newsletter, preparation.requesterId());
+    requireManager(newsletterId, editor);
     PageKey livePage = new PageKey(SiteKey.portal(newsletterSiteService.getSiteName()), design.pageName());
-    NewsletterComposition composition =
-                                      newsletterCampaignComposer.compose(livePage,
-                                                                         newsletter.emailSubject(),
-                                                                         newsletterRecipientsService.getPageAudienceAccess(livePage, editor),
-                                                                         editor,
-                                                                         deadline);
-    return new NewsletterPreparedTest(test, attempt, version, editor, composition);
+    AudienceAccess access;
+    Predicate<List<String>> usersInside;
+    if (preparation.kind() == CampaignKind.TEST) {
+      // Read by whoever holds one of its addresses: no title is for users only
+      access = newsletterRecipientsService.getPageAudienceAccess(livePage, editor);
+      usersInside = _ -> false;
+    } else {
+      List<NewsletterAudience> audience = newsletterStorage.getCampaignAudience(id);
+      access = newsletterRecipientsService.getCampaignAccess(audience, editor);
+      usersInside = newsletterRecipientsService.getGroupsAccess(audience);
+    }
+    NewsletterComposition composition = newsletterCampaignComposer.compose(livePage, newsletter.emailSubject(), access, usersInside, editor, deadline);
+    return new NewsletterPreparedEmail(preparation, attempt, version, editor, composition);
   }
 
   /** Copies the pictures and freezes the email with them, or leaves no copy */
-  private NewsletterEmailContent freeze(NewsletterPreparedTest prepared) throws Exception {
-    NewsletterTest test = prepared.test();
-    requireManager(test.newsletterId(), prepared.editor());
-    List<Long> fileIds = newsletterPictureService.copyPictures(prepared.composition().pictures());
+  private NewsletterEmailContent freeze(NewsletterPreparedEmail prepared) throws Exception {
+    NewsletterPreparation preparation = prepared.preparation();
+    NewsletterComposition composition = prepared.composition();
+    requireManager(preparation.newsletterId(), prepared.editor());
+    List<Long> fileIds = newsletterPictureService.copyPictures(composition.pictures());
     boolean frozen = false;
     try {
-      NewsletterEmailContent email = withPictureAddresses(test, prepared.composition(), fileIds);
-      frozen = newsletterCampaignWriter.startSending(test.id(),
-                                                     prepared.attempt(),
-                                                     prepared.designVersion(),
-                                                     email,
-                                                     fileIds.stream().filter(Objects::nonNull).toList());
+      List<Long> copies = fileIds.stream().filter(Objects::nonNull).toList();
+      NewsletterEmailContent email = withPictureAddresses(preparation, composition, fileIds);
+      if (preparation.kind() == CampaignKind.TEST) {
+        email = NewsletterContentLinkUtils.toPublicEmail(email, composition.links());
+        frozen = newsletterCampaignWriter.startSending(preparation.id(), prepared.attempt(), prepared.designVersion(), email, copies);
+      } else {
+        email = NewsletterContentLinkUtils.toStoredEmail(email, composition.links());
+        frozen = newsletterCampaignWriter.startCampaign(preparation.id(),
+                                                        prepared.attempt(),
+                                                        prepared.designVersion(),
+                                                        email,
+                                                        copies,
+                                                        composition.items(),
+                                                        composition.links().stream().flatMap(link -> link.readers().stream()).toList());
+      }
       if (!frozen) {
-        throw new IllegalStateException(String.format("Test %s is no longer being prepared, or its design was saved meanwhile", test.id()));
+        throw new IllegalStateException(String.format("%s is no longer being prepared, or its design was saved meanwhile", preparation.id()));
       }
       return email;
     } finally {
@@ -393,21 +513,16 @@ public class NewsletterCampaignService {
     }
   }
 
-  private NewsletterEmailContent withPictureAddresses(NewsletterTest test, NewsletterComposition composition, List<Long> fileIds) {
+  private NewsletterEmailContent withPictureAddresses(NewsletterPreparation preparation, NewsletterComposition composition, List<Long> fileIds) {
     String baseUrl = StringUtils.removeEnd(CommonsUtils.getCurrentDomain(), "/");
     String html = composition.email().html();
     for (int i = 0; i < fileIds.size(); i++) {
       String reference = composition.pictures().get(i).reference();
       html = fileIds.get(i) == null ? NewsletterEmailHtmlUtils.withoutPicture(html, reference)
                                     : html.replace(reference,
-                                                   baseUrl + newsletterPictureService.getPath(test.id(), test.secret(), fileIds.get(i)));
+                                                   baseUrl + newsletterPictureService.getPath(preparation.id(), preparation.secret(), fileIds.get(i)));
     }
     return new NewsletterEmailContent(composition.email().subject(), html, composition.email().text());
-  }
-
-  private String getUsername(long identityId) {
-    Identity identity = identityManager.getIdentity(identityId);
-    return identity == null ? null : identity.getRemoteId();
   }
 
   private List<String> toAddresses(List<String> values) {
@@ -423,7 +538,7 @@ public class NewsletterCampaignService {
     }
     if (addresses.isEmpty()) {
       throw new IllegalArgumentException(NewsletterMessages.TEST_NO_ADDRESS);
-    } else if (addresses.size() > getIntProperty(MAX_ADDRESSES_PROPERTY, DEFAULT_MAX_ADDRESSES, 100000)) {
+    } else if (addresses.size() > NewsletterPropertyUtils.getNumber(environment, MAX_ADDRESSES_PROPERTY, DEFAULT_MAX_ADDRESSES, 100000)) {
       throw new IllegalArgumentException(NewsletterMessages.TEST_TOO_MANY_ADDRESSES);
     }
     return List.copyOf(addresses.values());
@@ -431,7 +546,7 @@ public class NewsletterCampaignService {
 
   private synchronized ThreadPoolExecutor getExecutor() {
     if (executor == null) {
-      int threads = getIntProperty(THREADS_PROPERTY, 1, 64);
+      int threads = NewsletterPropertyUtils.getNumber(environment, THREADS_PROPERTY, 1, 64);
       executor = new ThreadPoolExecutor(threads, threads, 60, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), task -> {
         Thread thread = new Thread(task, "newsletter-prepare-" + threadNumber.incrementAndGet());
         thread.setDaemon(true);
@@ -440,24 +555,6 @@ public class NewsletterCampaignService {
       executor.allowCoreThreadTimeOut(true);
     }
     return executor;
-  }
-
-  /** A value out of its bounds is reported and never fails a call */
-  private int getIntProperty(String name, int defaultValue, int max) {
-    String value = environment.getProperty(name);
-    if (StringUtils.isBlank(value)) {
-      return defaultValue;
-    }
-    try {
-      int number = Integer.parseInt(value.trim());
-      if (number >= 1 && number <= max) {
-        return number;
-      }
-    } catch (NumberFormatException e) {
-      LOG.debug("{} is not a number", name, e);
-    }
-    LOG.error("{}={} is not a number from 1 to {}, {} is used", name, value, max, defaultValue);
-    return defaultValue;
   }
 
 }
