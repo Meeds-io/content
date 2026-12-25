@@ -142,7 +142,8 @@ class ActivityListWindowServiceTest {
 
   /**
    * Only the requester's own draft, the page builder's, tells them which items
-   * are left out: neither the live page nor a regular page's draft does
+   * are left out: neither the live page nor a regular page's draft does, nor
+   * a draft whose recipients can't be told
    */
   @Test
   void onlyTheBuilderTellsItsManagerWhatIsLeftOut() throws Exception {
@@ -152,7 +153,8 @@ class ActivityListWindowServiceTest {
     when(activityListService.getItems(any(), audience.capture(), any(), any())).thenReturn(ActivityListResult.empty());
     when(pageAudienceService.getAudienceAccess(draft, USER)).thenReturn(AudienceAccess.everyUserRecipient(spaceId -> false),
                                                                       AudienceAccess.editor(USER),
-                                                                      (AudienceAccess) null);
+                                                                      null,
+                                                                      PageAudienceService.FAILED_ANSWER);
     when(pageAudienceService.getAudienceAccess(PAGE_KEY, USER)).thenReturn(AudienceAccess.everyUserRecipient(spaceId -> false));
 
     service.getWindowItems(draft.format(), 7L, USER, Locale.ENGLISH);
@@ -162,6 +164,9 @@ class ActivityListWindowServiceTest {
     assertEquals(USER, audience.getValue().manager());
     service.getWindowItems(draft.format(), 7L, USER, Locale.ENGLISH);
     assertNull(audience.getValue().manager());
+    service.getWindowItems(draft.format(), 7L, USER, Locale.ENGLISH);
+    assertNull(audience.getValue().manager());
+    assertEquals(ActivityListAudienceKind.EVERY_USER_RECIPIENT, audience.getValue().kind());
     service.getWindowItems(PAGE_REF, 7L, USER, Locale.ENGLISH);
     assertNull(audience.getValue().manager());
   }

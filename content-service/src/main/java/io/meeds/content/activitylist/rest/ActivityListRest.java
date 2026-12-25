@@ -64,7 +64,7 @@ public class ActivityListRest {
   @GetMapping(path = "{applicationId}/items", produces = MediaType.APPLICATION_JSON_VALUE)
   @Secured("users")
   @Operation(summary = "Retrieves the items of an Activity List window", method = "GET",
-             description = "Retrieves what an Activity List window lists for the user: the items its settings and the user's access admit, with their numbers of reactions and comments when the window shows them")
+             description = "Retrieves what an Activity List window lists for the user: the items its settings and the user's access admit, with their numbers of reactions and comments when the window shows them. On the user's own draft of a newsletter, also those its recipients keep from being listed, by title only when the user can open them")
   @ApiResponses(value = {
     @ApiResponse(responseCode = "200", description = "Request fulfilled"),
     @ApiResponse(responseCode = "304", description = "Not modified"),

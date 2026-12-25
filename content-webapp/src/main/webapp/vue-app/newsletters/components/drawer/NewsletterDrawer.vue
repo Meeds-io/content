@@ -94,6 +94,7 @@ export default {
     uses: 0,
     step: 0,
     newsletterId: null,
+    campaignsSkipped: false,
     form: {},
     design: {},
     replaceAsked: 0,
@@ -176,6 +177,7 @@ export default {
       this.sendRequestId = null;
       this.sendAsked = null;
       this.newsletterId = null;
+      this.campaignsSkipped = false;
       this.step = 0;
     },
     // A step's Continue saves the newsletter, then opens the next step. Settings' Continue only opens
@@ -230,6 +232,7 @@ export default {
           return this.during(use, () => {
             this.newsletterId = newsletter.id;
             this.show(newsletter);
+            this.campaignsSkipped = !!newsletter.campaignsSkipped;
             return true;
           });
         })
@@ -284,12 +287,14 @@ export default {
       const use = this.uses;
       const id = this.newsletterId;
       this.saving = true;
+      const skipped = this.campaignsSkipped;
       const pick = this.$newsletterService.pickTemplate(id, templateId, replace);
       const answered = pick.then(() => null, () => null);
       this.saves[id] = (this.saves[id] || Promise.resolve()).then(() => answered);
       return pick
         .then(newsletter => {
-          this.alert(this.$t('newsletters.content.picked'), 'success');
+          // Picking a template is no save of the design in the page builder: what the last save warned of still holds
+          this.alert(this.$t(skipped ? 'newsletters.content.pickedCampaignsSkipped' : 'newsletters.content.picked'), skipped ? 'warning' : 'success');
           if (thenOpen && use === this.uses) {
             // Picked for the page builder, which opens on that design: the stepper stays on Content
             this.design = toDesign(newsletter);

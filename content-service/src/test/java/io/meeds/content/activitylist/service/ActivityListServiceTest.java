@@ -787,23 +787,25 @@ class ActivityListServiceTest {
 
   /**
    * The manager who edits a newsletter is told each item its recipients keep
-   * from being listed, by its title only when they can open it themselves,
-   * and nothing of those that follow the last item listed
+   * from being listed by its title when they can open it themselves, once
+   * and last for all the others, and nothing of those met once the list is full
    */
   @Test
   void theManagerIsToldWhatTheRecipientsLeaveOutOfTheList() throws Exception {
+    activity("5", null, "Unknown to the manager");
     ExoSocialActivity readable = activity("1", null, "Readable by the manager");
-    activity("2", null, "Unknown to the manager");
+    activity("2", null, "Unknown to the manager too");
     ExoSocialActivity listed = activity("3", "news", "Listed");
     when(listed.getTemplateParams()).thenReturn(Map.of(NewsService.NEWS_ID, "33"));
-    activity("4", null, "After the last one listed");
-    stubIds(List.of("1", "2", "3", "4"));
+    ExoSocialActivity later = activity("4", null, "After the last one listed");
+    stubIds(List.of("5", "1", "2", "3", "4"));
     News article = article("5", NewsService.POSTED, true, "all");
     article.setId("33");
     article.setActivityId("3");
     article.setTitle("Listed");
     when(newsService.getNewsArticleById("33")).thenReturn(article);
-    when(activityManager.isActivityViewable(readable, viewerIdentity)).thenReturn(true);
+    lenient().when(activityManager.isActivityViewable(readable, viewerIdentity)).thenReturn(true);
+    lenient().when(activityManager.isActivityViewable(later, viewerIdentity)).thenReturn(true);
     lenient().when(activityManager.getActivityTitle(any(ExoSocialActivity.class))).thenAnswer(i -> ((ExoSocialActivity) i.getArgument(0)).getTitle());
     ActivityListSettings settings = withLimit(settings(ActivityListType.ANY_ACTIVITY, List.of(), List.of()), 1);
     ActivityListAudience recipients = ActivityListAudience.everyUserRecipient(spaceId -> false);
@@ -821,7 +823,7 @@ class ActivityListServiceTest {
 
   /**
    * Among selected items, one that is not published is told as such, by its
-   * title to a manager who can open it; for a newsletter sent to no user in
+   * title, to a manager who can open it only; for a newsletter sent to no user in
    * particular, the manager's own access is what leaves an item out
    */
   @Test
@@ -831,11 +833,16 @@ class ActivityListServiceTest {
     draft.setTitle("Not published yet");
     when(newsService.getNewsArticleById("9")).thenReturn(draft);
     when(newsService.canViewNews(draft, VIEWER)).thenReturn(true);
+    News hidden = article("5", "draft", false, null);
+    hidden.setId("8");
+    hidden.setTitle("Nobody else's draft");
+    when(newsService.getNewsArticleById("8")).thenReturn(hidden);
     activity("1", null, "Out of reach");
     ActivityListSettings settings = new ActivityListSettings(ActivityListType.SELECTED, List.of(), List.of(), List.of(), List.of(),
                                                              ActivityListPeriod.CUSTOM, null, null,
                                                              List.of(new ActivityListSelection("news", "9"),
                                                                      new ActivityListSelection("activity", "1"),
+                                                                     new ActivityListSelection("news", "8"),
                                                                      new ActivityListSelection("activity", "404")),
                                                              3, null, false, null);
     ActivityListResult result = service.getItems(settings, ActivityListAudience.lastEditor(VIEWER).toldTo(VIEWER), Locale.ENGLISH, TODAY);

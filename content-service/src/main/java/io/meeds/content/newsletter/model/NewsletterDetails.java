@@ -29,15 +29,15 @@ import java.util.List;
  * @param emails     its email addresses
  * @param skipped    after a save, whether its campaigns are skipped until a
  *                     manager saves its design: the last one who saved it no
- *                     longer manages the newsletter
+ *                     longer manages the newsletter; null on a read
  */
 public record NewsletterDetails(Newsletter newsletter,
                                 List<NewsletterAudience> audience,
                                 List<NewsletterEmail> emails,
-                                boolean skipped)
+                                Boolean skipped)
     implements Serializable {
 
   public NewsletterDetails(Newsletter newsletter, List<NewsletterAudience> audience, List<NewsletterEmail> emails) {
-    this(newsletter, audience, emails, false);
+    this(newsletter, audience, emails, null);
   }
 }

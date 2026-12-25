@@ -115,13 +115,14 @@ class NewsletterRestEntityBuilderTest {
     assertEquals(2, toRestEntity(true, audience).audience().size());
   }
 
-  /** The stepper warns its saver from this answer: a row of the list says nothing */
+  /** The stepper warns its saver from this answer: a read says nothing */
   @Test
   void testASaveTellsWhetherTheCampaignsAreSkipped() {
     Newsletter newsletter = new Newsletter(3, "Weekly", "This week", "weekly", NewsletterAudienceType.PUBLIC, 1, 0, 8,
                                            NewsletterStatus.DRAFT, false, Instant.EPOCH, Instant.EPOCH);
     assertTrue(builder.toRestEntity(new NewsletterDetails(newsletter, List.of(), List.of(), true)).getCampaignsSkipped());
-    assertFalse(builder.toRestEntity(new NewsletterDetails(newsletter, List.of(), List.of())).getCampaignsSkipped());
+    assertFalse(builder.toRestEntity(new NewsletterDetails(newsletter, List.of(), List.of(), false)).getCampaignsSkipped());
+    assertNull(builder.toRestEntity(new NewsletterDetails(newsletter, List.of(), List.of())).getCampaignsSkipped());
     assertNull(builder.toRestEntity(new NewsletterSummary(newsletter, List.of(), 0, 0)).getCampaignsSkipped());
   }
 

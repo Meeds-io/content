@@ -1,3 +1,23 @@
+<!--
+
+ This file is part of the Meeds project (https://meeds.io/).
+
+ Copyright (C) 2026 Meeds Association contact@meeds.io
+
+ This program is free software; you can redistribute it and/or
+ modify it under the terms of the GNU Lesser General Public
+ License as published by the Free Software Foundation; either
+ version 3 of the License, or (at your option) any later version.
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ Lesser General Public License for more details.
+
+ You should have received a copy of the GNU Lesser General Public License
+ along with this program; if not, write to the Free Software Foundation,
+ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+
+-->
 <template>
   <div class="activity-list-left-out mt-2">
     <v-btn
@@ -12,7 +32,7 @@
         aria-hidden="true">
         fas fa-eye-slash
       </v-icon>
-      <span class="text-subtitle text-none">{{ label }}</span>
+      <span class="text-subtitle text-none">{{ $t('activityList.leftOut') }}</span>
       <v-icon
         size="12"
         class="icon-default-color ms-2"
@@ -24,12 +44,12 @@
       <li
         v-for="(item, index) in titled"
         :key="index"
-        class="activity-list-left-out-item d-flex align-center py-1">
-        <span :title="item.title" class="text-body text-truncate">{{ item.title }}</span>
-        <span class="text-subtitle flex-shrink-0 ms-3">{{ $t(`activityList.leftOut.${item.reason}`) }}</span>
+        class="activity-list-left-out-item py-1">
+        <div :title="item.title" class="text-body text-truncate">{{ item.title }}</div>
+        <div class="text-subtitle">{{ $t(`activityList.leftOut.${item.reason}`) }}</div>
       </li>
-      <li v-if="hiddenCount" class="activity-list-left-out-hidden text-subtitle py-1">
-        {{ hiddenLabel }}
+      <li v-if="hidden" class="activity-list-left-out-hidden text-subtitle py-1">
+        {{ $t(`activityList.leftOut.hidden.${hidden.reason}`) }}
       </li>
     </ul>
   </div>
@@ -46,18 +66,12 @@ export default {
     expanded: false,
   }),
   computed: {
-    label() {
-      return this.items.length === 1 ? this.$t('activityList.leftOutOne') : this.$t('activityList.leftOut', {0: this.items.length});
-    },
     titled() {
       return this.items.filter(item => item.title);
     },
-    hiddenCount() {
-      // The server gives no title for an item the manager can't open
-      return this.items.length - this.titled.length;
-    },
-    hiddenLabel() {
-      return this.hiddenCount === 1 ? this.$t('activityList.leftOut.hiddenOne') : this.$t('activityList.leftOut.hidden', {0: this.hiddenCount});
+    hidden() {
+      // The server answers one entry without a title for all those the manager can't open
+      return this.items.find(item => !item.title);
     },
   },
 };

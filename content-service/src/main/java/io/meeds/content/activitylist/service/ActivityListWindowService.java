@@ -199,11 +199,12 @@ public class ActivityListWindowService {
     }
     ActivityListAudience audience = access.isEveryUserRecipient() ? ActivityListAudience.everyUserRecipient(access.recipientsAccess()::noUserRecipientOutside)
                                                                   : ActivityListAudience.lastEditor(access.editor());
-    // The page builder shows the requester's own draft: they are told which
-    // items are left out there, and nowhere else
-    boolean builder = StringUtils.isNotBlank(username)
-                      && pageKey.getName().endsWith(LayoutDraftService.DRAFT_NAME_MARKER + username);
-    return builder ? audience.toldTo(username) : audience;
+    // Only the requester's own draft tells them which items are left out, and
+    // not while the answer is a failing plugin's: it says nothing of recipients
+    boolean told = StringUtils.isNotBlank(username)
+                   && pageKey.getName().endsWith(LayoutDraftService.DRAFT_NAME_MARKER + username)
+                   && !PageAudienceService.isFailed(access);
+    return told ? audience.toldTo(username) : audience;
   }
 
   private Map<String, String> getWindowPreferences(PageKey pageKey,

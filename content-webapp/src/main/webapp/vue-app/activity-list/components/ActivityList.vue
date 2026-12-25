@@ -64,7 +64,7 @@
           {{ $t('activityList.seeAll') }}
         </a>
         <activity-list-left-out
-          v-if="canEdit && leftOut.length"
+          v-if="inBuilder && leftOut.length"
           :items="leftOut" />
       </div>
     </v-hover>
@@ -79,6 +79,7 @@ export default {
     items: [],
     hasMore: false,
     leftOut: [],
+    inBuilder: false,
     loading: true,
     buttonFocused: false,
   }),
@@ -106,6 +107,10 @@ export default {
   },
   created() {
     this.retrieveItems();
+  },
+  mounted() {
+    // The draft's Preview shows what the recipients get: only the page builder tells what is left out
+    this.inBuilder = this.canEdit && !!this.$root.$el?.closest?.('#layoutEditor');
   },
   methods: {
     retrieveItems() {

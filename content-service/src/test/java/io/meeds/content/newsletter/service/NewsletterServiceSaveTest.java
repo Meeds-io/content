@@ -20,6 +20,7 @@ package io.meeds.content.newsletter.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -460,7 +461,7 @@ class NewsletterServiceSaveTest {
     assertTrue(isSkippedAfterSave(8, 9, NewsletterAudienceType.PUBLIC));
     assertFalse(isSkippedAfterSave(8, 8, NewsletterAudienceType.PUBLIC));
     assertFalse(isSkippedAfterSave(0, 0, NewsletterAudienceType.ALL_USERS));
-    assertFalse(newsletterService.getNewsletter(NEWSLETTER_ID, USERNAME).skipped());
+    assertNull(newsletterService.getNewsletter(NEWSLETTER_ID, USERNAME).skipped());
   }
 
   @Test

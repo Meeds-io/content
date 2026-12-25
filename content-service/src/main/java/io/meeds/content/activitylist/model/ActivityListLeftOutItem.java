@@ -26,10 +26,11 @@ import io.meeds.content.activitylist.constant.ActivityListLeftOutReason;
 
 /**
  * An item the settings of a newsletter's Activity List admit and its audience
- * does not
+ * does not. All those the manager who is told can't open make one entry, which
+ * says neither how many they are nor whether they are published
  *
- * @param title  its title, its address when it has none; null when the manager
- *                 who is told can't open the item
+ * @param title  its title, its address when it has none; null in the entry of
+ *                 those the manager can't open
  * @param reason why it is left out
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
