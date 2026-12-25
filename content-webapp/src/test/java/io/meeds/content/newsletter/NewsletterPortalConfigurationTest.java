@@ -102,14 +102,14 @@ class NewsletterPortalConfigurationTest {
     }
   }
 
-  /** Without its provider, a channel sends every user recipient an empty message beside the newsletter */
+  /** Without its provider, a channel sends an empty message to each recipient who gets that type on it */
   @Test
   void testTheEmailAndMobileChannelsSendNothingOfTheirOwnForACampaign() throws Exception {
     assertEquals(List.of("MAIL_CHANNEL"), getSilentChannels(unmarshall("layout")));
     assertEquals(List.of("MAIL_CHANNEL", "PUSH_CHANNEL"), getSilentChannels(unmarshall("layout", "push-notifications")));
   }
 
-  /** Named after the type, and on every channel: it names none */
+  /** Named after the type, and on every channel active when it runs: it names none */
   @Test
   void testTheUsersWhoSavedTheirSettingsBeforeGetTheNewslettersToo() throws Exception {
     ComponentPlugin upgrade = single(unmarshall("layout"), "org.exoplatform.commons.upgrade.UpgradeProductService");

@@ -177,7 +177,7 @@
     </component-plugin>
   </external-component-plugins>
 
-  <!-- On for the users who saved their notification settings before the newsletters, on every channel: no notificationChannelId -->
+  <!-- On for the users who saved their notification settings before the newsletters, on every channel active when it runs: no notificationChannelId -->
   <external-component-plugins>
     <target-component>org.exoplatform.commons.upgrade.UpgradeProductService</target-component>
     <component-plugin profiles="layout">
