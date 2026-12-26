@@ -9,6 +9,7 @@
 <%@ page import="static org.exoplatform.social.core.space.SpaceUtils.getSpaceByContext" %>
 <%@ page import="org.exoplatform.social.core.space.model.Space" %>
 <%@ page import="org.exoplatform.social.webui.Utils" %>
+<%@ page import="java.net.URI" %>
 <%@ taglib uri="http://java.sun.com/portlet_2_0" prefix="portlet" %>
 
 <portlet:defineObjects />
@@ -69,10 +70,12 @@
 
     PortalRequestContext rcontext = PortalRequestContext.getCurrentInstance();
     PortalHttpServletResponseWrapper responseWrapper = ( PortalHttpServletResponseWrapper ) rcontext.getResponse();
-    // the prefetch carries the limit the view requests: none to prefetch while the view derives its own
+    // The browser asks this list while the scripts load, and uses its answer only for the exact request that
+    // NewsListService.js#getNewsListByTarget sends. None is announced while the view derives its own limit
     if (newsTarget != null && !newsTarget.isBlank() && !limit.isEmpty()) {
-      String newsListUrl = "/content/rest/contents/byTarget/" + newsTarget + "?offset=0&limit=" + limit + "&returnSize=true";
-      responseWrapper.addHeader("Link", "<" + newsListUrl + ">; rel=prefetch; as=fetch; crossorigin=use-credentials", false);
+      // A header holds ASCII characters only: the name is encoded as the browser encodes it
+      String newsListUrl = new URI(null, null, "/content/rest/contents/byTarget/" + newsTarget, "offset=0&limit=" + limit + "&returnSize=true", null).toASCIIString();
+      responseWrapper.addHeader("Link", "<" + newsListUrl + ">; rel=preload; as=fetch; crossorigin=use-credentials", false);
     }
     // the instance's edit right, the one its settings save checks
     boolean hasEditPermission = Boolean.TRUE.equals(request.getAttribute("canEdit"));

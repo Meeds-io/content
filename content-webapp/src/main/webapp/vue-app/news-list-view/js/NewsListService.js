@@ -37,12 +37,12 @@ export function illustrationSrc(illustrationUrl, boxWidth, boxHeight) {
   return `${illustrationUrl}&size=${width}x${height}`;
 }
 
+// newsListView.jsp announces the first list to the browser, which uses the early answer only when the
+// address, the credentials and the headers are the same
 export function getNewsListByTarget(targetName, offset, limit, returnSize) {
   return fetch(`${newsConstants.CONTENT_API}/contents/byTarget/${targetName}?offset=${offset}&limit=${limit}&returnSize=${returnSize}`, {
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    method: 'GET'
+    method: 'GET',
+    credentials: 'include',
   }).then((resp) => {
     if (resp?.ok) {
       return resp.json();

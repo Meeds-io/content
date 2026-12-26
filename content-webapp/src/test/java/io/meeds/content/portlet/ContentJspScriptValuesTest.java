@@ -28,12 +28,15 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class ContentJspScriptValuesTest {
 
   private static final Path        JSP_FOLDER     = Path.of("src/main/webapp/WEB-INF/jsp");
+
+  private static final Path        NEWS_SCRIPT    = Path.of("src/main/webapp/vue-app/news-list-view/js/NewsListService.js");
 
   // the values printed as they are: booleans, and the attachment JSON whose
   // every "<" and "/" the scriptlet escapes
@@ -79,6 +82,22 @@ class ContentJspScriptValuesTest {
       // the escaper writes the quotes itself
       assertFalse(script.group(1).contains("'<%=Utils."), jspName);
     }
+  }
+
+  @Test
+  void newsListAnnouncesTheRequestItsScriptSends() throws Exception {
+    // the browser uses the answer to an announced address only when the script
+    // sends the same request: address, credentials and no other header
+    String jsp = read("newsListView.jsp");
+    assertTrue(jsp.contains("\"/content/rest/contents/byTarget/\" + newsTarget, \"offset=0&limit=\" + limit + \"&returnSize=true\""));
+    assertTrue(jsp.contains("rel=preload; as=fetch; crossorigin=use-credentials"));
+
+    String script = Files.readString(NEWS_SCRIPT, StandardCharsets.UTF_8);
+    int start = script.indexOf("export function getNewsListByTarget(");
+    String request = script.substring(start, script.indexOf("}).then(", start));
+    assertTrue(request.contains("fetch(`${newsConstants.CONTENT_API}/contents/byTarget/${targetName}?offset=${offset}&limit=${limit}&returnSize=${returnSize}`, {"));
+    assertTrue(request.contains("credentials: 'include'"));
+    assertFalse(request.contains("headers"));
   }
 
   private static String read(String jspName) throws Exception {
