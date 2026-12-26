@@ -58,7 +58,6 @@ export default {
     },
   },
   data: () => ({
-    canPublishNews: false,
     parentWidth: 0
   }),
   computed: {
@@ -69,11 +68,6 @@ export default {
     newsInfo(){
       return this.newsList && this.newsList.filter(news => !!news);
     }
-  },
-  created() {
-    this.$newsServices.canPublishNews().then(canPublishNews => {
-      this.canPublishNews = canPublishNews;
-    });
   },
   mounted() {
     // get the initial width of the parent element
