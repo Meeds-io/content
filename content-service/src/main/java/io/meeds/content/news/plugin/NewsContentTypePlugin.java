@@ -31,11 +31,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import org.exoplatform.services.security.Identity;
-import org.exoplatform.social.attachment.AttachmentService;
 import org.exoplatform.social.core.identity.provider.OrganizationIdentityProvider;
 import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.core.space.spi.SpaceService;
+import org.exoplatform.social.metadata.MetadataService;
 import org.exoplatform.social.metadata.favorite.FavoriteService;
 import org.exoplatform.social.metadata.favorite.model.Favorite;
 
@@ -64,7 +64,7 @@ public class NewsContentTypePlugin implements ContentTypePlugin {
   private IdentityManager identityManager;
 
   @Autowired
-  private AttachmentService attachmentService;
+  private MetadataService metadataService;
 
   @Autowired
   private FavoriteService favoriteService;
@@ -123,6 +123,11 @@ public class NewsContentTypePlugin implements ContentTypePlugin {
                    .filter(news -> categoryLinkedIds == null || categoryLinkedIds.contains(news.getId()))
                    .map(news -> toContentEntry(news, status, userIdentityId))
                    .collect(Collectors.toList());
+  }
+
+  @Override
+  public void complete(List<ContentEntry> entries) {
+    ContentUtils.setAttachmentsCounts(metadataService, NewsPageAttachmentPlugin.OBJECT_TYPE, entries);
   }
 
   @Override
@@ -216,7 +221,6 @@ public class NewsContentTypePlugin implements ContentTypePlugin {
     entry.setLikesCount(news.getLikesCount());
     entry.setCommentsCount(news.getCommentsCount());
     entry.setViewsCount(news.getViewsCount() == null ? 0 : news.getViewsCount());
-    entry.setAttachmentsCount(attachmentService.getAttachmentFileIds(NewsPageAttachmentPlugin.OBJECT_TYPE, news.getId()).size());
     entry.setCategoryIds(news.getCategories());
     entry.setPublished(StringUtils.equals(status, ContentUtils.STATUS_PUBLISHED)
         || StringUtils.equals(status, ContentUtils.STATUS_MY_CONTENT));

@@ -89,6 +89,21 @@ public interface ContentTypePlugin {
                             Set<String> categoryLinkedIds) throws Exception;
 
   /**
+   * Fills the values {@link #search} leaves out because reading them entry by
+   * entry costs one query each, such as the categories and the number of
+   * attachments: they are read here for all the given entries at once. The
+   * entries are the ones of this plugin on the returned page, or all of them
+   * when the list excludes categories or is ordered by the included ones,
+   * which reads their categories first. A plugin filling every value in
+   * {@link #search} needs no override.
+   *
+   * @param entries entries returned by this plugin's {@link #search}, not empty
+   */
+  default void complete(List<ContentEntry> entries) {
+    // Nothing left to fill
+  }
+
+  /**
    * Deletes the content item with the given id.
    *
    * @param id              the content id, as previously returned in

@@ -20,21 +20,26 @@ package io.meeds.content.plugin;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.AfterClass;
 import org.junit.Before;
@@ -50,11 +55,13 @@ import org.exoplatform.commons.utils.CommonsUtils;
 import org.exoplatform.commons.utils.PageList;
 import org.exoplatform.portal.config.model.PortalConfig;
 import org.exoplatform.services.security.Identity;
-import org.exoplatform.social.attachment.AttachmentService;
 import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.core.space.spi.SpaceService;
+import org.exoplatform.social.metadata.MetadataService;
 import org.exoplatform.social.metadata.favorite.FavoriteService;
+import org.exoplatform.social.metadata.model.Metadata;
+import org.exoplatform.social.metadata.model.MetadataItem;
 import org.exoplatform.wiki.model.DraftPage;
 import org.exoplatform.wiki.model.Page;
 import org.exoplatform.wiki.model.PermissionType;
@@ -68,6 +75,9 @@ import io.meeds.content.news.utils.NewsUtils;
 import io.meeds.content.utils.ContentUtils;
 import io.meeds.social.category.model.CategoryObject;
 import io.meeds.social.category.service.CategoryLinkService;
+import io.meeds.social.category.service.CategoryPluginService;
+
+import tools.jackson.databind.ObjectMapper;
 
 @RunWith(MockitoJUnitRunner.class)
 public class NoteContentTypePluginTest {
@@ -85,10 +95,13 @@ public class NoteContentTypePluginTest {
   private IdentityManager     identityManager;
 
   @Mock
-  private AttachmentService   attachmentService;
+  private MetadataService     metadataService;
 
   @Mock
   private CategoryLinkService categoryLinkService;
+
+  @Mock
+  private CategoryPluginService categoryPluginService;
 
   @Mock
   private SpaceService        spaceService;
@@ -104,12 +117,10 @@ public class NoteContentTypePluginTest {
   @Before
   public void setUp() {
     currentIdentity = new Identity(JOHN);
-    when(attachmentService.getAttachmentFileIds(anyString(), anyString())).thenReturn(Collections.emptyList());
-    // NoteCategoryPlugin.getCategoryIds(note) - called by toContentEntry -
-    // reaches these services via the static container lookup, not injection.
-    lenient().when(CommonsUtils.getService(CategoryLinkService.class)).thenReturn(categoryLinkService);
+    // NoteCategoryPlugin.toCategoryObject(note) - called by toContentEntry -
+    // reaches SpaceService via the static container lookup, not injection.
     lenient().when(CommonsUtils.getService(SpaceService.class)).thenReturn(spaceService);
-    lenient().when(categoryLinkService.getLinkedIds(any(CategoryObject.class))).thenReturn(Collections.emptyList());
+    lenient().when(categoryPluginService.getObject(any())).thenAnswer(invocation -> invocation.getArgument(0));
     org.exoplatform.social.core.identity.model.Identity johnIdentity = mock(org.exoplatform.social.core.identity.model.Identity.class);
     lenient().when(johnIdentity.getId()).thenReturn("1");
     lenient().when(identityManager.getOrCreateUserIdentity(JOHN)).thenReturn(johnIdentity);
@@ -251,10 +262,13 @@ public class NoteContentTypePluginTest {
     note.setParentPageId("parent1");
     when(noteService.getNoteById("1", currentIdentity)).thenReturn(note);
     when(noteService.hasPermissionOnPage(note, PermissionType.EDITPAGE, currentIdentity)).thenReturn(true);
-    when(attachmentService.getAttachmentFileIds(eq(note.getAttachmentObjectType()), eq("1"))).thenReturn(Arrays.asList("f1"));
+    when(metadataService.getMetadataItemsByMetadataTypeAndObjectIds("attachments",
+                                                                    note.getAttachmentObjectType(),
+                                                                    List.of("1"))).thenReturn(List.of(attachment("1", "f1")));
     when(favoriteService.isFavorite(any())).thenReturn(true);
 
     List<ContentEntry> entries = plugin.search(filter, 20, currentIdentity, null);
+    plugin.complete(entries);
 
     assertEquals(1, entries.size());
     ContentEntry entry = entries.get(0);
@@ -334,10 +348,10 @@ public class NoteContentTypePluginTest {
   }
 
   @Test
-  public void testSearchResolvesCategoryIdsViaNoteCategoryPlugin() throws Exception {
+  public void testCompleteReadsCategoryIdsOnTheObjectOfTheNoteCategoryPlugin() throws Exception {
     // Page.getCategoryIds() is never populated by NoteService itself; the
-    // entry's categoryIds must come from NoteCategoryPlugin's own resolution
-    // instead - the same one the Notes application relies on.
+    // entry's categoryIds are read on the object NoteCategoryPlugin names - the
+    // one the Notes application relies on - resolved by its category plugin.
     ContentFilter filter = new ContentFilter();
     SearchResult result = new SearchResult();
     result.setId(1L);
@@ -348,12 +362,105 @@ public class NoteContentTypePluginTest {
     note.setActivityId("activity1");
     note.setWikiType("group");
     when(noteService.getNoteById("1", currentIdentity)).thenReturn(note);
-    when(categoryLinkService.getLinkedIds(any(CategoryObject.class))).thenReturn(Arrays.asList(7L, 8L));
+    when(categoryPluginService.getObject(new CategoryObject("activity", "activity1", 0))).thenReturn(new CategoryObject("news",
+                                                                                                                      "12",
+                                                                                                                      0));
+    when(categoryLinkService.getLinkedIds("news", List.of("12"))).thenReturn(Map.of("12", List.of(7L, 8L)));
 
     List<ContentEntry> entries = plugin.search(filter, 20, currentIdentity, null);
+    plugin.complete(entries);
 
     assertEquals(1, entries.size());
     assertEquals(Arrays.asList(7L, 8L), entries.get(0).getCategoryIds());
+  }
+
+  @Test
+  public void testCompleteReadsCategoriesAndAttachmentsOnceForAPageOfNotes() throws Exception {
+    SearchResult published = new SearchResult();
+    published.setId(1L);
+    SearchResult plain = new SearchResult();
+    plain.setId(2L);
+    SearchResult other = new SearchResult();
+    other.setId(3L);
+    mockSearchResults(published, plain, other);
+    Page publishedNote = spaceNote("1");
+    publishedNote.setActivityId("activity1");
+    Page plainNote = spaceNote("2");
+    Page otherNote = spaceNote("3");
+    otherNote.setAttachmentObjectType("otherPage");
+    when(noteService.getNoteById("1", currentIdentity)).thenReturn(publishedNote);
+    when(noteService.getNoteById("2", currentIdentity)).thenReturn(plainNote);
+    when(noteService.getNoteById("3", currentIdentity)).thenReturn(otherNote);
+    lenient().when(categoryPluginService.getObject(new CategoryObject("activity", "activity1", 0)))
+             .thenReturn(new CategoryObject("news", "12", 0));
+    lenient().when(categoryLinkService.getLinkedIds("news", List.of("12"))).thenReturn(Map.of("12", List.of(7L)));
+    lenient().when(categoryLinkService.getLinkedIds("notes", List.of("2", "3"))).thenReturn(Map.of("2", List.of(8L, 9L)));
+    lenient().when(metadataService.getMetadataItemsByMetadataTypeAndObjectIds("attachments", "wikiPage", List.of("1", "2")))
+             .thenReturn(List.of(attachment("1", "f1"),
+                                 attachment("1", "f2"),
+                                 attachment("1", "f1"),
+                                 attachment("2", "f3")));
+
+    List<ContentEntry> entries = plugin.search(new ContentFilter(), 20, currentIdentity, null);
+    verifyNoInteractions(metadataService, categoryLinkService);
+    plugin.complete(entries);
+
+    assertEquals(Arrays.asList(7L), entries.get(0).getCategoryIds());
+    assertEquals(Arrays.asList(8L, 9L), entries.get(1).getCategoryIds());
+    assertEquals(Collections.emptyList(), entries.get(2).getCategoryIds());
+    assertEquals(2, entries.get(0).getAttachmentsCount());
+    assertEquals(1, entries.get(1).getAttachmentsCount());
+    assertEquals(0, entries.get(2).getAttachmentsCount());
+    verify(categoryLinkService).getLinkedIds("news", List.of("12"));
+    verify(categoryLinkService).getLinkedIds("notes", List.of("2", "3"));
+    verify(categoryLinkService, times(2)).getLinkedIds(anyString(), anyList());
+    verify(metadataService).getMetadataItemsByMetadataTypeAndObjectIds("attachments", "wikiPage", List.of("1", "2"));
+    verify(metadataService).getMetadataItemsByMetadataTypeAndObjectIds("attachments", "otherPage", List.of("3"));
+    verify(categoryLinkService, never()).getLinkedIds(any(CategoryObject.class));
+
+    String json = new ObjectMapper().writeValueAsString(entries.get(0));
+    assertFalse(json.contains("categoryObject"));
+    assertFalse(json.contains("attachmentObjectType"));
+  }
+
+  @Test
+  public void testCompleteLeavesDraftsWithoutCategoriesAndAttachments() throws Exception {
+    ContentFilter filter = new ContentFilter();
+    filter.setStatus(ContentUtils.STATUS_DRAFT);
+    Space space = mock(Space.class);
+    when(space.getId()).thenReturn("1");
+    when(space.getGroupId()).thenReturn("/spaces/space1");
+    NEWS_UTILS.when(() -> NewsUtils.getMyFilteredSpacesIds(currentIdentity, null)).thenReturn(Arrays.asList(1L));
+    when(spaceService.getSpaceById("1")).thenReturn(space);
+    DraftPage draft = new DraftPage();
+    draft.setId("1");
+    draft.setAuthor(JOHN);
+    when(noteService.getDraftsOfWiki("/spaces/space1", PortalConfig.GROUP_TYPE, NoteConstants.NOTE_HOME_NAME))
+                                                                                                              .thenReturn(Arrays.asList(draft));
+
+    List<ContentEntry> entries = plugin.search(filter, 20, currentIdentity, null);
+    plugin.complete(entries);
+
+    assertNull(entries.get(0).getCategoryIds());
+    assertEquals(0, entries.get(0).getAttachmentsCount());
+    verifyNoInteractions(metadataService, categoryLinkService);
+  }
+
+  private Page spaceNote(String id) {
+    Page note = new Page();
+    note.setId(id);
+    note.setWikiType("group");
+    note.setWikiOwner("/spaces/space1");
+    return note;
+  }
+
+  private MetadataItem attachment(String objectId, String fileId) {
+    Metadata metadata = new Metadata();
+    metadata.setName(fileId);
+    MetadataItem item = new MetadataItem();
+    item.setMetadata(metadata);
+    item.setObjectId(objectId);
+    return item;
   }
 
   @Test

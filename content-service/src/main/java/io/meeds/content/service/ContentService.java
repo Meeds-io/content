@@ -149,7 +149,16 @@ public class ContentService {
       entries.addAll(plugin.search(filter, fetchLimit, currentIdentity, categoryLinkedIds));
     }
 
-    if (CollectionUtils.isNotEmpty(filter.getExcludeCategoryIds())) {
+    boolean excludesCategories = CollectionUtils.isNotEmpty(filter.getExcludeCategoryIds());
+    // Excluding or ordering by category reads the categories of every entry
+    // before the page is cut: they are then completed all at once, else only
+    // the returned page is
+    boolean completeAllEntries = excludesCategories || byIncludedCategories;
+    if (completeAllEntries) {
+      completeEntries(entries);
+    }
+
+    if (excludesCategories) {
       Set<Long> excludedCategoryIds = new HashSet<>(filter.getExcludeCategoryIds());
       entries = entries.stream()
                        .filter(entry -> entry.getCategoryIds() == null || entry.getCategoryIds()
@@ -181,7 +190,21 @@ public class ContentService {
     if (hasMore) {
       page = page.subList(0, limit);
     }
+    if (!completeAllEntries) {
+      completeEntries(page);
+    }
     return new ContentPage(page, hasMore);
+  }
+
+  private void completeEntries(List<ContentEntry> entries) {
+    for (ContentTypePlugin plugin : getContentTypePlugins()) {
+      List<ContentEntry> pluginEntries = entries.stream()
+                                                .filter(entry -> plugin.getType().equals(entry.getContentType()))
+                                                .toList();
+      if (!pluginEntries.isEmpty()) {
+        plugin.complete(pluginEntries);
+      }
+    }
   }
 
   private int categoryRank(ContentEntry entry, List<Long> includeCategoryIds) {
