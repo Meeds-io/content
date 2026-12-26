@@ -133,7 +133,9 @@ export default {
       if (this.activity.news) {
         this.activityId = this.activity.news.activityId;
         const newsId = this.activity.news.id;
-        if (newsId && this.activity.news?.lang !== this.selectedTranslation.value) {
+        // the news a post carries holds no original body: it isn't the article, which is read by its own request
+        const isPostCopy = typeof this.activity.news.originalBody !== 'string';
+        if (newsId && (this.activity.news.lang !== this.selectedTranslation.value || isPostCopy)) {
           this.getArticleVersionWithLang(newsId, this.selectedTranslation.value);
           this.fetchTranslation(newsId);
         } else {
@@ -172,12 +174,21 @@ export default {
         this.news = null;
       }
       return this.$newsServices.getNewsById(id, false, 'article', lang).then((resp) => {
+        // a refused read resolves without an article
+        if (!resp?.id) {
+          throw new Error('The article could not be read');
+        }
         this.news = resp;
         if (this.news.lang) {
           this.addParamToUrl('lang', this.news.lang);
         } else {
           this.removeParamFromUrl('lang');
           this.selectedTranslation = this.originalVersion;
+        }
+      }).catch(() => {
+        // an article already on the screen stays there
+        if (!this.news) {
+          this.$root.$emit('activity-extension-abort', this.activityId);
         }
       });
     },
@@ -212,7 +223,7 @@ export default {
           this.translations.sort((a, b) => a.text.localeCompare(b.text));
         }
         this.translations.unshift(this.originalVersion);
-      });
+      }).catch(() => null); // refused with the article: the list stays as it is
     },
     updateSelectedTranslation(translation) {
       this.selectedTranslation = translation;
