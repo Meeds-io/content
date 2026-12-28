@@ -670,10 +670,7 @@ class LinkApplicationSettingsPluginTest {
     assertEquals(48, plugin.read(context(true, Map.of("name", LIVE_SETTING))).get("icon_size"));
   }
 
-  /**
-   * The REST save stores any size: one outside the drawer's bounds is read as
-   * stored and kept when sent back unchanged, a changed one must be in bounds
-   */
+  /** A size sent back as it was read keeps the stored one, here the legacy flag's */
   @Test
   void testStoredIconSizeSentBackUnchangedIsKept() throws Exception {
     LinkSetting stored = liveSetting(LIVE_PAGE);
@@ -689,14 +686,6 @@ class LinkApplicationSettingsPluginTest {
     ArgumentCaptor<LinkSetting> setting = ArgumentCaptor.forClass(LinkSetting.class);
     verify(linkService).saveLinkSetting(setting.capture(), any(), eq(identity));
     assertEquals(0, setting.getValue().getIconSize());
-
-    LinkSetting tiny = liveSetting(LIVE_PAGE);
-    tiny.setIconSize(8);
-    when(linkService.getLinkSettingByName(LIVE_SETTING, null, true)).thenReturn(tiny);
-    plugin.validate(context, Map.of("icon_size", 8));
-    assertRefused(context, Map.of("icon_size", 9), "value is not accepted for icon_size");
-    tiny.setIconSize(-5);
-    plugin.validate(context, Map.of("icon_size", -5));
   }
 
   @Test

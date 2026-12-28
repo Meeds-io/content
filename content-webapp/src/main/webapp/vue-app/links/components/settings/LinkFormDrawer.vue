@@ -111,13 +111,15 @@
         <div class="text-body mb-2">
           {{ $t('links.label.linkColor') }}
         </div>
-        <color-picker
-          :value="$itemLook.withAlpha(link.color)"
-          :label="$t('links.label.linkColor')"
-          :swatches="$itemLook.SUGGESTED_SWATCHES"
-          class="link-color text-start"
-          resettable
-          @input="link.color = $event || null" />
+        <div class="link-color">
+          <color-picker
+            :value="$itemLook.withAlpha(link.color)"
+            :label="$t('links.label.linkColor')"
+            :swatches="$itemLook.SUGGESTED_SWATCHES"
+            class="text-start"
+            resettable
+            @input="link.color = $event || null" />
+        </div>
         <div class="text-subtitle mt-2">
           {{ $t('links.label.linkColor.imageHint') }}
         </div>
