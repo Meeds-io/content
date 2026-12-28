@@ -165,7 +165,7 @@ public class NewsletterUnsubscribeServiceTest extends AbstractSpringConfiguratio
 
   /** Added again, the address has another id: telling it is unsubscribed would be wrong */
   @Test
-  public void testAnAddressTakenOutSinceIsNotToldItIsUnsubscribed() throws Exception {
+  public void testAnAddressTakenOutSinceIsNotToldItIsUnsubscribed() {
     long emailId = createEmail("ext@example.com");
     String token = token(DeliveryRecipientType.EMAIL, emailId);
     newsletterEmailDAO.deleteById(emailId);
@@ -208,7 +208,7 @@ public class NewsletterUnsubscribeServiceTest extends AbstractSpringConfiguratio
   }
 
   @Test
-  public void testOnlyALinkTheCampaignMadeForThatIsAccepted() throws Exception {
+  public void testOnlyALinkTheCampaignMadeForThatIsAccepted() {
     long emailId = createEmail("ext@example.com");
     long other = createSending("request-2", 2);
     String token = token(DeliveryRecipientType.EMAIL, emailId);
@@ -245,7 +245,7 @@ public class NewsletterUnsubscribeServiceTest extends AbstractSpringConfiguratio
 
   /** The row, its count and the address's mark are written together or not at all */
   @Test
-  public void testAnUnsubscriptionThatFailsMidwayWritesNothing() throws Exception {
+  public void testAnUnsubscriptionThatFailsMidwayWritesNothing() {
     long emailId = createEmail("ext@example.com");
     NewsletterDeliveryWriter failing = new NewsletterDeliveryWriter();
     NewsletterDeliveryStorage storage = spy(newsletterDeliveryStorage);

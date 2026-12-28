@@ -67,13 +67,15 @@ class NewsletterNoMessageTemplateProviderTest {
 
   private void send(boolean registered) {
     ExoContainer container = mock(ExoContainer.class);
-    when(container.getComponentInstanceOfType(PluginContainer.class)).thenReturn(mock(PluginContainer.class));
+    PluginContainer plugins = mock(PluginContainer.class);
+    when(container.getComponentInstanceOfType(PluginContainer.class)).thenReturn(plugins);
+    NotificationContextFactory contextFactory = mock(NotificationContextFactory.class, RETURNS_DEEP_STUBS);
     NotificationContext context = mock(NotificationContext.class);
     when(context.getNotificationInfo()).thenReturn(NotificationInfo.instance().key(PluginKey.key(NewsletterCampaignPlugin.ID)).to("mary"));
     try (MockedStatic<CommonsUtils> services = mockStatic(CommonsUtils.class);
         MockedStatic<ExoContainerContext> containers = mockStatic(ExoContainerContext.class);
         MockedStatic<NotificationPluginUtils> users = mockStatic(NotificationPluginUtils.class)) {
-      services.when(() -> CommonsUtils.getService(NotificationContextFactory.class)).thenReturn(mock(NotificationContextFactory.class, RETURNS_DEEP_STUBS));
+      services.when(() -> CommonsUtils.getService(NotificationContextFactory.class)).thenReturn(contextFactory);
       services.when(() -> CommonsUtils.getService(QueueMessage.class)).thenReturn(queue);
       containers.when(ExoContainerContext::getCurrentContainer).thenReturn(container);
       users.when(() -> NotificationPluginUtils.getTo("mary")).thenReturn("mary@example.com");

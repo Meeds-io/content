@@ -112,7 +112,7 @@ public class NewsletterSenderService {
   private NewsletterMailSender      newsletterMailSender;
 
   @Autowired
-  private NewsletterNotificationService newsletterNotificationService;
+  private NewsletterNotifier        newsletterNotifier;
 
   @Autowired
   private NewsletterRequestRunner   newsletterRequestRunner;
@@ -251,7 +251,7 @@ public class NewsletterSenderService {
   private void notifyOnsite(NewsletterDelivery delivery, String username, NewsletterSending sending) {
     try {
       newsletterRequestRunner.call(() -> {
-        newsletterNotificationService.notifyCampaign(username, sending.name(), sending.pagePath());
+        newsletterNotifier.notifyCampaign(username, sending.name(), sending.pagePath());
         return null;
       });
     } catch (Throwable e) { // NOSONAR an Error too leaves the email to its sending

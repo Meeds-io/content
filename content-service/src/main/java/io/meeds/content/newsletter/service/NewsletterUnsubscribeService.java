@@ -114,13 +114,13 @@ public class NewsletterUnsubscribeService {
     if (unsubscription.username() != null) {
       userSettingService.disableChannelPlugin(unsubscription.username(), MailChannel.ID, NewsletterCampaignPlugin.ID);
     }
-    if (!record(delivery)) {
+    if (!recordUnsubscription(delivery)) {
       throw notFound();
     }
     return unsubscription;
   }
 
-  private boolean record(NewsletterDelivery delivery) {
+  private boolean recordUnsubscription(NewsletterDelivery delivery) {
     try {
       return newsletterDeliveryWriter.unsubscribe(delivery.campaignId(), delivery.recipientType(), delivery.recipientId());
     } catch (RuntimeException e) {

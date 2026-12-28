@@ -115,7 +115,7 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
 
   private final NewsletterMailSender          mailSender  = mock(NewsletterMailSender.class);
 
-  private final NewsletterNotificationService notifier    = mock(NewsletterNotificationService.class);
+  private final NewsletterNotifier            notifier    = mock(NewsletterNotifier.class);
 
   private final MockEnvironment               environment = new MockEnvironment();
 
@@ -484,7 +484,7 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
     ReflectionTestUtils.setField(node, "newsletterRecipientReader", reader);
     ReflectionTestUtils.setField(node, "newsletterDeliveryChecker", checker);
     ReflectionTestUtils.setField(node, "newsletterMailSender", mailSender);
-    ReflectionTestUtils.setField(node, "newsletterNotificationService", notifier);
+    ReflectionTestUtils.setField(node, "newsletterNotifier", notifier);
     ReflectionTestUtils.setField(node, "environment", environment);
     doAnswer(_ -> Instant.now().truncatedTo(ChronoUnit.SECONDS).plus(minute, ChronoUnit.MINUTES)).when(node).now();
     return node;

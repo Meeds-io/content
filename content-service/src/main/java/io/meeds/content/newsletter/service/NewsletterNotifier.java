@@ -31,7 +31,7 @@ import io.meeds.content.newsletter.plugin.NewsletterCampaignPlugin;
  * the user's settings decide where each one shows.
  */
 @Component
-public class NewsletterNotificationService {
+public class NewsletterNotifier {
 
   /**
    * @param username       the user
