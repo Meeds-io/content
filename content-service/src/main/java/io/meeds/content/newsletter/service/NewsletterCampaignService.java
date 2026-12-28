@@ -53,12 +53,15 @@ import org.exoplatform.social.core.manager.IdentityManager;
 import io.meeds.content.activitylist.service.ActivityListService;
 import io.meeds.content.activitylist.util.ActivityListNumbersUtils;
 import io.meeds.content.newsletter.constant.CampaignKind;
+import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.NewsletterMessages;
+import io.meeds.content.newsletter.constant.NewsletterSendingMode;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAddressedEmail;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
 import io.meeds.content.newsletter.model.NewsletterComposition;
+import io.meeds.content.newsletter.model.NewsletterContentLinkReader;
 import io.meeds.content.newsletter.model.NewsletterDesign;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.model.NewsletterPreparation;
@@ -156,6 +159,9 @@ public class NewsletterCampaignService {
 
   @Autowired
   private NewsletterCampaignComposer newsletterCampaignComposer;
+
+  @Autowired
+  private NewsletterManagerNotifier  newsletterManagerNotifier;
 
   @Autowired
   private ActivityListService        activityListService;
@@ -271,8 +277,9 @@ public class NewsletterCampaignService {
   /**
    * One run of the schedule job: the campaigns and tests nobody prepares any
    * more are queued again on this node, those whose attempts are spent end,
-   * the old tests are deleted with their pictures and the deliveries of the
-   * campaigns sent long ago too. Each has its own transaction.
+   * the pictures of the cancelled campaigns are deleted, the old tests are
+   * deleted with their pictures and the deliveries of the campaigns sent long
+   * ago too. Each has its own transaction.
    */
   public void runScheduled() {
     Instant staleBefore = getStaleBefore();
@@ -280,8 +287,16 @@ public class NewsletterCampaignService {
       turn(() -> newsletterCampaignStorage.getUnprepared(kind, MAX_ATTEMPTS, staleBefore, RUN_LIMIT).forEach(this::queue),
            "the preparations to take again of kind " + kind);
       for (Long id : newsletterCampaignStorage.getSpent(kind, MAX_ATTEMPTS, staleBefore, RUN_LIMIT)) {
-        turn(() -> newsletterCampaignWriter.skipSpent(id, MAX_ATTEMPTS, staleBefore), "the end of preparation " + id);
+        turn(() -> {
+          if (newsletterCampaignWriter.skipSpent(id, MAX_ATTEMPTS, staleBefore)) {
+            notifyFailed(id);
+          }
+        }, "the end of preparation " + id);
       }
+    }
+    // A cancelled campaign's pictures are served to nobody: their records go first, then their files
+    for (Long id : newsletterCampaignStorage.getCancelledWithPictures(RUN_LIMIT)) {
+      turn(() -> newsletterPictureService.deleteCopies(newsletterCampaignWriter.deleteFiles(id)), "the pictures of cancelled campaign " + id);
     }
     Instant purgeBefore = Instant.now().minus(NewsletterPropertyUtils.getNumber(environment, RETENTION_PROPERTY, DEFAULT_RETENTION_DAYS, NewsletterPropertyUtils.MAX_NUMBER), ChronoUnit.DAYS);
     for (Long id : newsletterCampaignStorage.getTestsCreatedBefore(purgeBefore, RUN_LIMIT)) {
@@ -391,8 +406,15 @@ public class NewsletterCampaignService {
         newsletterCampaignWriter.releaseClaim(id, current);
       }
     }
-    if (taken) {
-      newsletterCampaignWriter.skipSpent(id, MAX_ATTEMPTS, getStaleBefore());
+    if (taken && newsletterCampaignWriter.skipSpent(id, MAX_ATTEMPTS, getStaleBefore())) {
+      try {
+        newsletterRequestRunner.call(() -> {
+          notifyFailed(id);
+          return null;
+        });
+      } catch (Throwable e) { // NOSONAR an Error too leaves the campaign ended as it is
+        LOG.warn("The managers of the newsletter of campaign {} can't be told that it is not sent", id, e);
+      }
     }
   }
 
@@ -447,25 +469,41 @@ public class NewsletterCampaignService {
     NewsletterPreparation preparation = prepared.preparation();
     NewsletterComposition composition = prepared.composition();
     requireManager(preparation.newsletterId(), prepared.editor());
+    if (preparation.isScheduled() && composition.noNewContent() != null) {
+      // Decided before a picture is copied: a skipped campaign leaves no copy
+      skipNothingNew(prepared);
+      return composition.email();
+    }
     List<Long> fileIds = newsletterPictureService.copyPictures(composition.pictures());
     boolean frozen = false;
     try {
       List<Long> copies = fileIds.stream().filter(Objects::nonNull).toList();
       NewsletterEmailContent email = withPictureAddresses(preparation, composition, fileIds);
-      List<NewsletterCampaignItem> items = readNumbers(composition);
       if (preparation.kind() == CampaignKind.TEST) {
-        email = NewsletterEmailSlotUtils.withNumbers(NewsletterContentLinkUtils.toPublicEmail(email, composition.links()), items);
+        email = NewsletterEmailSlotUtils.withNumbers(NewsletterContentLinkUtils.toPublicEmail(email, composition.links()), readNumbers(composition));
         email = NewsletterEmailSlotUtils.withUnsubscribeLink(NewsletterEmailSlotUtils.withPageLink(email, null), null, false);
         frozen = newsletterCampaignWriter.startSending(preparation.id(), prepared.attempt(), prepared.designVersion(), email, copies);
       } else {
         email = NewsletterContentLinkUtils.toStoredEmail(email, composition.links());
-        frozen = newsletterCampaignWriter.startCampaign(preparation.id(),
-                                                        prepared.attempt(),
-                                                        prepared.designVersion(),
-                                                        email,
-                                                        copies,
-                                                        items,
-                                                        composition.links().stream().flatMap(link -> link.readers().stream()).toList());
+        List<NewsletterContentLinkReader> linkReaders = composition.links().stream().flatMap(link -> link.readers().stream()).toList();
+        if (preparation.isScheduled() && preparation.mode() == NewsletterSendingMode.VALIDATION) {
+          // The numbers an email shows are those of its sending: they are read when it is approved
+          frozen = newsletterCampaignWriter.holdCampaign(preparation.id(),
+                                                         prepared.attempt(),
+                                                         prepared.designVersion(),
+                                                         email,
+                                                         copies,
+                                                         composition.items(),
+                                                         linkReaders);
+        } else {
+          frozen = newsletterCampaignWriter.startCampaign(preparation.id(),
+                                                          prepared.attempt(),
+                                                          prepared.designVersion(),
+                                                          email,
+                                                          copies,
+                                                          readNumbers(composition),
+                                                          linkReaders);
+        }
       }
       if (!frozen) {
         throw new IllegalStateException(String.format("%s is no longer being prepared, or its design was saved meanwhile", preparation.id()));
@@ -475,6 +513,33 @@ public class NewsletterCampaignService {
       if (!frozen) {
         newsletterPictureService.deleteCopies(fileIds);
       }
+    }
+  }
+
+  /**
+   * Ends a scheduled campaign whose Activity Lists all list nothing, under
+   * the claim that composed it, then tells its managers why. A design saved
+   * since it was composed, or a claim another attempt took, leaves it to be
+   * composed again.
+   */
+  private void skipNothingNew(NewsletterPreparedEmail prepared) {
+    NewsletterPreparation preparation = prepared.preparation();
+    CampaignSkipReason reason = switch (prepared.composition().noNewContent()) {
+    case NOTHING_PUBLISHED -> CampaignSkipReason.NOTHING_PUBLISHED;
+    case NOTHING_OPEN -> CampaignSkipReason.NOTHING_OPEN;
+    case LIST_CUT -> CampaignSkipReason.LIST_CUT;
+    };
+    if (!newsletterCampaignWriter.skipPrepared(preparation.id(), prepared.attempt(), prepared.designVersion(), reason)) {
+      throw new IllegalStateException(String.format("%s is no longer being prepared, or its design was saved meanwhile", preparation.id()));
+    }
+    newsletterManagerNotifier.notifySkipped(preparation.newsletterId(), preparation.scheduledRun(), reason);
+  }
+
+  /** The managers of a scheduled newsletter are told that a campaign of it could not be prepared; nobody waits for one asked for, which its page shows */
+  private void notifyFailed(long id) {
+    NewsletterPreparation preparation = newsletterCampaignStorage.getPreparation(id);
+    if (preparation != null && preparation.isScheduled()) {
+      newsletterManagerNotifier.notifySkipped(preparation.newsletterId(), preparation.scheduledRun(), CampaignSkipReason.FAILED);
     }
   }
 

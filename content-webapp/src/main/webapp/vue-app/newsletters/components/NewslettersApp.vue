@@ -86,21 +86,23 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
         </template>
         <template #[`item.campaignsCount`]="{item}">
           <a
-            v-if="item.path"
-            :href="item.path"
+            v-if="item.path || item.lastCampaignPath"
+            :href="item.path || item.lastCampaignPath"
             :aria-label="campaignsLabel(item)"
             class="newsletterCampaignsLink">{{ formatNumber(item.campaignsCount) }}</a>
           <template v-else>{{ formatNumber(item.campaignsCount) }}</template>
         </template>
-        <template #[`item.sending`]>
-          {{ $t('newsletters.sending.none') }}
+        <template #[`item.sending`]="{item}">
+          <span class="newsletterSending">{{ sendingLabel(item) }}</span>
         </template>
         <template #[`item.status`]="{item}">
           <v-chip
+            :color="statusColor(item)"
+            :outlined="!!statusColor(item)"
             class="newsletterStatus"
             small
             label>
-            {{ $t(`newsletters.status.${item.status}`) }}
+            {{ $t(`newsletters.status.${statusOf(item)}`) }}
           </v-chip>
         </template>
         <template #[`item.actions`]="{item}">
@@ -125,7 +127,8 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
     <newsletter-drawer
       ref="drawer"
       @saved="load()"
-      @sent="load()" />
+      @sent="load()"
+      @scheduled="showScheduled" />
     <newsletter-filter-drawer ref="filterDrawer" @apply="applyStatus" />
     <exo-confirm-dialog
       ref="deleteDialog"
@@ -137,7 +140,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
   </v-app>
 </template>
 <script>
-import {escapeHtml, formatNumber, stepperOfUrl, toLocalTime} from '../js/NewsletterForm.js';
+import {escapeHtml, formatNumber, scheduleLabel, stepperOfUrl, toLocalTime} from '../js/NewsletterForm.js';
 
 export default {
   data: () => ({
@@ -282,8 +285,37 @@ export default {
       }
       return label;
     },
-    // Its name says what the number opens
+    // A newsletter just scheduled is shown where it is listed from now on
+    showScheduled() {
+      if (this.status === 'SCHEDULED') {
+        this.load();
+      } else {
+        this.applyStatus('SCHEDULED');
+      }
+    },
+    // When a newsletter is sent: its schedule, read in the platform's time zone for newsletters
+    sendingLabel(item) {
+      return item.schedule
+        ? scheduleLabel(item.schedule, eXo.env.portal.language, (key, params) => this.$t(key, params))
+        : this.$t('newsletters.sending.none');
+    },
+    // A campaign that waits for an approval is what its managers have to act on: it comes before the
+    // newsletter's own status
+    statusOf(item) {
+      return item.waiting ? 'WAITING' : item.status;
+    },
+    statusColor(item) {
+      if (item.waiting) {
+        return 'warning';
+      }
+      return item.status === 'SCHEDULED' ? 'info' : null;
+    },
+    // Its name says what the number opens: the campaign of a row's date or, for a newsletter, the one it
+    // sent last
     campaignsLabel(item) {
+      if (!item.path) {
+        return this.$t('newsletters.campaigns.latestLabel', {0: item.name, 1: formatNumber(item.campaignsCount)});
+      }
       return this.$t('newsletters.campaigns.label', {
         0: item.name,
         1: formatNumber(item.campaignsCount),

@@ -71,6 +71,7 @@ import io.meeds.content.newsletter.model.NewsletterDraftPage;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.util.NewsletterEmailHtmlUtils;
 import io.meeds.content.newsletter.util.NewsletterEmailSlotUtils;
+import io.meeds.layout.constant.EmailNoNewContent;
 import io.meeds.layout.model.ApplicationSettingsContext;
 import io.meeds.layout.model.AudienceAccess;
 import io.meeds.layout.model.EmailBlock;
@@ -201,11 +202,15 @@ public class NewsletterCampaignComposer {
     List<String> items = new ArrayList<>();
     Map<String, NewsletterCampaignItem> listedItems = new LinkedHashMap<>();
     List<Integer> lastWindows = new ArrayList<>();
+    List<EmailNoNewContent> emptyPeriods = new ArrayList<>();
     for (int i = 0; i < page.applications().size(); i++) {
       ApplicationSettingsContext window = page.windows().get(i);
       EmailRendererPlugin renderer = emailRendererService.getRenderer(window.getContentId());
       if (renderer != null && renderer.isReady() && !renderer.isWrittenFromItems()) {
         EmailBlock block = renderer.render(new EmailRenderContext(window.getPreferences(), locale, baseUrl, audienceAccess, identity));
+        if (block != null && block.noNewContent() != null) {
+          emptyPeriods.add(block.noNewContent());
+        }
         if (isShown(block)) {
           items.addAll(block.items());
           block.listed().forEach(item -> listedItems.merge(item.objectType() + ":" + item.objectId(), toItem(item), this::getNarrower));
@@ -231,7 +236,24 @@ public class NewsletterCampaignComposer {
     return new NewsletterComposition(new NewsletterEmailContent(subject, toDocument(subject, locale, renderChildren(page.page(), blocks)), text),
                                      pictures,
                                      List.copyOf(listedItems.values()),
-                                     List.copyOf(resolvedLinks.values()));
+                                     List.copyOf(resolvedLinks.values()),
+                                     getNoNewContent(emptyPeriods, listedItems.isEmpty()));
+  }
+
+  /**
+   * The email has nothing new when a block lists the contents of a period and
+   * no block lists a content, a block of selected contents included. Of the
+   * reasons its empty periods give, the one that tells its managers the most:
+   * a list cut before one that the audience keeps empty, before one in which
+   * nothing was published.
+   */
+  private static EmailNoNewContent getNoNewContent(List<EmailNoNewContent> emptyPeriods, boolean nothingListed) {
+    if (!nothingListed || emptyPeriods.isEmpty()) {
+      return null;
+    } else if (emptyPeriods.contains(EmailNoNewContent.LIST_CUT)) {
+      return EmailNoNewContent.LIST_CUT;
+    }
+    return emptyPeriods.contains(EmailNoNewContent.NOTHING_OPEN) ? EmailNoNewContent.NOTHING_OPEN : EmailNoNewContent.NOTHING_PUBLISHED;
   }
 
   private static NewsletterCampaignItem toItem(EmailListedItem item) {

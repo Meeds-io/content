@@ -23,5 +23,11 @@ package io.meeds.content.newsletter.constant;
  */
 public enum CampaignSkipReason {
   /** It could not be composed or sent */
-  FAILED
+  FAILED,
+  /** A scheduled one: nothing its Activity Lists admit was published in their period */
+  NOTHING_PUBLISHED,
+  /** A scheduled one: contents were published in the period, and its Activity Lists could show none of them to those it is read for */
+  NOTHING_OPEN,
+  /** A scheduled one: an Activity List stopped at its bound before finding a content */
+  LIST_CUT
 }

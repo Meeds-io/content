@@ -1,0 +1,33 @@
+<table border="0" cellpadding="0" cellspacing="0" width="100%" bgcolor="#ffffff" align="center" style="width:100%;overflow-wrap:anywhere;word-break:break-word;background-color: #ffffff; font-size: 15px;color: #1d2327;line-height: 1.7;font-family: ${io.meeds.portal.mail.util.EmailLayout.fontStack()};" dir="${io.meeds.portal.mail.util.EmailLayout.dir(_ctx.language)}">
+<%
+  _templateContext.put("header_title", _ctx.appRes(TITLE_KEY));
+  _ctx.include("war:/notification/templates/mail/NotificationHeader.gtmpl", _templateContext);
+  String newsletterName = "<span style=\"font-weight: bold; font-family: ${io.meeds.portal.mail.util.EmailLayout.fontStack()}\">" + NEWSLETTER_NAME + "</span>";
+  def notificationDescription = _ctx.appRes(MESSAGE_KEY, newsletterName, RUN_DATE);
+%>
+    <tr>
+        <td style="padding:0 24px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" width="100%" bgcolor="#ffffff" style="max-width:600px;margin:0 auto;background-color: #ffffff;">
+                <tr>
+                    <td bgcolor="#ffffff" style="background-color: #ffffff;">
+                        <table border="0" cellpadding="0" cellspacing="0" width="100%" bgcolor="#ffffff" style="background-color: #ffffff; color: #1d2327;line-height: 1.7;">
+                            <tr>
+                                <td align="${io.meeds.portal.mail.util.EmailLayout.start(_ctx.language)}" style="padding: 30px 0 10px 0;">
+                                    <p style="margin: 0 0 14px; font-size: 15px; color: #1d2327; font-family: ${io.meeds.portal.mail.util.EmailLayout.fontStack()};"><%=_ctx.appRes("newsletter.notification.hello")%> $FIRST_NAME,</p>
+                                    <p style="margin:0 0 14px; color:#1d2327; line-height:1.7; font-size:15px; font-family: ${io.meeds.portal.mail.util.EmailLayout.fontStack()};" dir="auto"><%=notificationDescription%></p>
+                                    <div dir="${io.meeds.portal.mail.util.EmailLayout.dir(_ctx.language)}" style="margin: 20px 0 8px 0;">
+                                        <%=io.meeds.portal.mail.util.EmailLayout.actionLink(_ctx.appRes("newsletter.notification.open"), "$LINK", true)%>
+                                    </div>
+                                    <p style="margin:28px 0 0 0; color: #5d676d;font-size: 13px;font-family: ${io.meeds.portal.mail.util.EmailLayout.fontStack()}">
+                                        <%=io.meeds.portal.mail.util.EmailLayout.linkStyled(_ctx.appRes("newsletter.notification.footer", "" + FOOTER_LINK))%>
+                                    </p>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr><!--end content area-->
+    <% _ctx.include("war:/notification/templates/mail/NotificationFooter.gtmpl", _templateContext);%>
+</table>

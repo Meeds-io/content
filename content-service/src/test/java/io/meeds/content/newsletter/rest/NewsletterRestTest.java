@@ -253,7 +253,7 @@ public class NewsletterRestTest extends AbstractSpringConfigurationTest { // NOS
   }
 
   private NewsletterSaveRestEntity save(String name, NewsletterAudienceType audienceType, String... emailAddresses) {
-    return new NewsletterSaveRestEntity(name, "Subject", audienceType, List.of(), Arrays.asList(emailAddresses));
+    return new NewsletterSaveRestEntity(name, "Subject", audienceType, List.of(), Arrays.asList(emailAddresses), null);
   }
 
   private void signIn(String username, String... memberships) {

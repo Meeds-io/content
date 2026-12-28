@@ -35,6 +35,7 @@ import io.meeds.content.activitylist.model.ActivityListSelection;
 import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.CampaignStatus;
+import io.meeds.content.newsletter.constant.NewsletterSendingMode;
 import io.meeds.content.newsletter.dao.NewsletterAudienceDAO;
 import io.meeds.content.newsletter.dao.NewsletterCampaignAudienceDAO;
 import io.meeds.content.newsletter.dao.NewsletterCampaignDAO;
@@ -133,6 +134,40 @@ public class NewsletterCampaignStorage {
                              LocalDate date,
                              int suffix,
                              Instant now) {
+    NewsletterCampaignEntity campaign = newCampaign(newsletterId, requestId, secret, date, suffix, now);
+    campaign.setRequesterId(requesterId);
+    return storeCampaign(campaign);
+  }
+
+  /**
+   * Stores the campaign of an occurrence of the newsletter's schedule, to
+   * prepare, with the newsletter's audience and its last email address as
+   * saved now. Nobody asked for it: it names no request.
+   *
+   * @param  run         the occurrence
+   * @param  mode        what becomes of it once prepared, as the schedule
+   *                       says now
+   * @param  requesterId the newsletter's creator, who answers for a design no
+   *                       manager saved in the page builder
+   * @param  suffix      its place among the campaigns of that date
+   * @return             its id
+   */
+  public long createScheduledCampaign(long newsletterId, // NOSONAR what a campaign not prepared yet is made of
+                                      Instant run,
+                                      NewsletterSendingMode mode,
+                                      long requesterId,
+                                      String secret,
+                                      LocalDate date,
+                                      int suffix,
+                                      Instant now) {
+    NewsletterCampaignEntity campaign = newCampaign(newsletterId, null, secret, date, suffix, now);
+    campaign.setRequesterId(requesterId);
+    campaign.setScheduledRun(run);
+    campaign.setSendingMode(mode);
+    return storeCampaign(campaign);
+  }
+
+  private NewsletterCampaignEntity newCampaign(long newsletterId, String requestId, String secret, LocalDate date, int suffix, Instant now) {
     NewsletterCampaignEntity campaign = new NewsletterCampaignEntity(null,
                                                                      newsletterId,
                                                                      CampaignKind.CAMPAIGN,
@@ -142,9 +177,13 @@ public class NewsletterCampaignStorage {
                                                                      CampaignStatus.PREPARING,
                                                                      null,
                                                                      now);
-    campaign.setRequesterId(requesterId);
     campaign.setSecret(secret);
     campaign.setLastEmailId(newsletterEmailDAO.findLastId(newsletterId));
+    return campaign;
+  }
+
+  private long storeCampaign(NewsletterCampaignEntity campaign) {
+    long newsletterId = campaign.getNewsletterId();
     long id = newsletterCampaignDAO.saveAndFlush(campaign).getId();
     newsletterCampaignAudienceDAO.saveAll(newsletterAudienceDAO.findByNewsletterIdOrderByIdAsc(newsletterId)
                                                                .stream()
@@ -193,7 +232,13 @@ public class NewsletterCampaignStorage {
       return null;
     }
     long requesterId = campaign.getRequesterId() == null ? 0 : campaign.getRequesterId();
-    return new NewsletterPreparation(id, campaign.getNewsletterId(), campaign.getKind(), requesterId, campaign.getSecret());
+    return new NewsletterPreparation(id,
+                                     campaign.getNewsletterId(),
+                                     campaign.getKind(),
+                                     requesterId,
+                                     campaign.getSecret(),
+                                     campaign.getScheduledRun(),
+                                     campaign.getSendingMode());
   }
 
   /**
@@ -257,8 +302,13 @@ public class NewsletterCampaignStorage {
    *                       otherwise
    */
   public boolean startSending(long id, int attempt, int designVersion, NewsletterEmailContent email, List<Long> fileIds) {
+    return freeze(id, attempt, designVersion, email, fileIds, CampaignStatus.SENDING);
+  }
+
+  private boolean freeze(long id, int attempt, int designVersion, NewsletterEmailContent email, List<Long> fileIds, CampaignStatus frozen) {
     if (newsletterCampaignDAO.startSending(id,
                                            CampaignStatus.PREPARING,
+                                           frozen,
                                            email.subject(),
                                            email.html(),
                                            email.text(),
@@ -286,11 +336,81 @@ public class NewsletterCampaignStorage {
                                List<Long> fileIds,
                                List<NewsletterCampaignItem> items,
                                List<NewsletterContentLinkReader> linkReaders) {
-    if (!startSending(id, attempt, designVersion, email, fileIds)) {
+    return freezeCampaign(id, attempt, designVersion, email, fileIds, items, linkReaders, CampaignStatus.SENDING);
+  }
+
+  /**
+   * Freezes a scheduled campaign that waits for an approval, as
+   * {@link #startCampaign} freezes one that is sent: nothing leaves before a
+   * manager approves it
+   *
+   * @return whether it was still being prepared from the design's current
+   *         version: nothing is written otherwise
+   */
+  public boolean holdCampaign(long id,
+                              int attempt,
+                              int designVersion,
+                              NewsletterEmailContent email,
+                              List<Long> fileIds,
+                              List<NewsletterCampaignItem> items,
+                              List<NewsletterContentLinkReader> linkReaders) {
+    return freezeCampaign(id, attempt, designVersion, email, fileIds, items, linkReaders, CampaignStatus.WAITING);
+  }
+
+  /**
+   * @param  attempt       the attempt that composed it
+   * @param  designVersion the design's version it was composed from
+   * @param  reason        why it has nothing to send
+   * @return               whether it was still being prepared from the
+   *                       design's current version: nothing is written
+   *                       otherwise
+   */
+  public boolean skipPrepared(long id, int attempt, int designVersion, CampaignSkipReason reason) {
+    return newsletterCampaignDAO.skipPrepared(id, CampaignStatus.PREPARING, CampaignStatus.SKIPPED, reason, designVersion, attempt) > 0;
+  }
+
+  private boolean freezeCampaign(long id, // NOSONAR what a campaign is frozen with
+                                 int attempt,
+                                 int designVersion,
+                                 NewsletterEmailContent email,
+                                 List<Long> fileIds,
+                                 List<NewsletterCampaignItem> items,
+                                 List<NewsletterContentLinkReader> linkReaders,
+                                 CampaignStatus frozen) {
+    if (!freeze(id, attempt, designVersion, email, fileIds, frozen)) {
       return false;
     }
     newsletterDeliveryStorage.createCampaignRows(id, items, linkReaders);
     return true;
+  }
+
+  /**
+   * @param  newsletterId a newsletter that is deleted
+   * @return              how many of its campaigns, being prepared or waiting
+   *                      for an approval, were cancelled
+   */
+  public int cancelUnsent(long newsletterId) {
+    return newsletterCampaignDAO.cancelOfNewsletter(newsletterId, CampaignStatus.CANCELLED, List.of(CampaignStatus.PREPARING, CampaignStatus.WAITING));
+  }
+
+  /**
+   * @param  limit how many to return
+   * @return       the cancelled campaigns whose pictures are still recorded
+   */
+  public List<Long> getCancelledWithPictures(int limit) {
+    return newsletterCampaignDAO.findWithFiles(CampaignStatus.CANCELLED, PageRequest.of(0, limit));
+  }
+
+  /**
+   * Deletes the records of a campaign's pictures
+   *
+   * @return the pictures' files, for the caller to delete once this is
+   *         committed
+   */
+  public List<Long> deleteFiles(long id) {
+    List<Long> fileIds = newsletterCampaignFileDAO.findFileIds(id);
+    newsletterCampaignFileDAO.deleteByCampaign(id);
+    return fileIds;
   }
 
   public NewsletterEmailContent getEmail(long id) {

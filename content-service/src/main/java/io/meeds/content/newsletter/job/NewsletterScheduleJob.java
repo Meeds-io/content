@@ -28,6 +28,7 @@ import org.exoplatform.services.log.Log;
 
 import io.meeds.common.ContainerTransactional;
 import io.meeds.content.newsletter.service.NewsletterCampaignService;
+import io.meeds.content.newsletter.service.NewsletterScheduleService;
 import io.meeds.content.newsletter.service.NewsletterSweepService;
 import io.meeds.spring.kernel.ClusterTaskScheduler;
 
@@ -35,9 +36,11 @@ import io.meeds.spring.kernel.ClusterTaskScheduler;
  * The newsletter module's schedule job: on one node of a cluster at a time,
  * at the cadence {@value #CRON_PROPERTY} sets. A cron the scheduler refuses
  * stops the start of the module's context, as every refused scheduled cron
- * does; no default replaces it. It takes the tests left unprepared or old,
- * then runs the Sweep, both of which exist only where the layout add-on runs: the job is registered whether it runs or not, so
- * that its cadence is checked at every start.
+ * does; no default replaces it. It tells the managers of the occurrences to
+ * come and claims those that are due, takes the campaigns and tests left
+ * unprepared or old, then runs the Sweep, all of which exist only where the
+ * layout add-on runs: the job is registered whether it runs or not, so that
+ * its cadence is checked at every start.
  */
 @Component
 public class NewsletterScheduleJob {
@@ -53,6 +56,9 @@ public class NewsletterScheduleJob {
   @Autowired
   private ObjectProvider<NewsletterCampaignService> newsletterCampaignService;
 
+  @Autowired
+  private ObjectProvider<NewsletterScheduleService> newsletterScheduleService;
+
   /**
    * One run of the job; each of its turns has its own transaction
    */
@@ -67,6 +73,11 @@ public class NewsletterScheduleJob {
    * call it directly, so that no container is built for them
    */
   void runSweep() {
+    try {
+      newsletterScheduleService.ifAvailable(NewsletterScheduleService::runScheduled);
+    } catch (RuntimeException e) {
+      LOG.warn("The newsletters' occurrences are left to the next run", e);
+    }
     try {
       newsletterCampaignService.ifAvailable(NewsletterCampaignService::runScheduled);
     } catch (RuntimeException e) {

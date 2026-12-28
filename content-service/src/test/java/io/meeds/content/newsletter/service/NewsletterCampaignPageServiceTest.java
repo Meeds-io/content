@@ -235,7 +235,7 @@ class NewsletterCampaignPageServiceTest {
   }
 
   private static Newsletter newsletter() {
-    return new Newsletter(ID, "Weekly", "This week", "weekly", NewsletterAudienceType.ALL_USERS, 1, 0, 5, NewsletterStatus.DRAFT, false, Instant.EPOCH, Instant.EPOCH);
+    return new Newsletter(ID, "Weekly", "This week", "weekly", NewsletterAudienceType.ALL_USERS, 1, 0, 5, NewsletterStatus.DRAFT, false, Instant.EPOCH, Instant.EPOCH, null);
   }
 
 }

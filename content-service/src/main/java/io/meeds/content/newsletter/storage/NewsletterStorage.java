@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
@@ -38,6 +39,7 @@ import org.springframework.stereotype.Component;
 import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.CampaignStatus;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
+import io.meeds.content.newsletter.constant.NewsletterSendingMode;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.dao.NewsletterAudienceDAO;
 import io.meeds.content.newsletter.dao.NewsletterCampaignAudienceDAO;
@@ -53,6 +55,8 @@ import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaign;
 import io.meeds.content.newsletter.model.NewsletterEmail;
 import io.meeds.content.newsletter.model.NewsletterReader;
+import io.meeds.content.newsletter.model.NewsletterSchedule;
+import io.meeds.content.newsletter.model.NewsletterScheduledRun;
 import io.meeds.content.newsletter.model.NewsletterWrite;
 import io.meeds.content.newsletter.util.NewsletterEntityMapper;
 import io.meeds.content.newsletter.util.OffsetPageRequest;
@@ -65,6 +69,8 @@ import io.meeds.content.newsletter.util.OffsetPageRequest;
  */
 @Component
 public class NewsletterStorage {
+
+  private static final int              SECONDS_PER_MINUTE = 60;
 
   /** The managers' list: the newsletter changed last comes first. */
   private static final Sort             LAST_UPDATED_FIRST = Sort.by(Sort.Order.desc("updatedDate"), Sort.Order.desc("id"));
@@ -262,7 +268,15 @@ public class NewsletterStorage {
    *                deleted, each once
    */
   public List<Long> getManagingSpaceIds(NewsletterStatus status) {
-    return newsletterManagingSpaceDAO.findSpaceIdsByNewsletterStatus(status);
+    List<Long> spaceIds = newsletterManagingSpaceDAO.findSpaceIdsByNewsletterStatus(status);
+    if (status != NewsletterStatus.SCHEDULED) {
+      return spaceIds;
+    }
+    // A newsletter whose campaign waits for an approval is listed with the scheduled ones, whatever its status
+    return Stream.concat(spaceIds.stream(),
+                         newsletterManagingSpaceDAO.findSpaceIdsByCampaign(CampaignKind.CAMPAIGN, List.of(CampaignStatus.WAITING)).stream())
+                 .distinct()
+                 .toList();
   }
 
   public List<NewsletterEmail> getEmails(long newsletterId) {
@@ -291,6 +305,116 @@ public class NewsletterStorage {
                                    toCounts(newsletterCampaignDAO.countByNewsletterIds(newsletterIds,
                                                                                        CampaignKind.CAMPAIGN,
                                                                                        CampaignStatus.SENT));
+  }
+
+  /**
+   * @param  newsletterIds newsletters
+   * @return               those of them one campaign of which waits for an
+   *                       approval
+   */
+  public Set<Long> getWaitingNewsletterIds(Collection<Long> newsletterIds) {
+    return newsletterIds.isEmpty() ? Set.of() :
+                                   Set.copyOf(newsletterCampaignDAO.findNewsletterIdsByCampaign(newsletterIds,
+                                                                                              CampaignKind.CAMPAIGN,
+                                                                                              CampaignStatus.WAITING));
+  }
+
+  /**
+   * @param  newsletterIds newsletters
+   * @return               for each newsletter that sent one, the campaign it
+   *                       sent last, tests left out
+   */
+  public Map<Long, NewsletterCampaign> getLastSentCampaigns(Collection<Long> newsletterIds) {
+    return newsletterIds.isEmpty() ? Map.of() :
+                                   newsletterCampaignDAO.findLastSent(newsletterIds)
+                                                        .stream()
+                                                        .collect(Collectors.toMap(NewsletterCampaign::newsletterId,
+                                                                                  Function.identity(),
+                                                                                  (first, second) -> first.id() > second.id() ? first : second));
+  }
+
+  /**
+   * Schedules a newsletter, or changes its schedule. Its next run is computed
+   * anew, and the run its managers were told of forgotten, only when it had
+   * no schedule or when the rule changes: a change of the mode alone keeps
+   * the occurrence that is planned.
+   *
+   * @param  newsletterId the newsletter
+   * @param  schedule     the schedule, its time to the minute
+   * @param  firstRun     the first occurrence of that schedule saved now
+   * @param  now          the date of the save
+   * @return              the newsletter, null when it does not exist or is
+   *                      deleted
+   */
+  public Newsletter schedule(long newsletterId, NewsletterSchedule schedule, Instant firstRun, Instant now) {
+    int day = schedule.day();
+    int time = schedule.time().toSecondOfDay() / SECONDS_PER_MINUTE;
+    // Each statement decides for itself: neither reads the row before it writes it
+    if (newsletterDAO.setScheduleMode(newsletterId, schedule.frequency(), day, time, schedule.mode(), now) == 0
+        && newsletterDAO.schedule(newsletterId, schedule.frequency(), day, time, schedule.mode(), firstRun, now) == 0) {
+      return null;
+    }
+    return getNewsletter(newsletterId);
+  }
+
+  /**
+   * @param  newsletterId the newsletter
+   * @return              what becomes of a campaign once prepared, as its
+   *                      schedule says now, read from the database; null when
+   *                      it has no schedule
+   */
+  public NewsletterSendingMode getScheduleMode(long newsletterId) {
+    return newsletterDAO.findScheduleMode(newsletterId);
+  }
+
+  /**
+   * @param  newsletterId the newsletter
+   * @return              whether its schedule ended: false when it had none
+   */
+  public boolean unschedule(long newsletterId) {
+    return newsletterDAO.unschedule(newsletterId) > 0;
+  }
+
+  /**
+   * @param  now   the current time
+   * @param  limit how many to return
+   * @return       the scheduled newsletters whose next run is due, each with
+   *               that run, the one due first first
+   */
+  public List<NewsletterScheduledRun> getDueRuns(Instant now, int limit) {
+    return toRuns(newsletterDAO.findDue(now, PageRequest.of(0, limit)));
+  }
+
+  /**
+   * @param  newsletterId the newsletter
+   * @param  dueRun       its next run as read
+   * @param  nextRun      the run that follows the one a campaign is made for
+   * @return              whether this call moved its next run on: false when
+   *                      another one did, or the schedule changed or ended
+   */
+  public boolean claimRun(long newsletterId, Instant dueRun, Instant nextRun) {
+    return newsletterDAO.claimRun(newsletterId, dueRun, nextRun) > 0;
+  }
+
+  /**
+   * @param  now         the current time
+   * @param  noticeUntil the latest run whose notice is due
+   * @param  limit       how many to return
+   * @return             the scheduled newsletters whose managers are to be
+   *                     told of their next run, each with that run
+   */
+  public List<NewsletterScheduledRun> getRunsToNotice(Instant now, Instant noticeUntil, int limit) {
+    return toRuns(newsletterDAO.findToNotice(now, noticeUntil, PageRequest.of(0, limit)));
+  }
+
+  /**
+   * @param  newsletterId the newsletter
+   * @param  run          its next run as read
+   * @return              whether this call recorded that its managers are
+   *                      told of that run
+   */
+  public boolean markNoticed(long newsletterId, Instant run) {
+    return newsletterDAO.markNoticed(newsletterId, run) > 0;
   }
 
   /**
@@ -477,6 +601,14 @@ public class NewsletterStorage {
 
   private static List<Newsletter> toNewsletters(List<NewsletterEntity> entities) {
     return entities.stream().map(NewsletterEntityMapper::fromEntity).toList();
+  }
+
+  /** A row whose schedule is not whole names no occurrence */
+  private static List<NewsletterScheduledRun> toRuns(List<NewsletterEntity> entities) {
+    return entities.stream()
+                   .filter(entity -> NewsletterEntityMapper.toSchedule(entity) != null)
+                   .map(entity -> new NewsletterScheduledRun(entity.getId(), NewsletterEntityMapper.toSchedule(entity), entity.getNextRun()))
+                   .toList();
   }
 
   private static Map<Long, Long> toCounts(List<Object[]> rows) {

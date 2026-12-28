@@ -18,6 +18,7 @@
  */
 package io.meeds.content.newsletter.rest;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -40,11 +41,16 @@ import org.exoplatform.social.rest.api.RestUtils;
 
 import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
+import io.meeds.content.newsletter.model.NewsletterDetails;
+import io.meeds.content.newsletter.model.NewsletterSave;
 import io.meeds.content.newsletter.rest.model.NewsletterCampaignListRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterListRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterSaveRestEntity;
+import io.meeds.content.newsletter.rest.model.NewsletterScheduleRestEntity;
 import io.meeds.content.newsletter.rest.util.NewsletterRestEntityBuilder;
+import io.meeds.content.newsletter.service.NewsletterScheduleService;
+import io.meeds.content.newsletter.service.NewsletterSendRefusedException;
 import io.meeds.content.newsletter.service.NewsletterService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -66,6 +72,9 @@ public class NewsletterRest {
 
   @Autowired
   private NewsletterRestEntityBuilder newsletterRestEntityBuilder;
+
+  @Autowired
+  private ObjectProvider<NewsletterScheduleService> newsletterScheduleService;
 
   @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
   @Secured("users")
@@ -156,28 +165,44 @@ public class NewsletterRest {
   @Operation(summary = "Saves a newsletter",
              method = "PUT",
              description = "Saves the name, the email subject, the audience and the email addresses of a newsletter the "
-                 + "authenticated user manages.")
+                 + "authenticated user manages. With a schedule, the newsletter is scheduled by the same write: a campaign of "
+                 + "its design, as last saved then, is prepared at each occurrence, and the next occurrence is computed anew "
+                 + "only when the newsletter had no schedule or when the frequency, the day or the time changes.")
   @ApiResponses(value = {
     @ApiResponse(responseCode = "200", description = "Request fulfilled"),
     @ApiResponse(responseCode = "400", description = "A value is not accepted: the body is its message code"),
     @ApiResponse(responseCode = "403", description = "The user may not save this audience"),
     @ApiResponse(responseCode = "404", description = "The newsletter does not exist, is deleted or is not managed by the user"),
+    @ApiResponse(responseCode = "409", description = "The newsletter can't be scheduled as it is: the body is a message code"),
   })
   public ResponseEntity<Object> updateNewsletter(@Parameter(description = "Newsletter id", required = true) @PathVariable("id") long id,
                                                  @RequestBody NewsletterSaveRestEntity newsletter) {
     try {
-      return ResponseEntity.ok()
-                           .cacheControl(CACHE_CONTROL)
-                           .body(newsletterRestEntityBuilder.toRestEntity(newsletterService.updateNewsletter(id,
-                                                                                                           newsletterRestEntityBuilder.toSave(newsletter),
-                                                                                                           RestUtils.getCurrentUser())));
+      NewsletterSave save = newsletterRestEntityBuilder.toSave(newsletter);
+      String username = RestUtils.getCurrentUser();
+      NewsletterDetails saved = newsletter.getSchedule() == null ? newsletterService.updateNewsletter(id, save, username) :
+                                                                 schedule(id, save, newsletter.getSchedule(), username);
+      return ResponseEntity.ok().cacheControl(CACHE_CONTROL).body(newsletterRestEntityBuilder.toRestEntity(saved));
     } catch (ObjectNotFoundException _) {
       return refused(HttpStatus.NOT_FOUND);
     } catch (IllegalAccessException _) {
       return refused(HttpStatus.FORBIDDEN);
+    } catch (NewsletterSendRefusedException e) {
+      return refused(HttpStatus.CONFLICT, e.getMessage());
     } catch (IllegalArgumentException e) {
       return badRequest(e);
     }
+  }
+
+  /** A newsletter is scheduled only where the layout add-on runs: elsewhere a schedule is a value that is not accepted */
+  private NewsletterDetails schedule(long id, NewsletterSave save, NewsletterScheduleRestEntity schedule, String username) throws ObjectNotFoundException,
+                                                                                                                         IllegalAccessException,
+                                                                                                                         NewsletterSendRefusedException {
+    NewsletterScheduleService scheduleService = newsletterScheduleService.getIfAvailable();
+    if (scheduleService == null) {
+      throw new IllegalArgumentException(NewsletterMessages.SCHEDULE_INVALID);
+    }
+    return scheduleService.schedule(id, save, newsletterRestEntityBuilder.toSchedule(schedule), username);
   }
 
   @DeleteMapping(path = "{id}")

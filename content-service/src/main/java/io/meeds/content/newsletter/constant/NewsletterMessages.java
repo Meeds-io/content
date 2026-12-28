@@ -65,6 +65,19 @@ public final class NewsletterMessages {
   /** Too many sendings of the newsletter were asked for at once. */
   public static final String SEND_TRY_AGAIN        = "newsletter.send.tryAgain";
 
+  /** A schedule names no frequency, day, time or mode, or one that is not accepted. */
+  public static final String SCHEDULE_INVALID      = "newsletter.schedule.invalid";
+
+  /**
+   * Who answers for the content of the newsletter's campaigns, the last
+   * manager who saved its design or else its creator, would not manage it as
+   * the save leaves it: nothing is saved.
+   */
+  public static final String SCHEDULE_NOT_MANAGED  = "newsletter.schedule.notManaged";
+
+  /** The newsletter has no design to send on a schedule. */
+  public static final String SCHEDULE_NO_DESIGN    = "newsletter.schedule.noDesign";
+
   private NewsletterMessages() {
     // Constants class
   }

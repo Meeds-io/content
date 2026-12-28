@@ -123,7 +123,7 @@ class NewsletterWriterTest {
   }
 
   private Newsletter newsletter(String address) {
-    return new Newsletter(3, "Weekly News", "Subject", address, NewsletterAudienceType.ALL_USERS, 7, 0, 0, NewsletterStatus.DRAFT, false, NOW, NOW);
+    return new Newsletter(3, "Weekly News", "Subject", address, NewsletterAudienceType.ALL_USERS, 7, 0, 0, NewsletterStatus.DRAFT, false, NOW, NOW, null);
   }
 
 }

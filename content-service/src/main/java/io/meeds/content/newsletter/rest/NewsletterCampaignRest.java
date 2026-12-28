@@ -102,7 +102,7 @@ public class NewsletterCampaignRest {
   @Operation(summary = "Sends a newsletter now",
              method = "POST",
              description = "Queues a campaign of the newsletter's design, as last saved, to its recipients. It is composed and sent "
-                 + "after the answer.")
+                 + "after the answer. A scheduled newsletter's schedule ends with it.")
   @ApiResponses(value = {
     @ApiResponse(responseCode = "202", description = "The campaign is queued"),
     @ApiResponse(responseCode = "400", description = "A value is not accepted: the body is its message code"),

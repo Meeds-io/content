@@ -345,7 +345,7 @@ class NewsletterRecipientsServiceTest {
   }
 
   private static Newsletter newsletter(long lastEditorId) {
-    return new Newsletter(3, "weekly", "weekly", "weekly", NewsletterAudienceType.PUBLIC, 0, 0, lastEditorId, NewsletterStatus.DRAFT, false, null, null);
+    return new Newsletter(3, "weekly", "weekly", "weekly", NewsletterAudienceType.PUBLIC, 0, 0, lastEditorId, NewsletterStatus.DRAFT, false, null, null, null);
   }
 
   @SuppressWarnings("unchecked")

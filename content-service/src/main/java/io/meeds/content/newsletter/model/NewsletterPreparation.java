@@ -18,7 +18,10 @@
  */
 package io.meeds.content.newsletter.model;
 
+import java.time.Instant;
+
 import io.meeds.content.newsletter.constant.CampaignKind;
+import io.meeds.content.newsletter.constant.NewsletterSendingMode;
 
 /**
  * A campaign or a test to prepare
@@ -26,8 +29,28 @@ import io.meeds.content.newsletter.constant.CampaignKind;
  * @param id           the campaign or test
  * @param newsletterId the newsletter it shows
  * @param kind         whether it is a campaign or a test
- * @param requesterId  the social identity id of the manager who asked for it
+ * @param requesterId  the social identity id of the manager who asked for it;
+ *                       for a campaign its newsletter's schedule made, the
+ *                       newsletter's creator
  * @param secret       signs the addresses its email holds
+ * @param scheduledRun the occurrence of the schedule it was made for, null
+ *                       for a campaign asked for and for a test
+ * @param mode         what becomes of a scheduled campaign once prepared,
+ *                       null with no occurrence
  */
-public record NewsletterPreparation(long id, long newsletterId, CampaignKind kind, long requesterId, String secret) {
+public record NewsletterPreparation(long id,
+                                    long newsletterId,
+                                    CampaignKind kind,
+                                    long requesterId,
+                                    String secret,
+                                    Instant scheduledRun,
+                                    NewsletterSendingMode mode) {
+
+  /**
+   * @return whether its newsletter's schedule made it
+   */
+  public boolean isScheduled() {
+    return scheduledRun != null;
+  }
+
 }

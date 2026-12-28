@@ -18,6 +18,9 @@
  */
 package io.meeds.content.newsletter.rest.util;
 
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.ResolverStyle;
 import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
@@ -35,6 +38,9 @@ import org.exoplatform.social.core.space.spi.SpaceService;
 
 import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
+import io.meeds.content.newsletter.constant.NewsletterFrequency;
+import io.meeds.content.newsletter.constant.NewsletterMessages;
+import io.meeds.content.newsletter.constant.NewsletterSendingMode;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaign;
@@ -45,6 +51,7 @@ import io.meeds.content.newsletter.model.NewsletterDetails;
 import io.meeds.content.newsletter.model.NewsletterEmail;
 import io.meeds.content.newsletter.model.NewsletterPage;
 import io.meeds.content.newsletter.model.NewsletterSave;
+import io.meeds.content.newsletter.model.NewsletterSchedule;
 import io.meeds.content.newsletter.model.NewsletterSummary;
 import io.meeds.content.newsletter.rest.model.NewsletterAudienceRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterCampaignListRestEntity;
@@ -53,7 +60,9 @@ import io.meeds.content.newsletter.rest.model.NewsletterEmailRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterListRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterSaveRestEntity;
+import io.meeds.content.newsletter.rest.model.NewsletterScheduleRestEntity;
 import io.meeds.content.newsletter.service.NewsletterDesignService;
+import io.meeds.content.newsletter.service.NewsletterScheduleService;
 import io.meeds.content.newsletter.service.NewsletterTemplateService;
 import io.meeds.content.newsletter.util.NewsletterAddressUtils;
 
@@ -65,7 +74,13 @@ import io.meeds.content.newsletter.util.NewsletterAddressUtils;
 @Component
 public class NewsletterRestEntityBuilder {
 
-  private static final Log                          LOG = ExoLogger.getLogger(NewsletterRestEntityBuilder.class);
+  private static final Log                          LOG           = ExoLogger.getLogger(NewsletterRestEntityBuilder.class);
+
+  /** A schedule's time, to the minute, from 00:00 to 23:59: the lenient reading takes 24:00 for midnight */
+  private static final DateTimeFormatter            SCHEDULE_TIME = DateTimeFormatter.ofPattern("HH:mm").withResolverStyle(ResolverStyle.STRICT);
+
+  @Autowired
+  private ObjectProvider<NewsletterScheduleService> newsletterScheduleService;
 
   @Autowired
   private SpaceService                              spaceService;
@@ -95,7 +110,13 @@ public class NewsletterRestEntityBuilder {
   }
 
   public NewsletterRestEntity toRestEntity(NewsletterSummary summary) {
-    return toRestEntity(summary.newsletter(), summary.audience(), null, summary.emailsCount(), summary.campaignsCount());
+    NewsletterRestEntity entity = toRestEntity(summary.newsletter(), summary.audience(), null, summary.emailsCount(), summary.campaignsCount());
+    entity.setWaiting(summary.waiting());
+    NewsletterCampaign lastCampaign = summary.lastCampaign();
+    if (lastCampaign != null) {
+      entity.setLastCampaignPath(NewsletterAddressUtils.toCampaignPath(summary.newsletter().address(), lastCampaign.campaignDate(), lastCampaign.dateSuffix()));
+    }
+    return entity;
   }
 
   public NewsletterRestEntity toRestEntity(NewsletterDetails details) {
@@ -110,6 +131,12 @@ public class NewsletterRestEntityBuilder {
     NewsletterDesign design = newsletterDesignService.getDesign(details.newsletter().id());
     boolean hasDesign = design != null && StringUtils.isNotBlank(design.pageName());
     entity.setHasDesign(hasDesign);
+    // A newsletter is scheduled only where the layout add-on runs
+    NewsletterScheduleService scheduleService = newsletterScheduleService.getIfAvailable();
+    if (scheduleService != null) {
+      entity.setTimeZone(scheduleService.getZone().getId());
+      entity.setNoticeMinutes(scheduleService.getNoticeMinutes());
+    }
     entity.setCampaignsSkipped(details.skipped());
     entity.setTemplateId(hasDesign ? design.templateId() : null);
     // The template pick exists only where the layout add-on runs
@@ -117,6 +144,30 @@ public class NewsletterRestEntityBuilder {
     long defaultTemplateId = templateService == null ? 0 : templateService.getDefaultTemplateId();
     entity.setDefaultTemplateId(defaultTemplateId > 0 ? defaultTemplateId : null);
     return entity;
+  }
+
+  /**
+   * @param  entity                   a schedule as the stepper sends it
+   * @return                          the schedule
+   * @throws IllegalArgumentException with the schedule's message code when a
+   *                                    value is missing or not accepted
+   */
+  public NewsletterSchedule toSchedule(NewsletterScheduleRestEntity entity) {
+    NewsletterSchedule schedule;
+    try {
+      schedule = new NewsletterSchedule(NewsletterFrequency.valueOf(entity.getFrequency()),
+                                        entity.getDay(),
+                                        LocalTime.parse(entity.getTime(), SCHEDULE_TIME),
+                                        NewsletterSendingMode.valueOf(entity.getMode()));
+    } catch (RuntimeException e) {
+      LOG.debug("A schedule is refused", e);
+      throw new IllegalArgumentException(NewsletterMessages.SCHEDULE_INVALID);
+    }
+    // A day its frequency does not have: the eighth of a week, the thirty-second of a month
+    if (!schedule.isComplete()) {
+      throw new IllegalArgumentException(NewsletterMessages.SCHEDULE_INVALID);
+    }
+    return schedule;
   }
 
   public NewsletterSave toSave(NewsletterSaveRestEntity entity) {
@@ -151,7 +202,20 @@ public class NewsletterRestEntityBuilder {
                                     null,
                                     null,
                                     null,
+                                    null,
+                                    toRestEntity(newsletter.schedule()),
+                                    null,
+                                    null,
+                                    null,
                                     null);
+  }
+
+  private static NewsletterScheduleRestEntity toRestEntity(NewsletterSchedule schedule) {
+    return schedule == null ? null :
+                            new NewsletterScheduleRestEntity(schedule.frequency().name(),
+                                                             schedule.day(),
+                                                             schedule.time().format(SCHEDULE_TIME),
+                                                             schedule.mode().name());
   }
 
   private NewsletterCampaignRestEntity toRestEntity(NewsletterCampaignSummary summary, String username) {
