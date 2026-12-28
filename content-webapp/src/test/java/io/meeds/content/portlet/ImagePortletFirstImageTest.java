@@ -155,6 +155,26 @@ class ImagePortletFirstImageTest {
     assertEquals(List.of(ImagePortlet.IMAGE_PATH_PREF), removedPreferences);
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = { "first.png", "first.jpg", "first.jpeg", "first.gif", "first.webp" })
+  void anImageOfADisplayedTypeGivesTheBlockItsImage(String fileName) throws Exception {
+    URL image = file(fileName).toUri().toURL();
+    when(servletContext.getResource("/WEB-INF/images/" + fileName)).thenReturn(image);
+
+    display("war:/images/" + fileName);
+
+    assertImageStored(fileName);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "first.svg", "first.bmp" })
+  void anImageOfAnotherTypeGivesNoImage(String fileName) throws Exception {
+    URL image = file(fileName).toUri().toURL();
+    when(servletContext.getResource("/WEB-INF/images/" + fileName)).thenReturn(image);
+
+    assertNoImage("war:/images/" + fileName);
+  }
+
   @Test
   void anotherKindOfAddressGivesNoImage() throws Exception {
     Path image = file("other.png");

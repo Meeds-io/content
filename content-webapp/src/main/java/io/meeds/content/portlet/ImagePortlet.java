@@ -62,6 +62,9 @@ public class ImagePortlet extends CMSPortlet {
   // and web applications
   private static final List<String> PLATFORM_ADDRESSES = List.of("war:", "jar:", "classpath:");
 
+  /** The types of image the block displays */
+  private static final List<String> IMAGE_TYPES        = List.of("image/png", "image/jpeg", "image/gif", "image/webp");
+
   private static final Log          LOG                = ExoLogger.getLogger(ImagePortlet.class);
 
   private static AttachmentService  attachmentService;
@@ -119,7 +122,8 @@ public class ImagePortlet extends CMSPortlet {
   /**
    * @return the resource the address names, or null when the address isn't
    *         one of a resource shipped with the platform, no resource is found
-   *         there, or the resource's name isn't an image's
+   *         there, or the resource's name isn't the one of a png, jpg, gif or webp
+   *         image
    */
   private URL getPlatformImage(String imagePath) {
     if (PLATFORM_ADDRESSES.stream().noneMatch(imagePath::startsWith)) {
@@ -131,7 +135,7 @@ public class ImagePortlet extends CMSPortlet {
         return null;
       }
       String mimeType = URLConnection.guessContentTypeFromName(new File(resource.getPath()).getName());
-      return mimeType != null && mimeType.startsWith("image/") ? resource : null;
+      return mimeType != null && IMAGE_TYPES.contains(mimeType) ? resource : null;
     } catch (Exception e) {
       // the server can refuse an address
       LOG.debug("The first image of a block can't be read: {}", e.getClass().getName());
