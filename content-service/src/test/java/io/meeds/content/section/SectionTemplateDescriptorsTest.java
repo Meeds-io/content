@@ -219,6 +219,11 @@ class SectionTemplateDescriptorsTest {
       assertEquals("#FFFFFF00", application.getCssStyle().getBackgroundColor());
     });
 
+    // Every margin is its own, on a scale where 20 is no margin: the intro takes a top margin of 40 so that its title
+    // lines up with the questions
+    assertEquals(List.of(40, 20, 20, 20), getMargins(cells.get(0).getChildren().get(0)));
+    assertEquals(List.of(20, 20, 20, 20), getMargins(cells.get(1).getChildren().get(0)));
+
     String intro = getText(cells.get(0).getChildren().get(0));
     assertTrue(intro.contains("<h2>Frequently asked questions</h2>"));
     assertTrue(intro.contains("<a href=\"#\">"));
