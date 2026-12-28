@@ -169,21 +169,25 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
   int releaseClaim(@Param("id") long id, @Param("preparing") CampaignStatus preparing, @Param("attempt") int attempt);
 
   /**
-   * Freezes what a preparation composed and starts its sending
+   * Freezes what a preparation composed, and starts its sending or leaves it
+   * to wait for an approval
    *
-   * @return 1, or 0 when it is no longer being prepared or the design was
-   *         saved since the version it was composed from: nothing is written
+   * @param  frozen Sending, or Waiting
+   * @return        1, or 0 when it is no longer being prepared or the design
+   *                was saved since the version it was composed from: nothing
+   *                is written
    */
   @Modifying
   @Query("""
       UPDATE NewsletterCampaign c
-      SET c.status = io.meeds.content.newsletter.constant.CampaignStatus.SENDING, c.emailSubject = :subject, c.emailHtml = :html, c.emailText = :text,
+      SET c.status = :frozen, c.emailSubject = :subject, c.emailHtml = :html, c.emailText = :text,
           c.claimDate = NULL, c.attempts = 0
       WHERE c.id = :id AND c.status = :preparing AND c.claimDate IS NOT NULL AND c.attempts = :attempt
         AND (SELECT n.designVersion FROM Newsletter n WHERE n.id = c.newsletterId) = :designVersion
       """)
   int startSending(@Param("id") long id,
                    @Param("preparing") CampaignStatus preparing,
+                   @Param("frozen") CampaignStatus frozen,
                    @Param("subject") String subject,
                    @Param("html") String html,
                    @Param("text") String text,
@@ -207,6 +211,58 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
            @Param("sending") CampaignStatus sending,
            @Param("skipped") CampaignStatus skipped,
            @Param("reason") CampaignSkipReason reason);
+
+  /**
+   * Ends a campaign its preparation found nothing to send, under the claim
+   * that composed it
+   *
+   * @return 1, or 0 when it is no longer being prepared under that claim or
+   *         the design was saved since the version it was composed from:
+   *         nothing is written, and it is composed again
+   */
+  @Modifying
+  @Query("""
+      UPDATE NewsletterCampaign c
+      SET c.status = :skipped, c.skipReason = :reason, c.claimDate = NULL, c.attempts = 0
+      WHERE c.id = :id AND c.status = :preparing AND c.claimDate IS NOT NULL AND c.attempts = :attempt
+        AND (SELECT n.designVersion FROM Newsletter n WHERE n.id = c.newsletterId) = :designVersion
+      """)
+  int skipPrepared(@Param("id") long id,
+                   @Param("preparing") CampaignStatus preparing,
+                   @Param("skipped") CampaignStatus skipped,
+                   @Param("reason") CampaignSkipReason reason,
+                   @Param("designVersion") int designVersion,
+                   @Param("attempt") int attempt);
+
+  /**
+   * A deleted newsletter sends nothing more: its campaigns that are prepared
+   * or wait for an approval are cancelled, whoever holds their claim
+   *
+   * @param  unsent Preparing and Waiting
+   * @return        how many were cancelled
+   */
+  @Modifying
+  @Query("""
+      UPDATE NewsletterCampaign c
+      SET c.status = :cancelled, c.claimDate = NULL
+      WHERE c.newsletterId = :newsletterId
+        AND c.kind = io.meeds.content.newsletter.constant.CampaignKind.CAMPAIGN
+        AND c.status IN :unsent
+      """)
+  int cancelOfNewsletter(@Param("newsletterId") long newsletterId,
+                         @Param("cancelled") CampaignStatus cancelled,
+                         @Param("unsent") Collection<CampaignStatus> unsent);
+
+  /**
+   * @return the campaigns of that status that still record pictures, the
+   *         oldest first
+   */
+  @Query("""
+      SELECT DISTINCT f.campaignId FROM NewsletterCampaignFile f, NewsletterCampaign c
+      WHERE c.id = f.campaignId AND c.status = :status
+      ORDER BY f.campaignId ASC
+      """)
+  List<Long> findWithFiles(@Param("status") CampaignStatus status, Pageable pageable);
 
   /** The last suffix a newsletter's campaigns took on a day, null for none */
   @Query("SELECT MAX(c.dateSuffix) FROM NewsletterCampaign c WHERE c.newsletterId = :newsletterId AND c.campaignDate = :date")
@@ -326,5 +382,38 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
                                             @Param("spaceReferences") Collection<String> spaceReferences,
                                             @Param("spaceIds") Collection<Long> spaceIds,
                                             @Param("everySpace") boolean everySpace);
+
+  /**
+   * @param  newsletterIds newsletters, one at least
+   * @param  kind          a kind
+   * @param  status        a status
+   * @return               those of them that have a campaign of that kind and
+   *                       status, each once
+   */
+  @Query("""
+      SELECT DISTINCT c.newsletterId FROM NewsletterCampaign c
+      WHERE c.newsletterId IN :newsletterIds AND c.kind = :kind AND c.status = :status
+      """)
+  List<Long> findNewsletterIdsByCampaign(@Param("newsletterIds") Collection<Long> newsletterIds,
+                                         @Param("kind") CampaignKind kind,
+                                         @Param("status") CampaignStatus status);
+
+  /**
+   * @param  newsletterIds newsletters, one at least
+   * @return               the campaign each one sent last, tests left out;
+   *                       several for a newsletter whose last ones were sent
+   *                       at the same instant
+   */
+  @Query("SELECT " + SUMMARY + """
+       FROM NewsletterCampaign c
+      WHERE c.newsletterId IN :newsletterIds
+        AND c.kind = io.meeds.content.newsletter.constant.CampaignKind.CAMPAIGN
+        AND c.status = io.meeds.content.newsletter.constant.CampaignStatus.SENT
+        AND c.sentDate = (SELECT MAX(o.sentDate) FROM NewsletterCampaign o
+                          WHERE o.newsletterId = c.newsletterId
+                            AND o.kind = io.meeds.content.newsletter.constant.CampaignKind.CAMPAIGN
+                            AND o.status = io.meeds.content.newsletter.constant.CampaignStatus.SENT)
+      """)
+  List<NewsletterCampaign> findLastSent(@Param("newsletterIds") Collection<Long> newsletterIds);
 
 }

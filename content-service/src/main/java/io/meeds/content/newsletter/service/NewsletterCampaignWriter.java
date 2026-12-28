@@ -31,6 +31,7 @@ import io.meeds.content.newsletter.model.NewsletterCampaignItem;
 import io.meeds.content.newsletter.model.NewsletterContentLinkReader;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
+import io.meeds.content.newsletter.storage.NewsletterStorage;
 
 /**
  * Moves a campaign through its preparation and its sending, each move one
@@ -41,6 +42,9 @@ public class NewsletterCampaignWriter {
 
   @Autowired
   private NewsletterCampaignStorage newsletterCampaignStorage;
+
+  @Autowired
+  private NewsletterStorage         newsletterStorage;
 
   /**
    * Stores a test with every one of its addresses, or nothing
@@ -53,13 +57,14 @@ public class NewsletterCampaignWriter {
   }
 
   /**
-   * Stores a campaign with its audience, or nothing
+   * Stores a campaign a manager asked for with its audience, and ends the
+   * newsletter's schedule when it has one, or writes nothing
    *
    * @return its id
    */
   @ContainerTransactional(atomic = true)
   public long createCampaign(long newsletterId, String requestId, long requesterId, String secret, LocalDate date, int suffix) {
-    return newsletterCampaignStorage.createCampaign(newsletterId, requestId, requesterId, secret, date, suffix, Instant.now());
+    return createRequestedCampaign(newsletterId, requestId, requesterId, secret, date, suffix, Instant.now());
   }
 
   @ContainerTransactional(atomic = true)
@@ -109,6 +114,39 @@ public class NewsletterCampaignWriter {
     return newsletterCampaignStorage.startCampaign(id, attempt, designVersion, email, fileIds, items, linkReaders);
   }
 
+  /**
+   * Freezes a scheduled campaign that waits for an approval with everything
+   * its deliveries check, or writes nothing
+   */
+  @ContainerTransactional(atomic = true)
+  public boolean holdCampaign(long id,
+                              int attempt,
+                              int designVersion,
+                              NewsletterEmailContent email,
+                              List<Long> fileIds,
+                              List<NewsletterCampaignItem> items,
+                              List<NewsletterContentLinkReader> linkReaders) {
+    return newsletterCampaignStorage.holdCampaign(id, attempt, designVersion, email, fileIds, items, linkReaders);
+  }
+
+  /**
+   * Ends a scheduled campaign that has nothing new to send, under the claim
+   * that composed it
+   */
+  @ContainerTransactional(atomic = true)
+  public boolean skipPrepared(long id, int attempt, int designVersion, CampaignSkipReason reason) {
+    return newsletterCampaignStorage.skipPrepared(id, attempt, designVersion, reason);
+  }
+
+  /**
+   * @return the files of a cancelled campaign's pictures, which nothing
+   *         serves: their records are deleted, the caller deletes the files
+   */
+  @ContainerTransactional(atomic = true)
+  public List<Long> deleteFiles(long id) {
+    return newsletterCampaignStorage.deleteFiles(id);
+  }
+
   @ContainerTransactional(atomic = true)
   public boolean markSent(long id) {
     return newsletterCampaignStorage.markSent(id, Instant.now());
@@ -117,6 +155,24 @@ public class NewsletterCampaignWriter {
   @ContainerTransactional(atomic = true)
   public boolean skipFailed(long id) {
     return newsletterCampaignStorage.skip(id, CampaignSkipReason.FAILED);
+  }
+
+  /**
+   * Sending a scheduled newsletter now ends its schedule: its row is a draft
+   * again, as its campaign is stored. The newsletter's row is written first,
+   * as a schedule's claim and a deletion do: the campaign's insert reads that
+   * row through its foreign key, and two sendings that both held that read
+   * before asking for the write would wait on each other
+   */
+  long createRequestedCampaign(long newsletterId, // NOSONAR what a campaign not prepared yet is made of
+                               String requestId,
+                               long requesterId,
+                               String secret,
+                               LocalDate date,
+                               int suffix,
+                               Instant now) {
+    newsletterStorage.unschedule(newsletterId);
+    return newsletterCampaignStorage.createCampaign(newsletterId, requestId, requesterId, secret, date, suffix, now);
   }
 
 }

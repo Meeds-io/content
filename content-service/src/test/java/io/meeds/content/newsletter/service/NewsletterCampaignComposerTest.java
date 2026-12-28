@@ -79,6 +79,7 @@ import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.util.NewsletterContentLinkUtils;
 import io.meeds.content.newsletter.util.NewsletterEmailSlotUtils;
 import io.meeds.content.newsletter.model.NewsletterDraftPage;
+import io.meeds.layout.constant.EmailNoNewContent;
 import io.meeds.layout.model.ApplicationSettingsContext;
 import io.meeds.layout.model.AudienceAccess;
 import io.meeds.layout.model.EmailBlock;
@@ -437,6 +438,40 @@ class NewsletterCampaignComposerTest {
                          new NewsletterCampaignItem(0, "activity", "3", CampaignItemAccess.SPACE, 5, false),
                          new NewsletterCampaignItem(0, "activity", "4", CampaignItemAccess.NO_USER, 0, false)),
                  composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE).items());
+  }
+
+  /** A campaign is skipped on this answer: it says nothing while one block lists a content, a block of selected contents included */
+  @Test
+  void testTheEmailHasNothingNewWhenAPeriodListsNothingAndNoBlockListsAContent() throws Exception {
+    page(cell(12, window("a/A", "")), cell(12, window("a/B", "")), cell(12, window("a/C", "<p>Text</p>")));
+    when(emailRendererService.getRenderer("a/A").render(any())).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.NOTHING_PUBLISHED));
+    when(emailRendererService.getRenderer("a/B").render(any())).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.NOTHING_OPEN));
+
+    NewsletterComposition composition = composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE);
+
+    assertEquals(EmailNoNewContent.NOTHING_OPEN, composition.noNewContent());
+    assertTrue(composition.items().isEmpty());
+    // The block that says why shows nothing; the others are composed as ever
+    assertTrue(composition.email().html().contains("<p>Text</p>"), composition.email().html());
+
+    when(emailRendererService.getRenderer("a/A").render(any())).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.LIST_CUT));
+    assertEquals(EmailNoNewContent.LIST_CUT, composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE).noNewContent());
+
+    when(emailRendererService.getRenderer("a/A").render(any())).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.NOTHING_PUBLISHED));
+    when(emailRendererService.getRenderer("a/B").render(any())).thenReturn(null);
+    assertEquals(EmailNoNewContent.NOTHING_PUBLISHED, composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE).noNewContent());
+
+    // One list lists a content: the campaign has something to send
+    when(emailRendererService.getRenderer("a/B").render(any())).thenReturn(listing(EmailListedItem.ofAllUsers("news", "1")));
+    assertNull(composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE).noNewContent());
+  }
+
+  /** With no list of a period, an email that lists nothing is the email its managers designed */
+  @Test
+  void testAnEmailWithNoListOfAPeriodNeverHasNothingNew() throws Exception {
+    page(cell(12, window("a/A", null)), cell(12, window("a/C", "<p>Text</p>")));
+
+    assertNull(composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE).noNewContent());
   }
 
   private static EmailBlock listing(EmailListedItem... items) {

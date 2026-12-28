@@ -20,7 +20,7 @@
 extensionRegistry.registerExtension('WebNotification', 'notification-group-extension', {
   rank: 55,
   name: 'newsletters',
-  plugins: ['NewsletterCampaignPlugin'],
+  plugins: ['NewsletterCampaignPlugin', 'NewsletterNoticePlugin', 'NewsletterSkippedPlugin'],
   icon: 'fa-envelope-open-text',
 });
 extensionRegistry.registerExtension('WebNotification', 'notification-content-extension', {
@@ -28,3 +28,8 @@ extensionRegistry.registerExtension('WebNotification', 'notification-content-ext
   rank: 10,
   vueComponent: Vue.options.components['user-notification-newsletter-campaign'],
 });
+['NewsletterNoticePlugin', 'NewsletterSkippedPlugin'].forEach(type => extensionRegistry.registerExtension('WebNotification', 'notification-content-extension', {
+  type,
+  rank: 10,
+  vueComponent: Vue.options.components['user-notification-newsletter-manager'],
+}));

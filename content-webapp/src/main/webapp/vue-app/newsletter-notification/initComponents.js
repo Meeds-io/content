@@ -18,9 +18,11 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
  */
 import NewsletterCampaignPlugin from './components/NewsletterCampaignPlugin.vue';
+import NewsletterManagerPlugin from './components/NewsletterManagerPlugin.vue';
 
 const components = {
   'user-notification-newsletter-campaign': NewsletterCampaignPlugin,
+  'user-notification-newsletter-manager': NewsletterManagerPlugin,
 };
 
 for (const key in components) {

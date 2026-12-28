@@ -31,6 +31,7 @@ import org.springframework.web.util.HtmlUtils;
 
 import org.exoplatform.services.resources.ResourceBundleService;
 
+import io.meeds.content.activitylist.constant.ActivityListType;
 import io.meeds.content.activitylist.model.ActivityListAudience;
 import io.meeds.content.activitylist.model.ActivityListItem;
 import io.meeds.content.activitylist.model.ActivityListItemAccess;
@@ -40,6 +41,7 @@ import io.meeds.content.activitylist.model.ActivityListSettings;
 import io.meeds.content.activitylist.service.ActivityListService;
 import io.meeds.content.activitylist.service.ActivityListSettingsService;
 import io.meeds.content.activitylist.util.ActivityListNumbersUtils;
+import io.meeds.layout.constant.EmailNoNewContent;
 import io.meeds.layout.model.AudienceAccess;
 import io.meeds.layout.model.EmailBlock;
 import io.meeds.layout.model.EmailListedItem;
@@ -84,14 +86,14 @@ public class ActivityListEmailRendererPlugin implements EmailRendererPlugin {
       return null;
     }
     ActivityListSettings settings = activityListSettingsService.readSettings(context.preferences());
-    ActivityListResult result = activityListService.getItems(settings,
-                                                             access.isEveryUserRecipient() ? ActivityListAudience.everyUserRecipient(access.recipientsAccess()::noUserRecipientOutside)
-                                                                                           : ActivityListAudience.lastEditor(access.editor()),
-                                                             context.locale(),
-                                                             LocalDate.now(activityListService.getZone()));
+    ActivityListAudience audience = access.isEveryUserRecipient() ? ActivityListAudience.everyUserRecipient(access.recipientsAccess()::noUserRecipientOutside)
+                                                                  : ActivityListAudience.lastEditor(access.editor());
+    LocalDate referenceDate = LocalDate.now(activityListService.getZone());
+    ActivityListResult result = activityListService.getItems(settings, audience, context.locale(), referenceDate);
     List<ActivityListItem> items = result == null || result.items() == null ? List.of() : result.items();
     if (items.isEmpty()) {
-      return null;
+      // A list of selected activities lists no period: it has nothing new to miss
+      return settings.type() == ActivityListType.SELECTED ? null : EmailBlock.noNewContent(getNoNewContent(settings, audience, result, context, referenceDate));
     }
     StringBuilder html = new StringBuilder();
     if (StringUtils.isNotBlank(settings.title())) {
@@ -105,6 +107,28 @@ public class ActivityListEmailRendererPlugin implements EmailRendererPlugin {
                                                       .filter(item -> StringUtils.isNotBlank(item.title()) && !item.title().equals(item.url()))
                                                       .map(ActivityListItem::title)
                                                       .toList(), null, items.stream().map(this::toListedItem).toList());
+  }
+
+  /**
+   * Why the list's period lists nothing: its read stopped at its bound, or
+   * the audience alone keeps out what was published, or nothing was. What the
+   * audience keeps out is read a second time, as its manager is told of it:
+   * the list that shows items never pays for that read.
+   */
+  private EmailNoNewContent getNoNewContent(ActivityListSettings settings,
+                                            ActivityListAudience audience,
+                                            ActivityListResult result,
+                                            EmailRenderContext context,
+                                            LocalDate referenceDate) {
+    if (result != null && result.cut()) {
+      return EmailNoNewContent.LIST_CUT;
+    }
+    String editor = context.identity() == null ? null : context.identity().getUserId();
+    if (StringUtils.isBlank(editor)) {
+      return EmailNoNewContent.NOTHING_PUBLISHED;
+    }
+    ActivityListResult told = activityListService.getItems(settings, audience.toldTo(editor), context.locale(), referenceDate);
+    return told == null || told.leftOut() == null || told.leftOut().isEmpty() ? EmailNoNewContent.NOTHING_PUBLISHED : EmailNoNewContent.NOTHING_OPEN;
   }
 
   /** One gone since it was listed is open to no user: what it was open to is not known */

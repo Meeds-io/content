@@ -18,6 +18,7 @@
  */
 package io.meeds.content.newsletter.service;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -35,10 +36,12 @@ import org.springframework.stereotype.Service;
 
 import org.exoplatform.commons.ObjectAlreadyExistsException;
 import org.exoplatform.commons.exception.ObjectNotFoundException;
+import org.exoplatform.commons.utils.ListAccess;
 import org.exoplatform.portal.config.UserACL;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 import org.exoplatform.services.organization.OrganizationService;
+import org.exoplatform.services.organization.User;
 import org.exoplatform.services.security.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.social.core.space.SpaceUtils;
@@ -58,6 +61,7 @@ import io.meeds.content.newsletter.model.NewsletterDetails;
 import io.meeds.content.newsletter.model.NewsletterPage;
 import io.meeds.content.newsletter.model.NewsletterReader;
 import io.meeds.content.newsletter.model.NewsletterSave;
+import io.meeds.content.newsletter.model.NewsletterSchedule;
 import io.meeds.content.newsletter.model.NewsletterSummary;
 import io.meeds.content.newsletter.model.NewsletterWrite;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
@@ -91,6 +95,9 @@ public class NewsletterService {
 
   /** The digits a space id holds at most: a longer reference names no space. */
   private static final int     MAX_ID_DIGITS            = 18;
+
+  /** How many members of the administrators' group are read at a time */
+  private static final int     ADMINISTRATORS_PAGE      = 100;
 
   /** Someone who is not signed in: the Public campaigns alone admit them */
   private static final NewsletterReader VISITOR         =
@@ -173,11 +180,15 @@ public class NewsletterService {
     Map<Long, List<NewsletterAudience>> audiences = newsletterStorage.getAudiences(ids);
     Map<Long, Long> emailsCounts = newsletterStorage.countEmails(ids);
     Map<Long, Long> campaignsCounts = newsletterStorage.countSentCampaigns(ids);
+    Set<Long> waitingIds = newsletterStorage.getWaitingNewsletterIds(ids);
+    Map<Long, NewsletterCampaign> lastCampaigns = newsletterStorage.getLastSentCampaigns(ids);
     return new NewsletterPage(page.stream()
                                   .map(newsletter -> new NewsletterSummary(newsletter,
                                                                            audiences.getOrDefault(newsletter.id(), List.of()),
                                                                            emailsCounts.getOrDefault(newsletter.id(), 0L),
-                                                                           campaignsCounts.getOrDefault(newsletter.id(), 0L)))
+                                                                           campaignsCounts.getOrDefault(newsletter.id(), 0L),
+                                                                           waitingIds.contains(newsletter.id()),
+                                                                           lastCampaigns.get(newsletter.id())))
                                   .toList(),
                               hasMore);
   }
@@ -320,6 +331,56 @@ public class NewsletterService {
     if (updated == null) {
       throw new ObjectNotFoundException(String.format(NOT_FOUND, newsletterId));
     }
+    // A scheduled newsletter's campaigns have no requester to answer for a design no manager saved: its creator does
+    boolean managed = updated.status() == NewsletterStatus.SCHEDULED ? isManagedByWhoAnswersForItsContent(updated) : isManagedByItsLastEditor(updated);
+    return new NewsletterDetails(updated,
+                                 newsletterStorage.getAudience(newsletterId),
+                                 newsletterStorage.getEmails(newsletterId),
+                                 !managed);
+  }
+
+  /**
+   * Saves a newsletter the user manages and schedules it, in one write: a
+   * save that is refused schedules nothing, and a schedule that can't be
+   * written saves nothing. A scheduled campaign is read as the last manager
+   * who saved the design and, before a first Save, as the newsletter's
+   * creator: the newsletter is scheduled only when that person manages it as
+   * this save leaves it, whose audience may change who does.
+   *
+   * @param  newsletterId             the newsletter
+   * @param  save                     the stepper's save
+   * @param  schedule                 the schedule, checked by its caller
+   * @param  firstRun                 the first occurrence of that schedule
+   *                                    saved now
+   * @param  username                 the user
+   * @return                          the saved newsletter, as
+   *                                  {@link #updateNewsletter} tells it
+   * @throws ObjectNotFoundException  when the newsletter does not exist, is
+   *                                    deleted or is not managed by the user
+   * @throws IllegalAccessException   when the user may not save this audience
+   * @throws NewsletterSendRefusedException when who answers for its content
+   *                                    would not manage it: nothing is saved
+   * @throws IllegalArgumentException with a code of {@link NewsletterMessages}
+   *                                    when a value of the save is not accepted
+   */
+  public NewsletterDetails scheduleNewsletter(long newsletterId,
+                                              NewsletterSave save,
+                                              NewsletterSchedule schedule,
+                                              Instant firstRun,
+                                              String username) throws ObjectNotFoundException,
+                                                               IllegalAccessException,
+                                                               NewsletterSendRefusedException {
+    getManagedNewsletter(newsletterId, username);
+    Newsletter updated;
+    try {
+      updated = newsletterWriter.updateAndSchedule(newsletterId, toWrite(save, username), schedule, firstRun, this::isManagedByWhoAnswersForItsContent);
+    } catch (NewsletterNotSchedulableException e) {
+      LOG.debug("Newsletter {} is not scheduled", newsletterId, e);
+      throw new NewsletterSendRefusedException(NewsletterMessages.SCHEDULE_NOT_MANAGED);
+    }
+    if (updated == null) {
+      throw new ObjectNotFoundException(String.format(NOT_FOUND, newsletterId));
+    }
     return new NewsletterDetails(updated,
                                  newsletterStorage.getAudience(newsletterId),
                                  newsletterStorage.getEmails(newsletterId),
@@ -351,6 +412,34 @@ public class NewsletterService {
    */
   public boolean canManage(long newsletterId, String username) {
     return canManage(newsletterStorage.getNewsletter(newsletterId), username);
+  }
+
+  /**
+   * @param  newsletterId the newsletter
+   * @param  limit        how many to return
+   * @return              the users who manage the newsletter now, the limit at
+   *                      most: of the managers of its managing spaces, its
+   *                      Public manager and the platform's administrators,
+   *                      those the management rule admits
+   */
+  public List<String> getManagers(long newsletterId, int limit) {
+    Newsletter newsletter = newsletterStorage.getNewsletter(newsletterId);
+    if (newsletter == null) {
+      return List.of();
+    }
+    Set<String> candidates = new LinkedHashSet<>();
+    for (Long spaceId : newsletterStorage.getManagingSpaceIds(newsletterId)) {
+      Space space = spaceService.getSpaceById(spaceId);
+      if (space != null && space.getManagers() != null) {
+        candidates.addAll(List.of(space.getManagers()));
+      }
+    }
+    org.exoplatform.social.core.identity.model.Identity publicManager = newsletter.publicManagerId() > 0 ? identityManager.getIdentity(newsletter.publicManagerId()) : null;
+    if (publicManager != null && StringUtils.isNotBlank(publicManager.getRemoteId())) {
+      candidates.add(publicManager.getRemoteId());
+    }
+    candidates.addAll(getPlatformAdministrators(limit));
+    return candidates.stream().filter(username -> canManage(newsletter, username)).limit(limit).toList();
   }
 
   /**
@@ -404,6 +493,24 @@ public class NewsletterService {
   private boolean isManagedByItsLastEditor(Newsletter newsletter) {
     org.exoplatform.social.core.identity.model.Identity lastEditor = newsletter.lastEditorId() > 0 ? identityManager.getIdentity(newsletter.lastEditorId()) : null;
     return lastEditor == null || StringUtils.isBlank(lastEditor.getRemoteId()) || canManage(newsletter, lastEditor.getRemoteId());
+  }
+
+  /**
+   * As its preparation reads a scheduled campaign: as the last manager who
+   * saved the design and, when no manager did or that one can no longer be
+   * read, as the newsletter's creator
+   */
+  private boolean isManagedByWhoAnswersForItsContent(Newsletter newsletter) {
+    String editor = getUsername(newsletter.lastEditorId());
+    if (editor == null) {
+      editor = getUsername(newsletter.creatorId());
+    }
+    return editor != null && canManage(newsletter, editor);
+  }
+
+  private String getUsername(long identityId) {
+    org.exoplatform.social.core.identity.model.Identity identity = identityId > 0 ? identityManager.getIdentity(identityId) : null;
+    return identity == null ? null : StringUtils.trimToNull(identity.getRemoteId());
   }
 
   private NewsletterDetails toDetails(Newsletter newsletter) {
@@ -582,6 +689,29 @@ public class NewsletterService {
 
   private boolean isPlatformAdministrator(String username) {
     return userAcl.isAdministrator(userAcl.getUserIdentity(username));
+  }
+
+  /** The super user and the members of the administrators' group that administer the platform, the limit at most */
+  private List<String> getPlatformAdministrators(int limit) {
+    List<String> administrators = new ArrayList<>();
+    if (StringUtils.isNotBlank(userAcl.getSuperUser())) {
+      administrators.add(userAcl.getSuperUser());
+    }
+    try {
+      ListAccess<User> members = organizationService.getUserHandler().findUsersByGroupId(userAcl.getAdminGroups());
+      int size = members.getSize();
+      // The group holds members that administer nothing: the rule is applied to each page, before the bound
+      for (int offset = 0; offset < size && administrators.size() < limit; offset += ADMINISTRATORS_PAGE) {
+        for (User member : members.load(offset, Math.min(ADMINISTRATORS_PAGE, size - offset))) {
+          if (administrators.size() < limit && isPlatformAdministrator(member.getUserName())) {
+            administrators.add(member.getUserName());
+          }
+        }
+      }
+    } catch (Exception e) {
+      LOG.warn("The platform's administrators can't be listed", e);
+    }
+    return administrators;
   }
 
   private boolean canManageSpace(long spaceId, String username) {

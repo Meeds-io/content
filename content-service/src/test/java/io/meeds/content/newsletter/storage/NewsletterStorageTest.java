@@ -92,7 +92,7 @@ public class NewsletterStorageTest extends AbstractSpringConfigurationTest { // 
                                 NewsletterStatus.SCHEDULED,
                                 true,
                                 now,
-                                now),
+                                now, null),
                  newsletter);
     assertNull(newsletterStorage.getNewsletter(entity.getId() + 1000));
   }

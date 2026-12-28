@@ -666,7 +666,7 @@ class NewsletterTemplateServiceTest {
                                                 NewsletterStatus.DRAFT,
                                                 false,
                                                 Instant.now(),
-                                                Instant.now()),
+                                                Instant.now(), null),
                                  List.of(),
                                  List.of());
   }

@@ -719,4 +719,44 @@
     </rollback>
   </changeSet>
 
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-38" dbms="mysql,postgresql,hsqldb">
+    <addColumn tableName="NEWSLETTER_NEWSLETTERS">
+      <column name="SCHEDULE_FREQUENCY" type="VARCHAR(20)" />
+      <column name="SCHEDULE_DAY" type="INT" />
+      <column name="SCHEDULE_TIME" type="INT" />
+      <column name="SCHEDULE_MODE" type="VARCHAR(20)" />
+      <column name="NEXT_RUN" type="TIMESTAMP" />
+      <column name="NOTICED_RUN" type="TIMESTAMP" />
+    </addColumn>
+    <rollback>
+      <dropColumn tableName="NEWSLETTER_NEWSLETTERS" columnName="NOTICED_RUN" />
+      <dropColumn tableName="NEWSLETTER_NEWSLETTERS" columnName="NEXT_RUN" />
+      <dropColumn tableName="NEWSLETTER_NEWSLETTERS" columnName="SCHEDULE_MODE" />
+      <dropColumn tableName="NEWSLETTER_NEWSLETTERS" columnName="SCHEDULE_TIME" />
+      <dropColumn tableName="NEWSLETTER_NEWSLETTERS" columnName="SCHEDULE_DAY" />
+      <dropColumn tableName="NEWSLETTER_NEWSLETTERS" columnName="SCHEDULE_FREQUENCY" />
+    </rollback>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-39" dbms="mysql,postgresql,hsqldb">
+    <addColumn tableName="NEWSLETTER_CAMPAIGNS">
+      <column name="SCHEDULED_RUN" type="TIMESTAMP" />
+      <column name="SENDING_MODE" type="VARCHAR(20)" />
+    </addColumn>
+    <rollback>
+      <dropColumn tableName="NEWSLETTER_CAMPAIGNS" columnName="SENDING_MODE" />
+      <dropColumn tableName="NEWSLETTER_CAMPAIGNS" columnName="SCHEDULED_RUN" />
+    </rollback>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-40" dbms="mysql,postgresql,hsqldb">
+    <createIndex tableName="NEWSLETTER_NEWSLETTERS" indexName="IDX_NEWSLETTER_NEWSLETTERS_NEXT_RUN">
+      <column name="STATUS" />
+      <column name="NEXT_RUN" />
+    </createIndex>
+    <rollback>
+      <dropIndex tableName="NEWSLETTER_NEWSLETTERS" indexName="IDX_NEWSLETTER_NEWSLETTERS_NEXT_RUN" />
+    </rollback>
+  </changeSet>
+
 </databaseChangeLog>
