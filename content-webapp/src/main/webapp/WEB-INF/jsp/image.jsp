@@ -35,7 +35,9 @@
   if (files.size() > 0) {
     PortalRequestContext rcontext = (PortalRequestContext) PortalRequestContext.getCurrentInstance();
     PortalHttpServletResponseWrapper responseWrapper = (PortalHttpServletResponseWrapper) rcontext.getResponse();
-    responseWrapper.addHeader("Link", "</portal/rest/v1/social/attachments/imagePortlet/" + name + "/" + files.get(0).getId() + ">; rel=prefetch; as=image; crossorigin=use-credentials", false);
+    // The browser uses this answer for the <img> of ImageView.vue only if the address is the same and the
+    // announcement holds no crossorigin, since that <img> has none
+    responseWrapper.addHeader("Link", "</portal/rest/v1/social/attachments/imagePortlet/" + name + "/" + files.get(0).getId() + ">; rel=preload; as=image", false);
   }
 %>
 <div class="VuetifyApp">
