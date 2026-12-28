@@ -19,26 +19,33 @@
 package io.meeds.content.newsletter.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.RETURNS_SELF;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import org.exoplatform.commons.api.notification.NotificationContext;
-import org.exoplatform.commons.notification.impl.NotificationContextImpl;
+import org.exoplatform.commons.api.notification.model.ArgumentLiteral;
 import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
@@ -126,23 +133,42 @@ class NewsletterManagerNotifierTest {
 
   /**
    * The platform's context keeps its values in a map that refuses a null one:
-   * the notice of an occurrence to come names no reason, and hands none
+   * the notice of an occurrence to come names no reason, and hands none. The
+   * context is the interface, mocked: what is handed is read from its calls,
+   * by each argument's key
    */
   @Test
   void theNoticeOfAnOccurrenceToComeHandsNoReasonAndASkippedOneItsOwn() {
-    NotificationContext notice = NewsletterManagerNotifier.fill(NotificationContextImpl.cloneInstance(), List.of("mary"), newsletter(1, 5), Instant.ofEpochMilli(90),
-                                                                 "Europe/Paris", null);
+    NotificationContext context = mock(NotificationContext.class, RETURNS_SELF);
 
-    assertEquals(List.of("mary"), notice.value(NewsletterManagerPlugin.RECIPIENTS));
-    assertEquals("3", notice.value(NewsletterManagerPlugin.NEWSLETTER_ID));
-    assertEquals("Weekly", notice.value(NewsletterManagerPlugin.NEWSLETTER_NAME));
-    assertEquals("90", notice.value(NewsletterManagerPlugin.RUN));
-    assertEquals("Europe/Paris", notice.value(NewsletterManagerPlugin.ZONE));
-    assertNull(notice.value(NewsletterManagerPlugin.REASON));
+    NotificationContext notice = NewsletterManagerNotifier.fill(context, List.of("mary"), newsletter(1, 5), Instant.ofEpochMilli(90), "Europe/Paris", null);
 
-    NotificationContext skipped = NewsletterManagerNotifier.fill(NotificationContextImpl.cloneInstance(), List.of("mary"), newsletter(1, 5),
-                                                                  Instant.ofEpochMilli(90), "Europe/Paris", NewsletterSkipNotice.LIST_CUT);
-    assertEquals("LIST_CUT", skipped.value(NewsletterManagerPlugin.REASON));
+    assertSame(context, notice);
+    Map<String, Object> handed = handed(context);
+    assertEquals(List.of("mary"), handed.get(NewsletterManagerPlugin.RECIPIENTS.getKey()));
+    assertEquals("3", handed.get(NewsletterManagerPlugin.NEWSLETTER_ID.getKey()));
+    assertEquals("Weekly", handed.get(NewsletterManagerPlugin.NEWSLETTER_NAME.getKey()));
+    assertEquals("90", handed.get(NewsletterManagerPlugin.RUN.getKey()));
+    assertEquals("Europe/Paris", handed.get(NewsletterManagerPlugin.ZONE.getKey()));
+    assertFalse(handed.containsKey(NewsletterManagerPlugin.REASON.getKey()));
+    assertFalse(handed.containsValue(null));
+
+    NotificationContext skippedContext = mock(NotificationContext.class, RETURNS_SELF);
+    NewsletterManagerNotifier.fill(skippedContext, List.of("mary"), newsletter(1, 5), Instant.ofEpochMilli(90), "Europe/Paris", NewsletterSkipNotice.LIST_CUT);
+    assertEquals("LIST_CUT", handed(skippedContext).get(NewsletterManagerPlugin.REASON.getKey()));
+  }
+
+  /** What was appended to a context, by the key of each argument: two arguments of one type are equal, their keys tell them apart */
+  @SuppressWarnings({ "rawtypes", "unchecked" })
+  private static Map<String, Object> handed(NotificationContext context) {
+    ArgumentCaptor<ArgumentLiteral> arguments = ArgumentCaptor.forClass(ArgumentLiteral.class);
+    ArgumentCaptor<Object> values = ArgumentCaptor.forClass(Object.class);
+    verify(context, atLeastOnce()).append(arguments.capture(), values.capture());
+    Map<String, Object> handed = new HashMap<>();
+    for (int i = 0; i < arguments.getAllValues().size(); i++) {
+      handed.put(arguments.getAllValues().get(i).getKey(), values.getAllValues().get(i));
+    }
+    return handed;
   }
 
   /** Nothing is handed over for a newsletter deleted since its occurrence was read */
