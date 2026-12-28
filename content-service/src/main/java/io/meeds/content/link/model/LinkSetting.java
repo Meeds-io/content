@@ -78,7 +78,6 @@ public class LinkSetting implements Serializable, Cloneable {
    */
   private boolean             allowHide        = false;
 
-
   /**
    * The corners of the cards in pixels: one radius, or the four joined by
    * '-', top left first then clockwise

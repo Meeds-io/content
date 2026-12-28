@@ -111,7 +111,7 @@ public class LinkRest {
   @Operation(summary = "Saves a link application settings with associated links", description = "Saves a link application settings with associated links", method = "GET")
   @ApiResponses(value = {
     @ApiResponse(responseCode = "200", description = "Request fulfilled"),
-    @ApiResponse(responseCode = "400", description = "Invalid color or corners"),
+    @ApiResponse(responseCode = "400", description = "Invalid color, corners or icon size"),
     @ApiResponse(responseCode = "401", description = "Unauthorized"),
   })
   public LinkSettingRestEntity saveLinkSetting(
