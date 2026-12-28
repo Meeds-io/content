@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
@@ -31,6 +32,7 @@ import java.util.function.Consumer;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -40,6 +42,7 @@ import org.springframework.scheduling.support.CronExpression;
 
 import io.meeds.common.ContainerTransactional;
 import io.meeds.content.newsletter.service.NewsletterCampaignService;
+import io.meeds.content.newsletter.service.NewsletterScheduleService;
 import io.meeds.content.newsletter.service.NewsletterSweepService;
 import io.meeds.spring.kernel.ClusterTaskScheduler;
 
@@ -54,6 +57,9 @@ class NewsletterScheduleJobTest {
 
   @Mock
   private ObjectProvider<NewsletterCampaignService> campaignProvider;
+
+  @Mock
+  private ObjectProvider<NewsletterScheduleService> scheduleProvider;
 
   @InjectMocks
   private NewsletterScheduleJob                  job;
@@ -82,6 +88,28 @@ class NewsletterScheduleJobTest {
 
     verify(campaignService).runScheduled();
     verify(sweepProvider).ifAvailable(any());
+  }
+
+  /** The occurrences that are due make their campaigns before the campaigns left unprepared are taken, in the same run */
+  @Test
+  void aRunOfTheJobTakesTheOccurrencesThenTheCampaignsEvenWhenTheOccurrencesFail() {
+    NewsletterScheduleService scheduleService = mock(NewsletterScheduleService.class);
+    NewsletterCampaignService campaignService = mock(NewsletterCampaignService.class);
+    doAnswer(invocation -> {
+      invocation.<Consumer<NewsletterScheduleService>> getArgument(0).accept(scheduleService);
+      throw new IllegalStateException("a read fails");
+    }).when(scheduleProvider).ifAvailable(any());
+    doAnswer(invocation -> {
+      invocation.<Consumer<NewsletterCampaignService>> getArgument(0).accept(campaignService);
+      return null;
+    }).when(campaignProvider).ifAvailable(any());
+
+    job.runSweep();
+
+    InOrder order = inOrder(scheduleService, campaignService, sweepProvider);
+    order.verify(scheduleService).runScheduled();
+    order.verify(campaignService).runScheduled();
+    order.verify(sweepProvider).ifAvailable(any());
   }
 
   /**

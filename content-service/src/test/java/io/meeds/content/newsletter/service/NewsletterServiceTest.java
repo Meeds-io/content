@@ -376,7 +376,7 @@ class NewsletterServiceTest {
                           NewsletterStatus.DRAFT,
                           false,
                           Instant.now(),
-                          Instant.now());
+                          Instant.now(), null);
   }
 
 }

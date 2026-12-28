@@ -26,6 +26,7 @@ import io.meeds.common.persistence.PortableSequence;
 import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.CampaignStatus;
+import io.meeds.content.newsletter.constant.NewsletterSendingMode;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -125,6 +126,15 @@ public class NewsletterCampaignEntity implements Serializable {
   @Column(name = "LAST_EMAIL_ID")
   private Long lastEmailId;
 
+  /** The occurrence of the newsletter's schedule it was made for, null for a campaign sent on request and for a test */
+  @Column(name = "SCHEDULED_RUN")
+  private Instant scheduledRun;
+
+  /** What becomes of it once prepared, as its newsletter's schedule said when it was made; null with no occurrence */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "SENDING_MODE")
+  private NewsletterSendingMode sendingMode;
+
   public NewsletterCampaignEntity(Long id, // NOSONAR the columns of a campaign not prepared yet
                                   Long newsletterId,
                                   CampaignKind kind,
@@ -134,7 +144,7 @@ public class NewsletterCampaignEntity implements Serializable {
                                   CampaignStatus status,
                                   Instant sentDate,
                                   Instant createdDate) {
-    this(id, newsletterId, kind, campaignDate, dateSuffix, requestId, status, sentDate, createdDate, null, null, 0, null, null, null, null, null, null, null, null);
+    this(id, newsletterId, kind, campaignDate, dateSuffix, requestId, status, sentDate, createdDate, null, null, 0, null, null, null, null, null, null, null, null, null, null);
   }
 
 }

@@ -18,6 +18,8 @@
  */
 package io.meeds.content.newsletter.util;
 
+import java.time.LocalTime;
+
 import io.meeds.content.newsletter.entity.NewsletterAudienceEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignAudienceEntity;
 import io.meeds.content.newsletter.entity.NewsletterEmailEntity;
@@ -25,6 +27,7 @@ import io.meeds.content.newsletter.entity.NewsletterEntity;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterEmail;
+import io.meeds.content.newsletter.model.NewsletterSchedule;
 
 public class NewsletterEntityMapper {
 
@@ -45,7 +48,24 @@ public class NewsletterEntityMapper {
                                          entity.getStatus(),
                                          entity.isDeleted(),
                                          entity.getCreatedDate(),
-                                         entity.getUpdatedDate());
+                                         entity.getUpdatedDate(),
+                                         toSchedule(entity));
+  }
+
+  /**
+   * @return the newsletter's schedule, null when its row holds none or only a
+   *         part of one
+   */
+  public static NewsletterSchedule toSchedule(NewsletterEntity entity) {
+    Integer day = entity.getScheduleDay();
+    Integer time = entity.getScheduleTime();
+    if (entity.getScheduleFrequency() == null || entity.getScheduleMode() == null || day == null || time == null) {
+      return null;
+    }
+    return new NewsletterSchedule(entity.getScheduleFrequency(),
+                                  day,
+                                  LocalTime.ofSecondOfDay(time * 60L),
+                                  entity.getScheduleMode());
   }
 
   public static NewsletterAudience fromEntity(NewsletterAudienceEntity entity) {

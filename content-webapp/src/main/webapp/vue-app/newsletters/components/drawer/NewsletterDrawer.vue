@@ -75,15 +75,15 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
           id="newsletterSendingButton"
           :disabled="saving || step !== 4 || !newsletterId || !design.hasDesign"
           class="btn btn-primary"
-          @click="askToSend">
-          {{ $t('newsletters.button.send') }}
+          @click="scheduling ? askToSchedule() : askToSend()">
+          {{ scheduling ? $t('newsletters.button.schedule') : $t('newsletters.button.send') }}
         </v-btn>
       </div>
     </template>
   </exo-drawer>
 </template>
 <script>
-import {emptyForm, escapeHtml, formatNumber, newRequestId, toForm, toDesign, toSave, hasRecipients, stepOfRefusal, pickRefusalKey, openRefusalKey, sendRefusalKey, builderUrl} from '../../js/NewsletterForm.js';
+import {emptyForm, escapeHtml, formatNumber, newRequestId, toForm, toDesign, toSave, toSchedule, scheduleLabel, hasRecipients, stepOfRefusal, pickRefusalKey, openRefusalKey, sendRefusalKey, builderUrl} from '../../js/NewsletterForm.js';
 
 export default {
   data: () => ({
@@ -121,15 +121,23 @@ export default {
     recipientsValid() {
       return hasRecipients(this.form);
     },
-    // The dialog renders its message as HTML: the name is text
+    // The button of the last step follows the Sending step's choice
+    scheduling() {
+      return this.form.sending === 'schedule';
+    },
+    // The dialog renders its message as HTML: the name is text. Sent now, a scheduled newsletter is no
+    // longer scheduled: the confirmation says so
     sendMessage() {
       const name = escapeHtml(this.form.name?.trim() || '');
+      let message;
       if (this.form.audienceType === 'PUBLIC' && !this.recipientsCount) {
-        return this.$t('newsletters.send.publish', {0: name});
+        message = this.$t('newsletters.send.publish', {0: name});
       } else if (this.recipientsCount === 1) {
-        return this.$t('newsletters.send.messageOne', {0: name});
+        message = this.$t('newsletters.send.messageOne', {0: name});
+      } else {
+        message = this.$t('newsletters.send.message', {0: name, 1: formatNumber(this.recipientsCount)});
       }
-      return this.$t('newsletters.send.message', {0: name, 1: formatNumber(this.recipientsCount)});
+      return this.design.scheduled ? `${message} ${this.$t('newsletters.send.scheduleEnds')}` : message;
     },
   },
   created() {
@@ -210,7 +218,7 @@ export default {
     },
     // Resolves to whether the stepper now shows the newsletter as it was stored. Nothing is typed or
     // opened while it runs: the stepper is given `saving`, which disables its fields and its headers
-    save() {
+    save(schedule) {
       if (!this.settingsValid || !this.recipientsValid || this.saving) {
         return Promise.resolve(false);
       }
@@ -218,20 +226,32 @@ export default {
       this.saving = true;
       this.errors = {};
       const id = this.newsletterId;
-      const save = this.$newsletterService.saveNewsletter(id, toSave(this.form));
+      const save = this.$newsletterService.saveNewsletter(id, schedule ? {...toSave(this.form), schedule} : toSave(this.form));
       if (id) {
         const answered = save.then(() => null, () => null);
         this.saves[id] = (this.saves[id] || Promise.resolve()).then(() => answered);
       }
       return save
         .then(newsletter => {
-          // Saved, but the last person who saved the design no longer manages the newsletter
-          this.alert(this.$t(newsletter.campaignsSkipped ? 'newsletters.savedCampaignsSkipped' : 'newsletters.saved'),
-            newsletter.campaignsSkipped ? 'warning' : 'success');
+          if (schedule) {
+            this.alert(this.$t('newsletters.schedule.done', {
+              0: newsletter.name,
+              1: scheduleLabel(newsletter.schedule || schedule, eXo.env.portal.language, (key, params) => this.$t(key, params)),
+            }), 'success');
+          } else {
+            // Saved, but who answers for its campaigns' content, the last person who saved the design or else its
+            // creator, no longer manages the newsletter
+            this.alert(this.$t(newsletter.campaignsSkipped ? 'newsletters.saved.campaignsSkipped' : 'newsletters.saved'),
+              newsletter.campaignsSkipped ? 'warning' : 'success');
+          }
           this.$emit('saved');
           return this.during(use, () => {
             this.newsletterId = newsletter.id;
+            // The Sending step's choice is no part of a save: the stepper keeps it as it holds it, where
+            // the answer tells the schedule as stored
+            const {sending, schedule} = this.form;
             this.show(newsletter);
+            this.form = {...this.form, sending, schedule};
             this.campaignsSkipped = !!newsletter.campaignsSkipped;
             return true;
           });
@@ -294,7 +314,7 @@ export default {
       return pick
         .then(newsletter => {
           // Picking a template is no save of the design in the page builder: what the last save warned of still holds
-          this.alert(this.$t(skipped ? 'newsletters.content.pickedCampaignsSkipped' : 'newsletters.content.picked'), skipped ? 'warning' : 'success');
+          this.alert(this.$t(skipped ? 'newsletters.content.picked.campaignsSkipped' : 'newsletters.content.picked'), skipped ? 'warning' : 'success');
           if (thenOpen && use === this.uses) {
             // Picked for the page builder, which opens on that design: the stepper stays on Content
             this.design = toDesign(newsletter);
@@ -405,6 +425,24 @@ export default {
       }
       const use = this.uses;
       return this.save().then(saved => saved && use === this.uses && this.confirmSending(use));
+    },
+    // A schedule sends the newsletter as stored at each occurrence: what the stepper holds and its schedule
+    // are saved by one request, which stores both or neither. Scheduled, the stepper closes and its
+    // newsletter is listed with the scheduled ones. Refused, the stepper stays, with the reason
+    askToSchedule() {
+      if (!this.settingsValid || !this.recipientsValid) {
+        this.step = this.settingsValid ? 2 : 1;
+        this.focusOpenStep();
+        return Promise.resolve(false);
+      }
+      const use = this.uses;
+      return this.save(toSchedule(this.form)).then(saved => {
+        if (saved) {
+          this.$emit('scheduled');
+          this.during(use, () => this.$refs.drawer.close());
+        }
+        return saved;
+      });
     },
     confirmSending(use) {
       this.saving = true;

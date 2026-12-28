@@ -18,6 +18,7 @@
  */
 package io.meeds.content.activitylist.plugin;
 
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -46,6 +47,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.exoplatform.services.resources.ResourceBundleService;
 import org.exoplatform.services.security.Identity;
 
+import io.meeds.content.activitylist.constant.ActivityListLeftOutReason;
+import io.meeds.content.activitylist.constant.ActivityListType;
+import io.meeds.content.activitylist.model.ActivityListLeftOutItem;
+import io.meeds.layout.constant.EmailNoNewContent;
 import io.meeds.content.activitylist.constant.ActivityListAudienceKind;
 import io.meeds.content.activitylist.model.ActivityListAudience;
 import io.meeds.content.activitylist.model.ActivityListItem;
@@ -135,7 +140,8 @@ class ActivityListEmailRendererPluginTest {
   @Test
   void testTheListIsTheEmailsAudiencesOnTheDayOfTheNewslettersZone() {
     settings(null, null);
-    result(false);
+    // A list that lists an item is read once
+    result(false, item("First", "https://platform.example/a/1", null, null));
     plugin.render(context(AudienceAccess.everyUserRecipient(spaceId -> spaceId == 5)));
     plugin.render(context(AudienceAccess.editor("editor")));
 
@@ -150,12 +156,71 @@ class ActivityListEmailRendererPluginTest {
     assertEquals(LocalDate.now(ZONE), day.getValue());
   }
 
+  /** A list of selected activities lists no period: empty, it has nothing new to miss and says nothing */
   @Test
-  void testNothingToListOrNoAudienceShowsNothing() {
-    settings("Title", null);
+  void testNoAudienceOrASelectionThatListsNothingShowsNothingAndSaysNothing() {
+    settings(ActivityListType.SELECTED);
     result(false);
     assertNull(plugin.render(context(AudienceAccess.editor("editor"))));
     assertNull(plugin.render(context(null)));
+    verify(activityListService, times(1)).getItems(any(), any(), any(), any());
+  }
+
+  /** The newsletter module skips a scheduled campaign on this answer, and tells its managers the reason */
+  @Test
+  void testAPeriodThatListsNothingShowsNothingAndSaysWhy() {
+    for (ActivityListType type : List.of(ActivityListType.ANY_ACTIVITY, ActivityListType.POSTS, ActivityListType.ARTICLES)) {
+      settings(type);
+      when(activityListService.getItems(any(), any(), any(), any())).thenReturn(new ActivityListResult(List.of(), false, false));
+
+      EmailBlock nothingPublished = plugin.render(context(AudienceAccess.editor("editor")));
+
+      assertEquals(EmailNoNewContent.NOTHING_PUBLISHED, nothingPublished.noNewContent(), type.name());
+      assertNull(nothingPublished.html());
+      assertTrue(nothingPublished.listed().isEmpty());
+    }
+  }
+
+  /** What the audience alone keeps out is read as its manager is told of it, a second time and only for a list that lists nothing */
+  @Test
+  void testAPeriodWhoseItemsTheAudienceKeepsOutSaysSo() {
+    settings(ActivityListType.POSTS);
+    when(activityListService.getItems(any(), argThat(audience -> audience != null && audience.manager() == null), any(), any()))
+                                                                                                                         .thenReturn(new ActivityListResult(List.of(), false, false));
+    when(activityListService.getItems(any(), argThat(audience -> audience != null && "editor".equals(audience.manager())), any(), any()))
+                                                                                                                               .thenReturn(new ActivityListResult(List.of(),
+                                                                                                                                                                  false,
+                                                                                                                                                                  false,
+                                                                                                                                                                  List.of(new ActivityListLeftOutItem("Private post",
+                                                                                                                                                                                                      ActivityListLeftOutReason.RECIPIENTS))));
+
+    assertEquals(EmailNoNewContent.NOTHING_OPEN, plugin.render(context(AudienceAccess.editor("editor"))).noNewContent());
+  }
+
+  @Test
+  void testAPeriodWhoseReadStoppedAtItsBoundSaysSo() {
+    settings(ActivityListType.POSTS);
+    when(activityListService.getItems(any(), any(), any(), any())).thenReturn(new ActivityListResult(List.of(), false, true));
+
+    assertEquals(EmailNoNewContent.LIST_CUT, plugin.render(context(AudienceAccess.editor("editor"))).noNewContent());
+    // The bound tells enough: what the audience keeps out is not read
+    verify(activityListService, times(1)).getItems(any(), any(), any(), any());
+  }
+
+  @Test
+  void testAListThatListsItemsGivesNoReasonAndIsReadOnce() {
+    settings(ActivityListType.POSTS);
+    result(false, item("First", "https://platform.example/a/1", 2, 1));
+
+    EmailBlock block = plugin.render(context(AudienceAccess.editor("editor")));
+
+    assertNull(block.noNewContent());
+    assertTrue(block.html().contains("First"));
+    verify(activityListService, times(1)).getItems(any(), any(), any(), any());
+  }
+
+  private void settings(ActivityListType type) {
+    when(activityListSettingsService.readSettings(PREFERENCES)).thenReturn(new ActivityListSettings(type, null, null, null, null, null, null, null, null, 2, "Title", true, null));
   }
 
   private void settings(String title, String seeAllUrl) {

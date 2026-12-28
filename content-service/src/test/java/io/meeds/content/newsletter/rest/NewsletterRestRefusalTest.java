@@ -72,7 +72,7 @@ class NewsletterRestRefusalTest {
 
   private MockedStatic<RestUtils>     restUtils;
 
-  private final NewsletterSaveRestEntity entity = new NewsletterSaveRestEntity("Name", "Subject", NewsletterAudienceType.PUBLIC, List.of(), List.of());
+  private final NewsletterSaveRestEntity entity = new NewsletterSaveRestEntity("Name", "Subject", NewsletterAudienceType.PUBLIC, List.of(), List.of(), null);
 
   private final NewsletterSave        save     = new NewsletterSave("Name", "Subject", NewsletterAudienceType.PUBLIC, List.of(), List.of());
 

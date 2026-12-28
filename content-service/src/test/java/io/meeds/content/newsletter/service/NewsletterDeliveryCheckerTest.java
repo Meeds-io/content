@@ -224,7 +224,7 @@ class NewsletterDeliveryCheckerTest {
     lenient().when(newsletterStorage.getNewsletter(ID)).thenReturn(newsletter(false));
     lenient().when(newsletterStorage.getCampaignAudience(CAMPAIGN)).thenReturn(AUDIENCE);
     lenient().when(newsletterRecipientsService.getCampaignEditor(any(), eq(REQUESTER))).thenReturn("editor");
-    lenient().when(newsletterCampaignStorage.getPreparation(CAMPAIGN)).thenReturn(new NewsletterPreparation(CAMPAIGN, ID, CampaignKind.CAMPAIGN, REQUESTER, "s"));
+    lenient().when(newsletterCampaignStorage.getPreparation(CAMPAIGN)).thenReturn(new NewsletterPreparation(CAMPAIGN, ID, CampaignKind.CAMPAIGN, REQUESTER, "s", null, null));
     lenient().when(newsletterRecipientsService.getCampaignAccess(AUDIENCE, "editor")).thenReturn(AudienceAccess.everyUserRecipient(_ -> true));
   }
 
@@ -550,7 +550,7 @@ class NewsletterDeliveryCheckerTest {
   }
 
   private static Newsletter newsletter(boolean deleted) {
-    return new Newsletter(ID, "Weekly", "This week", "weekly", NewsletterAudienceType.SPACES, 1, 0, 5, NewsletterStatus.DRAFT, deleted, Instant.EPOCH, Instant.EPOCH);
+    return new Newsletter(ID, "Weekly", "This week", "weekly", NewsletterAudienceType.SPACES, 1, 0, 5, NewsletterStatus.DRAFT, deleted, Instant.EPOCH, Instant.EPOCH, null);
   }
 
 }

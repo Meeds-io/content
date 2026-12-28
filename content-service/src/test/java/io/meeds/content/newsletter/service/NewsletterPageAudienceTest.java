@@ -225,7 +225,7 @@ class NewsletterPageAudienceTest {
   private void lenientDetails() throws Exception {
     lenient().when(newsletterService.getNewsletter(ID, MARY))
              .thenReturn(new NewsletterDetails(new Newsletter(ID, "Weekly", null, "weekly", NewsletterAudienceType.SPACES, 1L, 0L, 0L,
-                                                              NewsletterStatus.DRAFT, false, Instant.now(), Instant.now()),
+                                                              NewsletterStatus.DRAFT, false, Instant.now(), Instant.now(), null),
                                                AUDIENCE,
                                                List.of()));
   }
@@ -254,7 +254,7 @@ class NewsletterPageAudienceTest {
                                            NewsletterStatus.DRAFT,
                                            false,
                                            Instant.now(),
-                                           Instant.now());
+                                           Instant.now(), null);
     when(newsletterService.getNewsletter(ID, MARY)).thenReturn(new NewsletterDetails(newsletter,
                                                                                     audienceType == NewsletterAudienceType.PUBLIC ? List.of() :
                                                                                                                                   AUDIENCE,

@@ -140,7 +140,7 @@ class NewsletterChangelogTest {
                                                                    "DESIGN_DRAFTED_VERSION");
 
   /** The changesets the newsletter changelog holds */
-  private static final int          CHANGESETS           = 37;
+  private static final int          CHANGESETS           = 40;
 
   /** The first changeset of the campaigns' sending */
   private static final String       FIRST_SENDING_CHANGESET = "1.0.0-exip-8.0.0.64-25";
@@ -152,6 +152,18 @@ class NewsletterChangelogTest {
                                                                    "NEWSLETTER_UNSUBSCRIPTIONS");
 
   private static final List<String> SENDING_COLUMNS      = List.of("RESOLVED_UNTIL", "RECIPIENTS_COUNT", "LAST_EMAIL_ID");
+
+  /** The first changeset of the newsletters' schedule */
+  private static final String       FIRST_SCHEDULE_CHANGESET = "1.0.0-exip-8.0.0.64-38";
+
+  private static final List<String> SCHEDULE_COLUMNS     = List.of("SCHEDULE_FREQUENCY",
+                                                                   "SCHEDULE_DAY",
+                                                                   "SCHEDULE_TIME",
+                                                                   "SCHEDULE_MODE",
+                                                                   "NEXT_RUN",
+                                                                   "NOTICED_RUN");
+
+  private static final List<String> SCHEDULED_CAMPAIGN_COLUMNS = List.of("SCHEDULED_RUN", "SENDING_MODE");
 
   private Connection                connection;
 
@@ -229,6 +241,25 @@ class NewsletterChangelogTest {
     }
   }
 
+  /** The changesets of the schedule roll back alone, on a database that holds a newsletter and a campaign */
+  @Test
+  void testScheduleChangesetsRollBackAloneAndApplyAgain() throws Exception {
+    liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
+    assertScheduleSchema(true);
+    insertNewsletter(1, "weekly-news");
+    insertCampaign(1, "CAMPAIGN", "DATE '2026-12-14'", 1, "request-1");
+    connection.commit();
+
+    liquibase(MASTER_CHANGELOG).rollback(changesetsSince(FIRST_SCHEDULE_CHANGESET), new Contexts(), new LabelExpression());
+    assertScheduleSchema(false);
+    assertSendingSchema(true);
+    assertEquals(1, count("SELECT COUNT(*) FROM NEWSLETTER_NEWSLETTERS"));
+    assertEquals(1, count("SELECT COUNT(*) FROM NEWSLETTER_CAMPAIGNS"));
+
+    liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
+    assertScheduleSchema(true);
+  }
+
   /** The changesets of the sending roll back alone, on a database that holds a campaign */
   @Test
   void testSendingChangesetsRollBackAloneAndApplyAgain() throws Exception {
@@ -277,11 +308,11 @@ class NewsletterChangelogTest {
   void testTablesHoldEveryColumnTheEntitiesMap() throws Exception {
     liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
 
-    Map<Class<?>, Integer> mappedColumns = new java.util.HashMap<>(Map.of(NewsletterEntity.class, 20,
+    Map<Class<?>, Integer> mappedColumns = new java.util.HashMap<>(Map.of(NewsletterEntity.class, 26,
                                                   NewsletterAudienceEntity.class, 4,
                                                   NewsletterManagingSpaceEntity.class, 3,
                                                   NewsletterEmailEntity.class, 5,
-                                                  NewsletterCampaignEntity.class, 20,
+                                                  NewsletterCampaignEntity.class, 22,
                                                   NewsletterCampaignAudienceEntity.class, 4,
                                                   NewsletterPageEntity.class, 5,
                                                   NewsletterLiveSettingEntity.class, 4,
@@ -463,6 +494,18 @@ class NewsletterChangelogTest {
     for (String sequence : SEQUENCES) {
       assertEquals(present, sequenceExists(sequence), sequence);
     }
+  }
+
+  private void assertScheduleSchema(boolean present) throws SQLException {
+    for (String column : SCHEDULE_COLUMNS) {
+      assertEquals(present, columnExists("NEWSLETTER_NEWSLETTERS", column), column);
+    }
+    for (String column : SCHEDULED_CAMPAIGN_COLUMNS) {
+      assertEquals(present, columnExists("NEWSLETTER_CAMPAIGNS", column), column);
+    }
+    assertEquals(present,
+                 count("SELECT COUNT(*) FROM INFORMATION_SCHEMA.SYSTEM_INDEXINFO WHERE INDEX_NAME = 'IDX_NEWSLETTER_NEWSLETTERS_NEXT_RUN'") > 0,
+                 "IDX_NEWSLETTER_NEWSLETTERS_NEXT_RUN");
   }
 
   private void assertSendingSchema(boolean present) throws SQLException {

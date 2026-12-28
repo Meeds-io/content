@@ -25,6 +25,8 @@ import org.hibernate.annotations.DynamicUpdate;
 
 import io.meeds.common.persistence.PortableSequence;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
+import io.meeds.content.newsletter.constant.NewsletterFrequency;
+import io.meeds.content.newsletter.constant.NewsletterSendingMode;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 
 import jakarta.persistence.Column;
@@ -39,8 +41,8 @@ import lombok.NoArgsConstructor;
 
 /**
  * A newsletter: the publication set up once, whose campaigns are its sendings. A deleted one keeps its row, so its address is never reused.
- * The row has several writers (the stepper's save, the deletion, later the
- * design lock and the schedule): an update writes only the columns it changed,
+ * The row has several writers (the stepper's save, the deletion, the design
+ * lock and the schedule job): an update writes only the columns it changed,
  * so that it never writes back what another writer committed since its read.
  */
 @Entity(name = "Newsletter")
@@ -124,5 +126,79 @@ public class NewsletterEntity implements Serializable {
   /** The design version that opening's draft was made from */
   @Column(name = "DESIGN_DRAFTED_VERSION")
   private Integer designDraftedVersion;
+
+  /** How often it is sent on a schedule, null without one */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "SCHEDULE_FREQUENCY")
+  private NewsletterFrequency scheduleFrequency;
+
+  /** The day its schedule names: of the week when weekly, 1 for Monday to 7 for Sunday; of the month when monthly, 1 to 31 */
+  @Column(name = "SCHEDULE_DAY")
+  private Integer scheduleDay;
+
+  /** The minute of the day its schedule names, read in the module's time zone */
+  @Column(name = "SCHEDULE_TIME")
+  private Integer scheduleTime;
+
+  /** What becomes of a scheduled campaign once it is prepared */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "SCHEDULE_MODE")
+  private NewsletterSendingMode scheduleMode;
+
+  /** The occurrence its next campaign is made for, null without a schedule */
+  @Column(name = "NEXT_RUN")
+  private Instant nextRun;
+
+  /** The occurrence its managers were told of beforehand, null when none was */
+  @Column(name = "NOTICED_RUN")
+  private Instant noticedRun;
+
+  public NewsletterEntity(Long id, // NOSONAR the columns of a newsletter that has no schedule
+                          String name,
+                          String emailSubject,
+                          String address,
+                          NewsletterAudienceType audienceType,
+                          Long creatorId,
+                          Long publicManagerId,
+                          Long lastEditorId,
+                          NewsletterStatus status,
+                          boolean deleted,
+                          Instant createdDate,
+                          Instant updatedDate,
+                          String pageName,
+                          Long nodeId,
+                          Long templateId,
+                          int designVersion,
+                          Long designLockedBy,
+                          Instant designLockedAt,
+                          String designOpening,
+                          Integer designDraftedVersion) {
+    this(id,
+         name,
+         emailSubject,
+         address,
+         audienceType,
+         creatorId,
+         publicManagerId,
+         lastEditorId,
+         status,
+         deleted,
+         createdDate,
+         updatedDate,
+         pageName,
+         nodeId,
+         templateId,
+         designVersion,
+         designLockedBy,
+         designLockedAt,
+         designOpening,
+         designDraftedVersion,
+         null,
+         null,
+         null,
+         null,
+         null,
+         null);
+  }
 
 }

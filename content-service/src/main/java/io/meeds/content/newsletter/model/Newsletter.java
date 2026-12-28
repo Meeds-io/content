@@ -25,7 +25,8 @@ import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 
 /**
- * A newsletter as stored. Identities are social identity ids.
+ * A newsletter as stored. Identities are social identity ids; the schedule is
+ * null for a newsletter that has none.
  */
 public record Newsletter(long id,
                          String name,
@@ -38,6 +39,7 @@ public record Newsletter(long id,
                          NewsletterStatus status,
                          boolean deleted,
                          Instant createdDate,
-                         Instant updatedDate)
+                         Instant updatedDate,
+                         NewsletterSchedule schedule)
     implements Serializable {
 }

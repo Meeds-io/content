@@ -702,7 +702,7 @@ class NewsletterServiceSaveTest {
                                      Long... spaceIds) throws Exception {
     lenient().when(newsletterStorage.getManagingSpaceIds(NEWSLETTER_ID)).thenReturn(List.of(spaceIds));
     when(newsletterWriter.update(anyLong(), any())).thenReturn(new Newsletter(NEWSLETTER_ID, "Name", "Subject", "address", audienceType, USER_ID,
-                                                                             publicManagerId, lastEditorId, NewsletterStatus.DRAFT, false, NOW, NOW));
+                                                                             publicManagerId, lastEditorId, NewsletterStatus.DRAFT, false, NOW, NOW, null));
     NewsletterAudience[] audience = java.util.Arrays.stream(spaceIds)
                                                     .map(id -> new NewsletterAudience(NewsletterAudienceKind.SPACE, String.valueOf(id)))
                                                     .toArray(NewsletterAudience[]::new);
@@ -731,11 +731,11 @@ class NewsletterServiceSaveTest {
                           NewsletterStatus.DRAFT,
                           false,
                           NOW,
-                          NOW);
+                          NOW, null);
   }
 
   private Newsletter stored(NewsletterAudienceType audienceType, boolean deleted) {
-    return new Newsletter(NEWSLETTER_ID, "Name", "Subject", "address", audienceType, USER_ID, 0, 0, NewsletterStatus.DRAFT, deleted, NOW, NOW);
+    return new Newsletter(NEWSLETTER_ID, "Name", "Subject", "address", audienceType, USER_ID, 0, 0, NewsletterStatus.DRAFT, deleted, NOW, NOW, null);
   }
 
 }

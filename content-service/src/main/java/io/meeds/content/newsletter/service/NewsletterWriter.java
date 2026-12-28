@@ -19,13 +19,16 @@
 package io.meeds.content.newsletter.service;
 
 import java.time.Instant;
+import java.util.function.Predicate;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import io.meeds.common.ContainerTransactional;
 import io.meeds.content.newsletter.model.Newsletter;
+import io.meeds.content.newsletter.model.NewsletterSchedule;
 import io.meeds.content.newsletter.model.NewsletterWrite;
+import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
 import io.meeds.content.newsletter.util.NewsletterAddressUtils;
 
@@ -39,6 +42,9 @@ public class NewsletterWriter {
 
   /** How many addresses made from one name are read before giving up. */
   static final int          MAX_ADDRESS_RANK = 1000;
+
+  @Autowired
+  private NewsletterCampaignStorage newsletterCampaignStorage;
 
   @Autowired
   private NewsletterStorage newsletterStorage;
@@ -62,6 +68,34 @@ public class NewsletterWriter {
   @ContainerTransactional(atomic = true)
   public Newsletter update(long newsletterId, NewsletterWrite write) {
     return updateNewsletter(newsletterId, write, Instant.now());
+  }
+
+  /**
+   * Saves a newsletter and its schedule together, or writes nothing
+   *
+   * @param  newsletterId                      the newsletter
+   * @param  write                             the checked save
+   * @param  schedule                          the schedule, its time to the
+   *                                             minute
+   * @param  firstRun                          the first occurrence of that
+   *                                             schedule saved now
+   * @param  schedulable                       whether the newsletter can be
+   *                                             scheduled, asked of it as
+   *                                             this save leaves it
+   * @return                                   the scheduled newsletter, null
+   *                                           when it does not exist or is
+   *                                           deleted
+   * @throws NewsletterNotSchedulableException when the saved newsletter can't
+   *                                             be scheduled: nothing of the
+   *                                             save is kept
+   */
+  @ContainerTransactional(atomic = true)
+  public Newsletter updateAndSchedule(long newsletterId,
+                                      NewsletterWrite write,
+                                      NewsletterSchedule schedule,
+                                      Instant firstRun,
+                                      Predicate<Newsletter> schedulable) {
+    return updateAndScheduleNewsletter(newsletterId, write, schedule, firstRun, schedulable, Instant.now());
   }
 
   /**
@@ -95,8 +129,29 @@ public class NewsletterWriter {
     return newsletterStorage.updateNewsletter(newsletterId, write, now);
   }
 
+  /** The save may change who manages the newsletter: whether it can be scheduled is asked once the save is written, before the schedule is */
+  Newsletter updateAndScheduleNewsletter(long newsletterId, // NOSONAR a save, a schedule and what decides between them
+                                         NewsletterWrite write,
+                                         NewsletterSchedule schedule,
+                                         Instant firstRun,
+                                         Predicate<Newsletter> schedulable,
+                                         Instant now) {
+    Newsletter updated = newsletterStorage.updateNewsletter(newsletterId, write, now);
+    if (updated == null) {
+      return null;
+    } else if (!schedulable.test(updated)) {
+      throw new NewsletterNotSchedulableException(String.format("Newsletter %s can't be scheduled as its save leaves it", newsletterId));
+    }
+    return newsletterStorage.schedule(newsletterId, schedule, firstRun, now);
+  }
+
+  /** A deleted newsletter sends nothing more: its campaigns being prepared or waiting for an approval are cancelled with it */
   boolean deleteNewsletter(long newsletterId, Instant now) {
-    return newsletterStorage.markDeleted(newsletterId, now);
+    boolean deleted = newsletterStorage.markDeleted(newsletterId, now);
+    if (deleted) {
+      newsletterCampaignStorage.cancelUnsent(newsletterId);
+    }
+    return deleted;
   }
 
 }

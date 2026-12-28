@@ -77,4 +77,23 @@ public class NewsletterRestEntity {
    */
   private Boolean                            campaignsSkipped;
 
+  /** Its recurring sending, null when it has none. */
+  private NewsletterScheduleRestEntity       schedule;
+
+  /** The time zone a schedule's time is read in, for the stepper; null in a row of the list. */
+  private String                             timeZone;
+
+  /** How many minutes before an occurrence its managers are told of it, for the stepper; null in a row of the list. */
+  private Integer                            noticeMinutes;
+
+  /** Whether one of its campaigns waits for an approval, for a row of the list; null in the stepper's content. */
+  private Boolean                            waiting;
+
+  /**
+   * The path of the web page of the campaign it sent last, for a row of the
+   * list; null when it sent none. Not named as a campaign row's path is: a
+   * newsletter's row has none of its own.
+   */
+  private String                             lastCampaignPath;
+
 }

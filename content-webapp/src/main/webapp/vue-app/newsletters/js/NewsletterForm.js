@@ -20,6 +20,9 @@
 // The audience types under which groups or spaces are picked
 const LISTED_AUDIENCE_TYPES = new Set(['GROUPS', 'SPACES']);
 
+// The schedule the Sending step offers first: the one the stories give as their example
+const DEFAULT_SCHEDULE = {frequency: 'WEEKLY', day: 5, time: '18:00', mode: 'AUTOMATIC'};
+
 // The step that holds the field each refused value was typed in
 const STEPS_OF_REFUSALS = {
   'newsletter.invalidName': 1,
@@ -33,7 +36,7 @@ const STEPS_OF_REFUSALS = {
  * @returns {object} the form of a newsletter that holds nothing yet
  */
 export function emptyForm() {
-  return {name: '', emailSubject: '', audienceType: null, audience: [], emails: [], emailPending: false};
+  return {name: '', emailSubject: '', audienceType: null, audience: [], emails: [], emailPending: false, sending: 'now', schedule: {...DEFAULT_SCHEDULE}};
 }
 
 /**
@@ -60,6 +63,9 @@ export function toForm(newsletter, administrator) {
     audience: LISTED_AUDIENCE_TYPES.has(newsletter.audienceType) ? newsletter.audience.map(row => ({...row})) : [],
     emails: newsletter.emails.map(email => email.address),
     emailPending: false,
+    // A scheduled newsletter opens on its schedule; any other on Send now, with the schedule the step offers first
+    sending: newsletter.schedule ? 'schedule' : 'now',
+    schedule: {...DEFAULT_SCHEDULE, ...(newsletter.schedule || {})},
   };
 }
 
@@ -73,7 +79,57 @@ export function toDesign(newsletter) {
     templateId: newsletter.templateId || null,
     hasDesign: !!newsletter.hasDesign,
     defaultTemplateId: newsletter.defaultTemplateId || null,
+    // Whether the newsletter is scheduled as stored, and what the Sending step tells of a schedule
+    scheduled: newsletter.status === 'SCHEDULED',
+    timeZone: newsletter.timeZone || null,
+    noticeMinutes: newsletter.noticeMinutes || null,
   };
+}
+
+/**
+ * @param {object} form the stepper's form
+ * @returns {object} its schedule as the server reads it
+ */
+export function toSchedule(form) {
+  const schedule = form.schedule || {};
+  return {frequency: schedule.frequency, day: Number(schedule.day), time: schedule.time, mode: schedule.mode};
+}
+
+/**
+ * @param {number} day a day of the week, 1 for Monday to 7 for Sunday
+ * @param {string} language the reader's language
+ * @returns {string} its name
+ */
+export function weekdayName(day, language) {
+  // The first of January 2024 is a Monday
+  return new Intl.DateTimeFormat(language, {weekday: 'long', timeZone: 'UTC'}).format(new Date(Date.UTC(2024, 0, Number(day))));
+}
+
+/**
+ * @param {string} time a time of the day, HH:mm
+ * @param {string} language the reader's language
+ * @returns {string} that time as the language writes it, in no other time zone than the one it is stored in
+ */
+export function timeLabel(time, language) {
+  const [hours, minutes] = String(time || '').split(':').map(Number);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) {
+    return '';
+  }
+  return new Intl.DateTimeFormat(language, {hour: 'numeric', minute: '2-digit', timeZone: 'UTC'}).format(new Date(Date.UTC(2024, 0, 1, hours, minutes)));
+}
+
+/**
+ * @param {object} schedule a newsletter's schedule
+ * @param {string} language the reader's language
+ * @param {Function} translate the labels' reader
+ * @returns {string} when it is sent, as a row of the list tells it: 'Weekly, Friday at 6:00 PM', 'Monthly, day 31 at 9:00 AM'
+ */
+export function scheduleLabel(schedule, language, translate) {
+  const monthly = schedule.frequency === 'MONTHLY';
+  return translate(monthly ? 'newsletters.sending.monthly' : 'newsletters.sending.weekly', {
+    0: monthly ? schedule.day : weekdayName(schedule.day, language),
+    1: timeLabel(schedule.time, language),
+  });
 }
 
 /**

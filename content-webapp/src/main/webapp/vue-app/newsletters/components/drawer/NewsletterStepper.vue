@@ -110,8 +110,14 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
       class="pa-0 ma-0 no-border">
       <newsletter-sending-step
         v-if="created"
+        :sending="form.sending"
+        :schedule="form.schedule"
+        :time-zone="design.timeZone"
+        :notice-minutes="design.noticeMinutes"
         :has-design="design.hasDesign"
         :saving="saving"
+        @update:sending="$emit('change', {sending: $event})"
+        @update:schedule="$emit('change', {schedule: $event})"
         @send-test="$emit('send-test')" />
     </v-stepper-content>
   </v-stepper>

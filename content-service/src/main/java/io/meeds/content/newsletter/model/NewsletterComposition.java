@@ -20,19 +20,25 @@ package io.meeds.content.newsletter.model;
 
 import java.util.List;
 
+import io.meeds.layout.constant.EmailNoNewContent;
 import io.meeds.layout.model.EmailPicture;
 
 /**
  * A newsletter's page as an email, its pictures not copied yet
  *
- * @param email    the subject and the two parts
- * @param pictures the pictures the HTML shows, each by its reference, unique
- *                   in the HTML and replaced by its copy's address
- * @param items    the contents its blocks list, each once
- * @param links    the links to contents of the platform it holds
+ * @param email        the subject and the two parts
+ * @param pictures     the pictures the HTML shows, each by its reference,
+ *                       unique in the HTML and replaced by its copy's address
+ * @param items        the contents its blocks list, each once
+ * @param links        the links to contents of the platform it holds
+ * @param noNewContent why it has nothing new: a block of it lists the contents
+ *                       of a period and none of its blocks lists a content;
+ *                       null when a block lists one, and when no block lists a
+ *                       period
  */
 public record NewsletterComposition(NewsletterEmailContent email,
                                     List<EmailPicture> pictures,
                                     List<NewsletterCampaignItem> items,
-                                    List<NewsletterComposedLink> links) {
+                                    List<NewsletterComposedLink> links,
+                                    EmailNoNewContent noNewContent) {
 }

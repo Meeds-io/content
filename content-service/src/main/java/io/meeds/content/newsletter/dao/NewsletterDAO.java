@@ -29,6 +29,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
+import io.meeds.content.newsletter.constant.NewsletterFrequency;
+import io.meeds.content.newsletter.constant.NewsletterSendingMode;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.entity.NewsletterEntity;
 
@@ -51,19 +53,27 @@ public interface NewsletterDAO extends JpaRepository<NewsletterEntity, Long> {
   boolean existsByAddress(String address);
 
   /**
-   * What the managers' lists have in common: not deleted, of a status, by its
-   * name, and no draft that was sent or is being sent
+   * What the managers' lists have in common: not deleted, by its name, of a
+   * status, and no draft that was sent or is being sent. A newsletter with a
+   * campaign that waits for an approval is listed with the scheduled ones,
+   * whatever its status: its schedule may have ended since that campaign was
+   * prepared
    */
   String LISTED = """
       n.deleted = false
-        AND n.status = :status
         AND LOWER(n.name) LIKE :name ESCAPE '!'
-        AND (n.status <> io.meeds.content.newsletter.constant.NewsletterStatus.DRAFT
-             OR NOT EXISTS (SELECT c.id FROM NewsletterCampaign c
-                            WHERE c.newsletterId = n.id
-                              AND c.kind = io.meeds.content.newsletter.constant.CampaignKind.CAMPAIGN
-                              AND c.status NOT IN (io.meeds.content.newsletter.constant.CampaignStatus.SKIPPED,
-                                               io.meeds.content.newsletter.constant.CampaignStatus.CANCELLED)))
+        AND ((n.status = :status
+              AND (n.status <> io.meeds.content.newsletter.constant.NewsletterStatus.DRAFT
+                   OR NOT EXISTS (SELECT c.id FROM NewsletterCampaign c
+                                  WHERE c.newsletterId = n.id
+                                    AND c.kind = io.meeds.content.newsletter.constant.CampaignKind.CAMPAIGN
+                                    AND c.status NOT IN (io.meeds.content.newsletter.constant.CampaignStatus.SKIPPED,
+                                                     io.meeds.content.newsletter.constant.CampaignStatus.CANCELLED))))
+             OR (:status = io.meeds.content.newsletter.constant.NewsletterStatus.SCHEDULED
+                 AND EXISTS (SELECT w.id FROM NewsletterCampaign w
+                             WHERE w.newsletterId = n.id
+                               AND w.kind = io.meeds.content.newsletter.constant.CampaignKind.CAMPAIGN
+                               AND w.status = io.meeds.content.newsletter.constant.CampaignStatus.WAITING)))
       """;
 
   /**
@@ -367,5 +377,161 @@ public interface NewsletterDAO extends JpaRepository<NewsletterEntity, Long> {
                     @Param("sweeperId") Long sweeperId,
                     @Param("opening") String opening,
                     @Param("now") Instant now);
+
+  /**
+   * Read by a claim once it has moved the next run: a query, never the
+   * entity its thread has already loaded
+   *
+   * @return what becomes of a campaign once prepared, as the schedule says
+   *         now; null when the newsletter has no schedule
+   */
+  @Query("SELECT n.scheduleMode FROM Newsletter n WHERE n.id = :id")
+  NewsletterSendingMode findScheduleMode(@Param("id") long id);
+
+  /**
+   * A save of the schedule that changes no occurrence: the mode alone is
+   * written, only while the newsletter is scheduled under that very rule, so
+   * that the run planned and the run its managers were told of stay
+   *
+   * @return 1 when the newsletter was scheduled under that rule, else 0
+   */
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query("""
+      UPDATE Newsletter n
+      SET n.scheduleMode = :mode, n.updatedDate = :now
+      WHERE n.id = :newsletterId
+        AND n.deleted = false
+        AND n.status = io.meeds.content.newsletter.constant.NewsletterStatus.SCHEDULED
+        AND n.scheduleFrequency = :frequency
+        AND n.scheduleDay = :day
+        AND n.scheduleTime = :time
+        AND n.nextRun IS NOT NULL
+      """)
+  int setScheduleMode(@Param("newsletterId") Long newsletterId,
+                      @Param("frequency") NewsletterFrequency frequency,
+                      @Param("day") Integer day,
+                      @Param("time") Integer time,
+                      @Param("mode") NewsletterSendingMode mode,
+                      @Param("now") Instant now);
+
+  /**
+   * Schedules a newsletter from its first run, whatever it held: the status,
+   * the whole rule and the runs are written by this one statement, so that no
+   * other writer of the row leaves it with a part of them
+   *
+   * @return 1, or 0 when the newsletter does not exist or is deleted
+   */
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query("""
+      UPDATE Newsletter n
+      SET n.status = io.meeds.content.newsletter.constant.NewsletterStatus.SCHEDULED,
+          n.scheduleFrequency = :frequency,
+          n.scheduleDay = :day,
+          n.scheduleTime = :time,
+          n.scheduleMode = :mode,
+          n.nextRun = :nextRun,
+          n.noticedRun = NULL,
+          n.updatedDate = :now
+      WHERE n.id = :newsletterId
+        AND n.deleted = false
+      """)
+  int schedule(@Param("newsletterId") Long newsletterId,
+               @Param("frequency") NewsletterFrequency frequency,
+               @Param("day") Integer day,
+               @Param("time") Integer time,
+               @Param("mode") NewsletterSendingMode mode,
+               @Param("nextRun") Instant nextRun,
+               @Param("now") Instant now);
+
+  /**
+   * A scheduled newsletter becomes a draft again and holds no rule and no run
+   *
+   * @return 1 when the newsletter was scheduled, else 0
+   */
+  @Modifying
+  @Query("""
+      UPDATE Newsletter n
+      SET n.status = io.meeds.content.newsletter.constant.NewsletterStatus.DRAFT,
+          n.scheduleFrequency = NULL,
+          n.scheduleDay = NULL,
+          n.scheduleTime = NULL,
+          n.scheduleMode = NULL,
+          n.nextRun = NULL,
+          n.noticedRun = NULL
+      WHERE n.id = :newsletterId
+        AND n.status = io.meeds.content.newsletter.constant.NewsletterStatus.SCHEDULED
+      """)
+  int unschedule(@Param("newsletterId") Long newsletterId);
+
+  /**
+   * @param  now      the current time
+   * @param  pageable how many to return
+   * @return          the scheduled newsletters whose next run is due, none
+   *                  deleted, the one due first first
+   */
+  @Query("""
+      SELECT n FROM Newsletter n
+      WHERE n.deleted = false
+        AND n.status = io.meeds.content.newsletter.constant.NewsletterStatus.SCHEDULED
+        AND n.nextRun <= :now
+      ORDER BY n.nextRun ASC, n.id ASC
+      """)
+  List<NewsletterEntity> findDue(@Param("now") Instant now, Pageable pageable);
+
+  /**
+   * The schedule claim, its deciding statement: the next run moves on only
+   * while it is the one that was read as due, on a newsletter still scheduled
+   * and not deleted
+   *
+   * @return 1 when the run was claimed, 0 when another claim took it, the
+   *         schedule changed or ended, or the newsletter was deleted
+   */
+  @Modifying
+  @Query("""
+      UPDATE Newsletter n
+      SET n.nextRun = :nextRun
+      WHERE n.id = :newsletterId
+        AND n.deleted = false
+        AND n.status = io.meeds.content.newsletter.constant.NewsletterStatus.SCHEDULED
+        AND n.nextRun = :dueRun
+      """)
+  int claimRun(@Param("newsletterId") Long newsletterId, @Param("dueRun") Instant dueRun, @Param("nextRun") Instant nextRun);
+
+  /**
+   * @param  now         the current time
+   * @param  noticeUntil the latest run whose notice is due
+   * @param  pageable    how many to return
+   * @return             the scheduled newsletters whose next run is still
+   *                     ahead, within the notice's delay, and of which their
+   *                     managers were not told yet
+   */
+  @Query("""
+      SELECT n FROM Newsletter n
+      WHERE n.deleted = false
+        AND n.status = io.meeds.content.newsletter.constant.NewsletterStatus.SCHEDULED
+        AND n.nextRun > :now
+        AND n.nextRun <= :noticeUntil
+        AND (n.noticedRun IS NULL OR n.noticedRun <> n.nextRun)
+      ORDER BY n.nextRun ASC, n.id ASC
+      """)
+  List<NewsletterEntity> findToNotice(@Param("now") Instant now, @Param("noticeUntil") Instant noticeUntil, Pageable pageable);
+
+  /**
+   * The notice's deciding statement: a run is recorded as told only while it
+   * is the newsletter's next run and was not recorded yet
+   *
+   * @return 1 when this call recorded it, else 0
+   */
+  @Modifying
+  @Query("""
+      UPDATE Newsletter n
+      SET n.noticedRun = :run
+      WHERE n.id = :newsletterId
+        AND n.deleted = false
+        AND n.status = io.meeds.content.newsletter.constant.NewsletterStatus.SCHEDULED
+        AND n.nextRun = :run
+        AND (n.noticedRun IS NULL OR n.noticedRun <> :run)
+      """)
+  int markNoticed(@Param("newsletterId") Long newsletterId, @Param("run") Instant run);
 
 }

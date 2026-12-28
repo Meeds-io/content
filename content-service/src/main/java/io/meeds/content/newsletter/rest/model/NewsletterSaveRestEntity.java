@@ -45,4 +45,11 @@ public class NewsletterSaveRestEntity {
 
   private List<String>                       emailAddresses;
 
+  /**
+   * The recurring sending the stepper's Schedule button sets, with the save
+   * and in its write; null for a save that schedules nothing, which keeps the
+   * schedule the newsletter has. An update reads it, a creation does not.
+   */
+  private NewsletterScheduleRestEntity       schedule;
+
 }
