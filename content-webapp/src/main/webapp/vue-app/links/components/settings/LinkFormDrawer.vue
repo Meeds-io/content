@@ -115,11 +115,11 @@
           :value="$itemLook.withAlpha(link.color)"
           :label="$t('links.label.linkColor')"
           :swatches="$itemLook.SUGGESTED_SWATCHES"
-          class="text-start"
+          class="link-color text-start"
           resettable
           @input="link.color = $event || null" />
         <div class="text-subtitle mt-2">
-          {{ colorHint }}
+          {{ $t('links.label.linkColor.imageHint') }}
         </div>
       </v-form>
     </template>
@@ -162,9 +162,6 @@ export default {
     },
     modified() {
       return this.originalLink && JSON.stringify(this.originalLink) !== JSON.stringify(this.link || {});
-    },
-    colorHint() {
-      return this.$t('links.label.linkColor.imageHint');
     },
     confirmCloseLabels() {
       return {
