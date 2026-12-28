@@ -539,9 +539,10 @@ class SectionTemplateDescriptorsTest {
     assertEquals(12, ((Number) grid.get("colsCount")).intValue(), "the page editor lays the cells on a 12-column grid");
     assertTrue(section.getCssClass().contains("flex-column"), "the cells stack on mobile");
     // A fixed section keeps the shape of its grid, 12 columns by its rows, so
-    // its rows shrink with its width, and hides what overflows: eleven rows
-    // keep the title and the items whole down to a section of about 900px
-    assertEquals(11, getSpan(section, "grid-rows", "md"), "eleven rows: three for the title, four for each row of items");
+    // its rows shrink with its width, and hides what overflows: eight rows keep
+    // the title and the items whole from a section of about 1255px, and cut the
+    // end of the longer item texts below it
+    assertEquals(8, getSpan(section, "grid-rows", "md"), "eight rows: two for the title, three for each row of items");
 
     List<LayoutModel> cells = section.getChildren();
     List<Map<String, Object>> gridCells = (List<Map<String, Object>>) grid.get("children");
@@ -549,7 +550,10 @@ class SectionTemplateDescriptorsTest {
     assertEquals(12, ((Number) gridCells.get(0).get("colsCount")).intValue(), "the title spans the whole width");
     assertEquals(0, ((Number) gridCells.get(0).get("rowIndex")).intValue(), "the title comes first");
     assertNull(cells.get(0).getBorderSize(), "the title has no border");
-    assertEquals(3, getSpan(cells.get(0), "grid-cell-rowspan", "md"), "the title takes three rows, room for its texts");
+    assertEquals(2, getSpan(cells.get(0), "grid-cell-rowspan", "md"), "the title takes two rows");
+    // On a scale where 20 is no margin, the title takes back the 24px the Block
+    // of content keeps around its text, to start where the items' frames do
+    assertEquals(List.of(20, 20, 20, -4), getMargins(cells.get(0).getChildren().get(0)));
     String titleHtml = getText(cells.get(0).getChildren().get(0));
     assertFalse(titleHtml.contains("style="), "the title carries no colour of its own");
     assertTrue(titleHtml.contains("<span class=\"secondary--text\">"), "the eyebrow takes the theme's secondary colour");
@@ -560,15 +564,19 @@ class SectionTemplateDescriptorsTest {
       assertEquals(4, ((Number) gridCells.get(i).get("colsCount")).intValue(), "three columns");
       assertEquals(4, getSpan(cell, "grid-cell-colspan", "md"), "three columns from the medium breakpoint");
       int rowIndex = ((Number) gridCells.get(i).get("rowIndex")).intValue();
-      assertTrue(rowIndex == 3 || rowIndex == 7, "two rows of items under the title");
-      assertEquals(4, getSpan(cell, "grid-cell-rowspan", "md"), "each item is four rows high, room for its texts");
+      assertTrue(rowIndex == 2 || rowIndex == 5, "two rows of items under the title");
+      assertEquals(3, getSpan(cell, "grid-cell-rowspan", "md"), "each item is three rows high");
       assertEquals("1", cell.getBorderSize(), "each item is framed by its cell's border");
       assertNotNull(cell.getBorderColor());
       assertEquals(List.of(BLOCK_OF_CONTENT), cell.getChildren().stream().map(LayoutModel::getContentId).toList());
       String html = getText(cell.getChildren().get(0));
-      assertTrue(html.contains("<img "), "each item has an icon");
+      // The rich text gives an image a 10px margin, as an important rule: the
+      // icon drops its left one, as important too, to start where the item's
+      // title and text do
+      assertTrue(html.contains("<img style=\"margin-left:0 !important\" "), "each item has an icon, flush left");
+      assertTrue(HTMLSanitizer.sanitize(html).contains("margin-left:0 !important"), "the icon keeps its margin once shown");
       assertTrue(html.contains("<h3>"), "each item has a title");
-      assertFalse(html.contains("style="), "an item's texts and link carry no colour of their own");
+      assertFalse(html.matches("(?s).*style=\"[^\"]*color.*"), "an item's texts and link carry no colour of their own");
       if (html.contains("<a ")) {
         assertTrue(html.contains("<a href=\"#\" class=\"text-color\">"), "an item's link takes the section's text colour");
         withLink++;
