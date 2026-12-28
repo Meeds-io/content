@@ -58,7 +58,7 @@
         class="pt-3 px-1 full-width text-truncate-2 text-body">
         {{ showName && name || '' }}
         <v-icon
-          v-if="!link.sameTab"
+          v-if="target === '_blank'"
           size="12"
           class="icon-default-color">
           fa-external-link-alt
@@ -117,10 +117,12 @@ export default {
         urls: true,
         email: true,
         phone: true,
+        anchors: true,
       });
     },
     target() {
-      return this.link?.sameTab && '_self' || '_blank';
+      // An anchor is a section of this page
+      return (this.link?.sameTab || this.url?.startsWith?.('#')) && '_self' || '_blank';
     },
     iconUrl() {
       if (this.link?.iconSrc) {

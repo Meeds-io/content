@@ -32,8 +32,8 @@ import static io.meeds.content.utils.ApplicationSettingsUtils.toBoolean;
 import static io.meeds.content.utils.ApplicationSettingsUtils.toEnum;
 import static io.meeds.content.utils.ApplicationSettingsUtils.toId;
 import static io.meeds.content.utils.ApplicationSettingsUtils.toInt;
+import static io.meeds.content.utils.ApplicationSettingsUtils.toLink;
 import static io.meeds.content.utils.ApplicationSettingsUtils.toTranslations;
-import static io.meeds.content.utils.ApplicationSettingsUtils.toUrl;
 import static io.meeds.content.utils.ApplicationSettingsUtils.translationsSchema;
 
 import java.util.ArrayList;
@@ -193,8 +193,8 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
     link.put(LINK_ID, integerSchema(1, Integer.MAX_VALUE, "Id of a link the read returned, to keep it and its icon; omitted for a new link"));
     link.put(LINK_NAME, translationsSchema(MAX_NAME_LENGTH, "Name per language tag, required in the default language"));
     link.put(LINK_DESCRIPTION, translationsSchema(MAX_TEXT_LENGTH, "Description per language tag, shown in the COLUMN and ROW types"));
-    link.put(LINK_URL, stringSchema("Target: an http(s) URL or a path of the platform; a stored target sent back unchanged is kept"));
-    link.put(LINK_SAME_TAB, booleanSchema("Opens the link in the same tab"));
+    link.put(LINK_URL, stringSchema("Target: an http(s) URL, a path of the platform or the anchor of a section of the page (#anchor); a stored target sent back unchanged is kept"));
+    link.put(LINK_SAME_TAB, booleanSchema("Opens the link in the same tab, as an anchor always does"));
     Map<String, Object> properties = new LinkedHashMap<>();
     properties.put(TYPE, enumSchema(enumNames(LinkDisplayType.class), "Display type"));
     properties.put(HEADER, translationsSchema(MAX_TEXT_LENGTH, "Header per language tag, replacing every language; {} removes the header"));
@@ -203,7 +203,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
                    integerSchema("Icon size in pixels, from 12 to 60; a stored size sent back unchanged is kept"));
     properties.put(SHOW_NAME, booleanSchema("Shows the link names"));
     properties.put(SHOW_DESCRIPTION, booleanSchema("Shows the link descriptions, in the COLUMN and ROW types"));
-    properties.put(SEE_MORE, stringSchema("See more target: an http(s) URL or a path of the platform; an empty text removes it"));
+    properties.put(SEE_MORE, stringSchema("See more target: an http(s) URL, a path of the platform or the anchor of a section of the page (#anchor); an empty text removes it"));
     properties.put(H_ALIGN, enumSchema(enumNames(LinkAlignType.class), "Horizontal alignment"));
     properties.put(V_ALIGN, enumSchema(enumNames(LinkAlignType.class), "Vertical alignment"));
     properties.put(LINKS, arraySchema(objectSchema(link), "The links, in order, replacing the stored list; [] removes them all"));
@@ -367,7 +367,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
       if ("".equals(seeMore)) {
         setting.setSeeMore(null);
       } else if (!seeMore.equals(setting.getSeeMore())) {
-        setting.setSeeMore(toUrl(seeMore, SEE_MORE));
+        setting.setSeeMore(toLink(seeMore, SEE_MORE));
       }
     }
     if (settings.containsKey(H_ALIGN)) {
@@ -428,7 +428,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
         link.setDescription(toTranslations(values.get(LINK_DESCRIPTION), LINK_DESCRIPTION, MAX_TEXT_LENGTH, languages));
       }
       if (values.containsKey(LINK_URL) && !values.get(LINK_URL).equals(link.getUrl())) {
-        link.setUrl(toUrl(values.get(LINK_URL), LINK_URL));
+        link.setUrl(toLink(values.get(LINK_URL), LINK_URL));
       }
       if (values.containsKey(LINK_SAME_TAB)) {
         link.setSameTab(toBoolean(values.get(LINK_SAME_TAB), LINK_SAME_TAB));

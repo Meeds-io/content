@@ -80,6 +80,7 @@ export default {
         urls: true,
         email: true,
         phone: true,
+        anchors: true,
       });
     },
     isColumn() {

@@ -40,7 +40,7 @@
         :class="showDescription && description && 'text-truncate' || 'text-truncate-2'">
         {{ name }}
         <v-icon
-          v-if="!link.sameTab"
+          v-if="target === '_blank'"
           class="mt-n1 text-color"
           size="12">
           fa-external-link-alt
@@ -95,10 +95,12 @@ export default {
         urls: true,
         email: true,
         phone: true,
+        anchors: true,
       });
     },
     target() {
-      return this.link?.sameTab && '_self' || '_blank';
+      // An anchor is a section of this page
+      return (this.link?.sameTab || this.url?.startsWith?.('#')) && '_self' || '_blank';
     },
     iconUrl() {
       if (this.link?.iconSrc) {

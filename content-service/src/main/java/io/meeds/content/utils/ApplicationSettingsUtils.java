@@ -76,6 +76,9 @@ public class ApplicationSettingsUtils {
   private static final Pattern URL_PATTERN       = Pattern.compile("^(?:https?://(?<host>[a-z\\d.-]++)(?::\\d{1,5})?(?<path>/"
       + URL_PATH_CHAR + "*+)?|(?<relative>\\.?/" + URL_PATH_CHAR + "*+))$", Pattern.CASE_INSENSITIVE);
 
+  /** A link to a section of the page, by the anchor set in its options */
+  private static final Pattern SECTION_ANCHOR_LINK = Pattern.compile("^#[A-Za-z\\d-]{1,64}$");
+
   /** One host label: letters and digits, with inner hyphens, 63 at most */
   private static final Pattern URL_HOST_LABEL    = Pattern.compile("^[a-z\\d](?:[a-z\\d-]{0,61}[a-z\\d])?$",
                                                                    Pattern.CASE_INSENSITIVE);
@@ -163,6 +166,14 @@ public class ApplicationSettingsUtils {
       throw notAccepted(option);
     }
     return url;
+  }
+
+  /**
+   * @return the link as given: the anchor of a section of the page
+   *         ('#anchor'), or what {@link #toUrl(Object, String)} accepts
+   */
+  public static String toLink(Object value, String option) {
+    return value instanceof String link && SECTION_ANCHOR_LINK.matcher(link).matches() ? link : toUrl(value, option);
   }
 
   /**
