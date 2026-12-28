@@ -400,6 +400,13 @@ public class NewsletterStorage {
     return newsletterEmailDAO.findById(emailId).filter(email -> !email.isUnsubscribed()).map(NewsletterEmailEntity::getAddress).orElse(null);
   }
 
+  /**
+   * @return whether a newsletter still holds the address, unsubscribed or not
+   */
+  public boolean hasEmail(long emailId) {
+    return newsletterEmailDAO.existsById(emailId);
+  }
+
   public NewsletterCampaign getCampaign(long campaignId) {
     return newsletterCampaignDAO.findCampaign(campaignId);
   }

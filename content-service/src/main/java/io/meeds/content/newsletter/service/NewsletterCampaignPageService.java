@@ -163,7 +163,8 @@ public class NewsletterCampaignPageService {
     Map<ActivityListSelection, ActivityListItemNumbers> numbers =
                                                               newsletterCampaignStorage.getPageNumbers(campaignId,
                                                                                                        () -> newsletterDeliveryChecker.readPageNumbers(campaignId));
-    return NewsletterEmailSlotUtils.withPageLink(NewsletterEmailSlotUtils.withNumbers(shown, numbers::get), null).html();
+    NewsletterEmailContent page = NewsletterEmailSlotUtils.withPageLink(NewsletterEmailSlotUtils.withNumbers(shown, numbers::get), null);
+    return NewsletterEmailSlotUtils.withUnsubscribeLink(page, null, false).html();
   }
 
 }

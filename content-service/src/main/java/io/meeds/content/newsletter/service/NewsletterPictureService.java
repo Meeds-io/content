@@ -21,18 +21,12 @@ package io.meeds.content.newsletter.service;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Date;
 import java.util.List;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.math.NumberUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
@@ -46,6 +40,7 @@ import org.exoplatform.services.log.Log;
 import org.exoplatform.web.security.security.SecureRandomService;
 
 import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
+import io.meeds.content.newsletter.util.NewsletterLinkUtils;
 import io.meeds.layout.model.EmailPicture;
 
 /**
@@ -62,10 +57,6 @@ public class NewsletterPictureService {
   public static final String        PICTURE_PATH   = "/content/rest/newsletters/p/"; // NOSONAR the platform's own address
 
   private static final Log          LOG            = ExoLogger.getLogger(NewsletterPictureService.class);
-
-  private static final String       PURPOSE        = "picture";
-
-  private static final String       ALGORITHM      = "HmacSHA256";
 
   private static final int          SECRET_BYTES   = 32;
 
@@ -84,7 +75,7 @@ public class NewsletterPictureService {
   public String newSecret() {
     byte[] secret = new byte[SECRET_BYTES];
     secureRandomService.getSecureRandom().nextBytes(secret);
-    return encode(secret);
+    return NewsletterLinkUtils.encode(secret);
   }
 
   /**
@@ -148,8 +139,7 @@ public class NewsletterPictureService {
    * @return the path a campaign's copy is served at
    */
   public String getPath(long campaignId, String secret, long fileId) {
-    String payload = campaignId + ":" + fileId;
-    return PICTURE_PATH + encode(payload.getBytes(StandardCharsets.UTF_8)) + "." + encode(sign(secret, payload));
+    return PICTURE_PATH + NewsletterLinkUtils.toToken(secret, campaignId + ":" + fileId, NewsletterLinkUtils.PICTURE_PURPOSE);
   }
 
   /**
@@ -161,25 +151,10 @@ public class NewsletterPictureService {
    * @throws FileStorageException    when the copy can't be read
    */
   public FileItem getPicture(String token) throws ObjectNotFoundException, FileStorageException {
-    String[] parts = StringUtils.split(StringUtils.defaultString(token), '.');
-    if (parts.length != 2) {
-      throw notFound();
-    }
-    String payload;
-    byte[] signature;
-    long campaignId;
-    long fileId;
-    try {
-      payload = new String(Base64.getUrlDecoder().decode(parts[0]), StandardCharsets.UTF_8);
-      signature = Base64.getUrlDecoder().decode(parts[1]);
-      campaignId = Long.parseLong(StringUtils.substringBefore(payload, ":"));
-      fileId = Long.parseLong(StringUtils.substringAfter(payload, ":"));
-    } catch (IllegalArgumentException _) {
-      throw notFound();
-    }
-    String secret = newsletterCampaignStorage.getPicturesSecret(campaignId);
-    if (StringUtils.isBlank(secret)
-        || !MessageDigest.isEqual(sign(secret, payload), signature)
+    String payload = NewsletterLinkUtils.readPayload(token);
+    long campaignId = NumberUtils.toLong(StringUtils.substringBefore(payload, ":"));
+    long fileId = NumberUtils.toLong(StringUtils.substringAfter(payload, ":"));
+    if (!NewsletterLinkUtils.isSigned(token, newsletterCampaignStorage.getLinksSecret(campaignId), NewsletterLinkUtils.PICTURE_PURPOSE)
         || !newsletterCampaignStorage.hasPicture(campaignId, fileId)) {
       throw notFound();
     }
@@ -188,20 +163,6 @@ public class NewsletterPictureService {
       throw notFound();
     }
     return file;
-  }
-
-  private static byte[] sign(String secret, String payload) {
-    try {
-      Mac mac = Mac.getInstance(ALGORITHM);
-      mac.init(new SecretKeySpec(Base64.getUrlDecoder().decode(secret), ALGORITHM));
-      return mac.doFinal((payload + ":" + PURPOSE).getBytes(StandardCharsets.UTF_8));
-    } catch (GeneralSecurityException e) {
-      throw new IllegalStateException("A newsletter's picture address can't be signed", e);
-    }
-  }
-
-  private static String encode(byte[] bytes) {
-    return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
   }
 
   private static ObjectNotFoundException notFound() {

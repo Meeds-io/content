@@ -74,7 +74,7 @@ class NewsletterPictureServiceTest {
     when(secureRandomService.getSecureRandom()).thenReturn(new SecureRandom());
     secret = service.newSecret();
     file = new FileItem(9L, "p", "image/png", "newsletter", 1, null, "", false, null);
-    lenient().when(newsletterCampaignStorage.getPicturesSecret(3)).thenReturn(secret);
+    lenient().when(newsletterCampaignStorage.getLinksSecret(3)).thenReturn(secret);
     lenient().when(newsletterCampaignStorage.hasPicture(3, 9)).thenReturn(true);
     lenient().when(fileService.getFile(9)).thenReturn(file);
   }
@@ -102,7 +102,7 @@ class NewsletterPictureServiceTest {
   @Test
   void testAPictureOfAnotherCampaignOrOfOneNoLongerServedOpensNothing() throws Exception {
     lenient().when(fileService.getFile(11)).thenReturn(file);
-    lenient().when(newsletterCampaignStorage.getPicturesSecret(4)).thenReturn(null);
+    lenient().when(newsletterCampaignStorage.getLinksSecret(4)).thenReturn(null);
     assertThrows(ObjectNotFoundException.class, () -> service.getPicture(token(4, secret, 9)));
 
     assertThrows(ObjectNotFoundException.class, () -> service.getPicture(token(3, secret, 11)));

@@ -168,8 +168,9 @@ class NewsletterCampaignPageServiceTest {
   }
 
   @Test
-  void testThePageShowsTheNumbersOfNowAndNoLinkToItself() throws Exception {
-    String html = ActivityListNumbersUtils.toSlot("news", "7", "{0} reactions") + NewsletterEmailSlotUtils.toPageLinkSlot("Read");
+  void testThePageShowsTheNumbersOfNowAndNoLinkToItselfNorToUnsubscribe() throws Exception {
+    String html = ActivityListNumbersUtils.toSlot("news", "7", "{0} reactions") + NewsletterEmailSlotUtils.toPageLinkSlot("Read")
+        + NewsletterEmailSlotUtils.toUnsubscribeSlot("Unsubscribe", "{0} by email", "{0} this one");
     when(newsletterCampaignStorage.getEmail(91)).thenReturn(new NewsletterEmailContent("s", html, ""));
     when(newsletterDeliveryChecker.readPageNumbers(91)).thenReturn(Map.of(new ActivityListSelection("news", "7"), new ActivityListItemNumbers(30, 9)));
 

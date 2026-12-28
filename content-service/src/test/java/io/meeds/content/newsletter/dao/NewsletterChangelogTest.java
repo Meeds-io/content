@@ -61,6 +61,7 @@ import io.meeds.content.newsletter.entity.NewsletterLiveSettingEntity;
 import io.meeds.content.newsletter.entity.NewsletterManagingSpaceEntity;
 import io.meeds.content.newsletter.entity.NewsletterPageEntity;
 import io.meeds.content.newsletter.entity.NewsletterSiteEntity;
+import io.meeds.content.newsletter.entity.NewsletterUnsubscriptionEntity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Table;
@@ -111,6 +112,7 @@ class NewsletterChangelogTest {
                                                                    "NEWSLETTER_CAMPAIGN_LINK_READERS",
                                                                    "NEWSLETTER_DELIVERIES",
                                                                    "NEWSLETTER_CAMPAIGN_STATS",
+                                                                   "NEWSLETTER_UNSUBSCRIPTIONS",
                                                                    "NEWSLETTER_PAGES",
                                                                    "NEWSLETTER_LIVE_SETTINGS",
                                                                    "NEWSLETTER_SITE");
@@ -138,7 +140,7 @@ class NewsletterChangelogTest {
                                                                    "DESIGN_DRAFTED_VERSION");
 
   /** The changesets the newsletter changelog holds */
-  private static final int          CHANGESETS           = 33;
+  private static final int          CHANGESETS           = 37;
 
   /** The first changeset of the campaigns' sending */
   private static final String       FIRST_SENDING_CHANGESET = "1.0.0-exip-8.0.0.64-25";
@@ -146,7 +148,8 @@ class NewsletterChangelogTest {
   private static final List<String> SENDING_TABLES       = List.of("NEWSLETTER_CAMPAIGN_ITEMS",
                                                                    "NEWSLETTER_CAMPAIGN_LINK_READERS",
                                                                    "NEWSLETTER_DELIVERIES",
-                                                                   "NEWSLETTER_CAMPAIGN_STATS");
+                                                                   "NEWSLETTER_CAMPAIGN_STATS",
+                                                                   "NEWSLETTER_UNSUBSCRIPTIONS");
 
   private static final List<String> SENDING_COLUMNS      = List.of("RESOLVED_UNTIL", "RECIPIENTS_COUNT", "LAST_EMAIL_ID");
 
@@ -287,8 +290,9 @@ class NewsletterChangelogTest {
     mappedColumns.put(NewsletterCampaignFileEntity.class, 4);
     mappedColumns.put(NewsletterCampaignItemEntity.class, 10);
     mappedColumns.put(NewsletterCampaignLinkReaderEntity.class, 6);
-    mappedColumns.put(NewsletterDeliveryEntity.class, 8);
+    mappedColumns.put(NewsletterDeliveryEntity.class, 9);
     mappedColumns.put(NewsletterCampaignStatEntity.class, 4);
+    mappedColumns.put(NewsletterUnsubscriptionEntity.class, 5);
     for (Map.Entry<Class<?>, Integer> entity : mappedColumns.entrySet()) {
       String table = entity.getKey().getAnnotation(Table.class).name();
       int mapped = 0;

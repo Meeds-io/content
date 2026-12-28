@@ -55,6 +55,7 @@ import io.meeds.content.activitylist.util.ActivityListNumbersUtils;
 import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.model.Newsletter;
+import io.meeds.content.newsletter.model.NewsletterAddressedEmail;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
 import io.meeds.content.newsletter.model.NewsletterComposition;
@@ -454,7 +455,7 @@ public class NewsletterCampaignService {
       List<NewsletterCampaignItem> items = readNumbers(composition);
       if (preparation.kind() == CampaignKind.TEST) {
         email = NewsletterEmailSlotUtils.withNumbers(NewsletterContentLinkUtils.toPublicEmail(email, composition.links()), items);
-        email = NewsletterEmailSlotUtils.withPageLink(email, null);
+        email = NewsletterEmailSlotUtils.withUnsubscribeLink(NewsletterEmailSlotUtils.withPageLink(email, null), null, false);
         frozen = newsletterCampaignWriter.startSending(preparation.id(), prepared.attempt(), prepared.designVersion(), email, copies);
       } else {
         email = NewsletterContentLinkUtils.toStoredEmail(email, composition.links());
@@ -492,7 +493,7 @@ public class NewsletterCampaignService {
     int sent = 0;
     for (String address : test.addresses()) {
       try {
-        newsletterMailSender.send(email, address);
+        newsletterMailSender.send(new NewsletterAddressedEmail(email, address, null));
         sent++;
       } catch (Throwable e) { // NOSONAR an Error too leaves the emails that left as they are
         LOG.warn("The test {} of newsletter {} can't be sent to one of its addresses", test.id(), test.newsletterId(), e);

@@ -27,6 +27,7 @@ import org.springframework.stereotype.Component;
 import org.exoplatform.commons.utils.MailUtils;
 import org.exoplatform.services.mail.MailService;
 
+import io.meeds.content.newsletter.model.NewsletterAddressedEmail;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 
 import jakarta.mail.Message.RecipientType;
@@ -48,12 +49,18 @@ public class NewsletterMailSender {
   @Autowired
   private MailService         mailService;
 
-  public void send(NewsletterEmailContent email, String address) throws Exception { // NOSONAR MailService declares it
+  public void send(NewsletterAddressedEmail addressed) throws Exception { // NOSONAR MailService declares it
+    NewsletterEmailContent email = addressed.email();
     MimeMessage message = new MimeMessage(mailService.getMailSession());
     message.setFrom(new InternetAddress(MailUtils.getSenderEmail(), MailUtils.getSenderName(), UTF_8));
-    message.setRecipient(RecipientType.TO, new InternetAddress(address, true));
+    message.setRecipient(RecipientType.TO, new InternetAddress(addressed.address(), true));
     message.setSubject(email.subject(), UTF_8);
     message.setSentDate(new Date());
+    if (addressed.unsubscribeAddress() != null) {
+      // The mail reader's own button: it posts to the address, with no page shown
+      message.setHeader("List-Unsubscribe", "<" + addressed.unsubscribeAddress() + ">");
+      message.setHeader("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
+    }
     message.setContent(toParts(email));
     mailService.sendMessage(message);
   }

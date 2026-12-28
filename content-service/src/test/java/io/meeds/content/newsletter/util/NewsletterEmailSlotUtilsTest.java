@@ -48,4 +48,21 @@ class NewsletterEmailSlotUtilsTest {
     assertSame(email, NewsletterEmailSlotUtils.withPageLink(email, "https://x.example"));
   }
 
+  @Test
+  void testTheUnsubscribeLinkSaysWhatItDoesForItsRecipient() {
+    String slot = NewsletterEmailSlotUtils.toUnsubscribeSlot("Se <désabonner>", "{0} & tout", "{0} & ceci");
+    NewsletterEmailContent email = new NewsletterEmailContent("s", "<p>" + slot + "</p>" + slot + "</td>", "text");
+
+    assertEquals(new NewsletterEmailContent("s", "<p>" + slot + "</p></td>", "text"), NewsletterEmailSlotUtils.withUnsubscribeLink(email, null, true));
+    NewsletterEmailContent user = NewsletterEmailSlotUtils.withUnsubscribeLink(email, "https://x.example/u/a.b", true);
+    assertTrue(user.html().startsWith("<p>" + slot + "</p><p style="), user.html());
+    assertTrue(user.html().contains("<a href=\"https://x.example/u/a.b\""), user.html());
+    assertTrue(user.html().endsWith("Se &lt;désabonner&gt;</a> &amp; tout</p></td>"), user.html());
+    assertEquals("text\n\nSe <désabonner> & tout\nhttps://x.example/u/a.b", user.text());
+    assertTrue(NewsletterEmailSlotUtils.withUnsubscribeLink(email, "https://x.example/u/a.b", false).text().contains("& ceci"));
+
+    NewsletterEmailContent former = new NewsletterEmailContent("s", "<p>x</p>", "x");
+    assertSame(former, NewsletterEmailSlotUtils.withUnsubscribeLink(former, "https://x.example", true));
+  }
+
 }

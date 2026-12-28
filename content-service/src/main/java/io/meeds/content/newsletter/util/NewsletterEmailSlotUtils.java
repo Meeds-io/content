@@ -35,14 +35,18 @@ import io.meeds.content.newsletter.model.NewsletterEmailContent;
 
 /**
  * What a composed email leaves to its reading: the numbers of the contents it
- * lists, and the link to the campaign's web page, which its bottom holds the
- * place and the label of.
+ * lists, and the links to the campaign's web page and to unsubscribe, which its
+ * bottom holds the places and the labels of.
  */
 public final class NewsletterEmailSlotUtils {
 
-  private static final String  PREFIX    = "[[campaign-page:";
+  private static final String  PREFIX             = "[[campaign-page:";
 
-  private static final Pattern PAGE_LINK = Pattern.compile("\\[\\[campaign-page:([\\w-]+)]]");
+  private static final Pattern PAGE_LINK          = Pattern.compile("\\[\\[campaign-page:([\\w-]+)]]");
+
+  private static final String  UNSUBSCRIBE_PREFIX = "[[campaign-unsubscribe:";
+
+  private static final Pattern UNSUBSCRIBE_LINK   = Pattern.compile("\\[\\[campaign-unsubscribe:([\\w-]+):([\\w-]+):([\\w-]+)]]");
 
   private NewsletterEmailSlotUtils() {
     // Utility class
@@ -52,7 +56,46 @@ public final class NewsletterEmailSlotUtils {
    * @param label the text of the link to the campaign's page
    */
   public static String toPageLinkSlot(String label) {
-    return PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(label.getBytes(StandardCharsets.UTF_8)) + "]]";
+    return PREFIX + encode(label) + "]]";
+  }
+
+  /**
+   * @param label           the text of the link to unsubscribe
+   * @param userSentence    what it does for a user, {0} being the link
+   * @param addressSentence what it does for an email address, {0} being the
+   *                          link
+   */
+  public static String toUnsubscribeSlot(String label, String userSentence, String addressSentence) {
+    return UNSUBSCRIBE_PREFIX + encode(label) + ":" + encode(userSentence) + ":" + encode(addressSentence) + "]]";
+  }
+
+  /**
+   * @param  email   a composed email
+   * @param  address where its recipient unsubscribes, null when it is shown to
+   *                   nobody in particular
+   * @param  user    whether that recipient is a user, not an email address
+   * @return         the email with the link, in its text part too, or without
+   *                 its place. A place typed in a block, above the email's
+   *                 own, stays the text it is
+   */
+  public static NewsletterEmailContent withUnsubscribeLink(NewsletterEmailContent email, String address, boolean user) {
+    int start = email.html().lastIndexOf(UNSUBSCRIBE_PREFIX);
+    Matcher slot = UNSUBSCRIBE_LINK.matcher(email.html());
+    if (start < 0 || !slot.find(start)) {
+      return email;
+    }
+    String before = email.html().substring(0, slot.start());
+    String after = email.html().substring(slot.end());
+    if (address == null) {
+      return new NewsletterEmailContent(email.subject(), before + after, email.text());
+    }
+    String label = decode(slot.group(1));
+    String sentence = decode(slot.group(user ? 2 : 3));
+    String link = String.format("<a href=\"%s\" rel=\"noopener noreferrer\" style=\"color:#707070\">%s</a>", escape(address), escape(label));
+    return new NewsletterEmailContent(email.subject(),
+                                      before + "<p style=\"margin:16px 0 0;text-align:center;font-size:12px;color:#707070\">"
+                                          + escape(sentence).replace("{0}", link) + "</p>" + after,
+                                      (email.text() + "\n\n" + sentence.replace("{0}", label) + "\n" + address).strip());
   }
 
   /**
@@ -74,7 +117,7 @@ public final class NewsletterEmailSlotUtils {
     if (address == null) {
       return new NewsletterEmailContent(email.subject(), before + after, email.text());
     }
-    String label = new String(Base64.getUrlDecoder().decode(slot.group(1)), StandardCharsets.UTF_8);
+    String label = decode(slot.group(1));
     String link = String.format("<p style=\"margin:16px 0 0;padding:16px 0 0;border-top:1px solid #e0e0e0;text-align:center;font-size:12px\">"
         + "<a href=\"%s\" rel=\"noopener noreferrer\">%s</a></p>", escape(address), escape(label));
     return new NewsletterEmailContent(email.subject(), before + link + after, (email.text() + "\n\n" + label + ": " + address).strip());
@@ -100,6 +143,14 @@ public final class NewsletterEmailSlotUtils {
     return new NewsletterEmailContent(email.subject(),
                                       ActivityListNumbersUtils.fillHtml(email.html(), numbers),
                                       ActivityListNumbersUtils.fillText(email.text(), numbers));
+  }
+
+  private static String encode(String text) {
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(text.getBytes(StandardCharsets.UTF_8));
+  }
+
+  private static String decode(String text) {
+    return new String(Base64.getUrlDecoder().decode(text), StandardCharsets.UTF_8);
   }
 
   private static String escape(String text) {

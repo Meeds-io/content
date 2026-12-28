@@ -75,6 +75,7 @@ import io.meeds.content.newsletter.model.NewsletterDelivery;
 import io.meeds.content.newsletter.model.NewsletterDeliveryBatch;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.model.NewsletterNarrowing;
+import io.meeds.content.newsletter.model.NewsletterRecipientCheck;
 import io.meeds.content.newsletter.model.NewsletterRecipientPage;
 import io.meeds.content.newsletter.model.NewsletterSending;
 import io.meeds.content.newsletter.storage.NewsletterDeliveryStorage;
@@ -89,7 +90,7 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
 
   private static final NewsletterEmailContent EMAIL     = new NewsletterEmailContent("Weekly", "<p>Hello</p>", "Hello");
 
-  private static final NewsletterSending      SENDING   = new NewsletterSending(List.of(), EMAIL, List.of(), List.of(), "https://platform/newsletter/weekly/2026-12-24");
+  private static final NewsletterSending      SENDING   = new NewsletterSending(List.of(), EMAIL, List.of(), List.of(), "Weekly news", "https://platform", "/newsletter/weekly/2026-12-24", "s");
 
   private static final NewsletterNarrowing    UNCHANGED = new NewsletterNarrowing(List.of(), List.of(), List.of());
 
@@ -114,6 +115,8 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
 
   private final NewsletterMailSender          mailSender  = mock(NewsletterMailSender.class);
 
+  private final NewsletterNotifier            notifier    = mock(NewsletterNotifier.class);
+
   private final MockEnvironment               environment = new MockEnvironment();
 
   private NewsletterSenderService             service;
@@ -125,8 +128,10 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
     service = newNode();
     when(checker.readNarrowing(anyLong())).thenReturn(UNCHANGED);
     when(checker.readSending(anyLong())).thenReturn(SENDING);
-    when(checker.getEmail(any(), any())).thenAnswer(call -> new NewsletterAddressedEmail(EMAIL,
-                                                                                        call.<NewsletterDelivery> getArgument(0).recipientId() + "@example.com"));
+    when(checker.check(any(), any())).thenAnswer(call -> {
+      long recipient = call.<NewsletterDelivery> getArgument(0).recipientId();
+      return new NewsletterRecipientCheck("user" + recipient, new NewsletterAddressedEmail(EMAIL, recipient + "@example.com", null));
+    });
   }
 
   @After
@@ -142,20 +147,20 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
 
     run();
     assertEquals(Integer.valueOf(3), newsletterCampaignDAO.findById(id).orElseThrow().getRecipientsCount());
-    verify(mailSender, never()).send(any(), anyString());
+    verify(mailSender, never()).send(any());
     run();
-    verify(mailSender, times(2)).send(any(), anyString());
+    verify(mailSender, times(2)).send(any());
     assertEquals(CampaignStatus.SENDING, newsletterStorage.getCampaign(id).status());
     run();
     restartTransaction();
 
     for (int recipient : List.of(11, 12, 13)) {
-      verify(mailSender, times(1)).send(EMAIL, recipient + "@example.com");
+      verify(mailSender, times(1)).send(new NewsletterAddressedEmail(EMAIL, recipient + "@example.com", null));
     }
     assertEquals(CampaignStatus.SENT, newsletterStorage.getCampaign(id).status());
-    assertEquals(Map.of(CampaignStat.RECEIVED, 3L, CampaignStat.FAILED, 0L, CampaignStat.SKIPPED, 0L), getStats(id));
+    assertEquals(Map.of(CampaignStat.RECEIVED, 3L, CampaignStat.FAILED, 0L, CampaignStat.SKIPPED, 0L, CampaignStat.UNSUBSCRIBED, 0L), getStats(id));
     run();
-    verify(mailSender, times(3)).send(any(), anyString());
+    verify(mailSender, times(3)).send(any());
   }
 
   @Test
@@ -210,13 +215,13 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
   public void testASkippedRecipientGetsNothingAndTheCampaignEnds() throws Exception {
     long id = createSending("sender-2");
     recipients(11, 12);
-    doReturn(null).when(checker).getEmail(org.mockito.ArgumentMatchers.argThat(delivery -> delivery != null && delivery.recipientId() == 11), any());
+    doReturn(null).when(checker).check(org.mockito.ArgumentMatchers.argThat(delivery -> delivery != null && delivery.recipientId() == 11), any());
 
     run();
     run();
 
-    verify(mailSender, times(1)).send(any(), anyString());
-    assertEquals(Map.of(CampaignStat.RECEIVED, 1L, CampaignStat.FAILED, 0L, CampaignStat.SKIPPED, 1L), getStats(id));
+    verify(mailSender, times(1)).send(any());
+    assertEquals(Map.of(CampaignStat.RECEIVED, 1L, CampaignStat.FAILED, 0L, CampaignStat.SKIPPED, 1L, CampaignStat.UNSUBSCRIBED, 0L), getStats(id));
     assertEquals(CampaignStatus.SENT, newsletterStorage.getCampaign(id).status());
   }
 
@@ -225,7 +230,7 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
     environment.setProperty(NewsletterSenderService.MAX_ATTEMPTS_PROPERTY, "2");
     long id = createSending("sender-3");
     recipients(11, 12);
-    doThrow(new IllegalStateException("smtp")).when(mailSender).send(any(), eq("11@example.com"));
+    doThrow(new IllegalStateException("smtp")).when(mailSender).send(to("11@example.com"));
 
     run();
     run();
@@ -233,9 +238,9 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
     run();
     run();
 
-    verify(mailSender, times(2)).send(any(), eq("11@example.com"));
-    verify(mailSender, times(1)).send(any(), eq("12@example.com"));
-    assertEquals(Map.of(CampaignStat.RECEIVED, 1L, CampaignStat.FAILED, 1L, CampaignStat.SKIPPED, 0L), getStats(id));
+    verify(mailSender, times(2)).send(to("11@example.com"));
+    verify(mailSender, times(1)).send(to("12@example.com"));
+    assertEquals(Map.of(CampaignStat.RECEIVED, 1L, CampaignStat.FAILED, 1L, CampaignStat.SKIPPED, 0L, CampaignStat.UNSUBSCRIBED, 0L), getStats(id));
     assertEquals(CampaignStatus.SENT, newsletterStorage.getCampaign(id).status());
   }
 
@@ -248,13 +253,13 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
 
     run();
     run();
-    verify(mailSender, never()).send(any(), anyString());
+    verify(mailSender, never()).send(any());
     NewsletterDeliveryEntity delivery = newsletterDeliveryDAO.findAll().getFirst();
     assertEquals(DeliveryStatus.PENDING, delivery.getStatus());
     assertEquals(1, delivery.getAttempts());
 
     run();
-    verify(mailSender).send(any(), anyString());
+    verify(mailSender).send(any());
   }
 
   @Test
@@ -266,7 +271,7 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
     run();
     run();
 
-    verify(mailSender, never()).send(any(), anyString());
+    verify(mailSender, never()).send(any());
     assertEquals(Long.valueOf(1), getStats(id).get(CampaignStat.SKIPPED));
   }
 
@@ -283,7 +288,7 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
       sending.countDown();
       release.await(20, TimeUnit.SECONDS);
       return null;
-    }).when(mailSender).send(any(), eq("11@example.com"));
+    }).when(mailSender).send(to("11@example.com"));
 
     NewsletterSenderService otherNode = newNode();
     try {
@@ -292,15 +297,15 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
       startRun(service);
       startRun(otherNode);
       awaitIdle(otherNode);
-      verify(mailSender, never()).send(any(), eq("12@example.com"));
+      verify(mailSender, never()).send(to("12@example.com"));
     } finally {
       release.countDown();
       awaitIdle(service);
       otherNode.shutdown();
     }
     run();
-    verify(mailSender, times(1)).send(any(), eq("11@example.com"));
-    verify(mailSender, times(1)).send(any(), eq("12@example.com"));
+    verify(mailSender, times(1)).send(to("11@example.com"));
+    verify(mailSender, times(1)).send(to("12@example.com"));
   }
 
   /** The claim ended while the batch waited: another turn holds the delivery */
@@ -316,12 +321,12 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
       });
       other.start();
       other.join();
-      return new NewsletterAddressedEmail(EMAIL, "11@example.com");
-    }).when(checker).getEmail(any(), any());
+      return new NewsletterRecipientCheck("user11", new NewsletterAddressedEmail(EMAIL, "11@example.com", null));
+    }).when(checker).check(any(), any());
 
     run();
 
-    verify(mailSender, never()).send(any(), anyString());
+    verify(mailSender, never()).send(any());
     restartTransaction();
     assertEquals(DeliveryStatus.PENDING, newsletterDeliveryDAO.findAll().getFirst().getStatus());
   }
@@ -343,7 +348,7 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
     run();
     run();
 
-    verify(mailSender, times(1)).send(any(), anyString());
+    verify(mailSender, times(1)).send(any());
     assertEquals(Long.valueOf(1), getStats(id).get(CampaignStat.FAILED));
   }
 
@@ -406,7 +411,67 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
     assertEquals(DeliveryStatus.PENDING, delivery.getStatus());
     assertEquals(0, delivery.getAttempts());
     run();
-    verify(mailSender, times(1)).send(any(), anyString());
+    verify(mailSender, times(1)).send(any());
+  }
+
+  /** Tried again, the email is not a second onsite notification */
+  @Test
+  public void testAUserIsNotifiedOnsiteOnceWhateverTheAttemptsOfTheirEmail() throws Exception {
+    createSending("sender-13");
+    recipients(11);
+    doThrow(new IllegalStateException("smtp")).doNothing().when(mailSender).send(any());
+
+    run();
+    run();
+    run();
+
+    verify(mailSender, times(2)).send(any());
+    verify(notifier, times(1)).notifyCampaign("user11", "Weekly news", "/newsletter/weekly/2026-12-24");
+  }
+
+  @Test
+  public void testAUserWhoGetsNoEmailIsNotifiedAndSkipped() throws Exception {
+    long id = createSending("sender-14");
+    recipients(11);
+    doReturn(new NewsletterRecipientCheck("user11", null)).when(checker).check(any(), any());
+
+    run();
+    run();
+
+    verify(notifier).notifyCampaign(eq("user11"), any(), any());
+    verify(mailSender, never()).send(any());
+    assertEquals(Long.valueOf(1), getStats(id).get(CampaignStat.SKIPPED));
+    assertEquals(CampaignStatus.SENT, newsletterStorage.getCampaign(id).status());
+  }
+
+  @Test
+  public void testAnEmailAddressAndAFormerRecipientAreNotNotified() throws Exception {
+    createSending("sender-15");
+    recipients(11, 12);
+    doReturn(new NewsletterRecipientCheck(null, new NewsletterAddressedEmail(EMAIL, "11@example.com", null)), (Object) null).when(checker).check(any(), any());
+
+    run();
+    run();
+
+    verify(mailSender, times(1)).send(any());
+    verify(notifier, never()).notifyCampaign(any(), any(), any());
+  }
+
+  @Test
+  public void testANotificationThatFailsKeepsNoEmailFromLeaving() throws Exception {
+    long id = createSending("sender-16");
+    recipients(11);
+    doThrow(new NoClassDefFoundError("notification")).when(notifier).notifyCampaign(any(), any(), any());
+
+    run();
+    run();
+
+    verify(mailSender).send(to("11@example.com"));
+    assertEquals(Long.valueOf(1), getStats(id).get(CampaignStat.RECEIVED));
+  }
+
+  private static NewsletterAddressedEmail to(String address) {
+    return org.mockito.ArgumentMatchers.argThat(email -> email != null && address.equals(email.address()));
   }
 
   private NewsletterSenderService newNode() {
@@ -419,6 +484,7 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
     ReflectionTestUtils.setField(node, "newsletterRecipientReader", reader);
     ReflectionTestUtils.setField(node, "newsletterDeliveryChecker", checker);
     ReflectionTestUtils.setField(node, "newsletterMailSender", mailSender);
+    ReflectionTestUtils.setField(node, "newsletterNotifier", notifier);
     ReflectionTestUtils.setField(node, "environment", environment);
     doAnswer(_ -> Instant.now().truncatedTo(ChronoUnit.SECONDS).plus(minute, ChronoUnit.MINUTES)).when(node).now();
     return node;

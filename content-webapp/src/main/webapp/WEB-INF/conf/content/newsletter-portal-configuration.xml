@@ -77,4 +77,133 @@
     </component-plugin>
   </external-component-plugins>
 
+  <!-- The one setting of all newsletters, onsite and by email -->
+  <external-component-plugins>
+    <target-component>org.exoplatform.commons.api.notification.service.setting.PluginSettingService</target-component>
+    <component-plugin profiles="layout">
+      <name>notification.groups</name>
+      <set-method>registerGroupConfig</set-method>
+      <type>org.exoplatform.commons.api.notification.plugin.GroupProviderPlugin</type>
+      <description>The group of the newsletters' notifications</description>
+      <init-params>
+        <object-param>
+          <name>newsletters</name>
+          <description>The newsletters' notifications</description>
+          <object type="org.exoplatform.commons.api.notification.plugin.config.GroupConfig">
+            <field name="id">
+              <string>newsletters</string>
+            </field>
+            <field name="resourceBundleKey">
+              <string>UINotification.label.newsletters</string>
+            </field>
+            <field name="order">
+              <string>101</string>
+            </field>
+          </object>
+        </object-param>
+      </init-params>
+    </component-plugin>
+  </external-component-plugins>
+
+  <external-component-plugins>
+    <target-component>org.exoplatform.commons.api.notification.service.setting.PluginContainer</target-component>
+    <component-plugin profiles="layout">
+      <name>notification.plugins</name>
+      <set-method>addPlugin</set-method>
+      <type>io.meeds.content.newsletter.plugin.NewsletterCampaignPlugin</type>
+      <description>A campaign of a newsletter to its user recipients</description>
+      <init-params>
+        <object-param>
+          <name>template.NewsletterCampaignPlugin</name>
+          <description>The newsletters' notifications</description>
+          <object type="org.exoplatform.commons.api.notification.plugin.config.PluginConfig">
+            <field name="pluginId">
+              <string>NewsletterCampaignPlugin</string>
+            </field>
+            <field name="resourceBundleKey">
+              <string>UINotification.label.NewsletterCampaignPlugin</string>
+            </field>
+            <field name="order">
+              <string>1</string>
+            </field>
+            <field name="defaultConfig">
+              <collection type="java.util.ArrayList">
+                <value>
+                  <string>Instantly</string>
+                </value>
+              </collection>
+            </field>
+            <field name="groupId">
+              <string>newsletters</string>
+            </field>
+            <field name="bundlePath">
+              <string>locale.portlet.content.Content</string>
+            </field>
+            <field name="mutable">
+              <boolean>false</boolean>
+            </field>
+          </object>
+        </object-param>
+      </init-params>
+    </component-plugin>
+  </external-component-plugins>
+
+  <!-- A channel with no template for a type sends an empty message -->
+  <external-component-plugins>
+    <target-component>org.exoplatform.commons.api.notification.channel.ChannelManager</target-component>
+    <component-plugin profiles="layout">
+      <name>newsletters.no.message</name>
+      <set-method>registerTemplateProvider</set-method>
+      <type>io.meeds.content.newsletter.plugin.NewsletterNoMessageTemplateProvider</type>
+      <description>Sends no email: the newsletters' own sender sends the campaign's</description>
+      <init-params>
+        <value-param>
+          <name>channel-id</name>
+          <value>MAIL_CHANNEL</value>
+        </value-param>
+      </init-params>
+    </component-plugin>
+    <component-plugin profiles="push-notifications">
+      <name>newsletters.no.message</name>
+      <set-method>registerTemplateProvider</set-method>
+      <type>io.meeds.content.newsletter.plugin.NewsletterNoMessageTemplateProvider</type>
+      <description>Sends nothing to the mobile application: a campaign is notified onsite and by email</description>
+      <init-params>
+        <value-param>
+          <name>channel-id</name>
+          <value>PUSH_CHANNEL</value>
+        </value-param>
+      </init-params>
+    </component-plugin>
+  </external-component-plugins>
+
+  <!-- On for the users who saved their notification settings before the newsletters, on every channel active when it runs: no notificationChannelId -->
+  <external-component-plugins>
+    <target-component>org.exoplatform.commons.upgrade.UpgradeProductService</target-component>
+    <component-plugin profiles="layout">
+      <name>NewsletterCampaignPlugin</name>
+      <set-method>addUpgradePlugin</set-method>
+      <type>io.meeds.social.notification.upgrade.NotificationUpgradePlugin</type>
+      <description>Turns the newsletters on for the users who saved their notification settings before</description>
+      <init-params>
+        <value-param>
+          <name>product.group.id</name>
+          <value>org.exoplatform.social</value>
+        </value-param>
+        <value-param>
+          <name>plugin.execution.order</name>
+          <value>95</value>
+        </value-param>
+        <value-param>
+          <name>notificationPluginId</name>
+          <value>NewsletterCampaignPlugin</value>
+        </value-param>
+        <value-param>
+          <name>plugin.upgrade.execute.once</name>
+          <value>true</value>
+        </value-param>
+      </init-params>
+    </component-plugin>
+  </external-component-plugins>
+
 </configuration>
