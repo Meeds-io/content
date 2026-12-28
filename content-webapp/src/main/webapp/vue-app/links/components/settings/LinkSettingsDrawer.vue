@@ -151,6 +151,7 @@
                       <setting-option
                         :label="$t('links.label.addHeader')"
                         :value="showHeader"
+                        class="links-show-header"
                         @input="showHeader = $event" />
                       <translation-text-field
                         v-if="showHeader && settings?.header"
@@ -168,6 +169,7 @@
                       <setting-option
                         :label="$t('links.label.addSeeMore')"
                         :value="seeMore"
+                        class="links-show-see-all"
                         @input="seeMore = $event" />
                       <v-text-field
                         v-if="seeMore"
@@ -259,6 +261,8 @@ export default {
     valid: false,
     maxHeaderLength: 50,
     settingsHeader: null,
+    // The label key a new list's header holds, and the text shown for it
+    headerKey: null,
     layouts: ['COLUMN', 'ROW', 'CARDS'],
     // The looks left since the drawer is opened, by layout
     visitedLooks: {},
@@ -400,6 +404,7 @@ export default {
             const defaultHeaderValue = this.settings.header[this.$root.defaultLanguage];
             if (defaultHeaderValue.includes('.') && this.$te(defaultHeaderValue)) {
               this.settings.header[this.$root.defaultLanguage] = this.$t(defaultHeaderValue);
+              this.headerKey = {key: defaultHeaderValue, text: this.settings.header[this.$root.defaultLanguage]};
             }
           }
           this.seeMore = !!this.settings?.seeMore?.length;
@@ -424,6 +429,7 @@ export default {
       this.visitedLooks = {};
       this.lookVersion++;
       this.originalSettings = null;
+      this.headerKey = null;
       this.links = null;
       this.loading = false;
       this.saving = false;
@@ -458,6 +464,10 @@ export default {
       const settings = {
         ...this.settings
       };
+      // An unchanged header sends its key back, so that each viewer keeps reading it in their language
+      if (this.headerKey && settings.header?.[this.$root.defaultLanguage] === this.headerKey.text) {
+        settings.header = {...settings.header, [this.$root.defaultLanguage]: this.headerKey.key};
+      }
       this.links.forEach((link, index) => link.order = index);
       settings.links = this.links && JSON.parse(JSON.stringify(this.links)) || [];
       settings.links.forEach(l => delete l.iconSrc);
