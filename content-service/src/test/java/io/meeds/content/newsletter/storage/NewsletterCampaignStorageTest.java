@@ -107,13 +107,13 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
     assertFalse(newsletterCampaignStorage.hasPicture(id, 51));
 
     newsletterCampaignWriter.claim(id, 3, STALE);
-    assertNull(newsletterCampaignStorage.getPicturesSecret(id));
+    assertNull(newsletterCampaignStorage.getLinksSecret(id));
     restartTransaction();
     assertTrue(newsletterCampaignWriter.startSending(id, 1, 0, EMAIL, List.of(51L, 52L)));
 
     assertFalse(newsletterCampaignWriter.startSending(id, 1, 0, EMAIL, List.of(53L)));
     restartTransaction();
-    assertEquals("secret", newsletterCampaignStorage.getPicturesSecret(id));
+    assertEquals("secret", newsletterCampaignStorage.getLinksSecret(id));
     assertTrue(newsletterCampaignStorage.hasPicture(id, 52));
     assertFalse(newsletterCampaignStorage.hasPicture(id, 53));
     restartTransaction();
@@ -137,7 +137,7 @@ public class NewsletterCampaignStorageTest extends AbstractSpringConfigurationTe
     assertTrue(newsletterCampaignWriter.skipFailed(skipped));
     assertFalse(newsletterCampaignWriter.markSent(skipped));
     restartTransaction();
-    assertNull(newsletterCampaignStorage.getPicturesSecret(skipped));
+    assertNull(newsletterCampaignStorage.getLinksSecret(skipped));
     restartTransaction();
     assertEquals(CampaignStatus.SENT, newsletterStorage.getCampaign(sent).status());
     assertEquals(CampaignStatus.SKIPPED, newsletterStorage.getCampaign(skipped).status());

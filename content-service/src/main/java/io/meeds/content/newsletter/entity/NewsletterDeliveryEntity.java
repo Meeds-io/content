@@ -77,4 +77,8 @@ public class NewsletterDeliveryEntity implements Serializable {
   @Column(name = "FAILURE")
   private DeliveryFailure failure;
 
+  /** Whether the user was handed its onsite notification, once whatever the attempts of its email */
+  @Column(name = "NOTIFIED", nullable = false)
+  private boolean notified;
+
 }

@@ -105,6 +105,18 @@ public class NewsletterCampaignComposer {
 
   static final String               PAGE_LINK_LABEL         = "Read this newsletter online";
 
+  static final String               UNSUBSCRIBE_KEY         = "newsletter.email.unsubscribe";
+
+  static final String               UNSUBSCRIBE_LABEL       = "Unsubscribe";
+
+  static final String               UNSUBSCRIBE_USER_KEY    = "newsletter.email.unsubscribe.user";
+
+  static final String               UNSUBSCRIBE_USER_LABEL  = "{0} to stop receiving newsletters by email.";
+
+  static final String               UNSUBSCRIBE_ADDRESS_KEY = "newsletter.email.unsubscribe.address";
+
+  static final String               UNSUBSCRIBE_ADDRESS_LABEL = "{0} to stop receiving this newsletter.";
+
   static final String               CONTENT_LINK_TYPES_BUNDLE = "locale.portlet.ContentLink";
 
   static final String               RESTRICTED_ACCESS_KEY   = "contentLink.restrictedAccess";
@@ -396,7 +408,11 @@ public class NewsletterCampaignComposer {
         + "><tr><td align=\"center\" style=\"padding:16px\"><table role=\"presentation\" width=\"" + WIDTH
         + "\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"width:100%;max-width:" + WIDTH
         + "px;background-color:#ffffff\"><tr><td style=\"padding:16px;font-family:Helvetica,Arial,sans-serif;font-size:14px;"
-        + "line-height:1.5;color:#20282c\">" + content + NewsletterEmailSlotUtils.toPageLinkSlot(getPageLinkLabel(locale)) + "</td></tr></table></td></tr></table></body></html>";
+        + "line-height:1.5;color:#20282c\">" + content + NewsletterEmailSlotUtils.toPageLinkSlot(getEmailLabel(PAGE_LINK_KEY, PAGE_LINK_LABEL, locale))
+        + NewsletterEmailSlotUtils.toUnsubscribeSlot(getEmailLabel(UNSUBSCRIBE_KEY, UNSUBSCRIBE_LABEL, locale),
+                                                     getEmailLabel(UNSUBSCRIBE_USER_KEY, UNSUBSCRIBE_USER_LABEL, locale),
+                                                     getEmailLabel(UNSUBSCRIBE_ADDRESS_KEY, UNSUBSCRIBE_ADDRESS_LABEL, locale))
+        + "</td></tr></table></td></tr></table></body></html>";
   }
 
   /**
@@ -450,9 +466,9 @@ public class NewsletterCampaignComposer {
     return typeBundle != null && typeBundle.containsKey(typeKey) ? typeBundle.getString(typeKey) : getRestrictedMark(locale);
   }
 
-  private String getPageLinkLabel(Locale locale) {
+  private String getEmailLabel(String key, String defaultLabel, Locale locale) {
     ResourceBundle bundle = resourceBundleService.getResourceBundle(EMAIL_BUNDLE, locale);
-    return bundle == null || !bundle.containsKey(PAGE_LINK_KEY) ? PAGE_LINK_LABEL : bundle.getString(PAGE_LINK_KEY);
+    return bundle == null || !bundle.containsKey(key) ? defaultLabel : bundle.getString(key);
   }
 
   private String getRestrictedMark(Locale locale) {

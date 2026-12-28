@@ -20,6 +20,9 @@ package io.meeds.content.newsletter.model;
 
 /**
  * An email as one recipient gets it, with where it goes
+ *
+ * @param unsubscribeAddress where that recipient unsubscribes, null for a test,
+ *                             which has nothing to unsubscribe from
  */
-public record NewsletterAddressedEmail(NewsletterEmailContent email, String address) {
+public record NewsletterAddressedEmail(NewsletterEmailContent email, String address, String unsubscribeAddress) {
 }

@@ -190,7 +190,7 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
                    @Param("designVersion") int designVersion,
                    @Param("attempt") int attempt);
 
-  /** Read by whoever holds a picture's address: the secret alone, never the email */
+  /** Read by whoever holds the address of a picture or an Unsubscribe link: the secret alone, never the email */
   @Query("SELECT c.secret FROM NewsletterCampaign c WHERE c.id = :id AND c.status IN :statuses")
   String findSecret(@Param("id") long id, @Param("statuses") Collection<CampaignStatus> statuses);
 

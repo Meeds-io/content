@@ -40,6 +40,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.exoplatform.commons.utils.MailUtils;
 import org.exoplatform.services.mail.MailService;
 
+import io.meeds.content.newsletter.model.NewsletterAddressedEmail;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 
 import jakarta.mail.Session;
@@ -59,17 +60,7 @@ class NewsletterMailSenderTest {
   /** Read back from the bytes a server gets, not from the object that was built */
   @Test
   void testTheEmailHoldsItsTextThenItsHtmlFromThePlatformsSender() throws Exception {
-    when(mailService.getMailSession()).thenReturn(Session.getInstance(new Properties()));
-    try (MockedStatic<MailUtils> mailUtils = mockStatic(MailUtils.class)) {
-      mailUtils.when(MailUtils::getSenderEmail).thenReturn("noreply@platform.example");
-      mailUtils.when(MailUtils::getSenderName).thenReturn("Société");
-      sender.send(new NewsletterEmailContent("L'été \uD83D\uDCF0", "<p>é</p>", "é"), "a@example.com");
-    }
-    ArgumentCaptor<MimeMessage> message = ArgumentCaptor.forClass(MimeMessage.class);
-    verify(mailService).sendMessage(message.capture());
-    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-    message.getValue().writeTo(bytes);
-    MimeMessage received = new MimeMessage(null, new ByteArrayInputStream(bytes.toByteArray()));
+    MimeMessage received = sendAndRead(null);
 
     assertEquals("L'été \uD83D\uDCF0", received.getSubject());
     InternetAddress from = (InternetAddress) received.getFrom()[0];
@@ -83,6 +74,32 @@ class NewsletterMailSenderTest {
     assertTrue(parts.getBodyPart(1).isMimeType("text/html"));
     assertEquals("<p>é</p>", parts.getBodyPart(1).getContent());
     assertNull(received.getHeader("List-Unsubscribe"));
+    assertNull(received.getHeader("List-Unsubscribe-Post"));
+  }
+
+  /** RFC 8058: the address between angle brackets, and the one value of the second header */
+  @Test
+  void testAMailReaderIsToldWhereItUnsubscribesInOneClick() throws Exception {
+    String address = "https://platform.example/content/rest/newsletters/u/" + "a".repeat(40) + "." + "b".repeat(43);
+
+    MimeMessage received = sendAndRead(address);
+
+    assertEquals("<" + address + ">", received.getHeader("List-Unsubscribe", null));
+    assertEquals("List-Unsubscribe=One-Click", received.getHeader("List-Unsubscribe-Post", null));
+  }
+
+  private MimeMessage sendAndRead(String unsubscribeAddress) throws Exception {
+    when(mailService.getMailSession()).thenReturn(Session.getInstance(new Properties()));
+    try (MockedStatic<MailUtils> mailUtils = mockStatic(MailUtils.class)) {
+      mailUtils.when(MailUtils::getSenderEmail).thenReturn("noreply@platform.example");
+      mailUtils.when(MailUtils::getSenderName).thenReturn("Société");
+      sender.send(new NewsletterAddressedEmail(new NewsletterEmailContent("L'été \uD83D\uDCF0", "<p>é</p>", "é"), "a@example.com", unsubscribeAddress));
+    }
+    ArgumentCaptor<MimeMessage> message = ArgumentCaptor.forClass(MimeMessage.class);
+    verify(mailService).sendMessage(message.capture());
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    message.getValue().writeTo(bytes);
+    return new MimeMessage(null, new ByteArrayInputStream(bytes.toByteArray()));
   }
 
 }

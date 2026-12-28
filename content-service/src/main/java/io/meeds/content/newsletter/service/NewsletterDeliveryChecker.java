@@ -60,7 +60,9 @@ import io.meeds.content.newsletter.model.NewsletterDelivery;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.model.NewsletterNarrowing;
 import io.meeds.content.newsletter.model.NewsletterPreparation;
+import io.meeds.content.newsletter.model.NewsletterRecipientCheck;
 import io.meeds.content.newsletter.model.NewsletterSending;
+import io.meeds.content.newsletter.plugin.NewsletterCampaignPlugin;
 import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
 import io.meeds.content.newsletter.storage.NewsletterDeliveryStorage;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
@@ -167,8 +169,10 @@ public class NewsletterDeliveryChecker {
                                  newsletterCampaignStorage.getEmail(campaignId),
                                  newsletterDeliveryStorage.getItems(campaignId),
                                  newsletterDeliveryStorage.getLinkReaders(campaignId),
-                                 StringUtils.removeEnd(CommonsUtils.getCurrentDomain(), "/")
-                                     + NewsletterAddressUtils.toCampaignPath(newsletter.address(), campaign.campaignDate(), campaign.dateSuffix()));
+                                 newsletter.name(),
+                                 StringUtils.removeEnd(CommonsUtils.getCurrentDomain(), "/"),
+                                 NewsletterAddressUtils.toCampaignPath(newsletter.address(), campaign.campaignDate(), campaign.dateSuffix()),
+                                 newsletterCampaignStorage.getLinksSecret(campaignId));
   }
 
   /**
@@ -192,16 +196,16 @@ public class NewsletterDeliveryChecker {
   }
 
   /**
-   * @return the email as the recipient gets it, null when they no longer do,
-   *         when the campaign is no longer being sent or when its newsletter
-   *         was deleted
+   * @return what the recipient gets, null when they are none any more or may
+   *         no longer open what the campaign lists, when it is no longer being
+   *         sent or when its newsletter was deleted. A user who gets no email
+   *         is still notified onsite, where their own settings decide too
    */
-  public NewsletterAddressedEmail getEmail(NewsletterDelivery delivery, NewsletterSending sending) {
+  public NewsletterRecipientCheck check(NewsletterDelivery delivery, NewsletterSending sending) {
     if (!isSending(delivery.campaignId())) {
       return null;
     }
-    return delivery.recipientType() == DeliveryRecipientType.USER ? getUserEmail(delivery.recipientId(), sending)
-                                                                  : getAddressEmail(delivery.recipientId(), sending);
+    return delivery.recipientType() == DeliveryRecipientType.USER ? checkUser(delivery, sending) : checkAddress(delivery, sending);
   }
 
   private boolean isSending(long campaignId) {
@@ -213,8 +217,8 @@ public class NewsletterDeliveryChecker {
     return newsletter != null && !newsletter.deleted() && campaign.status() == CampaignStatus.SENDING;
   }
 
-  private NewsletterAddressedEmail getUserEmail(long identityId, NewsletterSending sending) {
-    Identity identity = identityManager.getIdentity(identityId);
+  private NewsletterRecipientCheck checkUser(NewsletterDelivery delivery, NewsletterSending sending) {
+    Identity identity = identityManager.getIdentity(delivery.recipientId());
     if (identity == null || !identity.isEnable() || identity.isDeleted()) {
       return null;
     }
@@ -222,39 +226,60 @@ public class NewsletterDeliveryChecker {
     org.exoplatform.services.security.Identity aclIdentity = userAcl.getUserIdentity(username);
     if (aclIdentity == null
         || !newsletterService.isInAudience(sending.audience(), aclIdentity, username)
-        || !receivesEmails(username)
         || !sending.items().stream().allMatch(item -> admits(item, username))) {
       return null;
     }
     String address = identity.getProfile() == null ? null : identity.getProfile().getEmail();
-    if (!NewsletterEmailAddressUtils.isValid(StringUtils.defaultString(address))) {
-      return null;
+    if (!NewsletterEmailAddressUtils.isValid(StringUtils.defaultString(address)) || !receivesEmails(username)) {
+      return new NewsletterRecipientCheck(username, null);
     }
-    return toEmail(sending, address, NewsletterContentLinkUtils.toUserEmail(sending.email(), sending.linkReaders(), aclIdentity), true);
+    NewsletterEmailContent email = NewsletterContentLinkUtils.toUserEmail(sending.email(), sending.linkReaders(), aclIdentity);
+    return new NewsletterRecipientCheck(username, toEmail(delivery, sending, address, email, true));
   }
 
-  private NewsletterAddressedEmail getAddressEmail(long emailId, NewsletterSending sending) {
-    String address = newsletterStorage.getSubscribedAddress(emailId);
+  private NewsletterRecipientCheck checkAddress(NewsletterDelivery delivery, NewsletterSending sending) {
+    String address = newsletterStorage.getSubscribedAddress(delivery.recipientId());
     if (address == null || sending.items().stream().anyMatch(NewsletterCampaignItem::closedToAddresses)) {
       return null;
     }
-    return toEmail(sending, address, NewsletterContentLinkUtils.toAnyoneEmail(sending.email(), sending.linkReaders()), sending.isPublic());
+    NewsletterEmailContent email = NewsletterContentLinkUtils.toAnyoneEmail(sending.email(), sending.linkReaders());
+    return new NewsletterRecipientCheck(null, toEmail(delivery, sending, address, email, sending.isPublic()));
   }
 
   /** An address of a newsletter that is not Public opens no page: its email holds no link to it */
-  private static NewsletterAddressedEmail toEmail(NewsletterSending sending, String address, NewsletterEmailContent email, boolean opensPage) {
-    return new NewsletterAddressedEmail(NewsletterEmailSlotUtils.withPageLink(NewsletterEmailSlotUtils.withNumbers(email, sending.items()),
-                                                                              opensPage ? sending.pageAddress() : null),
-                                        address);
+  private static NewsletterAddressedEmail toEmail(NewsletterDelivery delivery,
+                                                  NewsletterSending sending,
+                                                  String address,
+                                                  NewsletterEmailContent email,
+                                                  boolean opensPage) {
+    String unsubscribeAddress = sending.domain() + NewsletterUnsubscribeService.getPath(delivery, sending.secret());
+    NewsletterEmailContent linked = NewsletterEmailSlotUtils.withPageLink(NewsletterEmailSlotUtils.withNumbers(email, sending.items()),
+                                                                          opensPage ? sending.pageAddress() : null);
+    return new NewsletterAddressedEmail(NewsletterEmailSlotUtils.withUnsubscribeLink(linked,
+                                                                                     unsubscribeAddress,
+                                                                                     delivery.recipientType() == DeliveryRecipientType.USER),
+                                        address,
+                                        unsubscribeAddress);
   }
 
-  /** The platform's own rules for an email it sends a user */
+  /**
+   * The platform's own rules for a notification it sends a user by email. The
+   * type is read from the store: a user may have unsubscribed on another node,
+   * whose change this one's cache doesn't hold yet.
+   */
   private boolean receivesEmails(String username) {
-    if (!pluginSettingService.isChannelActive(MailChannel.ID)) {
+    if (!pluginSettingService.isChannelActive(MailChannel.ID)
+        || !pluginSettingService.isActive(MailChannel.ID, NewsletterCampaignPlugin.ID)) {
       return false;
     }
     UserSetting setting = userSettingService.get(username);
-    return setting != null && setting.isEnabled() && setting.isChannelGloballyActive(MailChannel.ID);
+    if (setting == null) {
+      // The platform's answer for a failed read: the delivery is tried again
+      throw new IllegalStateException(String.format("The notification settings of user %s can't be read", username));
+    }
+    return setting.isEnabled()
+           && setting.isChannelGloballyActive(MailChannel.ID)
+           && userSettingService.isChannelPluginStoredActive(username, MailChannel.ID, NewsletterCampaignPlugin.ID);
   }
 
   private boolean admits(NewsletterCampaignItem item, String username) {

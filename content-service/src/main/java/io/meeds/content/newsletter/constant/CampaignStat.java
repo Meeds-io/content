@@ -19,8 +19,8 @@
 package io.meeds.content.newsletter.constant;
 
 /**
- * A counter of a campaign's deliveries.
+ * A counter of a campaign: how its deliveries ended, and how many recipients unsubscribed from it.
  */
 public enum CampaignStat {
-  RECEIVED, FAILED, SKIPPED;
+  RECEIVED, FAILED, SKIPPED, UNSUBSCRIBED;
 }

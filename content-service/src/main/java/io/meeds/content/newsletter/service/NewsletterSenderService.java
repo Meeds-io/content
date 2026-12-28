@@ -48,6 +48,7 @@ import io.meeds.content.newsletter.model.NewsletterDelivery;
 import io.meeds.content.newsletter.model.NewsletterDeliveryBatch;
 import io.meeds.content.newsletter.model.NewsletterNarrowing;
 import io.meeds.content.newsletter.model.NewsletterRecipientPage;
+import io.meeds.content.newsletter.model.NewsletterRecipientCheck;
 import io.meeds.content.newsletter.model.NewsletterResolution;
 import io.meeds.content.newsletter.model.NewsletterSending;
 import io.meeds.content.newsletter.storage.NewsletterDeliveryStorage;
@@ -109,6 +110,9 @@ public class NewsletterSenderService {
 
   @Autowired
   private NewsletterMailSender      newsletterMailSender;
+
+  @Autowired
+  private NewsletterNotifier        newsletterNotifier;
 
   @Autowired
   private NewsletterRequestRunner   newsletterRequestRunner;
@@ -214,8 +218,12 @@ public class NewsletterSenderService {
     DeliveryStatus status = DeliveryStatus.CLAIMED;
     Instant held = claim;
     try {
-      NewsletterAddressedEmail email = sending == null ? null
-                                                       : newsletterRequestRunner.call(() -> newsletterDeliveryChecker.getEmail(delivery, sending));
+      NewsletterRecipientCheck check = sending == null ? null
+                                                       : newsletterRequestRunner.call(() -> newsletterDeliveryChecker.check(delivery, sending));
+      if (check != null && check.username() != null && newsletterDeliveryWriter.markNotified(delivery.id(), claim)) {
+        notifyOnsite(delivery, check.username(), sending);
+      }
+      NewsletterAddressedEmail email = check == null ? null : check.email();
       if (email == null) {
         newsletterDeliveryWriter.skip(delivery, claim);
         return;
@@ -228,7 +236,7 @@ public class NewsletterSenderService {
       status = DeliveryStatus.SENDING;
       held = start;
       newsletterRequestRunner.call(() -> {
-        newsletterMailSender.send(email.email(), email.address());
+        newsletterMailSender.send(email);
         return null;
       });
     } catch (Throwable e) { // NOSONAR an Error too keeps the campaign from no other recipient
@@ -237,6 +245,18 @@ public class NewsletterSenderService {
       return;
     }
     markSent(delivery, held);
+  }
+
+  /** Handed once: a notification that can't be is lost, and never keeps the email from leaving */
+  private void notifyOnsite(NewsletterDelivery delivery, String username, NewsletterSending sending) {
+    try {
+      newsletterRequestRunner.call(() -> {
+        newsletterNotifier.notifyCampaign(username, sending.name(), sending.pagePath());
+        return null;
+      });
+    } catch (Throwable e) { // NOSONAR an Error too leaves the email to its sending
+      LOG.warn("The user of newsletter delivery {} can't be notified onsite", delivery.id(), e);
+    }
   }
 
   /** The email left: an end that can't be recorded never sends it again */

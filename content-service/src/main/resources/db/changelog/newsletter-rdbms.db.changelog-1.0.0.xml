@@ -672,4 +672,51 @@
     </addColumn>
   </changeSet>
 
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-34" dbms="mysql,postgresql,hsqldb">
+    <addColumn tableName="NEWSLETTER_DELIVERIES">
+      <column name="NOTIFIED" type="BOOLEAN" defaultValueBoolean="false">
+        <constraints nullable="false" />
+      </column>
+    </addColumn>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-35" dbms="postgresql,hsqldb">
+    <createSequence sequenceName="SEQ_NEWSLETTER_UNSUBSCRIPTIONS_ID" startValue="1" incrementBy="1" />
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-36" dbms="mysql,postgresql,hsqldb">
+    <createTable tableName="NEWSLETTER_UNSUBSCRIPTIONS">
+      <column name="ID" type="BIGINT" autoIncrement="${autoIncrement}" startWith="1">
+        <constraints nullable="false" primaryKey="true" primaryKeyName="PK_NEWSLETTER_UNSUBSCRIPTIONS" />
+      </column>
+      <column name="CAMPAIGN_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="RECIPIENT_TYPE" type="VARCHAR(20)">
+        <constraints nullable="false" />
+      </column>
+      <column name="RECIPIENT_ID" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+      <column name="CREATED_DATE" type="TIMESTAMP" defaultValueDate="${now}">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <rollback>
+      <dropTable tableName="NEWSLETTER_UNSUBSCRIPTIONS" />
+    </rollback>
+    <modifySql dbms="mysql">
+      <append value=" ENGINE=INNODB CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci" />
+    </modifySql>
+  </changeSet>
+
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-37" dbms="mysql,postgresql,hsqldb">
+    <addUniqueConstraint tableName="NEWSLETTER_UNSUBSCRIPTIONS" columnNames="CAMPAIGN_ID, RECIPIENT_TYPE, RECIPIENT_ID" constraintName="UK_NEWSLETTER_UNSUBSCRIPTIONS_RECIPIENT" />
+    <addForeignKeyConstraint baseTableName="NEWSLETTER_UNSUBSCRIPTIONS" baseColumnNames="CAMPAIGN_ID" constraintName="FK_NEWSLETTER_UNSUBSCRIPTIONS_CAMPAIGN" referencedTableName="NEWSLETTER_CAMPAIGNS" referencedColumnNames="ID" />
+    <rollback>
+      <dropForeignKeyConstraint baseTableName="NEWSLETTER_UNSUBSCRIPTIONS" constraintName="FK_NEWSLETTER_UNSUBSCRIPTIONS_CAMPAIGN" />
+      <dropUniqueConstraint tableName="NEWSLETTER_UNSUBSCRIPTIONS" constraintName="UK_NEWSLETTER_UNSUBSCRIPTIONS_RECIPIENT" />
+    </rollback>
+  </changeSet>
+
 </databaseChangeLog>

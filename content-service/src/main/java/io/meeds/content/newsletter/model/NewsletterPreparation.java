@@ -27,7 +27,7 @@ import io.meeds.content.newsletter.constant.CampaignKind;
  * @param newsletterId the newsletter it shows
  * @param kind         whether it is a campaign or a test
  * @param requesterId  the social identity id of the manager who asked for it
- * @param secret       signs the addresses of its pictures
+ * @param secret       signs the addresses its email holds
  */
 public record NewsletterPreparation(long id, long newsletterId, CampaignKind kind, long requesterId, String secret) {
 }
