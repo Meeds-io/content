@@ -47,7 +47,11 @@ import org.exoplatform.container.xml.ObjectParameter;
 import org.exoplatform.portal.config.NewPortalConfig;
 
 import io.meeds.content.newsletter.plugin.NewsletterCampaignPlugin;
+import io.meeds.content.newsletter.plugin.NewsletterManagerMailTemplateProvider;
+import io.meeds.content.newsletter.plugin.NewsletterManagerNoPushTemplateProvider;
 import io.meeds.content.newsletter.plugin.NewsletterNoMessageTemplateProvider;
+import io.meeds.content.newsletter.plugin.NewsletterNoticePlugin;
+import io.meeds.content.newsletter.plugin.NewsletterSkippedPlugin;
 
 /**
  * The Newsletters page and its node in the global site: the kernel unit that
@@ -79,27 +83,15 @@ class NewsletterPortalConfigurationTest {
   /** One setting of all newsletters, on by default, whose name and texts are in the bundle it names */
   @Test
   void testACampaignIsANotificationTypeOfItsOwnGroupOnByDefault() throws Exception {
-    Configuration configuration = unmarshall("layout");
-    GroupConfig group = (GroupConfig) single(configuration, SETTINGS + "PluginSettingService").getInitParams().getObjectParam("newsletters").getObject();
-    assertEquals("newsletters", group.getId());
-    ComponentPlugin plugin = single(configuration, SETTINGS + "PluginContainer");
-    assertEquals(NewsletterCampaignPlugin.class.getName(), plugin.getType());
-    PluginConfig config = (PluginConfig) plugin.getInitParams().getObjectParam("template.NewsletterCampaignPlugin").getObject();
-    assertEquals(NewsletterCampaignPlugin.ID, config.getPluginId());
-    assertEquals(group.getId(), config.getGroupId());
-    assertEquals(List.of("Instantly"), config.getDefaultConfig());
-    assertFalse(config.isMutable());
+    assertIsANotificationTypeOfTheGroup(NewsletterCampaignPlugin.class, NewsletterCampaignPlugin.ID);
+  }
 
-    Properties bundle = new Properties();
-    try (InputStream stream = getClass().getClassLoader().getResourceAsStream(config.getBundlePath().replace('.', '/') + "_en.properties")) {
-      bundle.load(stream);
-    }
-    for (String key : List.of(group.getResourceBundleKey(),
-                              config.getResourceBundleKey(),
-                              "UINotification.title.NewsletterCampaignPlugin",
-                              "Notification.subject.NewsletterCampaignPlugin")) {
-      assertTrue(bundle.containsKey(key), key);
-    }
+  /** What a newsletter's managers are told, of an occurrence to come and of a campaign not sent: two settings of the same group */
+  @Test
+  void testTheManagersNotificationsAreTwoTypesOfTheSameGroupOnByDefault() throws Exception {
+    assertIsANotificationTypeOfTheGroup(NewsletterNoticePlugin.class, NewsletterNoticePlugin.ID);
+    assertIsANotificationTypeOfTheGroup(NewsletterSkippedPlugin.class, NewsletterSkippedPlugin.ID);
+    assertEquals(3, plugins(unmarshall("layout"), SETTINGS + "PluginContainer").size());
   }
 
   /** Without its provider, a channel sends an empty message to each recipient who gets that type on it */
@@ -109,15 +101,25 @@ class NewsletterPortalConfigurationTest {
     assertEquals(List.of("MAIL_CHANNEL", "PUSH_CHANNEL"), getSilentChannels(unmarshall("layout", "push-notifications")));
   }
 
-  /** Named after the type, and on every channel active when it runs: it names none */
+  /** The managers' two notifications have their email; on the mobile channel they send nothing of their own */
+  @Test
+  void testTheManagersNotificationsHaveTheirEmailAndNoMobileMessage() throws Exception {
+    assertEquals(List.of("MAIL_CHANNEL"), getChannels(unmarshall("layout"), NewsletterManagerMailTemplateProvider.class));
+    assertEquals(List.of(), getChannels(unmarshall("layout"), NewsletterManagerNoPushTemplateProvider.class));
+    assertEquals(List.of("PUSH_CHANNEL"), getChannels(unmarshall("layout", "push-notifications"), NewsletterManagerNoPushTemplateProvider.class));
+  }
+
+  /** One upgrade per type, named after it, and on every channel active when it runs: it names none */
   @Test
   void testTheUsersWhoSavedTheirSettingsBeforeGetTheNewslettersToo() throws Exception {
-    ComponentPlugin upgrade = single(unmarshall("layout"), "org.exoplatform.commons.upgrade.UpgradeProductService");
-    assertEquals("io.meeds.social.notification.upgrade.NotificationUpgradePlugin", upgrade.getType());
-    assertEquals("addUpgradePlugin", upgrade.getSetMethod());
-    assertEquals(NewsletterCampaignPlugin.ID, upgrade.getName());
-    assertEquals(NewsletterCampaignPlugin.ID, upgrade.getInitParams().getValueParam("notificationPluginId").getValue());
-    assertNull(upgrade.getInitParams().getValueParam("notificationChannelId"));
+    List<ComponentPlugin> upgrades = plugins(unmarshall("layout"), "org.exoplatform.commons.upgrade.UpgradeProductService");
+    assertEquals(List.of(NewsletterCampaignPlugin.ID, NewsletterNoticePlugin.ID, NewsletterSkippedPlugin.ID), upgrades.stream().map(ComponentPlugin::getName).toList());
+    for (ComponentPlugin upgrade : upgrades) {
+      assertEquals("io.meeds.social.notification.upgrade.NotificationUpgradePlugin", upgrade.getType());
+      assertEquals("addUpgradePlugin", upgrade.getSetMethod());
+      assertEquals(upgrade.getName(), upgrade.getInitParams().getValueParam("notificationPluginId").getValue());
+      assertNull(upgrade.getInitParams().getValueParam("notificationChannelId"));
+    }
   }
 
   @Test
@@ -156,20 +158,51 @@ class NewsletterPortalConfigurationTest {
     return new ConfigurationUnmarshaller(Set.of(profiles)).unmarshall(new File(CONF + "content/newsletter-portal-configuration.xml").toURI().toURL());
   }
 
+  /** A type is registered once, in the newsletters' group, on by default, with its name and texts in the bundle it names */
+  private void assertIsANotificationTypeOfTheGroup(Class<?> type, String id) throws Exception {
+    Configuration configuration = unmarshall("layout");
+    GroupConfig group = (GroupConfig) single(configuration, SETTINGS + "PluginSettingService").getInitParams().getObjectParam("newsletters").getObject();
+    assertEquals("newsletters", group.getId());
+    List<ComponentPlugin> registered = plugins(configuration, SETTINGS + "PluginContainer").stream()
+                                                                                          .filter(plugin -> type.getName().equals(plugin.getType()))
+                                                                                          .toList();
+    assertEquals(1, registered.size());
+    PluginConfig config = (PluginConfig) registered.get(0).getInitParams().getObjectParam("template." + id).getObject();
+    assertEquals(id, config.getPluginId());
+    assertEquals(group.getId(), config.getGroupId());
+    assertEquals(List.of("Instantly"), config.getDefaultConfig());
+    assertFalse(config.isMutable());
+
+    Properties bundle = new Properties();
+    try (InputStream stream = getClass().getClassLoader().getResourceAsStream(config.getBundlePath().replace('.', '/') + "_en.properties")) {
+      bundle.load(stream);
+    }
+    for (String key : List.of(group.getResourceBundleKey(), config.getResourceBundleKey(), "UINotification.title." + id, "Notification.subject." + id)) {
+      assertTrue(bundle.containsKey(key), key);
+    }
+  }
+
+  private List<ComponentPlugin> plugins(Configuration configuration, String target) {
+    return configuration.getExternalComponentPlugins(target).getComponentPlugins();
+  }
+
   private ComponentPlugin single(Configuration configuration, String target) {
-    List<ComponentPlugin> plugins = configuration.getExternalComponentPlugins(target).getComponentPlugins();
+    List<ComponentPlugin> plugins = plugins(configuration, target);
     assertEquals(1, plugins.size());
     return plugins.get(0);
   }
 
   private List<String> getSilentChannels(Configuration configuration) {
-    return configuration.getExternalComponentPlugins("org.exoplatform.commons.api.notification.channel.ChannelManager")
-                        .getComponentPlugins()
-                        .stream()
-                        .filter(plugin -> NewsletterNoMessageTemplateProvider.class.getName().equals(plugin.getType())
-                            && "registerTemplateProvider".equals(plugin.getSetMethod()))
-                        .map(plugin -> plugin.getInitParams().getValueParam("channel-id").getValue())
-                        .toList();
+    return getChannels(configuration, NewsletterNoMessageTemplateProvider.class);
+  }
+
+  /** The channels a template provider is registered on, under the profiles the configuration was read with */
+  private List<String> getChannels(Configuration configuration, Class<?> provider) {
+    return plugins(configuration, "org.exoplatform.commons.api.notification.channel.ChannelManager").stream()
+                                                                                                    .filter(plugin -> provider.getName().equals(plugin.getType())
+                                                                                                        && "registerTemplateProvider".equals(plugin.getSetMethod()))
+                                                                                                    .map(plugin -> plugin.getInitParams().getValueParam("channel-id").getValue())
+                                                                                                    .toList();
   }
 
   private Document parse(String path) throws Exception {
