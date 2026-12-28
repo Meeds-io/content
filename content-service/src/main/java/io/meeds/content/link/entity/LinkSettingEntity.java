@@ -104,7 +104,6 @@ public class LinkSettingEntity implements Serializable {
   @Column(name = "ALLOW_HIDE")
   private boolean           allowHide;
 
-
   @Column(name = "RADIUS")
   private String            radius;
 

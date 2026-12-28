@@ -589,7 +589,7 @@ public class LinkService {
    * @return true if has read access else false
    */
   public boolean hasAccessPermission(String linkSettingName, Identity identity) {
-    LinkSetting linkSetting = getLinkSettingByName(linkSettingName);
+    LinkSetting linkSetting = getStoredLinkSetting(linkSettingName);
     if (linkSetting == null || StringUtils.isBlank(linkSetting.getPageReference())) {
       return false;
     }
@@ -602,7 +602,7 @@ public class LinkService {
    * @return true if has write access else false
    */
   public boolean hasEditPermission(String linkSettingName, Identity identity) {
-    LinkSetting linkSetting = getLinkSettingByName(linkSettingName);
+    LinkSetting linkSetting = getStoredLinkSetting(linkSettingName);
     if (linkSetting == null || StringUtils.isBlank(linkSetting.getPageReference())) {
       return false;
     }
