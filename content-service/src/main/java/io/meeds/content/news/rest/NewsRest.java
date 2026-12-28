@@ -60,6 +60,7 @@ import org.exoplatform.social.metadata.tag.model.TagName;
 import org.exoplatform.social.rest.api.RestUtils;
 
 import io.meeds.content.news.exception.InvalidPublicationStateException;
+import io.meeds.content.news.exception.NotePublicationNotAllowedException;
 import io.meeds.content.news.model.News;
 import io.meeds.content.news.model.filter.NewsFilter;
 import io.meeds.content.news.rest.model.NewsEntity;
@@ -166,7 +167,8 @@ public class NewsRest {
   @Operation(summary = "Create a news", method = "POST", description = "This creates the news if the authenticated user is a member of the space or a spaces super manager. The publicationState property is required, 'draft', 'staged' or 'posted'; a request without it is refused with a 400. A posted article needs its draft id (id) or its properties.")
   @ApiResponses(value = { @ApiResponse(responseCode = "200", description = "News created"),
     @ApiResponse(responseCode = "400", description = "Invalid query input"),
-    @ApiResponse(responseCode = "403", description = "User not authorized to schedule the article its id names"),
+    @ApiResponse(responseCode = "403",
+        description = "User not authorized to publish the note, or to schedule the article, its id names"),
     @ApiResponse(responseCode = "500", description = "Internal server error") })
   public ResponseEntity<News> createNews(@RequestBody
   News news) {
@@ -703,6 +705,7 @@ public class NewsRest {
   @ApiResponses(value = { @ApiResponse(responseCode = "200", description = "News scheduled"),
     @ApiResponse(responseCode = "400", description = "Invalid query input"),
     @ApiResponse(responseCode = "401", description = "User not authorized to schedule the news"),
+    @ApiResponse(responseCode = "403", description = "User not authorized to publish the note its id names"),
     @ApiResponse(responseCode = "500", description = "Internal server error") })
   public ResponseEntity<News> scheduleNews(@Parameter(description = "News object type to be fetched")
   @RequestParam("type")
@@ -723,6 +726,9 @@ public class NewsRest {
       return ResponseEntity.ok(newsService.scheduleNews(scheduledNews, currentIdentity, newsObjectType));
     } catch (InvalidPublicationStateException e) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+    } catch (NotePublicationNotAllowedException e) {
+      LOG.warn("User '{}' is not authorized to publish the note", currentIdentity.getUserId(), e);
+      return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
     } catch (IllegalAccessException e) {
       LOG.warn("User '{}' is not autorized to schedule news", currentIdentity.getUserId(), e);
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();

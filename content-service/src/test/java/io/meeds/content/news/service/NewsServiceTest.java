@@ -116,6 +116,7 @@ import org.exoplatform.wiki.service.NoteService;
 import org.exoplatform.wiki.service.WikiService;
 
 import io.meeds.content.news.exception.InvalidPublicationStateException;
+import io.meeds.content.news.exception.NotePublicationNotAllowedException;
 import io.meeds.content.news.model.ArticleTarget;
 import io.meeds.content.news.model.News;
 import io.meeds.content.news.model.NewsDraftObject;
@@ -1354,7 +1355,11 @@ public class NewsServiceTest {
     note.setContent(newsArticle.getBody());
     note.setParentPageId(rootPage.getId());
     note.setAuthor(newsArticle.getAuthor());
+    note.setWikiOwner(space.getGroupId());
+    newsArticle.setSpaceId(space.getId());
     when(noteService.getNoteById(anyString())).thenReturn(note);
+    when(noteService.canViewNote(note, "john")).thenReturn(true);
+    when(noteService.canEditNote(note, "john")).thenReturn(true);
     clearInvocations(noteService, metadataService);
     newsService.createNews(newsArticle, identity);
     verify(noteService, times(0)).createNote(wiki, rootPage.getName(), newsArticlePage, identity, false);
@@ -4534,7 +4539,10 @@ public class NewsServiceTest {
     mockNewArticlePage(space);
     Page existingPage = mock(Page.class);
     when(existingPage.getId()).thenReturn("1");
+    when(existingPage.getWikiOwner()).thenReturn("/space/groupId");
     when(noteService.getNoteById("1")).thenReturn(existingPage);
+    when(noteService.canViewNote(existingPage, "john")).thenReturn(true);
+    when(noteService.canEditNote(existingPage, "john")).thenReturn(true);
     News article = new News();
     article.setAuthor("john");
     article.setTitle("news article");
@@ -5167,5 +5175,286 @@ public class NewsServiceTest {
     when(updater.getId()).thenReturn("1");
     when(updater.getProfile()).thenReturn(mock(org.exoplatform.social.core.identity.model.Profile.class));
     when(identityManager.getOrCreateUserIdentity(anyString())).thenReturn(updater);
+  }
+
+  @Test
+  public void testAnExistingNoteIsPostedAndScheduledByAUserWhoCanOpenAndEditIt() throws Exception {
+    Identity identity = noteRequestIdentity();
+    Page note = noteToPublish(identity);
+    NewsService service = spyPublishingNotes();
+
+    service.createNews(noteRequest("12", POSTED), identity);
+    service.scheduleNews(noteScheduleRequest("12"), identity, "existing_page");
+
+    verify(service, times(1)).postNews(any(News.class), eq("john"));
+    verify(service, times(1)).createArticleFromExistingPage(any(News.class), eq("john"));
+    verify(noteService, times(2)).canViewNote(note, "john");
+    verify(noteService, times(2)).canEditNote(note, "john");
+  }
+
+  @Test
+  public void testANoteOfAnotherSpaceIsNotPublished() throws Exception {
+    Identity identity = noteRequestIdentity();
+    Page note = noteToPublish(identity);
+    Space otherSpace = new Space();
+    otherSpace.setId("5");
+    note.setWikiOwner("/spaces/sales");
+    when(spaceService.getSpaceByGroupId("/spaces/sales")).thenReturn(otherSpace);
+
+    assertNoteNotPublished("12", identity);
+  }
+
+  @Test
+  public void testADeletedNoteIsNotPublished() throws Exception {
+    Identity identity = noteRequestIdentity();
+    noteToPublish(identity).setDeleted(true);
+
+    assertNoteNotPublished("12", identity);
+  }
+
+  @Test
+  public void testADraftNoteIsNotPublished() throws Exception {
+    Identity identity = noteRequestIdentity();
+    DraftPage draft = new DraftPage();
+    draft.setId("12");
+    draft.setWikiType("group");
+    draft.setWikiOwner("/spaces/engineering");
+    when(noteService.getNoteById("12")).thenReturn(draft);
+    when(noteService.canViewNote(draft, "john")).thenReturn(true);
+    when(noteService.canEditNote(draft, "john")).thenReturn(true);
+
+    assertNoteNotPublished("12", identity);
+  }
+
+  @Test
+  public void testAPersonalNoteIsNotPublished() throws Exception {
+    Identity identity = noteRequestIdentity();
+    Page note = noteToPublish(identity);
+    note.setWikiType("user");
+    note.setWikiOwner("john");
+
+    assertNoteNotPublished("12", identity);
+  }
+
+  @Test
+  public void testANoteOfASiteIsNotPublished() throws Exception {
+    Identity identity = noteRequestIdentity();
+    Page note = noteToPublish(identity);
+    note.setWikiType("portal");
+    note.setWikiOwner("meeds");
+
+    assertNoteNotPublished("12", identity);
+  }
+
+  @Test
+  public void testANoteTheUserCannotOpenIsNotPublished() throws Exception {
+    Identity identity = noteRequestIdentity();
+    Page note = noteToPublish(identity);
+    when(noteService.canViewNote(note, "john")).thenReturn(false);
+
+    assertNoteNotPublished("12", identity);
+  }
+
+  @Test
+  public void testANoteTheUserCannotEditIsNotPublished() throws Exception {
+    Identity identity = noteRequestIdentity();
+    Page note = noteToPublish(identity);
+    when(noteService.canEditNote(note, "john")).thenReturn(false);
+
+    assertNoteNotPublished("12", identity);
+  }
+
+  @Test
+  public void testTheNoteTheIdNamesIsChecked() throws Exception {
+    Identity identity = noteRequestIdentity();
+    Page note = noteToPublish(identity);
+    when(noteService.getNoteById("+12")).thenReturn(note);
+    when(noteService.canEditNote(note, "john")).thenReturn(false);
+
+    assertNoteNotPublished("+12", identity);
+  }
+
+  @Test
+  public void testTheNoteIsNotReadWhenTheUserCannotCreateInTheSpace() throws Exception {
+    Identity identity = noteRequestIdentity();
+    noteToPublish(identity).setWikiOwner("/spaces/sales");
+    when(spaceService.canRedactOnSpace(any(Space.class), any(Identity.class))).thenReturn(false);
+
+    assertNull(newsService.createNews(noteRequest("12", POSTED), identity));
+
+    verify(noteService, never()).getNoteById(anyString());
+  }
+
+  @Test
+  public void testTheNoteIsNotReadWhenTheUserCannotSchedule() throws Exception {
+    Identity identity = noteRequestIdentity();
+    noteToPublish(identity).setWikiOwner("/spaces/sales");
+    when(spaceService.canRedactOnSpace(any(Space.class), any(Identity.class))).thenReturn(false);
+
+    IllegalAccessException refusal = assertThrows(IllegalAccessException.class,
+                                                  () -> newsService.scheduleNews(noteScheduleRequest("12"),
+                                                                                 identity,
+                                                                                 "existing_page"));
+
+    assertFalse(refusal instanceof NotePublicationNotAllowedException);
+    verify(noteService, never()).getNoteById(anyString());
+  }
+
+  @Test
+  public void testANewArticleIsNotCheckedAsANote() throws Exception {
+    Identity identity = noteRequestIdentity();
+    NewsService service = spyPublishingNotes();
+
+    service.createNews(noteRequest(null, POSTED), identity);
+    service.createNews(noteRequest("99", POSTED), identity);
+    service.scheduleNews(noteScheduleRequest("99"), identity, "existing_page");
+
+    verify(service, times(2)).postNews(any(News.class), eq("john"));
+    verify(service, times(1)).createArticleFromExistingPage(any(News.class), eq("john"));
+    verify(noteService, never()).canEditNote(any(Page.class), anyString());
+  }
+
+  @Test
+  public void testAnIdThatIsNotANumberNamesNoNote() throws Exception {
+    Identity identity = noteRequestIdentity();
+    when(noteService.getNoteById("abc")).thenThrow(new NumberFormatException("abc"));
+
+    assertNull(newsService.createNews(noteRequest("abc", POSTED), identity));
+
+    verify(noteService, never()).createNote(any(), anyString(), any(Page.class), any(), anyBoolean());
+  }
+
+  @Test
+  public void testTheNoteIsNotCheckedWhenAScheduledArticleIsPostedNow() throws Exception {
+    Identity identity = noteRequestIdentity();
+    noteOfNoSpace();
+    NewsService service = spyPublishingNotes();
+    News stored = storedScheduledArticle("3", "john");
+    stored.setId("12");
+    doReturn(stored).when(service).getNewsArticleById("12");
+    News request = noteRequest("12", POSTED);
+    request.setSchedulePostDate("0");
+
+    service.createNews(request, identity);
+
+    verify(service, times(1)).postNews(any(News.class), eq("john"));
+  }
+
+  @Test
+  public void testTheNoteIsNotCheckedWhenADraftOfTheComposerIsPosted() throws Exception {
+    Identity identity = noteRequestIdentity();
+    noteOfNoSpace();
+    NewsService service = spyPublishingNotes();
+    News request = noteRequest("12", POSTED);
+    request.setFromDraft(true);
+
+    service.createNews(request, identity);
+
+    verify(service, times(1)).postNews(any(News.class), eq("john"));
+  }
+
+  @Test
+  public void testTheNoteIsNotCheckedWhenADraftIsSaved() throws Exception {
+    Identity identity = noteRequestIdentity();
+    noteOfNoSpace();
+    NewsService service = spyPublishingNotes();
+    doReturn(new News()).when(service).createDraftArticleForNewPage(any(News.class), anyString(), eq("john"), anyLong());
+
+    service.createNews(noteRequest("12", DRAFT), identity);
+
+    verify(service, times(1)).createDraftArticleForNewPage(any(News.class), anyString(), eq("john"), anyLong());
+  }
+
+  @Test
+  public void testTheNoteIsNotCheckedWhenADraftIsScheduled() throws Exception {
+    Identity identity = noteRequestIdentity();
+    noteOfNoSpace();
+    NewsService service = spyPublishingNotes();
+    doReturn(noteRequest("12", NewsService.STAGED)).when(service).createNewsArticlePage(any(News.class), eq("john"));
+
+    service.scheduleNews(noteScheduleRequest("12"), identity, DRAFT);
+
+    verify(service, times(1)).createNewsArticlePage(any(News.class), eq("john"));
+  }
+
+  private Identity noteRequestIdentity() {
+    Space space = space();
+    when(spaceService.getSpaceById("3")).thenReturn(space);
+    when(spaceService.getSpaceByGroupId("/spaces/engineering")).thenReturn(space);
+    when(spaceService.canRedactOnSpace(any(Space.class), any(Identity.class))).thenReturn(true);
+    NEWS_UTILS.when(() -> NewsUtils.canPublishNews(nullable(String.class), any())).thenReturn(false);
+    return mockIdentity();
+  }
+
+  private Page noteToPublish(Identity identity) {
+    Page note = spaceNote();
+    when(noteService.getNoteById("12")).thenReturn(note);
+    when(noteService.canViewNote(note, identity.getUserId())).thenReturn(true);
+    when(noteService.canEditNote(note, identity.getUserId())).thenReturn(true);
+    return note;
+  }
+
+  private void noteOfNoSpace() {
+    Page note = spaceNote();
+    note.setWikiType("user");
+    note.setWikiOwner("john");
+    when(noteService.getNoteById("12")).thenReturn(note);
+  }
+
+  private NewsService spyPublishingNotes() throws Exception {
+    NewsService service = spy(newsService);
+    doReturn(new News()).when(service).postNews(any(News.class), eq("john"));
+    doAnswer(invocation -> invocation.getArgument(0)).when(service)
+                                                     .createArticleFromExistingPage(any(News.class), eq("john"));
+    return service;
+  }
+
+  private News noteRequest(String noteId, String publicationState) {
+    News request = new News();
+    request.setId(noteId);
+    request.setSpaceId("3");
+    request.setAuthor("john");
+    request.setTitle("Note title");
+    request.setBody("<p>Note content</p>");
+    request.setPublicationState(publicationState);
+    request.setActivityPosted(true);
+    request.setFromExternalPage(true);
+    request.setProperties(new NotePageProperties());
+    return request;
+  }
+
+  private News noteScheduleRequest(String noteId) {
+    News request = noteRequest(noteId, NewsService.STAGED);
+    request.setSchedulePostDate("2030-05-30T08:00:00Z");
+    return request;
+  }
+
+  private void assertNoteNotPublished(String noteId, Identity identity) throws Exception {
+    NewsService service = spyPublishingNotes();
+
+    NotePublicationNotAllowedException posting =
+                                               assertThrows(NotePublicationNotAllowedException.class,
+                                                            () -> service.createNews(noteRequest(noteId, POSTED), identity));
+    NotePublicationNotAllowedException scheduling =
+                                                  assertThrows(NotePublicationNotAllowedException.class,
+                                                               () -> service.scheduleNews(noteScheduleRequest(noteId),
+                                                                                          identity,
+                                                                                          "existing_page"));
+
+    assertEquals("User john is not authorized to publish the note " + noteId, posting.getMessage());
+    assertEquals(posting.getMessage(), scheduling.getMessage());
+    verify(service, never()).postNews(any(News.class), anyString());
+    verify(service, never()).createArticleFromExistingPage(any(News.class), anyString());
+    verify(service, never()).publishNews(any(News.class), anyString());
+    verify(service, never()).unpublishNews(anyString(), anyString(), anyBoolean());
+    verify(noteService, never()).createNote(any(), anyString(), any(Page.class), any(), anyBoolean());
+    verify(noteService, never()).updateNote(any(Page.class), any(), any(), anyBoolean());
+    verify(metadataService, never()).createMetadataItem(any(MetadataObject.class),
+                                                        any(MetadataKey.class),
+                                                        anyMap(),
+                                                        anyLong(),
+                                                        anyBoolean());
+    verify(metadataService, never()).updateMetadataItem(any(MetadataItem.class), anyLong(), anyBoolean());
+    verify(activityManager, never()).saveActivityNoReturn(any(), any());
   }
 }
