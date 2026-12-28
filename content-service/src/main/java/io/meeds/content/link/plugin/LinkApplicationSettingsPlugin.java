@@ -439,7 +439,6 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
   private LinkSetting mergeSetting(LinkSetting source, Map<String, Object> settings) {
     requireKnownOptions(settings, OPTIONS);
     LinkSetting setting = source == null ? newSetting() : source.clone();
-    int storedIconSize = getShownIconSize(setting);
     Set<String> languages = getLanguages(localeConfigService);
     if (settings.containsKey(TYPE)) {
       LinkDisplayType type = toEnum(settings.get(TYPE), TYPE, LinkDisplayType.class);
@@ -454,9 +453,7 @@ public class LinkApplicationSettingsPlugin implements ApplicationSettingsPlugin 
       setting.setShowIcon(toBoolean(settings.get(SHOW_ICON), SHOW_ICON));
     }
     if (settings.containsKey(ICON_SIZE) && !settings.get(ICON_SIZE).equals(getShownIconSize(setting))) {
-      // The size read before the change of type is accepted back, even out of the range
-      boolean stored = settings.get(ICON_SIZE).equals(storedIconSize);
-      setting.setIconSize(stored ? storedIconSize : toInt(settings.get(ICON_SIZE), ICON_SIZE, MIN_ICON_SIZE, MAX_ICON_SIZE));
+      setting.setIconSize(toInt(settings.get(ICON_SIZE), ICON_SIZE, MIN_ICON_SIZE, MAX_ICON_SIZE));
     }
     if (settings.containsKey(SHOW_NAME)) {
       setting.setShowName(toBoolean(settings.get(SHOW_NAME), SHOW_NAME));
