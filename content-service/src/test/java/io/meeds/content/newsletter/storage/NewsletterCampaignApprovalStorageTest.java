@@ -191,8 +191,10 @@ public class NewsletterCampaignApprovalStorageTest extends AbstractSpringConfigu
     NewsletterDeliveryStorage failing = spy((NewsletterDeliveryStorage) realStorage);
     doThrow(new IllegalStateException("the reader can't be deleted")).when(failing).deleteLinkReader(anyLong(), any());
     ReflectionTestUtils.setField(newsletterCampaignStorage, "newsletterDeliveryStorage", failing);
+    List<NewsletterCampaignItem> items = List.of(numbered);
+    List<NewsletterContentLinkReader> closed = List.of(MEMBERS);
     try {
-      assertThrows(IllegalStateException.class, () -> newsletterCampaignWriter.approve(id, APPROVAL, 2, List.of(numbered), List.of(MEMBERS)));
+      assertThrows(IllegalStateException.class, () -> newsletterCampaignWriter.approve(id, APPROVAL, 2, items, closed));
     } finally {
       ReflectionTestUtils.setField(newsletterCampaignStorage, "newsletterDeliveryStorage", realStorage);
     }
@@ -222,7 +224,9 @@ public class NewsletterCampaignApprovalStorageTest extends AbstractSpringConfigu
     assertEquals(2, newsletterCampaignStorage.getNextSuffix(newsletterId, APPROVAL));
     assertTrue(newsletterCampaignStorage.isSuffixTaken(newsletterId, APPROVAL, 1));
 
-    assertThrows(RuntimeException.class, () -> newsletterCampaignWriter.approve(id, APPROVAL, 1, List.of(), List.of(MEMBERS)));
+    List<NewsletterCampaignItem> none = List.of();
+    List<NewsletterContentLinkReader> closed = List.of(MEMBERS);
+    assertThrows(RuntimeException.class, () -> newsletterCampaignWriter.approve(id, APPROVAL, 1, none, closed));
     restartTransaction();
 
     NewsletterCampaignEntity campaign = newsletterCampaignDAO.findById(id).orElseThrow();
@@ -317,9 +321,11 @@ public class NewsletterCampaignApprovalStorageTest extends AbstractSpringConfigu
     assertEquals(1, newsletterCampaignWriter.claim(id, 3, STALE));
     restartTransaction();
     List<NewsletterCampaignItem> twice = List.of(POST, POST);
+    List<Long> fileIds = List.of(61L);
+    List<NewsletterContentLinkReader> readers = List.of(ANYONE);
 
     assertThrows(RuntimeException.class,
-                 () -> newsletterCampaignWriter.holdCampaign(id, 1, 0, NEW_EMAIL, List.of(61L), twice, List.of(ANYONE), NewsletterContentWarning.NO_SELECTION));
+                 () -> newsletterCampaignWriter.holdCampaign(id, 1, 0, NEW_EMAIL, fileIds, twice, readers, NewsletterContentWarning.NO_SELECTION));
     restartTransaction();
 
     NewsletterCampaignEntity campaign = newsletterCampaignDAO.findById(id).orElseThrow();
@@ -475,7 +481,7 @@ public class NewsletterCampaignApprovalStorageTest extends AbstractSpringConfigu
       firstWrote.countDown();
       assertTrue(secondStarted.await(30, TimeUnit.SECONDS));
       // The cancellation's statement runs, or waits for this transaction's end
-      Thread.sleep(500);
+      Thread.sleep(500); // NOSONAR no signal tells a statement that waits for a row from one not sent yet
       return call.callRealMethod();
     }).when(held).setItemNumbers(any());
     ReflectionTestUtils.setField(newsletterCampaignStorage, "newsletterDeliveryStorage", held);
@@ -516,7 +522,7 @@ public class NewsletterCampaignApprovalStorageTest extends AbstractSpringConfigu
       firstWrote.countDown();
       assertTrue(secondStarted.await(30, TimeUnit.SECONDS));
       // The approval's statement runs, or waits for this transaction's end
-      Thread.sleep(500);
+      Thread.sleep(500); // NOSONAR no signal tells a statement that waits for a row from one not sent yet
       return call.callRealMethod();
     }).when(held).deleteFiles(id);
     ReflectionTestUtils.setField(newsletterCampaignWriter, "newsletterCampaignStorage", held);

@@ -186,7 +186,7 @@ public class NewsletterDeliveryChecker {
       ActivityListAudience audience = access.isEveryUserRecipient() ? ActivityListAudience.everyUserRecipient(access.recipientsAccess()::noUserRecipientOutside) :
                                                                     ActivityListAudience.lastEditor(access.editor());
       if (!items.stream().allMatch(item -> passesApproval(item, audience, access.isEveryUserRecipient()))) {
-        return NewsletterApprovalReading.CHANGED;
+        return NewsletterApprovalReading.CONTENT_CHANGED;
       }
     }
     NewsletterEmailContent email = newsletterCampaignStorage.getEmail(campaignId);

@@ -257,7 +257,7 @@ class NewsletterApprovalServiceTest {
    */
   @Test
   void testACampaignWhoseContentChangedIsPreparedAgainAndItsManagersTold() {
-    when(newsletterDeliveryChecker.readApproval(CAMPAIGN_ID, "editor")).thenReturn(NewsletterApprovalReading.CHANGED);
+    when(newsletterDeliveryChecker.readApproval(CAMPAIGN_ID, "editor")).thenReturn(NewsletterApprovalReading.CONTENT_CHANGED);
     when(newsletterCampaignWriter.prepareAgain(CAMPAIGN_ID)).thenReturn(true);
 
     assertRefused("newsletter.contentChanged", () -> service.approve(CAMPAIGN_ID, "manager"));
@@ -273,7 +273,7 @@ class NewsletterApprovalServiceTest {
   /** Moved meanwhile, it is neither handed to a preparation nor told of */
   @Test
   void testAChangedCampaignMovedMeanwhileIsNeitherPreparedNorToldOf() {
-    when(newsletterDeliveryChecker.readApproval(CAMPAIGN_ID, "editor")).thenReturn(NewsletterApprovalReading.CHANGED);
+    when(newsletterDeliveryChecker.readApproval(CAMPAIGN_ID, "editor")).thenReturn(NewsletterApprovalReading.CONTENT_CHANGED);
     when(newsletterCampaignWriter.prepareAgain(CAMPAIGN_ID)).thenReturn(false);
 
     assertRefused("newsletter.campaign.notWaiting", () -> service.approve(CAMPAIGN_ID, "manager"));
@@ -287,7 +287,7 @@ class NewsletterApprovalServiceTest {
    */
   @Test
   void testAHandOverOrANotificationThatFailsKeepsTheAnswerOfAChangedCampaign() {
-    when(newsletterDeliveryChecker.readApproval(CAMPAIGN_ID, "editor")).thenReturn(NewsletterApprovalReading.CHANGED);
+    when(newsletterDeliveryChecker.readApproval(CAMPAIGN_ID, "editor")).thenReturn(NewsletterApprovalReading.CONTENT_CHANGED);
     when(newsletterCampaignWriter.prepareAgain(CAMPAIGN_ID)).thenReturn(true);
     doThrow(new IllegalStateException("the node is stopping")).when(newsletterCampaignService).queue(CAMPAIGN_ID);
     doThrow(new IllegalStateException("no notification")).when(newsletterManagerNotifier).notifyChanged(NEWSLETTER_ID, RUN);

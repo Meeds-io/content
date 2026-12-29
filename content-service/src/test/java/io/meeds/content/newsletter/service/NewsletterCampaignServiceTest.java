@@ -717,7 +717,7 @@ class NewsletterCampaignServiceTest {
    * are deleted, and those of the new one are kept
    */
   @Test
-  void testACampaignComposedAgainLosesThePicturesOfItsEarlierEmailOnceTheNewOneIsFrozen() throws Exception {
+  void testACampaignComposedAgainLosesThePicturesOfItsEarlierEmailOnceTheNewOneIsFrozen() {
     scheduled(NewsletterSendingMode.VALIDATION);
     when(newsletterCampaignWriter.holdCampaign(anyLong(), anyInt(), anyInt(), any(), anyList(), anyList(), anyList(), any()))
                                                                                                                          .thenReturn(NewsletterCampaignWrite.of(List.of(41L, 42L)));

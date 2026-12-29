@@ -35,6 +35,6 @@ import java.util.List;
 public record NewsletterApprovalReading(boolean changed, List<NewsletterCampaignItem> numbered, List<NewsletterContentLinkReader> closedReaders) {
 
   /** A content the campaign lists fails what its approval asks of it */
-  public static final NewsletterApprovalReading CHANGED = new NewsletterApprovalReading(true, List.of(), List.of());
+  public static final NewsletterApprovalReading CONTENT_CHANGED = new NewsletterApprovalReading(true, List.of(), List.of());
 
 }

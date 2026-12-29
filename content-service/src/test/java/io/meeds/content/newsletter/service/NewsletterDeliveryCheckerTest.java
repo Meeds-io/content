@@ -538,7 +538,7 @@ class NewsletterDeliveryCheckerTest {
     lenient().when(activityListService.getItemAccess(any())).thenReturn(ActivityListItemAccess.ALL_USERS);
 
     when(activityListService.isItemListed(eq(post.toSelection()), any())).thenReturn(false);
-    assertSame(NewsletterApprovalReading.CHANGED, checker.readApproval(CAMPAIGN, "editor"));
+    assertSame(NewsletterApprovalReading.CONTENT_CHANGED, checker.readApproval(CAMPAIGN, "editor"));
     verify(activityListService, never()).getItemNumbers(any());
     verify(newsletterDeliveryStorage, never()).getLinkReaders(CAMPAIGN);
 
@@ -588,7 +588,7 @@ class NewsletterDeliveryCheckerTest {
     when(activityListService.isItemListed(ARTICLE, ActivityListAudience.lastEditor("editor"))).thenReturn(true, false);
 
     assertEquals(new NewsletterApprovalReading(false, List.of(), List.of()), checker.readApproval(CAMPAIGN, "editor"));
-    assertSame(NewsletterApprovalReading.CHANGED, checker.readApproval(CAMPAIGN, "editor"));
+    assertSame(NewsletterApprovalReading.CONTENT_CHANGED, checker.readApproval(CAMPAIGN, "editor"));
   }
 
   /** A campaign that lists no content has none that changed: only its content links are read again */
