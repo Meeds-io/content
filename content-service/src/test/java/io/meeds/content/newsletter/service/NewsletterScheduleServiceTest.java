@@ -329,6 +329,24 @@ class NewsletterScheduleServiceTest {
     order.verify(service).restartTransaction();
   }
 
+  /** The record that they are told is committed: a mode that can't be read must not cost its managers the notice */
+  @Test
+  void aModeThatCantBeReadAtTheNoticesTurnLeavesTheNoticeWithNoWarning() {
+    Instant run = Instant.parse("2026-12-25T17:00:00Z");
+    when(newsletterStorage.getRunsToNotice(any(), any(), eq(100))).thenReturn(List.of(new NewsletterScheduledRun(ID, AUTOMATIC, run)));
+    when(newsletterScheduleWriter.markNoticed(ID, run)).thenReturn(true);
+    when(newsletterStorage.getScheduleMode(ID)).thenThrow(new IllegalStateException("the newsletter can't be read"));
+
+    service.runScheduled();
+
+    InOrder order = inOrder(newsletterStorage, service, newsletterManagerNotifier);
+    order.verify(newsletterStorage).getScheduleMode(ID);
+    order.verify(service).restartTransaction();
+    order.verify(newsletterManagerNotifier).notifyRun(ID, run, null);
+    order.verify(service).restartTransaction();
+    verify(newsletterCampaignService, never()).getScheduledContentWarning(anyLong(), any());
+  }
+
   @Test
   void aTurnThatFailsLeavesTheOthersTheirOwn() {
     Instant due = Instant.parse("2020-01-03T17:00:00Z");

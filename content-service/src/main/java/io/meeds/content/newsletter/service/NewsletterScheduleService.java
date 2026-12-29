@@ -197,8 +197,10 @@ public class NewsletterScheduleService {
    * Only a newsletter sent with no approval warns in its notice: the campaign
    * of one that waits for an approval warns the manager who approves it. The
    * mode is read at the notice's turn, as the occurrence's claim reads it: one
-   * saved since the runs were listed keeps the occurrence that is planned. A
-   * reading that fails leaves the notice with no warning.
+   * saved since the runs were listed keeps the occurrence that is planned. One
+   * saved after this reading changes nothing of the notice, which is told
+   * once: the claim reads the mode again for the campaign. A reading that
+   * fails, the mode's included, leaves the notice with no warning.
    */
   private NewsletterContentWarning getContentWarning(NewsletterScheduledRun planned) {
     try {
