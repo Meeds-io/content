@@ -211,7 +211,8 @@ export default {
     },
     replaceLangInUrl(refusedLang) {
       const url = new URL(window.location.href);
-      if (refusedLang && url.searchParams.get('lang') === refusedLang) {
+      // No language in the address, nor in the request: the original version
+      if ((url.searchParams.get('lang') || '') === (refusedLang || '')) {
         if (this.news.lang) {
           url.searchParams.set('lang', this.news.lang);
         } else {
