@@ -507,7 +507,7 @@ class NewsletterDeliveryCheckerTest {
     NewsletterApprovalReading reading = checker.readApproval(CAMPAIGN, "editor");
 
     assertEquals(new NewsletterApprovalReading(false, List.of(article.withNumbers(new ActivityListItemNumbers(24, 8))), List.of(EVERYONE)), reading);
-    // Each content is asked of the rule that listed it, for every user recipient of the campaign's own audience
+    // Each content is asked of the Activity List's rule for a content already listed, for every user recipient of the campaign's own audience
     verify(activityListService).isItemListed(eq(ARTICLE), any());
     verify(activityListService).isItemListed(eq(post.toSelection()), any());
     verify(activityListService).isItemListed(eq(orphan.toSelection()), any());
@@ -522,8 +522,8 @@ class NewsletterDeliveryCheckerTest {
   }
 
   /**
-   * A content the Activity List would no longer list to the campaign's
-   * audience, one of several being enough, is a campaign to compose again:
+   * A content that fails the Activity List's rule for a content already
+   * listed, one of several being enough, is a campaign to compose again:
    * nothing else is read of it. The rule that only says whether a content is
    * open, which answers yes of one that no longer exists, is not the one
    * asked.
