@@ -83,6 +83,42 @@ export function sendNow(id, requestId) {
   }).then(resp => resp?.ok || refuse(resp));
 }
 
+/**
+ * @param {number} campaignId a campaign that waits for an approval
+ * @returns {Promise} what its approval is confirmed with: `count`, how many users and email addresses it
+ * reaches now, and `warning`, what its preparation found that its manager is warned of, if anything
+ */
+export function countCampaignRecipients(campaignId) {
+  return fetch(`${BASE_URL}/campaigns/${campaignId}/recipients/count`, {credentials: 'include'})
+    .then(resp => (resp?.ok ? resp.json() : refuse(resp)));
+}
+
+/**
+ * Sends a campaign that waits for an approval
+ *
+ * @param {number} campaignId the campaign
+ * @returns {Promise} once its sending has started; rejected with the reason when it is not sent
+ */
+export function approveCampaign(campaignId) {
+  return fetch(`${BASE_URL}/campaigns/${campaignId}/approve`, {
+    method: 'POST',
+    credentials: 'include',
+  }).then(resp => resp?.ok || refuse(resp));
+}
+
+/**
+ * Cancels a campaign that waits for an approval: it is never sent
+ *
+ * @param {number} campaignId the campaign
+ * @returns {Promise} once it is cancelled
+ */
+export function cancelCampaign(campaignId) {
+  return fetch(`${BASE_URL}/campaigns/${campaignId}/cancel`, {
+    method: 'POST',
+    credentials: 'include',
+  }).then(resp => resp?.ok || refuse(resp));
+}
+
 export function getNewsletter(id) {
   return fetch(`${BASE_URL}/${id}`, {credentials: 'include'})
     .then(resp => (resp?.ok ? resp.json() : refuse(resp)));

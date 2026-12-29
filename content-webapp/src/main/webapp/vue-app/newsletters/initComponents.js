@@ -18,6 +18,7 @@
  */
 import NewslettersApp from './components/NewslettersApp.vue';
 import NewsletterItemMenu from './components/NewsletterItemMenu.vue';
+import NewsletterCampaignDecision from './components/NewsletterCampaignDecision.vue';
 import NewsletterTestDialog from './components/NewsletterTestDialog.vue';
 import NewsletterFilterDrawer from './components/drawer/NewsletterFilterDrawer.vue';
 import NewsletterDrawer from './components/drawer/NewsletterDrawer.vue';
@@ -33,6 +34,7 @@ import NewsletterEmailsInput from './components/drawer/NewsletterEmailsInput.vue
 const components = {
   'newsletters-app': NewslettersApp,
   'newsletter-item-menu': NewsletterItemMenu,
+  'newsletter-campaign-decision': NewsletterCampaignDecision,
   'newsletter-test-dialog': NewsletterTestDialog,
   'newsletter-filter-drawer': NewsletterFilterDrawer,
   'newsletter-drawer': NewsletterDrawer,

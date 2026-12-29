@@ -216,6 +216,20 @@ export function sendRefusalKey(code) {
 }
 
 /**
+ * @param {string} code what a refused approval or cancellation of a campaign answered: a message code,
+ *   else an HTTP status
+ * @returns {string} the label that tells it
+ */
+export function campaignRefusalKey(code) {
+  return [
+    'newsletter.campaign.notWaiting',
+    'newsletter.contentChanged',
+    'newsletter.campaign.lastEditorNoLongerManages',
+    'newsletter.send.tryAgain',
+  ].includes(code) ? code : 'newsletters.error';
+}
+
+/**
  * @param {string} text a text a user wrote
  * @returns {string} the text as HTML that shows it as written: for a message a component renders
  *   as HTML
