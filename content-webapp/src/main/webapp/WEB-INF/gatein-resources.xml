@@ -514,6 +514,31 @@
   </portlet>
 
   <portlet>
+    <name>FeatureList</name>
+    <module>
+      <script>
+        <minify>false</minify>
+        <path>/js/blockFeatureList.bundle.js</path>
+      </script>
+      <depends>
+        <module>commonVueComponents</module>
+      </depends>
+      <depends>
+        <module>vue</module>
+      </depends>
+      <depends>
+        <module>vuetify</module>
+      </depends>
+      <depends>
+        <module>eXoVueI18n</module>
+      </depends>
+      <depends>
+        <module>extensionRegistry</module>
+      </depends>
+    </module>
+  </portlet>
+
+  <portlet>
     <name>ImageWall</name>
     <module>
       <script>
@@ -924,6 +949,38 @@
     <script>
       <minify>false</minify>
       <path>/js/blockKeyFiguresSettings.bundle.js</path>
+    </script>
+    <depends>
+      <module>commonVueComponents</module>
+    </depends>
+    <depends>
+      <module>translationField</module>
+    </depends>
+    <depends>
+      <module>stylingInputs</module>
+    </depends>
+    <depends>
+      <module>fontIcons</module>
+    </depends>
+    <depends>
+      <module>attachImage</module>
+    </depends>
+    <depends>
+      <module>vue</module>
+    </depends>
+    <depends>
+      <module>vuetify</module>
+    </depends>
+    <depends>
+      <module>eXoVueI18n</module>
+    </depends>
+  </module>
+
+  <module>
+    <name>blockFeatureListSettings</name>
+    <script>
+      <minify>false</minify>
+      <path>/js/blockFeatureListSettings.bundle.js</path>
     </script>
     <depends>
       <module>commonVueComponents</module>
