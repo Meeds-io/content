@@ -372,6 +372,10 @@ class SectionTemplateDescriptorsTest {
     assertEquals(Set.of("cover"), getEmbeddedImages(videoCell.get(0)));
     List<LayoutModel> textCell = section.getChildren().get(1).getChildren();
     assertEquals(List.of("notes/NotePageView", "content/Button"), textCell.stream().map(LayoutModel::getContentId).toList());
+    // Every margin is its own, on a scale where 20 is no margin: the text takes back the 24px the Block of content
+    // keeps around it, to start where the button does
+    assertEquals(List.of(20, 20, 20, -4), getMargins(textCell.get(0)));
+    assertEquals(List.of(20, 20, 20, 20), getMargins(textCell.get(1)));
     NotePageData text = JsonUtils.fromJsonString(getContent(textCell.get(0)), NotePageData.class);
     // The texts come from the bundles, in each language that translates them
     assertEquals(Map.of("", "i18n:layout.sectionTemplate.textAndVideo.text"), text.getPages());
