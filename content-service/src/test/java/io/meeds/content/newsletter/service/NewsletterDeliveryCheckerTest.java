@@ -497,6 +497,8 @@ class NewsletterDeliveryCheckerTest {
     when(activityListService.isItemOpen(any(), audience.capture())).thenReturn(true);
     String email = ActivityListNumbersUtils.toSlot("news", "7", "{0} & {1}") + ActivityListNumbersUtils.toSlot("news", "8", "{0} & {1}");
     when(newsletterCampaignStorage.getEmail(CAMPAIGN)).thenReturn(new NewsletterEmailContent("s", email, email));
+    // The numbers of the post exist: its email shows none, so they are not read
+    lenient().when(activityListService.getItemNumbers(post.toSelection())).thenReturn(new ActivityListItemNumbers(3, 1));
     when(activityListService.getItemNumbers(ARTICLE)).thenReturn(new ActivityListItemNumbers(24, 8));
     // Its article is there, the activity that counts its reactions no longer is
     when(activityListService.getItemNumbers(orphan.toSelection())).thenReturn(null);

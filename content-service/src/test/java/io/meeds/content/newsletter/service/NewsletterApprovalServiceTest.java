@@ -166,10 +166,11 @@ class NewsletterApprovalServiceTest {
   @Test
   void testACampaignApprovedLaterIsSentOnTheDayOfItsApprovalWithWhatWasReadAgain() throws Exception {
     when(newsletterCampaignStorage.getNextSuffix(NEWSLETTER_ID, today)).thenReturn(4);
-    when(newsletterCampaignWriter.approve(CAMPAIGN_ID, today, 4, List.of(NUMBERED), List.of(CLOSED))).thenReturn(true);
+    approvedAt(today, 4);
 
     service.approve(CAMPAIGN_ID, "manager");
 
+    verify(newsletterCampaignStorage).getNextSuffix(NEWSLETTER_ID, today);
     InOrder order = inOrder(newsletterDeliveryChecker, newsletterCampaignWriter);
     order.verify(newsletterDeliveryChecker).readApproval(CAMPAIGN_ID, "editor");
     order.verify(newsletterCampaignWriter).approve(CAMPAIGN_ID, today, 4, List.of(NUMBERED), List.of(CLOSED));
@@ -182,11 +183,13 @@ class NewsletterApprovalServiceTest {
   @Test
   void testACampaignApprovedOnItsOwnDayKeepsItsPlace() throws Exception {
     waiting(today, 2);
-    when(newsletterCampaignWriter.approve(CAMPAIGN_ID, today, 2, List.of(NUMBERED), List.of(CLOSED))).thenReturn(true);
+    lenient().when(newsletterCampaignStorage.getNextSuffix(NEWSLETTER_ID, today)).thenReturn(4);
+    approvedAt(today, 2);
 
     service.approve(CAMPAIGN_ID, "manager");
 
     verify(newsletterCampaignWriter).approve(CAMPAIGN_ID, today, 2, List.of(NUMBERED), List.of(CLOSED));
+    verify(newsletterCampaignWriter, times(1)).approve(anyLong(), any(), anyInt(), anyList(), anyList());
     verify(newsletterCampaignStorage, never()).getNextSuffix(anyLong(), any());
   }
 
@@ -395,6 +398,9 @@ class NewsletterApprovalServiceTest {
   void testTheRecipientsOfAWaitingCampaignAreCountedOnTheAudienceItWasPreparedFor() throws Exception {
     when(newsletterStorage.getCampaignAudience(CAMPAIGN_ID)).thenReturn(AUDIENCE);
     when(newsletterCampaignStorage.getLastEmailId(CAMPAIGN_ID)).thenReturn(44L);
+    // Counted on another audience, the newsletter's of now, or past the campaign's last address, they would be more
+    lenient().when(newsletterStorage.getAudience(NEWSLETTER_ID)).thenReturn(List.of(new NewsletterAudience(NewsletterAudienceKind.ALL_USERS, null)));
+    lenient().when(newsletterRecipientReader.count(eq(NEWSLETTER_ID), anyList(), anyLong())).thenReturn(99L);
     when(newsletterRecipientReader.count(NEWSLETTER_ID, AUDIENCE, 44L)).thenReturn(12L);
 
     assertEquals(12L, service.countRecipients(CAMPAIGN_ID, "manager"));
@@ -423,6 +429,12 @@ class NewsletterApprovalServiceTest {
 
   private static void assertRefused(String messageCode, org.junit.jupiter.api.function.Executable call) {
     assertEquals(messageCode, assertThrows(NewsletterCampaignRefusedException.class, call).getMessage());
+  }
+
+  /** The write is made at that day and place alone: asked for another, it finds nothing to approve */
+  private void approvedAt(LocalDate date, int suffix) {
+    lenient().when(newsletterCampaignWriter.approve(eq(CAMPAIGN_ID), any(), anyInt(), anyList(), anyList())).thenReturn(false);
+    lenient().when(newsletterCampaignWriter.approve(CAMPAIGN_ID, date, suffix, List.of(NUMBERED), List.of(CLOSED))).thenReturn(true);
   }
 
   private void waiting(LocalDate date, int suffix) {

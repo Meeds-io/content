@@ -166,6 +166,8 @@ class NewsletterRecipientReaderTest {
     when(newsletterRecipientsService.getEnabledMembers(SPACE)).thenReturn(new TreeSet<>(List.of("u1", "u2")));
     when(newsletterRecipientsService.getEnabledMembers(GROUP)).thenReturn(new TreeSet<>(List.of("u2", "u3")));
     when(newsletterStorage.countEmails(ID, 44L)).thenReturn(2L);
+    // Every address the newsletter holds now, those added since included
+    lenient().when(newsletterStorage.countEmails(List.of(ID))).thenReturn(Map.of(ID, 9L));
 
     assertEquals(5, reader.count(ID, List.of(SPACE, GROUP), 44L));
     assertEquals(2, reader.count(ID, List.of(new NewsletterAudience(NewsletterAudienceKind.PUBLIC, null)), 44L));
