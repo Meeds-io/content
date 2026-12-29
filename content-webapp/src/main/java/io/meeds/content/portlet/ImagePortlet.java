@@ -52,9 +52,9 @@ public class ImagePortlet extends CMSPortlet {
 
   /**
    * The address of the block's first image: a war:, jar: or classpath: one,
-   * which names an image shipped with the platform or an extension. Any other
-   * address, or a resource that isn't an image, is ignored: the block then
-   * starts empty.
+   * which names a png, jpg, gif or webp image shipped with the platform or an
+   * extension. Any other address or resource is ignored: the block then starts
+   * empty.
    */
   public static final String        IMAGE_PATH_PREF    = "image-path";
 
@@ -62,7 +62,7 @@ public class ImagePortlet extends CMSPortlet {
   // and web applications
   private static final List<String> PLATFORM_ADDRESSES = List.of("war:", "jar:", "classpath:");
 
-  /** The types of image the block displays */
+  /** The types accepted for the first image */
   private static final List<String> IMAGE_TYPES        = List.of("image/png", "image/jpeg", "image/gif", "image/webp");
 
   private static final Log          LOG                = ExoLogger.getLogger(ImagePortlet.class);
@@ -104,7 +104,7 @@ public class ImagePortlet extends CMSPortlet {
   private void initImageWithAttachmentPath(String name, String imagePath) {
     URL image = getPlatformImage(imagePath);
     if (image == null) {
-      LOG.warn("The block of setting '{}' gets no first image: its {} preference doesn't name an image of the platform",
+      LOG.warn("The block of setting '{}' gets no first image: its {} preference doesn't name a png, jpg, gif or webp image of the platform",
                name,
                IMAGE_PATH_PREF);
       return;
