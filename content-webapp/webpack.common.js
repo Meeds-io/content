@@ -43,6 +43,8 @@ const config = {
     blockTemplateNotices: './src/main/webapp/vue-app/blocks/template-notices/main.js',
     blockKeyFigures: './src/main/webapp/vue-app/blocks/key-figures/main.js',
     blockKeyFiguresSettings: './src/main/webapp/vue-app/blocks/key-figures/settings.js',
+    blockFeatureList: './src/main/webapp/vue-app/blocks/feature-list/main.js',
+    blockFeatureListSettings: './src/main/webapp/vue-app/blocks/feature-list/settings.js',
     blockImageWall: './src/main/webapp/vue-app/blocks/image-wall/main.js',
     blockImageWallSettings: './src/main/webapp/vue-app/blocks/image-wall/settings.js',
     blockComparisonTable: './src/main/webapp/vue-app/blocks/comparison-table/main.js',

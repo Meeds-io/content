@@ -85,6 +85,7 @@ public class ContentBlockCopyService {
                                                                  "Tabs",
                                                                  "Video",
                                                                  "KeyFigures",
+                                                                 "FeatureList",
                                                                  "ImageWall",
                                                                  "ComparisonTable",
                                                                  "ResourceList",
