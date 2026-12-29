@@ -3,6 +3,7 @@
 <%@ page import="io.meeds.content.news.utils.NewsUtils" %>
 <%@ page import="io.meeds.content.news.service.NewsTargetingService" %>
 <%@ page import="io.meeds.content.util.NewsListSettingValues" %>
+<%@ page import="io.meeds.content.util.UrlComponentUtils" %>
 <%@ page import="org.exoplatform.container.ExoContainerContext" %>
 <%@ page import="org.exoplatform.web.PortalHttpServletResponseWrapper" %>
 <%@ page import="org.exoplatform.portal.application.PortalRequestContext" %>
@@ -69,10 +70,11 @@
 
     PortalRequestContext rcontext = PortalRequestContext.getCurrentInstance();
     PortalHttpServletResponseWrapper responseWrapper = ( PortalHttpServletResponseWrapper ) rcontext.getResponse();
-    // the prefetch carries the limit the view requests: none to prefetch while the view derives its own
+    // The browser asks this list while the scripts load, and uses its answer only for the exact request that
+    // NewsListService.js#getNewsListByTarget sends. None is announced while the view derives its own limit
     if (newsTarget != null && !newsTarget.isBlank() && !limit.isEmpty()) {
-      String newsListUrl = "/content/rest/contents/byTarget/" + newsTarget + "?offset=0&limit=" + limit + "&returnSize=true";
-      responseWrapper.addHeader("Link", "<" + newsListUrl + ">; rel=prefetch; as=fetch; crossorigin=use-credentials", false);
+      String newsListUrl = "/content/rest/contents/byTarget/" + UrlComponentUtils.encodeUrlComponent(newsTarget) + "?offset=0&limit=" + limit + "&returnSize=true";
+      responseWrapper.addHeader("Link", "<" + newsListUrl + ">; rel=preload; as=fetch; crossorigin=use-credentials", false);
     }
     // the instance's edit right, the one its settings save checks
     boolean hasEditPermission = Boolean.TRUE.equals(request.getAttribute("canEdit"));
