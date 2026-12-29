@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -42,6 +43,7 @@ import java.util.Set;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
@@ -301,6 +303,134 @@ public class ContentServiceTest {
 
     assertEquals(1, items.size());
     assertEquals("2", items.get(0).getId());
+  }
+
+  @SuppressWarnings("unchecked")
+  @Test
+  public void testGetContentListCompletesOnlyTheReturnedPage() throws Exception {
+    ContentEntry news1 = entry("n1", "news", new Date(6000));
+    ContentEntry note1 = entry("w1", "notes", new Date(5000));
+    ContentEntry news2 = entry("n2", "news", new Date(4000));
+    ContentEntry note2 = entry("w2", "notes", new Date(3000));
+    ContentEntry news3 = entry("n3", "news", new Date(2000));
+    when(newsPlugin.search(any(), anyInt(), any(), any())).thenReturn(Arrays.asList(news1, news2, news3));
+    when(notesPlugin.search(any(), anyInt(), any(), any())).thenReturn(Arrays.asList(note1, note2));
+    ContentFilter filter = new ContentFilter();
+    filter.setOffset(1);
+    filter.setLimit(2);
+
+    ContentPage page = contentService.getContentList(filter, currentIdentity);
+
+    assertEquals(Arrays.asList(note1, news2), page.getItems());
+    assertTrue(page.isHasMore());
+    ArgumentCaptor<List<ContentEntry>> news = ArgumentCaptor.forClass(List.class);
+    verify(newsPlugin).complete(news.capture(), eq(currentIdentity));
+    assertEquals(Arrays.asList(news2), news.getValue());
+    ArgumentCaptor<List<ContentEntry>> notes = ArgumentCaptor.forClass(List.class);
+    verify(notesPlugin).complete(notes.capture(), eq(currentIdentity));
+    assertEquals(Arrays.asList(note1), notes.getValue());
+  }
+
+  @SuppressWarnings("unchecked")
+  @Test
+  public void testGetContentListByCategoryCompletesOnlyTheReturnedPage() throws Exception {
+    ContentEntry newer = entry("w1", "notes", new Date(2000));
+    ContentEntry older = entry("w2", "notes", new Date(1000));
+    when(categoryLinkService.getLinkedObjects(eq(9L), anyList(), eq(0), anyInt())).thenReturn(Collections.emptyList());
+    when(notesPlugin.search(any(), anyInt(), any(), any())).thenReturn(Arrays.asList(newer, older));
+    ContentFilter filter = new ContentFilter();
+    filter.setContentTypes(Arrays.asList("notes"));
+    filter.setCategoryId(9L);
+    filter.setLimit(1);
+
+    ContentPage page = contentService.getContentList(filter, currentIdentity);
+
+    assertEquals(Arrays.asList(newer), page.getItems());
+    assertTrue(page.isHasMore());
+    ArgumentCaptor<List<ContentEntry>> completed = ArgumentCaptor.forClass(List.class);
+    verify(notesPlugin).complete(completed.capture(), eq(currentIdentity));
+    assertEquals(Arrays.asList(newer), completed.getValue());
+  }
+
+  @Test
+  public void testGetContentListCompletesEveryEntryBeforeACategoryExclusion() throws Exception {
+    ContentEntry excluded = entry("w1", "notes", new Date(2000));
+    ContentEntry kept = entry("w2", "notes", new Date(1000));
+    when(notesPlugin.search(any(), anyInt(), any(), any())).thenReturn(Arrays.asList(excluded, kept));
+    doAnswer(invocation -> {
+      List<ContentEntry> entries = invocation.getArgument(0);
+      entries.forEach(entry -> entry.setCategoryIds(entry == excluded ? Arrays.asList(9L) : Collections.emptyList()));
+      return null;
+    }).when(notesPlugin).complete(anyList(), eq(currentIdentity));
+    ContentFilter filter = new ContentFilter();
+    filter.setContentTypes(Arrays.asList("notes"));
+    filter.setExcludeCategoryIds(Arrays.asList(9L));
+    filter.setLimit(1);
+
+    ContentPage page = contentService.getContentList(filter, currentIdentity);
+
+    assertEquals(Arrays.asList(kept), page.getItems());
+    verify(notesPlugin).complete(anyList(), eq(currentIdentity));
+  }
+
+  @Test
+  public void testGetContentListCompletesEveryEntryBeforeOrderingByCategory() throws Exception {
+    ContentEntry second = entry("w1", "notes", new Date(2000));
+    ContentEntry first = entry("w2", "notes", new Date(1000));
+    when(notesPlugin.search(any(), anyInt(), any(), any())).thenReturn(Arrays.asList(second, first));
+    when(categoryLinkService.getLinkedObjects(anyLong(), anyList(), eq(0), anyInt())).thenReturn(Collections.emptyList());
+    doAnswer(invocation -> {
+      List<ContentEntry> entries = invocation.getArgument(0);
+      entries.forEach(entry -> entry.setCategoryIds(Arrays.asList(entry == first ? 1L : 2L)));
+      return null;
+    }).when(notesPlugin).complete(anyList(), eq(currentIdentity));
+    ContentFilter filter = new ContentFilter();
+    filter.setContentTypes(Arrays.asList("notes"));
+    filter.setIncludeCategoryIds(Arrays.asList(1L, 2L));
+    filter.setLimit(10);
+
+    ContentPage page = contentService.getContentList(filter, currentIdentity);
+
+    assertEquals(Arrays.asList(first, second), page.getItems());
+    verify(notesPlugin).complete(anyList(), eq(currentIdentity));
+  }
+
+  @Test
+  public void testGetContentListKeepsAPluginWithoutCompletion() throws Exception {
+    ContentEntry event = entry("e1", "events", new Date(1000));
+    event.setAttachmentsCount(3);
+    contentService.addPlugin(new ContentTypePlugin() {
+      @Override
+      public String getType() {
+        return "events";
+      }
+
+      @Override
+      public String getLabelKey() {
+        return "content.list.filter.contentType.events";
+      }
+
+      @Override
+      public List<ContentEntry> search(ContentFilter filter,
+                                       int fetchLimit,
+                                       Identity identity,
+                                       Set<String> categoryLinkedIds) {
+        return Arrays.asList(event);
+      }
+
+      @Override
+      public void delete(String id, String status, Identity identity) {
+        throw new UnsupportedOperationException();
+      }
+    });
+    ContentFilter filter = new ContentFilter();
+    filter.setContentTypes(Arrays.asList("events"));
+    filter.setLimit(10);
+
+    ContentPage page = contentService.getContentList(filter, currentIdentity);
+
+    assertEquals(Arrays.asList(event), page.getItems());
+    assertEquals(3, page.getItems().get(0).getAttachmentsCount());
   }
 
   @Test

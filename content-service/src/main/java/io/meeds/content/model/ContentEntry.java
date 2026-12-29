@@ -21,6 +21,10 @@ package io.meeds.content.model;
 import java.util.Date;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
+import io.meeds.social.category.model.CategoryObject;
+
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -114,5 +118,19 @@ public class ContentEntry {
    * the note.
    */
   private boolean      linkedToNote;
+
+  /**
+   * Object type the attachments of this entry are linked to, for a plugin that
+   * counts them in {@code ContentTypePlugin#complete}. Not part of the answer.
+   */
+  @JsonIgnore
+  private String       attachmentObjectType;
+
+  /**
+   * Object the categories of this entry are linked to, for a plugin that reads
+   * them in {@code ContentTypePlugin#complete}. Not part of the answer.
+   */
+  @JsonIgnore
+  private CategoryObject categoryObject;
 
 }

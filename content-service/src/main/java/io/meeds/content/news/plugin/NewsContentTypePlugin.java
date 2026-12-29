@@ -31,13 +31,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import org.exoplatform.services.security.Identity;
-import org.exoplatform.social.attachment.AttachmentService;
 import org.exoplatform.social.core.identity.provider.OrganizationIdentityProvider;
 import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.core.space.spi.SpaceService;
-import org.exoplatform.social.metadata.favorite.FavoriteService;
-import org.exoplatform.social.metadata.favorite.model.Favorite;
+import org.exoplatform.social.metadata.MetadataService;
 
 import io.meeds.content.model.ContentEntry;
 import io.meeds.content.model.filter.ContentFilter;
@@ -64,10 +62,7 @@ public class NewsContentTypePlugin implements ContentTypePlugin {
   private IdentityManager identityManager;
 
   @Autowired
-  private AttachmentService attachmentService;
-
-  @Autowired
-  private FavoriteService favoriteService;
+  private MetadataService metadataService;
 
   @Autowired
   private ContentService  contentService;
@@ -115,14 +110,20 @@ public class NewsContentTypePlugin implements ContentTypePlugin {
       return Collections.emptyList();
     }
     String status = effectiveStatus(filter.getStatus());
-    // Resolved once for the whole page rather than once per item: the
-    // viewer's own identity id never changes across the loop.
-    long userIdentityId = Long.parseLong(identityManager.getOrCreateUserIdentity(currentIdentity.getUserId()).getId());
     return newsList.stream()
                    .filter(Objects::nonNull)
                    .filter(news -> categoryLinkedIds == null || categoryLinkedIds.contains(news.getId()))
-                   .map(news -> toContentEntry(news, status, userIdentityId))
+                   .map(news -> toContentEntry(news, status))
                    .collect(Collectors.toList());
+  }
+
+  @Override
+  public void complete(List<ContentEntry> entries, Identity currentIdentity) {
+    ContentUtils.setAttachmentsCounts(metadataService, NewsPageAttachmentPlugin.OBJECT_TYPE, entries);
+    ContentUtils.setFavorites(metadataService,
+                              ContentUtils.CONTENT_TYPE_NEWS,
+                              identityManager.getOrCreateUserIdentity(currentIdentity.getUserId()).getId(),
+                              entries);
   }
 
   @Override
@@ -193,7 +194,7 @@ public class NewsContentTypePlugin implements ContentTypePlugin {
     return StringUtils.isBlank(status) ? ContentUtils.STATUS_PUBLISHED : status;
   }
 
-  private ContentEntry toContentEntry(News news, String status, long userIdentityId) {
+  private ContentEntry toContentEntry(News news, String status) {
     ContentEntry entry = new ContentEntry();
     entry.setId(news.getId());
     entry.setContentType(ContentUtils.CONTENT_TYPE_NEWS);
@@ -216,7 +217,6 @@ public class NewsContentTypePlugin implements ContentTypePlugin {
     entry.setLikesCount(news.getLikesCount());
     entry.setCommentsCount(news.getCommentsCount());
     entry.setViewsCount(news.getViewsCount() == null ? 0 : news.getViewsCount());
-    entry.setAttachmentsCount(attachmentService.getAttachmentFileIds(NewsPageAttachmentPlugin.OBJECT_TYPE, news.getId()).size());
     entry.setCategoryIds(news.getCategories());
     entry.setPublished(StringUtils.equals(status, ContentUtils.STATUS_PUBLISHED)
         || StringUtils.equals(status, ContentUtils.STATUS_MY_CONTENT));
@@ -230,14 +230,9 @@ public class NewsContentTypePlugin implements ContentTypePlugin {
     entry.setCanDelete(news.isCanDelete());
     entry.setCanPublish(news.isCanPublish());
     entry.setCanSchedule(news.isCanSchedule());
-    entry.setFavorite(isFavorite(news.getId(), userIdentityId));
     // A draft's deletion never deletes the note: only an article asks
     entry.setLinkedToNote(!entry.isDraft() && newsService.isLinkedToNote(news));
     return entry;
-  }
-
-  private boolean isFavorite(String newsId, long userIdentityId) {
-    return favoriteService.isFavorite(new Favorite(ContentUtils.CONTENT_TYPE_NEWS, newsId, null, userIdentityId));
   }
 
   private String resolveNewsSummary(News news) {
