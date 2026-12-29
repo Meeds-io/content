@@ -532,6 +532,25 @@ class NewsletterServiceSaveTest {
     order.verify(pictures).deleteCopies(List.of(51L, 52L));
   }
 
+  /** The campaigns a newsletter has sent are deleted with it only when that is asked, and their pictures with those of the cancelled ones */
+  @Test
+  void testADeletionDeletesTheSentCampaignsOnlyWhenAsked() throws Exception {
+    mockPlatformAdministrator();
+    when(newsletterStorage.getNewsletter(NEWSLETTER_ID)).thenReturn(stored(NewsletterAudienceType.ALL_USERS, false));
+    NewsletterPictureService pictures = mock(NewsletterPictureService.class);
+    lenient().doAnswer(call -> {
+      call.<Consumer<NewsletterPictureService>> getArgument(0).accept(pictures);
+      return null;
+    }).when(newsletterPictureService).ifAvailable(any());
+    when(newsletterWriter.delete(NEWSLETTER_ID, true)).thenReturn(NewsletterCampaignWrite.of(List.of(54L, 51L)));
+
+    newsletterService.deleteNewsletter(NEWSLETTER_ID, true, USERNAME);
+
+    verify(newsletterWriter).delete(NEWSLETTER_ID, true);
+    verify(newsletterWriter, never()).delete(NEWSLETTER_ID, false);
+    verify(pictures).deleteCopies(List.of(54L, 51L));
+  }
+
   @Test
   void testNewsletterComesBackWithItsAudienceAndEmailAddresses() throws Exception {
     mockPlatformAdministrator();

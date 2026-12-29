@@ -68,6 +68,9 @@ public final class NewsletterMessages {
   /** The campaign no longer waits for an approval: it was approved, cancelled or given back to its preparation meanwhile. */
   public static final String CAMPAIGN_NOT_WAITING  = "newsletter.campaign.notWaiting";
 
+  /** The campaign is not sent: only a sent campaign is deleted. */
+  public static final String CAMPAIGN_NOT_SENT     = "newsletter.campaign.notSent";
+
   /**
    * A content the campaign lists no longer exists, is a post hidden since, or
    * is no longer open to the campaign's audience: every user recipient or,

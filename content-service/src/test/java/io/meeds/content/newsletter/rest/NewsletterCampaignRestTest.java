@@ -29,6 +29,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -54,6 +55,7 @@ import io.meeds.content.newsletter.rest.model.NewsletterSendRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterTestRestEntity;
 import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.service.NewsletterApprovalService;
+import io.meeds.content.newsletter.service.NewsletterCampaignDeletionService;
 import io.meeds.content.newsletter.service.NewsletterCampaignRefusedException;
 import io.meeds.content.newsletter.service.NewsletterCampaignService;
 import io.meeds.content.newsletter.service.NewsletterDesignConflictException;
@@ -73,6 +75,9 @@ class NewsletterCampaignRestTest {
 
   @Mock
   private NewsletterApprovalService newsletterApprovalService;
+
+  @Mock
+  private NewsletterCampaignDeletionService newsletterCampaignDeletionService;
 
   @InjectMocks
   private NewsletterCampaignRest    rest;
@@ -222,6 +227,24 @@ class NewsletterCampaignRestTest {
     when(newsletterPictureService.getPicture("bad")).thenThrow(new ObjectNotFoundException("none"));
     assertEquals(404, mockMvc.perform(get("/newsletters/p/bad")).andReturn().getResponse().getStatus());
   }
+  @Test
+  void testADeletionAnswersNothingAndEachRefusalItsStatusAndItsCode() throws Exception {
+    assertDeletion(204, "");
+    verify(newsletterCampaignDeletionService).delete(org.mockito.ArgumentMatchers.eq(91L), any());
+
+    doThrow(new NewsletterCampaignRefusedException("newsletter.campaign.notSent")).when(newsletterCampaignDeletionService).delete(anyLong(), any());
+    assertDeletion(409, "newsletter.campaign.notSent");
+    doThrow(new ObjectNotFoundException("hidden")).when(newsletterCampaignDeletionService).delete(anyLong(), any());
+    assertDeletion(404, "");
+    verify(newsletterApprovalService, never()).cancel(anyLong(), any());
+  }
+
+  private void assertDeletion(int status, String body) throws Exception {
+    MockHttpServletResponse response = mockMvc.perform(delete("/newsletters/campaigns/91")).andReturn().getResponse();
+    assertEquals(status, response.getStatus());
+    assertEquals(body, response.getContentAsString());
+    assertEquals("no-store, private", response.getHeader("Cache-Control"));
+  }
 
   /** A mail reader has no session; a test needs one */
   @Test
@@ -234,7 +257,7 @@ class NewsletterCampaignRestTest {
     assertArrayEquals(new String[] { "users" },
                       NewsletterCampaignRest.class.getMethod("countRecipients", long.class).getAnnotation(Secured.class).value());
     // What a manager decides of a campaign that waits, and what they are told before
-    for (String decision : List.of("approveCampaign", "cancelCampaign", "countCampaignRecipients")) {
+    for (String decision : List.of("approveCampaign", "cancelCampaign", "countCampaignRecipients", "deleteCampaign")) {
       assertArrayEquals(new String[] { "users" }, NewsletterCampaignRest.class.getMethod(decision, long.class).getAnnotation(Secured.class).value(), decision);
     }
   }

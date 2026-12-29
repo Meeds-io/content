@@ -27,6 +27,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.annotation.Secured;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,6 +46,7 @@ import io.meeds.content.newsletter.rest.model.NewsletterRecipientsCountRestEntit
 import io.meeds.content.newsletter.rest.model.NewsletterSendRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterTestRestEntity;
 import io.meeds.content.newsletter.service.NewsletterApprovalService;
+import io.meeds.content.newsletter.service.NewsletterCampaignDeletionService;
 import io.meeds.content.newsletter.service.NewsletterCampaignRefusedException;
 import io.meeds.content.newsletter.service.NewsletterCampaignService;
 import io.meeds.content.newsletter.service.NewsletterDesignConflictException;
@@ -76,6 +78,9 @@ public class NewsletterCampaignRest {
 
   @Autowired
   private NewsletterApprovalService newsletterApprovalService;
+
+  @Autowired
+  private NewsletterCampaignDeletionService newsletterCampaignDeletionService;
 
   @PostMapping(path = "{id}/test", consumes = MediaType.APPLICATION_JSON_VALUE)
   @Secured("users")
@@ -193,6 +198,28 @@ public class NewsletterCampaignRest {
   public ResponseEntity<String> cancelCampaign(@Parameter(description = "Campaign id", required = true) @PathVariable("id") long id) {
     try {
       newsletterApprovalService.cancel(id, RestUtils.getCurrentUser());
+      return ResponseEntity.noContent().cacheControl(NO_STORE).build();
+    } catch (ObjectNotFoundException _) {
+      return ResponseEntity.notFound().cacheControl(NO_STORE).build();
+    } catch (NewsletterCampaignRefusedException e) {
+      return refused(HttpStatus.CONFLICT, e.getMessage());
+    }
+  }
+
+  @DeleteMapping(path = "campaigns/{id}")
+  @Secured("users")
+  @Operation(summary = "Deletes a newsletter campaign that was sent",
+             method = "DELETE",
+             description = "Deletes a campaign a newsletter has sent, for a manager of that newsletter, deleted or not: "
+                 + "its page, its pictures and the Unsubscribe links of its emails answer nothing any more.")
+  @ApiResponses(value = {
+    @ApiResponse(responseCode = "204", description = "The campaign is deleted"),
+    @ApiResponse(responseCode = "404", description = "The campaign does not exist, or its newsletter is not managed by the user"),
+    @ApiResponse(responseCode = "409", description = "The campaign is not sent: the body is a message code"),
+  })
+  public ResponseEntity<String> deleteCampaign(@Parameter(description = "Campaign id", required = true) @PathVariable("id") long id) {
+    try {
+      newsletterCampaignDeletionService.delete(id, RestUtils.getCurrentUser());
       return ResponseEntity.noContent().cacheControl(NO_STORE).build();
     } catch (ObjectNotFoundException _) {
       return ResponseEntity.notFound().cacheControl(NO_STORE).build();
