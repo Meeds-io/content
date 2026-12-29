@@ -53,7 +53,7 @@ import org.exoplatform.social.core.manager.IdentityManager;
 import io.meeds.content.activitylist.service.ActivityListService;
 import io.meeds.content.activitylist.util.ActivityListNumbersUtils;
 import io.meeds.content.newsletter.constant.CampaignKind;
-import io.meeds.content.newsletter.constant.CampaignSkipReason;
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.constant.NewsletterSendingMode;
 import io.meeds.content.newsletter.model.Newsletter;
@@ -275,6 +275,49 @@ public class NewsletterCampaignService {
   }
 
   /**
+   * What a manager is warned of as they confirm a sending asked for now: the
+   * Activity Lists of the newsletter's page are read as the preparation of
+   * that campaign reads them, today. It writes nothing. A reading that
+   * fails, with an Error as with an exception, warns of nothing: the
+   * confirmation tells the recipients all the same.
+   *
+   * @param  newsletterId            the newsletter
+   * @param  username                the requester
+   * @return                         the warning; null for nothing, for a
+   *                                 newsletter that has no design, and for
+   *                                 one whose content nobody who manages it
+   *                                 answers for: its sending is refused
+   * @throws ObjectNotFoundException when the requester does not manage the
+   *                                 newsletter
+   */
+  public NewsletterContentWarning getContentWarning(long newsletterId, String username) throws ObjectNotFoundException {
+    Newsletter newsletter = newsletterService.getNewsletter(newsletterId, username).newsletter();
+    try {
+      long requesterId = Long.parseLong(identityManager.getOrCreateUserIdentity(username).getId());
+      return readContentWarning(newsletter, requesterId, LocalDate.now(activityListService.getZone()));
+    } catch (Throwable e) { // NOSONAR an Error too must not cost the manager the confirmation of their sending
+      LOG.warn("What the Activity Lists of newsletter {} would list can't be read: its sending is confirmed with no warning", newsletterId, e);
+      return null;
+    }
+  }
+
+  /**
+   * What the managers of a scheduled newsletter are warned of for the
+   * campaign of an occurrence to come: its Activity Lists are read as its
+   * preparation reads them, on the occurrence's day. It writes nothing.
+   *
+   * @param  newsletterId the newsletter
+   * @param  run          the occurrence
+   * @return              the warning; null for nothing, for a newsletter that
+   *                      has no design, and for one whose content nobody who
+   *                      manages it answers for: its campaign is not sent
+   */
+  public NewsletterContentWarning getScheduledContentWarning(long newsletterId, Instant run) {
+    Newsletter newsletter = newsletterStorage.getNewsletter(newsletterId);
+    return newsletter == null ? null : readContentWarning(newsletter, newsletter.creatorId(), LocalDate.ofInstant(run, activityListService.getZone()));
+  }
+
+  /**
    * One run of the schedule job: the campaigns and tests nobody prepares any
    * more are queued again on this node, those whose attempts are spent end,
    * the pictures of the cancelled campaigns are deleted, the old tests are
@@ -433,6 +476,25 @@ public class NewsletterCampaignService {
     }
   }
 
+  /**
+   * Reads the Activity Lists of the newsletter's page as {@link #compose}
+   * reads them for a campaign: as who answers for its content, and for its
+   * audience, here the one last saved
+   */
+  private NewsletterContentWarning readContentWarning(Newsletter newsletter, long requesterId, LocalDate day) {
+    NewsletterDesign design = newsletterDesignStorage.getDesign(newsletter.id());
+    if (newsletter.deleted() || design == null || StringUtils.isBlank(design.pageName())) {
+      return null;
+    }
+    String editor = newsletterRecipientsService.getCampaignEditor(newsletter, requesterId);
+    if (!newsletterService.canManage(newsletter.id(), editor)) {
+      return null;
+    }
+    PageKey livePage = new PageKey(SiteKey.portal(newsletterSiteService.getSiteName()), design.pageName());
+    AudienceAccess access = newsletterRecipientsService.getCampaignAccess(newsletterStorage.getAudience(newsletter.id()), editor);
+    return newsletterCampaignComposer.getContentWarning(livePage, access, editor, day);
+  }
+
   /** Composes the design as last saved */
   private NewsletterPreparedEmail compose(long id, int attempt, Instant deadline) throws Exception {
     NewsletterPreparation preparation = newsletterCampaignStorage.getPreparation(id);
@@ -469,11 +531,6 @@ public class NewsletterCampaignService {
     NewsletterPreparation preparation = prepared.preparation();
     NewsletterComposition composition = prepared.composition();
     requireManager(preparation.newsletterId(), prepared.editor());
-    if (preparation.isScheduled() && composition.noNewContent() != null) {
-      // Decided before a picture is copied: a skipped campaign leaves no copy
-      skipNothingNew(prepared);
-      return composition.email();
-    }
     List<Long> fileIds = newsletterPictureService.copyPictures(composition.pictures());
     boolean frozen = false;
     try {
@@ -494,7 +551,8 @@ public class NewsletterCampaignService {
                                                          email,
                                                          copies,
                                                          composition.items(),
-                                                         linkReaders);
+                                                         linkReaders,
+                                                         composition.warning());
         } else {
           frozen = newsletterCampaignWriter.startCampaign(preparation.id(),
                                                           prepared.attempt(),
@@ -502,7 +560,8 @@ public class NewsletterCampaignService {
                                                           email,
                                                           copies,
                                                           readNumbers(composition),
-                                                          linkReaders);
+                                                          linkReaders,
+                                                          composition.warning());
         }
       }
       if (!frozen) {
@@ -516,30 +575,11 @@ public class NewsletterCampaignService {
     }
   }
 
-  /**
-   * Ends a scheduled campaign whose Activity Lists all list nothing, under
-   * the claim that composed it, then tells its managers why. A design saved
-   * since it was composed, or a claim another attempt took, leaves it to be
-   * composed again.
-   */
-  private void skipNothingNew(NewsletterPreparedEmail prepared) {
-    NewsletterPreparation preparation = prepared.preparation();
-    CampaignSkipReason reason = switch (prepared.composition().noNewContent()) {
-    case NOTHING_PUBLISHED -> CampaignSkipReason.NOTHING_PUBLISHED;
-    case NOTHING_OPEN -> CampaignSkipReason.NOTHING_OPEN;
-    case LIST_CUT -> CampaignSkipReason.LIST_CUT;
-    };
-    if (!newsletterCampaignWriter.skipPrepared(preparation.id(), prepared.attempt(), prepared.designVersion(), reason)) {
-      throw new IllegalStateException(String.format("%s is no longer being prepared, or its design was saved meanwhile", preparation.id()));
-    }
-    newsletterManagerNotifier.notifySkipped(preparation.newsletterId(), preparation.scheduledRun(), reason);
-  }
-
   /** The managers of a scheduled newsletter are told that a campaign of it could not be prepared; nobody waits for one asked for, which its page shows */
   private void notifyFailed(long id) {
     NewsletterPreparation preparation = newsletterCampaignStorage.getPreparation(id);
     if (preparation != null && preparation.isScheduled()) {
-      newsletterManagerNotifier.notifySkipped(preparation.newsletterId(), preparation.scheduledRun(), CampaignSkipReason.FAILED);
+      newsletterManagerNotifier.notifySkipped(preparation.newsletterId(), preparation.scheduledRun());
     }
   }
 

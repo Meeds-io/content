@@ -18,8 +18,14 @@
  */
 package io.meeds.content.newsletter.rest.model;
 
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
+
 /**
- * How many users and email addresses a sending reaches
+ * What a manager is told as they confirm a sending
+ *
+ * @param count   how many users and email addresses it reaches
+ * @param warning what the newsletter's Activity Lists would list that they
+ *                  are warned of, null for nothing
  */
-public record NewsletterRecipientsCountRestEntity(long count) {
+public record NewsletterRecipientsCountRestEntity(long count, NewsletterContentWarning warning) {
 }

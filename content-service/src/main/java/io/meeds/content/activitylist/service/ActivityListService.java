@@ -147,8 +147,8 @@ public class ActivityListService {
                                                                   settings.periodTo(),
                                                                   referenceDate,
                                                                   getZone());
-    boolean withTargets = settings.type() == ActivityListType.ARTICLES && !settings.targetNames().isEmpty();
-    if (range == null || (settings.spaceIds().isEmpty() && !withTargets)) {
+    boolean withTargets = settings.hasTargets();
+    if (range == null || !settings.hasSource()) {
       return ActivityListResult.empty();
     }
     int maxCandidates = MAX_PAGES * settings.limit();

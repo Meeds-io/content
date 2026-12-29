@@ -109,6 +109,8 @@ export default {
     errors: {},
     // How many recipients the confirmation tells
     recipientsCount: 0,
+    // What the newsletter's Activity Lists would list that the confirmation warns of, if anything
+    contentWarning: null,
     // Names the sending asked for: confirmed again after an answer that was lost, it sends no second campaign
     sendRequestId: null,
     // What that sending was asked to send, as this stepper holds it: changed since, another one is asked for
@@ -125,8 +127,9 @@ export default {
     scheduling() {
       return this.form.sending === 'schedule';
     },
-    // The dialog renders its message as HTML: the name is text. Sent now, a scheduled newsletter is no
-    // longer scheduled: the confirmation says so
+    // The dialog renders its message as HTML: the name is text. The newsletter is sent whatever its Activity
+    // Lists list: the confirmation warns of it. Sent now, a scheduled newsletter is no longer scheduled: the
+    // confirmation says so
     sendMessage() {
       const name = escapeHtml(this.form.name?.trim() || '');
       let message;
@@ -137,7 +140,10 @@ export default {
       } else {
         message = this.$t('newsletters.send.message', {0: name, 1: formatNumber(this.recipientsCount)});
       }
-      return this.design.scheduled ? `${message} ${this.$t('newsletters.send.scheduleEnds')}` : message;
+      const warningKey = this.contentWarning && `newsletters.send.warning.${this.contentWarning}`;
+      const warning = warningKey && this.$te(warningKey) ? this.$t(warningKey, {0: name}) : null;
+      const scheduleEnds = this.design.scheduled ? this.$t('newsletters.send.scheduleEnds') : null;
+      return [message, warning, scheduleEnds].filter(Boolean).join(' ');
     },
   },
   created() {
@@ -182,6 +188,7 @@ export default {
       this.openAfterPick = false;
       this.adding = false;
       this.recipientsCount = 0;
+      this.contentWarning = null;
       this.sendRequestId = null;
       this.sendAsked = null;
       this.newsletterId = null;
@@ -447,8 +454,9 @@ export default {
     confirmSending(use) {
       this.saving = true;
       return this.$newsletterService.countRecipients(this.newsletterId)
-        .then(count => this.during(use, () => {
-          this.recipientsCount = count;
+        .then(recipients => this.during(use, () => {
+          this.recipientsCount = recipients.count;
+          this.contentWarning = recipients.warning || null;
           this.saving = false;
           this.$refs.sendDialog.open();
           return true;

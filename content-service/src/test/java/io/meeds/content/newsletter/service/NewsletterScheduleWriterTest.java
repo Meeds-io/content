@@ -49,8 +49,8 @@ import org.exoplatform.container.ExoContainerContext;
 import io.meeds.content.AbstractSpringConfigurationTest;
 import io.meeds.content.newsletter.constant.CampaignItemAccess;
 import io.meeds.content.newsletter.constant.CampaignKind;
-import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.CampaignStatus;
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterFrequency;
@@ -223,7 +223,7 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
     NewsletterCampaignItem item = new NewsletterCampaignItem(0, "news", "7", CampaignItemAccess.ALL_USERS, 0, false);
     List<NewsletterCampaignItem> twice = List.of(item, item);
 
-    assertThrows(RuntimeException.class, () -> newsletterCampaignWriter.holdCampaign(campaignId, 1, 0, EMAIL, List.of(), twice, List.of()));
+    assertThrows(RuntimeException.class, () -> newsletterCampaignWriter.holdCampaign(campaignId, 1, 0, EMAIL, List.of(), twice, List.of(), null));
     restartTransaction();
 
     NewsletterCampaignEntity campaign = newsletterCampaignDAO.findById(campaignId).orElseThrow();
@@ -350,20 +350,25 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
     assertEquals(NewsletterStatus.SCHEDULED, newsletterDAO.findById(kept).orElseThrow().getStatus());
   }
 
-  /** Frozen as a campaign that is sent, but for its status: nothing leaves before a manager approves it */
+  /**
+   * Frozen as a campaign that is sent, but for its status: nothing leaves
+   * before a manager approves it. Each keeps what its managers are warned of,
+   * and a campaign with nothing to warn of keeps none.
+   */
   @Test
-  public void testAScheduledCampaignPreparedToValidateWaitsWithItsFrozenEmailAndItsRows() {
+  public void testAScheduledCampaignPreparedToValidateWaitsWithItsFrozenEmailItsRowsAndItsWarning() {
     long id = createScheduledNewsletter("schedule-writer-7");
     long campaignId = newsletterScheduleWriter.claimRun(id, FRIDAY, FRIDAY, NEXT_FRIDAY, 9, "secret", DATE, 1);
     assertEquals(1, newsletterCampaignWriter.claim(campaignId, 3, STALE));
     restartTransaction();
     NewsletterCampaignItem item = new NewsletterCampaignItem(0, "news", "7", CampaignItemAccess.ALL_USERS, 0, false);
 
-    assertTrue(newsletterCampaignWriter.holdCampaign(campaignId, 1, 0, EMAIL, List.of(), List.of(item), List.of()));
+    assertTrue(newsletterCampaignWriter.holdCampaign(campaignId, 1, 0, EMAIL, List.of(), List.of(item), List.of(), NewsletterContentWarning.NOTHING_NEW));
     restartTransaction();
 
     NewsletterCampaignEntity campaign = newsletterCampaignDAO.findById(campaignId).orElseThrow();
     assertEquals(CampaignStatus.WAITING, campaign.getStatus());
+    assertEquals(NewsletterContentWarning.NOTHING_NEW, campaign.getContentWarning());
     assertEquals("This week", campaign.getEmailSubject());
     assertEquals("<p>Hello</p>", campaign.getEmailHtml());
     assertNull(campaign.getClaimDate());
@@ -371,7 +376,7 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
     assertNull(campaign.getSentDate());
     assertEquals(1, newsletterCampaignItemDAO.findAll().stream().filter(row -> row.getCampaignId() == campaignId).count());
     // Frozen once: a second attempt of the same claim writes nothing
-    assertTrue(!newsletterCampaignWriter.holdCampaign(campaignId, 1, 0, EMAIL, List.of(), List.of(item), List.of()));
+    assertTrue(!newsletterCampaignWriter.holdCampaign(campaignId, 1, 0, EMAIL, List.of(), List.of(item), List.of(), null));
     restartTransaction();
     assertEquals(1, newsletterCampaignItemDAO.findAll().stream().filter(row -> row.getCampaignId() == campaignId).count());
 
@@ -379,40 +384,48 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
     long sentId = newsletterScheduleWriter.claimRun(id, NEXT_FRIDAY, NEXT_FRIDAY, NEXT_FRIDAY.plusSeconds(7 * 86400L), 9, "secret", DATE, 2);
     newsletterCampaignWriter.claim(sentId, 3, STALE);
     restartTransaction();
-    assertTrue(newsletterCampaignWriter.startCampaign(sentId, 1, 0, EMAIL, List.of(), List.of(item), List.of()));
+    assertTrue(newsletterCampaignWriter.startCampaign(sentId, 1, 0, EMAIL, List.of(), List.of(item), List.of(), NewsletterContentWarning.NO_SELECTION));
     restartTransaction();
     assertEquals(CampaignStatus.SENDING, newsletterCampaignDAO.findById(sentId).orElseThrow().getStatus());
+    assertEquals(NewsletterContentWarning.NO_SELECTION, newsletterCampaignDAO.findById(sentId).orElseThrow().getContentWarning());
+
+    long plainId = newsletterScheduleWriter.claimRun(id, NEXT_FRIDAY.plusSeconds(7 * 86400L), NEXT_FRIDAY.plusSeconds(7 * 86400L), NEXT_FRIDAY.plusSeconds(14 * 86400L), 9, "secret", DATE, 3);
+    newsletterCampaignWriter.claim(plainId, 3, STALE);
+    restartTransaction();
+    assertTrue(newsletterCampaignWriter.startCampaign(plainId, 1, 0, EMAIL, List.of(), List.of(item), List.of(), null));
+    restartTransaction();
+    assertNull(newsletterCampaignDAO.findById(plainId).orElseThrow().getContentWarning());
   }
 
-  /** Only the attempt that composed it ends it, and only from the design it read: any other leaves it to be composed again */
+  /**
+   * The freezing statement writes the warning it is given over the one an
+   * earlier composition left, none included. The rows a composition writes
+   * beside it are not written twice here: a campaign composed again replaces
+   * them with EXO-94776, which composes one again.
+   */
   @Test
-  public void testAPreparedCampaignIsSkippedOnlyUnderItsClaimAndFromTheDesignItWasComposedFrom() {
-    long id = createScheduledNewsletter("schedule-writer-8");
+  public void testACampaignFrozenAgainKeepsTheWarningOfItsLastFreezingAlone() {
+    long id = createScheduledNewsletter("schedule-writer-warning");
     long campaignId = newsletterScheduleWriter.claimRun(id, FRIDAY, FRIDAY, NEXT_FRIDAY, 9, "secret", DATE, 1);
-    restartTransaction();
-
-    // Not claimed yet
-    assertTrue(!newsletterCampaignWriter.skipPrepared(campaignId, 0, 0, CampaignSkipReason.NOTHING_PUBLISHED));
     assertEquals(1, newsletterCampaignWriter.claim(campaignId, 3, STALE));
     restartTransaction();
-    // Another attempt's claim, then a design saved since the composition
-    assertTrue(!newsletterCampaignWriter.skipPrepared(campaignId, 2, 0, CampaignSkipReason.NOTHING_PUBLISHED));
-    assertTrue(!newsletterCampaignWriter.skipPrepared(campaignId, 1, 2, CampaignSkipReason.NOTHING_PUBLISHED));
+    assertTrue(newsletterCampaignWriter.holdCampaign(campaignId, 1, 0, EMAIL, List.of(), List.of(), List.of(), NewsletterContentWarning.NOTHING_NEW));
     restartTransaction();
-    assertEquals(CampaignStatus.PREPARING, newsletterCampaignDAO.findById(campaignId).orElseThrow().getStatus());
-
-    assertTrue(newsletterCampaignWriter.skipPrepared(campaignId, 1, 0, CampaignSkipReason.NOTHING_OPEN));
+    NewsletterCampaignEntity waiting = newsletterCampaignDAO.findById(campaignId).orElseThrow();
+    assertEquals(NewsletterContentWarning.NOTHING_NEW, waiting.getContentWarning());
+    waiting.setStatus(CampaignStatus.PREPARING);
+    newsletterCampaignDAO.save(waiting);
+    restartTransaction();
+    assertEquals(1, newsletterCampaignWriter.claim(campaignId, 3, STALE));
     restartTransaction();
 
-    NewsletterCampaignEntity campaign = newsletterCampaignDAO.findById(campaignId).orElseThrow();
-    assertEquals(CampaignStatus.SKIPPED, campaign.getStatus());
-    assertEquals(CampaignSkipReason.NOTHING_OPEN, campaign.getSkipReason());
-    assertNull(campaign.getClaimDate());
-    assertNull(campaign.getEmailHtml());
-    assertTrue(!newsletterCampaignWriter.skipPrepared(campaignId, 1, 0, CampaignSkipReason.NOTHING_OPEN));
-    // Its newsletter keeps its schedule for the occurrences that follow
-    assertEquals(NewsletterStatus.SCHEDULED, newsletterDAO.findById(id).orElseThrow().getStatus());
-    assertEquals(NEXT_FRIDAY, newsletterDAO.findById(id).orElseThrow().getNextRun());
+    // The same statement, with no warning and none of the rows of a campaign
+    assertTrue(newsletterCampaignWriter.startSending(campaignId, 1, 0, EMAIL, List.of()));
+    restartTransaction();
+
+    NewsletterCampaignEntity frozenAgain = newsletterCampaignDAO.findById(campaignId).orElseThrow();
+    assertEquals(CampaignStatus.SENDING, frozenAgain.getStatus());
+    assertNull(frozenAgain.getContentWarning());
   }
 
   /**
@@ -430,8 +443,8 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
     newsletterCampaignWriter.claim(waiting, 3, STALE);
     newsletterCampaignWriter.claim(kept, 3, STALE);
     restartTransaction();
-    assertTrue(newsletterCampaignWriter.holdCampaign(waiting, 1, 0, EMAIL, List.of(51L), List.of(), List.of()));
-    assertTrue(newsletterCampaignWriter.holdCampaign(kept, 1, 0, EMAIL, List.of(61L), List.of(), List.of()));
+    assertTrue(newsletterCampaignWriter.holdCampaign(waiting, 1, 0, EMAIL, List.of(51L), List.of(), List.of(), null));
+    assertTrue(newsletterCampaignWriter.holdCampaign(kept, 1, 0, EMAIL, List.of(61L), List.of(), List.of(), null));
     long preparing = newsletterScheduleWriter.claimRun(id, NEXT_FRIDAY, NEXT_FRIDAY, NEXT_FRIDAY.plusSeconds(7 * 86400L), 9, "secret", DATE, 2);
     long sent = newsletterCampaignDAO.save(new NewsletterCampaignEntity(null, id, CampaignKind.CAMPAIGN, DATE, 3, "request-3", CampaignStatus.SENT, FRIDAY, FRIDAY))
                                      .getId();
@@ -466,7 +479,7 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
     long waiting = newsletterScheduleWriter.claimRun(id, FRIDAY, FRIDAY, NEXT_FRIDAY, 9, "secret", DATE, 1);
     newsletterCampaignWriter.claim(waiting, 3, STALE);
     restartTransaction();
-    assertTrue(newsletterCampaignWriter.holdCampaign(waiting, 1, 0, EMAIL, List.of(), List.of(), List.of()));
+    assertTrue(newsletterCampaignWriter.holdCampaign(waiting, 1, 0, EMAIL, List.of(), List.of(), List.of(), null));
     restartTransaction();
     Object realStorage = ReflectionTestUtils.getField(newsletterWriter, "newsletterCampaignStorage");
     NewsletterCampaignStorage failing = spy((NewsletterCampaignStorage) realStorage);

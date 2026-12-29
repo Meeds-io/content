@@ -32,6 +32,7 @@ import org.springframework.data.repository.query.Param;
 import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.CampaignStatus;
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.constant.DeliveryStatus;
 import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
@@ -172,25 +173,28 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
    * Freezes what a preparation composed, and starts its sending or leaves it
    * to wait for an approval
    *
-   * @param  frozen Sending, or Waiting
-   * @return        1, or 0 when it is no longer being prepared or the design
-   *                was saved since the version it was composed from: nothing
-   *                is written
+   * @param  frozen  Sending, or Waiting
+   * @param  warning what its managers are warned of, null for nothing: it
+   *                   replaces the one an earlier composition left
+   * @return         1, or 0 when it is no longer being prepared or the design
+   *                 was saved since the version it was composed from: nothing
+   *                 is written
    */
   @Modifying
   @Query("""
       UPDATE NewsletterCampaign c
       SET c.status = :frozen, c.emailSubject = :subject, c.emailHtml = :html, c.emailText = :text,
-          c.claimDate = NULL, c.attempts = 0
+          c.contentWarning = :warning, c.claimDate = NULL, c.attempts = 0
       WHERE c.id = :id AND c.status = :preparing AND c.claimDate IS NOT NULL AND c.attempts = :attempt
         AND (SELECT n.designVersion FROM Newsletter n WHERE n.id = c.newsletterId) = :designVersion
       """)
-  int startSending(@Param("id") long id,
+  int startSending(@Param("id") long id, // NOSONAR what a campaign is frozen with
                    @Param("preparing") CampaignStatus preparing,
                    @Param("frozen") CampaignStatus frozen,
                    @Param("subject") String subject,
                    @Param("html") String html,
                    @Param("text") String text,
+                   @Param("warning") NewsletterContentWarning warning,
                    @Param("designVersion") int designVersion,
                    @Param("attempt") int attempt);
 
@@ -211,28 +215,6 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
            @Param("sending") CampaignStatus sending,
            @Param("skipped") CampaignStatus skipped,
            @Param("reason") CampaignSkipReason reason);
-
-  /**
-   * Ends a campaign its preparation found nothing to send, under the claim
-   * that composed it
-   *
-   * @return 1, or 0 when it is no longer being prepared under that claim or
-   *         the design was saved since the version it was composed from:
-   *         nothing is written, and it is composed again
-   */
-  @Modifying
-  @Query("""
-      UPDATE NewsletterCampaign c
-      SET c.status = :skipped, c.skipReason = :reason, c.claimDate = NULL, c.attempts = 0
-      WHERE c.id = :id AND c.status = :preparing AND c.claimDate IS NOT NULL AND c.attempts = :attempt
-        AND (SELECT n.designVersion FROM Newsletter n WHERE n.id = c.newsletterId) = :designVersion
-      """)
-  int skipPrepared(@Param("id") long id,
-                   @Param("preparing") CampaignStatus preparing,
-                   @Param("skipped") CampaignStatus skipped,
-                   @Param("reason") CampaignSkipReason reason,
-                   @Param("designVersion") int designVersion,
-                   @Param("attempt") int attempt);
 
   /**
    * A deleted newsletter sends nothing more: its campaigns that are prepared

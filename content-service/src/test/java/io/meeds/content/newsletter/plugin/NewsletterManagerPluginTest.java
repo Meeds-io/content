@@ -47,18 +47,27 @@ class NewsletterManagerPluginTest {
 
     assertEquals("NewsletterNoticePlugin", notification.getKey().getId());
     assertEquals(List.of("mary", "john"), notification.getSendToUserIds());
-    assertEquals(Map.of("NEWSLETTER_ID", "3", "NEWSLETTER_NAME", "Weekly", "RUN", "1798218000000", "ZONE", "Europe/Paris", "REASON", ""),
+    assertEquals(Map.of("NEWSLETTER_ID", "3", "NEWSLETTER_NAME", "Weekly", "RUN", "1798218000000", "ZONE", "Europe/Paris", "REASON", "", "WARNING", ""),
                  notification.getOwnerParameter());
+  }
+
+  @Test
+  void theNoticeOfAnOccurrenceThatWarnsNamesWhatItWarnsOf() {
+    NewsletterNoticePlugin plugin = new NewsletterNoticePlugin(new InitParams());
+    NotificationContext context = context(List.of("mary"), "3", "Weekly", "1798218000000", null);
+    lenient().when(context.value(literal("WARNING"))).thenReturn("NO_SELECTION");
+
+    assertEquals("NO_SELECTION", plugin.buildNotification(context).getOwnerParameter().get("WARNING"));
   }
 
   @Test
   void theNoticeOfASkippedCampaignNamesWhyItIsNotSent() {
     NewsletterSkippedPlugin plugin = new NewsletterSkippedPlugin(new InitParams());
 
-    NotificationInfo notification = plugin.buildNotification(context(List.of("mary"), "3", "Weekly", "1798218000000", "NOTHING_PUBLISHED"));
+    NotificationInfo notification = plugin.buildNotification(context(List.of("mary"), "3", "Weekly", "1798218000000", "FAILED"));
 
     assertEquals("NewsletterSkippedPlugin", notification.getKey().getId());
-    assertEquals("NOTHING_PUBLISHED", notification.getOwnerParameter().get("REASON"));
+    assertEquals("FAILED", notification.getOwnerParameter().get("REASON"));
   }
 
   @Test
@@ -89,6 +98,7 @@ class NewsletterManagerPluginTest {
     lenient().when(context.value(literal("NEWSLETTER_NAME"))).thenReturn(name);
     lenient().when(context.value(literal("RUN"))).thenReturn(run);
     lenient().when(context.value(literal("REASON"))).thenReturn(reason);
+    lenient().when(context.value(literal("WARNING"))).thenReturn(null);
     lenient().when(context.value(literal("ZONE"))).thenReturn("Europe/Paris");
     return context;
   }

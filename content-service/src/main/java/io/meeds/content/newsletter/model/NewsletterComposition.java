@@ -20,7 +20,7 @@ package io.meeds.content.newsletter.model;
 
 import java.util.List;
 
-import io.meeds.layout.constant.EmailNoNewContent;
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.layout.model.EmailPicture;
 
 /**
@@ -31,14 +31,12 @@ import io.meeds.layout.model.EmailPicture;
  *                       unique in the HTML and replaced by its copy's address
  * @param items        the contents its blocks list, each once
  * @param links        the links to contents of the platform it holds
- * @param noNewContent why it has nothing new: a block of it lists the contents
- *                       of a period and none of its blocks lists a content;
- *                       null when a block lists one, and when no block lists a
- *                       period
+ * @param warning      what its managers are warned of, as its Activity Lists
+ *                       are read for it; null for nothing
  */
 public record NewsletterComposition(NewsletterEmailContent email,
                                     List<EmailPicture> pictures,
                                     List<NewsletterCampaignItem> items,
                                     List<NewsletterComposedLink> links,
-                                    EmailNoNewContent noNewContent) {
+                                    NewsletterContentWarning warning) {
 }

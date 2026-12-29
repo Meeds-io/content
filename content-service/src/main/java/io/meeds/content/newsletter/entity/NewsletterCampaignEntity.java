@@ -26,6 +26,7 @@ import io.meeds.common.persistence.PortableSequence;
 import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.CampaignStatus;
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.constant.NewsletterSendingMode;
 
 import jakarta.persistence.Column;
@@ -135,6 +136,11 @@ public class NewsletterCampaignEntity implements Serializable {
   @Column(name = "SENDING_MODE")
   private NewsletterSendingMode sendingMode;
 
+  /** What its managers are warned of before it leaves, as its Activity Lists were read when it was composed; null for nothing */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "CONTENT_WARNING")
+  private NewsletterContentWarning contentWarning;
+
   public NewsletterCampaignEntity(Long id, // NOSONAR the columns of a campaign not prepared yet
                                   Long newsletterId,
                                   CampaignKind kind,
@@ -144,7 +150,7 @@ public class NewsletterCampaignEntity implements Serializable {
                                   CampaignStatus status,
                                   Instant sentDate,
                                   Instant createdDate) {
-    this(id, newsletterId, kind, campaignDate, dateSuffix, requestId, status, sentDate, createdDate, null, null, 0, null, null, null, null, null, null, null, null, null, null);
+    this(id, newsletterId, kind, campaignDate, dateSuffix, requestId, status, sentDate, createdDate, null, null, 0, null, null, null, null, null, null, null, null, null, null, null);
   }
 
 }

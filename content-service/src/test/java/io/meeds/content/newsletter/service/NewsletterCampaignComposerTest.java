@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -37,6 +38,7 @@ import static org.mockito.Mockito.when;
 
 import java.io.ByteArrayInputStream;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -69,8 +71,10 @@ import org.exoplatform.services.security.Identity;
 import org.exoplatform.social.attachment.AttachmentService;
 import org.exoplatform.social.attachment.model.ObjectAttachmentDetail;
 
+import io.meeds.content.activitylist.plugin.ActivityListEmailRendererPlugin;
 import io.meeds.content.newsletter.constant.CampaignItemAccess;
 import io.meeds.content.newsletter.constant.ContentLinkReaderKind;
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
 import io.meeds.content.newsletter.model.NewsletterComposedLink;
 import io.meeds.content.newsletter.model.NewsletterComposition;
@@ -104,11 +108,18 @@ class NewsletterCampaignComposerTest {
 
   private static final Identity      EDITOR   = new Identity("editor");
 
+  private static final String        LIST     = ActivityListEmailRendererPlugin.APPLICATION_KEY;
+
+  private static final LocalDate     DAY      = LocalDate.of(2026, 12, 28);
+
   @Mock
   private NewsletterLayout           newsletterLayout;
 
   @Mock
   private EmailRendererService       emailRendererService;
+
+  @Mock
+  private ActivityListEmailRendererPlugin activityListEmailRenderer;
 
   @Spy
   private LayoutDescriptionService   layoutDescriptionService;
@@ -440,38 +451,99 @@ class NewsletterCampaignComposerTest {
                  composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE).items());
   }
 
-  /** A campaign is skipped on this answer: it says nothing while one block lists a content, a block of selected contents included */
+  /** Its managers are warned on this answer: it says nothing while an Activity List lists a content, one of selected contents included */
   @Test
-  void testTheEmailHasNothingNewWhenAPeriodListsNothingAndNoBlockListsAContent() throws Exception {
-    page(cell(12, window("a/A", "")), cell(12, window("a/B", "")), cell(12, window("a/C", "<p>Text</p>")));
-    when(emailRendererService.getRenderer("a/A").render(any())).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.NOTHING_PUBLISHED));
-    when(emailRendererService.getRenderer("a/B").render(any())).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.NOTHING_OPEN));
+  void testTheEmailWarnsOfNothingNewWhenAPeriodListsNothingAndNoActivityListListsAContent() throws Exception {
+    page(cell(12, window(LIST, "")), cell(12, window(LIST, "")), cell(12, window("a/C", "<p>Text</p>")));
+    EmailRendererPlugin lists = emailRendererService.getRenderer(LIST);
+    when(lists.render(any())).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.NOTHING_PUBLISHED), EmailBlock.noNewContent(EmailNoNewContent.LIST_CUT));
 
     NewsletterComposition composition = composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE);
 
-    assertEquals(EmailNoNewContent.NOTHING_OPEN, composition.noNewContent());
+    assertEquals(NewsletterContentWarning.NOTHING_NEW, composition.warning());
     assertTrue(composition.items().isEmpty());
     // The block that says why shows nothing; the others are composed as ever
     assertTrue(composition.email().html().contains("<p>Text</p>"), composition.email().html());
 
-    when(emailRendererService.getRenderer("a/A").render(any())).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.LIST_CUT));
-    assertEquals(EmailNoNewContent.LIST_CUT, composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE).noNewContent());
+    // A list of selected contents that lists none says nothing: the period that lists nothing still warns
+    when(lists.render(any())).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.LIST_CUT), (EmailBlock) null);
+    assertEquals(NewsletterContentWarning.NOTHING_NEW, composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE).warning());
 
-    when(emailRendererService.getRenderer("a/A").render(any())).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.NOTHING_PUBLISHED));
-    when(emailRendererService.getRenderer("a/B").render(any())).thenReturn(null);
-    assertEquals(EmailNoNewContent.NOTHING_PUBLISHED, composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE).noNewContent());
-
-    // One list lists a content: the campaign has something to send
-    when(emailRendererService.getRenderer("a/B").render(any())).thenReturn(listing(EmailListedItem.ofAllUsers("news", "1")));
-    assertNull(composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE).noNewContent());
+    // One list lists a content: the newsletter has something new
+    when(lists.render(any())).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.NOTHING_PUBLISHED), listing(EmailListedItem.ofAllUsers("news", "1")));
+    assertNull(composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE).warning());
   }
 
-  /** With no list of a period, an email that lists nothing is the email its managers designed */
+  /** The missing selection is told first, whatever the other lists list: that list never lists anything */
   @Test
-  void testAnEmailWithNoListOfAPeriodNeverHasNothingNew() throws Exception {
-    page(cell(12, window("a/A", null)), cell(12, window("a/C", "<p>Text</p>")));
+  void testTheEmailWarnsOfAMissingSelectionBeforeAnythingElse() throws Exception {
+    page(cell(12, window(LIST, "")), cell(12, window(LIST, "")));
+    windows.get(0).setPreferences(Map.of("name", "unset"));
+    lenient().when(activityListEmailRenderer.hasNoSelection(Map.of("name", "unset"))).thenReturn(true);
+    EmailRendererPlugin lists = emailRendererService.getRenderer(LIST);
+    when(lists.render(any())).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.NOTHING_PUBLISHED), listing(EmailListedItem.ofAllUsers("news", "1")));
 
-    assertNull(composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE).noNewContent());
+    assertEquals(NewsletterContentWarning.NO_SELECTION, composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE).warning());
+
+    when(lists.render(any())).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.NOTHING_PUBLISHED), EmailBlock.noNewContent(EmailNoNewContent.NOTHING_PUBLISHED));
+    assertEquals(NewsletterContentWarning.NO_SELECTION, composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE).warning());
+  }
+
+  /** With no list of a period, an email that lists nothing is the email its managers designed; another application's block is not read for the warning */
+  @Test
+  void testAnEmailWithNoActivityListOfAPeriodNeverWarns() throws Exception {
+    page(cell(12, window(LIST, null)), cell(12, window("a/A", "")), cell(12, window("a/C", "<p>Text</p>")));
+    when(emailRendererService.getRenderer("a/A").render(any())).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.NOTHING_PUBLISHED));
+    lenient().when(activityListEmailRenderer.hasNoSelection(any())).thenReturn(false);
+
+    assertNull(composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE).warning());
+    // Asked of the Activity List's window alone
+    verify(activityListEmailRenderer, times(1)).hasNoSelection(any());
+  }
+
+  /**
+   * What a campaign composed that day would warn of: the Activity Lists are
+   * read as the editor for the audience, on that day, and no other block is.
+   * The lists answer for that day alone: read on another, they say nothing and
+   * the warning is lost.
+   */
+  @Test
+  void testTheWarningOfACampaignToComeReadsTheActivityListsAloneOnItsDay() throws Exception {
+    page(cell(12, window(LIST, "")), cell(12, window(LIST, "")), cell(12, window("a/C", "<p>Text</p>")));
+    EmailRendererPlugin lists = emailRendererService.getRenderer(LIST);
+    EmailRendererPlugin other = emailRendererService.getRenderer("a/C");
+    lenient().when(activityListEmailRenderer.render(any(), eq(DAY))).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.NOTHING_PUBLISHED), (EmailBlock) null);
+
+    assertEquals(NewsletterContentWarning.NOTHING_NEW, composer.getContentWarning(PAGE, AUDIENCE, "editor", DAY));
+
+    ArgumentCaptor<EmailRenderContext> context = ArgumentCaptor.forClass(EmailRenderContext.class);
+    verify(activityListEmailRenderer, times(2)).render(context.capture(), eq(DAY));
+    assertSame(EDITOR, context.getValue().identity());
+    assertSame(AUDIENCE, context.getValue().audienceAccess());
+    assertEquals(Map.of("name", "setting"), context.getValue().preferences());
+    assertEquals("https://platform.example", context.getValue().baseUrl());
+    verify(lists, never()).render(any());
+    verify(other, never()).render(any());
+
+    // One list lists a content on that day
+    lenient().when(activityListEmailRenderer.render(any(), eq(DAY))).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.LIST_CUT), listing(EmailListedItem.ofAllUsers("news", "1")));
+    assertNull(composer.getContentWarning(PAGE, AUDIENCE, "editor", DAY));
+
+    // The missing selection first
+    windows.get(1).setPreferences(Map.of("name", "unset"));
+    lenient().when(activityListEmailRenderer.hasNoSelection(Map.of("name", "unset"))).thenReturn(true);
+    lenient().when(activityListEmailRenderer.render(any(), eq(DAY))).thenReturn(listing(EmailListedItem.ofAllUsers("news", "1")), EmailBlock.noNewContent(EmailNoNewContent.NOTHING_PUBLISHED));
+    assertEquals(NewsletterContentWarning.NO_SELECTION, composer.getContentWarning(PAGE, AUDIENCE, "editor", DAY));
+  }
+
+  @Test
+  void testACampaignToComeWarnsOfNothingWithNoActivityListOfAPeriodOrNoPageStored() throws Exception {
+    page(cell(12, window(LIST, null)), cell(12, window("a/C", "<p>Text</p>")));
+
+    assertNull(composer.getContentWarning(PAGE, AUDIENCE, "editor", DAY));
+
+    when(newsletterLayout.readLivePage(PAGE, "editor")).thenReturn(null);
+    assertNull(composer.getContentWarning(PAGE, AUDIENCE, "editor", DAY));
   }
 
   private static EmailBlock listing(EmailListedItem... items) {

@@ -27,6 +27,7 @@ import java.util.Properties;
 
 import org.junit.jupiter.api.Test;
 
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.constant.NewsletterSkipNotice;
 
 /**
@@ -37,11 +38,16 @@ import io.meeds.content.newsletter.constant.NewsletterSkipNotice;
 class NewsletterManagerMailTemplateProviderTest {
 
   @Test
-  void theSentenceIsTheNoticesOrTheOneOfTheReasonACampaignIsNotSentFor() {
-    assertEquals("newsletter.notification.notice", NewsletterManagerMailTemplateBuilder.getMessageKey("NewsletterNoticePlugin", ""));
-    assertEquals("newsletter.notification.notice", NewsletterManagerMailTemplateBuilder.getMessageKey("NewsletterNoticePlugin", "FAILED"));
+  void theSentenceIsTheNoticesTheOneOfItsWarningOrTheOneOfTheReasonACampaignIsNotSentFor() {
+    assertEquals("newsletter.notification.notice", NewsletterManagerMailTemplateBuilder.getMessageKey("NewsletterNoticePlugin", "", ""));
+    assertEquals("newsletter.notification.notice", NewsletterManagerMailTemplateBuilder.getMessageKey("NewsletterNoticePlugin", "FAILED", null));
+    assertEquals("newsletter.notification.notice.NO_SELECTION",
+                 NewsletterManagerMailTemplateBuilder.getMessageKey("NewsletterNoticePlugin", "", "NO_SELECTION"));
     assertEquals("newsletter.notification.skipped.NOT_MANAGED",
-                 NewsletterManagerMailTemplateBuilder.getMessageKey("NewsletterSkippedPlugin", "NOT_MANAGED"));
+                 NewsletterManagerMailTemplateBuilder.getMessageKey("NewsletterSkippedPlugin", "NOT_MANAGED", ""));
+    // A campaign that is not sent warns of nothing, whatever its notification holds
+    assertEquals("newsletter.notification.skipped.FAILED",
+                 NewsletterManagerMailTemplateBuilder.getMessageKey("NewsletterSkippedPlugin", "FAILED", "NOTHING_NEW"));
   }
 
   /** Each reason a campaign is skipped for, and each type, has its sentence, its subject and its label in the bundle the types name */
@@ -52,8 +58,12 @@ class NewsletterManagerMailTemplateProviderTest {
       labels.load(bundle);
     }
     for (NewsletterSkipNotice notice : NewsletterSkipNotice.values()) {
-      String sentence = labels.getProperty(NewsletterManagerMailTemplateBuilder.getMessageKey(NewsletterSkippedPlugin.ID, notice.name()));
+      String sentence = labels.getProperty(NewsletterManagerMailTemplateBuilder.getMessageKey(NewsletterSkippedPlugin.ID, notice.name(), null));
       assertTrue(sentence != null && sentence.contains("{0}") && sentence.contains("{1}"), notice.name());
+    }
+    for (NewsletterContentWarning warning : NewsletterContentWarning.values()) {
+      String sentence = labels.getProperty(NewsletterManagerMailTemplateBuilder.getMessageKey(NewsletterNoticePlugin.ID, null, warning.name()));
+      assertTrue(sentence != null && sentence.contains("{0}") && sentence.contains("{1}"), warning.name());
     }
     assertTrue(labels.getProperty("newsletter.notification.notice").contains("{1}"));
     for (String id : new String[] { NewsletterNoticePlugin.ID, NewsletterSkippedPlugin.ID }) {

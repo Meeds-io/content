@@ -27,6 +27,7 @@ import org.springframework.stereotype.Component;
 
 import io.meeds.common.ContainerTransactional;
 import io.meeds.content.newsletter.constant.CampaignSkipReason;
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
 import io.meeds.content.newsletter.model.NewsletterContentLinkReader;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
@@ -104,14 +105,15 @@ public class NewsletterCampaignWriter {
    * writes nothing
    */
   @ContainerTransactional(atomic = true)
-  public boolean startCampaign(long id,
+  public boolean startCampaign(long id, // NOSONAR what a campaign is frozen with
                                int attempt,
                                int designVersion,
                                NewsletterEmailContent email,
                                List<Long> fileIds,
                                List<NewsletterCampaignItem> items,
-                               List<NewsletterContentLinkReader> linkReaders) {
-    return newsletterCampaignStorage.startCampaign(id, attempt, designVersion, email, fileIds, items, linkReaders);
+                               List<NewsletterContentLinkReader> linkReaders,
+                               NewsletterContentWarning warning) {
+    return newsletterCampaignStorage.startCampaign(id, attempt, designVersion, email, fileIds, items, linkReaders, warning);
   }
 
   /**
@@ -119,23 +121,15 @@ public class NewsletterCampaignWriter {
    * its deliveries check, or writes nothing
    */
   @ContainerTransactional(atomic = true)
-  public boolean holdCampaign(long id,
+  public boolean holdCampaign(long id, // NOSONAR what a campaign is frozen with
                               int attempt,
                               int designVersion,
                               NewsletterEmailContent email,
                               List<Long> fileIds,
                               List<NewsletterCampaignItem> items,
-                              List<NewsletterContentLinkReader> linkReaders) {
-    return newsletterCampaignStorage.holdCampaign(id, attempt, designVersion, email, fileIds, items, linkReaders);
-  }
-
-  /**
-   * Ends a scheduled campaign that has nothing new to send, under the claim
-   * that composed it
-   */
-  @ContainerTransactional(atomic = true)
-  public boolean skipPrepared(long id, int attempt, int designVersion, CampaignSkipReason reason) {
-    return newsletterCampaignStorage.skipPrepared(id, attempt, designVersion, reason);
+                              List<NewsletterContentLinkReader> linkReaders,
+                              NewsletterContentWarning warning) {
+    return newsletterCampaignStorage.holdCampaign(id, attempt, designVersion, email, fileIds, items, linkReaders, warning);
   }
 
   /**
