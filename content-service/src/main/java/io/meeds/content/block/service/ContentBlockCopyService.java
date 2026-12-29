@@ -49,6 +49,7 @@ import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.upload.UploadResource;
 import org.exoplatform.upload.UploadService;
 
+import io.meeds.content.block.constant.ContentBlockScope;
 import io.meeds.content.block.model.ContentBlock;
 import io.meeds.content.block.model.ContentBlockSchema;
 import io.meeds.content.block.util.ContentBlockImageUtils;
@@ -91,7 +92,8 @@ public class ContentBlockCopyService {
                                                                  "ResourceList",
                                                                  "LanguageSwitcher",
                                                                  "ImageSlideshow",
-                                                                 "AnnouncementBar");
+                                                                 "AnnouncementBar",
+                                                                 "CookieConsent");
 
   /** The key of the type of the copied block */
   public static final String       TYPE          = "type";
@@ -351,7 +353,17 @@ public class ContentBlockCopyService {
    *                do not read the template's own pages.
    */
   private boolean isReadable(String name, Identity reader) {
-    return isTemplatePage(contentBlockService.getPageReference(name)) || contentBlockService.hasAccessPermission(name, reader);
+    return isTemplatePage(contentBlockService.getPageReference(name))
+           || isTemplateSiteBlock(contentBlockService.getBlock(name))
+           || contentBlockService.hasAccessPermission(name, reader);
+  }
+
+  /** A block of the layout of a site template, such as its top bar, which no page holds */
+  private boolean isTemplateSiteBlock(ContentBlock block) {
+    return block != null
+           && block.scope() == ContentBlockScope.SITE
+           && block.siteType() != null
+           && TEMPLATE_SITE_TYPES.contains(block.siteType().toLowerCase());
   }
 
   /**

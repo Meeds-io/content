@@ -38,7 +38,7 @@ import io.meeds.content.block.service.ContentBlockSiteService;
 import jakarta.annotation.PostConstruct;
 
 @ExtendWith(MockitoExtension.class)
-class SiteLanguagesListenerTest {
+class SitePropertiesListenerTest {
 
   private static final SiteKey    SITE_KEY = SiteKey.portal("public");
 
@@ -49,16 +49,16 @@ class SiteLanguagesListenerTest {
   private ListenerService         listenerService;
 
   @InjectMocks
-  private SiteLanguagesListener   listener;
+  private SitePropertiesListener   listener;
 
   /**
-   * Spring calls {@link SiteLanguagesListener#init()} only through its
+   * Spring calls {@link SitePropertiesListener#init()} only through its
    * annotation: kills the mutant that removes {@link PostConstruct}, which a
    * test calling the method by hand cannot see.
    */
   @Test
   void initIsCalledByTheContainer() throws Exception {
-    assertTrue(SiteLanguagesListener.class.getMethod("init").isAnnotationPresent(PostConstruct.class));
+    assertTrue(SitePropertiesListener.class.getMethod("init").isAnnotationPresent(PostConstruct.class));
   }
 
   /**
@@ -78,15 +78,15 @@ class SiteLanguagesListenerTest {
   void onEventUpdatesTheLanguagesOfTheChangedSite() {
     listener.onEvent(new Event<>("layout.site.published", "root", SITE_KEY));
 
-    verify(contentBlockSiteService).updateSiteLanguages(SITE_KEY);
+    verify(contentBlockSiteService).updateSiteProperties(SITE_KEY);
   }
 
   @Test
   void onEventKeepsTheLayoutSaveWhenTheLanguagesUpdateFails() {
-    doThrow(new IllegalStateException("failure")).when(contentBlockSiteService).updateSiteLanguages(SITE_KEY);
+    doThrow(new IllegalStateException("failure")).when(contentBlockSiteService).updateSiteProperties(SITE_KEY);
 
     assertDoesNotThrow(() -> listener.onEvent(new Event<>("layout.site.updated", "root", SITE_KEY)));
-    verify(contentBlockSiteService).updateSiteLanguages(SITE_KEY);
+    verify(contentBlockSiteService).updateSiteProperties(SITE_KEY);
   }
 
 }

@@ -689,6 +689,31 @@
   </portlet>
 
   <portlet>
+    <name>CookieConsent</name>
+    <module>
+      <script>
+        <minify>false</minify>
+        <path>/js/blockCookieConsent.bundle.js</path>
+      </script>
+      <depends>
+        <module>commonVueComponents</module>
+      </depends>
+      <depends>
+        <module>vue</module>
+      </depends>
+      <depends>
+        <module>vuetify</module>
+      </depends>
+      <depends>
+        <module>eXoVueI18n</module>
+      </depends>
+      <depends>
+        <module>extensionRegistry</module>
+      </depends>
+    </module>
+  </portlet>
+
+  <portlet>
     <name>Links</name>
     <module>
       <script>
@@ -1161,6 +1186,32 @@
     </depends>
     <depends>
       <module>eXoVueI18n</module>
+    </depends>
+  </module>
+
+  <module>
+    <name>blockCookieConsentSettings</name>
+    <script>
+      <minify>false</minify>
+      <path>/js/blockCookieConsentSettings.bundle.js</path>
+    </script>
+    <depends>
+      <module>commonVueComponents</module>
+    </depends>
+    <depends>
+      <module>translationField</module>
+    </depends>
+    <depends>
+      <module>vue</module>
+    </depends>
+    <depends>
+      <module>vuetify</module>
+    </depends>
+    <depends>
+      <module>eXoVueI18n</module>
+    </depends>
+    <depends>
+      <module>extensionRegistry</module>
     </depends>
   </module>
 

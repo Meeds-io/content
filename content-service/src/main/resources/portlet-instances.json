@@ -235,6 +235,24 @@
       "system":true
     },
     {
+      "nameId":"CookieConsent",
+      "categoryNameId":"website",
+      "portletName":"CookieConsent",
+      "names":{
+        "en":"layout.portletInstance.CookieConsent.name"
+      },
+      "descriptions":{
+        "en":"layout.portletInstance.CookieConsent.description"
+      },
+      "illustrationPath":"war:/../images/portlets/cookie-consent.webp",
+      "preferences":[
+      ],
+      "permissions":[
+        "*:/platform/users"
+      ],
+      "system":true
+    },
+    {
       "nameId":"NewsListView",
       "categoryNameId":"content",
       "portletName":"NewsListView",

@@ -38,6 +38,7 @@ import org.exoplatform.social.rest.api.RestUtils;
 
 import io.meeds.content.block.exception.ContentBlockSaveInProgressException;
 import io.meeds.content.block.model.ContentBlockView;
+import io.meeds.content.block.model.SiteConsentItems;
 import io.meeds.content.block.rest.model.ContentBlockRestEntity;
 import io.meeds.content.block.service.ContentBlockService;
 import io.meeds.content.block.service.ContentBlockUploadedVideoService;
@@ -130,6 +131,30 @@ public class ContentBlockRest {
         return ResponseEntity.status(HttpStatus.NOT_MODIFIED).cacheControl(CACHE_CONTROL).build();
       }
       return ResponseEntity.ok().cacheControl(CACHE_CONTROL).eTag(eTag).body(toRestEntity(block));
+    } catch (ObjectNotFoundException e) {
+      return ResponseEntity.status(HttpStatus.NOT_FOUND).cacheControl(CACHE_CONTROL).build();
+    } catch (IllegalAccessException e) {
+      return ResponseEntity.status(HttpStatus.FORBIDDEN).cacheControl(CACHE_CONTROL).build();
+    }
+  }
+
+  @GetMapping(path = "{name}/consentItems", produces = MediaType.APPLICATION_JSON_VALUE)
+  @Secured("users")
+  @Operation(summary = "Lists what a Cookie Consent can cover", method = "GET",
+             description = "Lists the embedded contents a Cookie Consent can cover and the site it belongs to, for a user who may edit it")
+  @ApiResponses(value = {
+    @ApiResponse(responseCode = "200", description = "Request fulfilled"),
+    @ApiResponse(responseCode = "403", description = "The user may not edit the block"),
+    @ApiResponse(responseCode = "404", description = "No Cookie Consent visible to the user has this name"),
+  })
+  public ResponseEntity<SiteConsentItems> getConsentItems(
+                                                          @Parameter(description = "Block name", required = true)
+                                                          @PathVariable("name")
+                                                          String name) {
+    try {
+      return ResponseEntity.ok()
+                           .cacheControl(CACHE_CONTROL)
+                           .body(contentBlockService.getConsentItems(name, RestUtils.getCurrentUserAclIdentity()));
     } catch (ObjectNotFoundException e) {
       return ResponseEntity.status(HttpStatus.NOT_FOUND).cacheControl(CACHE_CONTROL).build();
     } catch (IllegalAccessException e) {

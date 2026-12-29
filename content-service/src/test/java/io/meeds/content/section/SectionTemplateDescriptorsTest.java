@@ -65,6 +65,7 @@ import io.meeds.content.block.plugin.AnnouncementBarBlockTypePlugin;
 import io.meeds.content.block.plugin.ButtonBlockTypePlugin;
 import io.meeds.content.block.plugin.CardsGridBlockTypePlugin;
 import io.meeds.content.block.plugin.ComparisonTableBlockTypePlugin;
+import io.meeds.content.block.plugin.CookieConsentBlockTypePlugin;
 import io.meeds.content.block.plugin.FeatureListBlockTypePlugin;
 import io.meeds.content.block.plugin.ContentBlockTypePlugin;
 import io.meeds.content.block.plugin.ImageSlideshowBlockTypePlugin;
@@ -120,6 +121,7 @@ class SectionTemplateDescriptorsTest {
                                                                           new ButtonBlockTypePlugin(),
                                                                           new CardsGridBlockTypePlugin(),
                                                                           new ComparisonTableBlockTypePlugin(),
+                                                                          new CookieConsentBlockTypePlugin(),
                                                                           new FeatureListBlockTypePlugin(),
                                                                           new ImageSlideshowBlockTypePlugin(),
                                                                           new ImageWallBlockTypePlugin(),

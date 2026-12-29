@@ -73,7 +73,7 @@
         <v-icon class="icon-default-color" size="14">fa-edit</v-icon>
       </v-btn>
       <v-btn
-        v-if="!noDelete"
+        v-if="!noDelete && (!canDelete || canDelete(item))"
         :title="$t('contentBlock.list.delete')"
         :aria-label="$t('contentBlock.list.delete')"
         class="block-item-delete"
@@ -123,6 +123,11 @@ export default {
     noDelete: {
       type: Boolean,
       default: false,
+    },
+    // Whether an item can be removed, for a list with one that can't
+    canDelete: {
+      type: Function,
+      default: null,
     },
     // The classes of an item's row, for a list whose items are not all of one kind
     itemClass: {

@@ -50,6 +50,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.exoplatform.commons.file.services.FileService;
 import org.exoplatform.portal.config.UserACL;
 import org.exoplatform.portal.config.model.PortalConfig;
+import org.exoplatform.portal.mop.SiteKey;
 import org.exoplatform.portal.mop.page.PageContext;
 import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.portal.mop.page.PageState;
@@ -223,6 +224,14 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
     restartTransaction();
     assertFalse(contentBlockService.hasAccessPermission(template, member));
     assertNotNull(contentBlockCopyService.exportBlock(template, false, member));
+
+    // A block of the layout of the template itself, such as its top bar, that no page holds; not one of a live site
+    contentBlockService.initBlock("copyTemplateLayoutSource", "button", new SiteKey("portal_template", "copiedBlocksRestrictedTemplate"));
+    contentBlockService.initBlock("copyLiveLayoutSource", "button", new SiteKey("portal", "copyUnknownSite"));
+    restartTransaction();
+    assertFalse(contentBlockService.hasAccessPermission("copyTemplateLayoutSource", member));
+    assertNotNull(contentBlockCopyService.exportBlock("copyTemplateLayoutSource", false, member));
+    assertNull(contentBlockCopyService.exportBlock("copyLiveLayoutSource", false, member));
   }
 
   @Test
