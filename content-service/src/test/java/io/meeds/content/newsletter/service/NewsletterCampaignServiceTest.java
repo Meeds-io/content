@@ -744,12 +744,15 @@ class NewsletterCampaignServiceTest {
     verify(newsletterStorage, never()).getCampaignAudience(anyLong());
   }
 
-  /** The confirmation tells the recipients all the same: a reading that fails is logged and warns of nothing */
+  /** The confirmation tells the recipients all the same: a reading that fails, with an exception or an Error, is logged and warns of nothing */
   @Test
   void testAWarningThatCantBeReadForASendingAskedForWarnsOfNothing() throws Exception {
-    when(newsletterCampaignComposer.getContentWarning(any(), any(), anyString(), any())).thenThrow(new IllegalStateException("its page can't be read"));
+    when(newsletterCampaignComposer.getContentWarning(any(), any(), anyString(), any())).thenThrow(new IllegalStateException("its page can't be read"))
+                                                                                         .thenThrow(new LinkageError("a class of a renderer is missing"));
 
     assertNull(service.getContentWarning(ID, "requester"));
+    assertNull(service.getContentWarning(ID, "requester"));
+    verify(newsletterCampaignComposer, times(2)).getContentWarning(any(), any(), anyString(), any());
   }
 
   @Test

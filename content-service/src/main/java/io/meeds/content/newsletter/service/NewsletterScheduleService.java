@@ -53,12 +53,13 @@ import io.meeds.content.newsletter.util.NewsletterScheduleUtils;
 
 /**
  * A newsletter's recurring sending: its save from the stepper, and the two
- * turns of the schedule job that follow its occurrences. The first tells the
- * managers ahead of an occurrence. The second claims an occurrence that is
- * due and stores its campaign, which the job then hands to the preparation as
- * it hands any campaign: at most one campaign per occurrence across a cluster,
- * and of the occurrences missed while the platform was stopped, only the
- * latest makes one.
+ * works of the schedule job that follow its occurrences. One claims an
+ * occurrence that is due and stores its campaign, which the job then hands to
+ * the preparation as it hands any campaign: at most one campaign per
+ * occurrence across a cluster, and of the occurrences missed while the
+ * platform was stopped, only the latest makes one. The other, which the job
+ * runs after that, tells the managers ahead of an occurrence, with what the
+ * newsletter's Activity Lists would list when it is sent with no approval.
  */
 @Service
 @Profile("layout")
@@ -176,9 +177,11 @@ public class NewsletterScheduleService {
    * The managers of the newsletters whose next occurrence comes within the
    * notice's delay are told of it. Each has its own transaction, and a failing
    * one is left to the next run. A notice reads the newsletter's Activity
-   * Lists: the job runs it once the occurrences that are due have their
-   * campaigns and these are handed to their preparation, which it must not
-   * hold back.
+   * Lists, on the job's thread: the job runs it once the occurrences already
+   * due have their campaigns and these are handed to their preparation. An
+   * occurrence that falls due while the notices are read is claimed at the
+   * job's next run, after them and the Sweep: the job never runs twice at
+   * once.
    */
   public void noticeComingRuns() {
     Instant now = Instant.now();

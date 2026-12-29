@@ -36,9 +36,9 @@ import io.meeds.spring.kernel.ClusterTaskScheduler;
  * The newsletter module's schedule job: on one node of a cluster at a time,
  * at the cadence {@value #CRON_PROPERTY} sets. A cron the scheduler refuses
  * stops the start of the module's context, as every refused scheduled cron
- * does; no default replaces it. It tells the managers of the occurrences to
- * come and claims those that are due, takes the campaigns and tests left
- * unprepared or old, then runs the Sweep, all of which exist only where the
+ * does; no default replaces it. It claims the occurrences that are due, takes
+ * the campaigns and tests left unprepared or old, tells the managers of the
+ * occurrences to come, then runs the Sweep, all of which exist only where the
  * layout add-on runs: the job is registered whether it runs or not, so that
  * its cadence is checked at every start.
  */
@@ -83,7 +83,7 @@ public class NewsletterScheduleJob {
     } catch (RuntimeException e) {
       LOG.warn("The newsletters' tests are left to the next run", e);
     }
-    // Told last: what a notice reads of a newsletter's Activity Lists holds back no campaign that is due
+    // Told after them: what a notice reads of a newsletter's Activity Lists holds back no campaign already due
     try {
       newsletterScheduleService.ifAvailable(NewsletterScheduleService::noticeComingRuns);
     } catch (RuntimeException e) {

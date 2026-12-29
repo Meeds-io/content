@@ -277,8 +277,9 @@ public class NewsletterCampaignService {
   /**
    * What a manager is warned of as they confirm a sending asked for now: the
    * Activity Lists of the newsletter's page are read as the preparation of
-   * that campaign reads them, today. It writes nothing. A reading that fails
-   * warns of nothing: the confirmation tells the recipients all the same.
+   * that campaign reads them, today. It writes nothing. A reading that
+   * fails, with an Error as with an exception, warns of nothing: the
+   * confirmation tells the recipients all the same.
    *
    * @param  newsletterId            the newsletter
    * @param  username                the requester
@@ -294,7 +295,7 @@ public class NewsletterCampaignService {
     try {
       long requesterId = Long.parseLong(identityManager.getOrCreateUserIdentity(username).getId());
       return readContentWarning(newsletter, requesterId, LocalDate.now(activityListService.getZone()));
-    } catch (RuntimeException e) {
+    } catch (Throwable e) { // NOSONAR an Error too must not cost the manager the confirmation of their sending
       LOG.warn("What the Activity Lists of newsletter {} would list can't be read: its sending is confirmed with no warning", newsletterId, e);
       return null;
     }

@@ -466,7 +466,7 @@ class NewsletterCampaignComposerTest {
     assertTrue(composition.email().html().contains("<p>Text</p>"), composition.email().html());
 
     // A list of selected contents that lists none says nothing: the period that lists nothing still warns
-    when(lists.render(any())).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.NOTHING_OPEN), (EmailBlock) null);
+    when(lists.render(any())).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.LIST_CUT), (EmailBlock) null);
     assertEquals(NewsletterContentWarning.NOTHING_NEW, composer.compose(PAGE, "News", AUDIENCE, INSIDE, "editor", DEADLINE).warning());
 
     // One list lists a content: the newsletter has something new
@@ -526,7 +526,7 @@ class NewsletterCampaignComposerTest {
     verify(other, never()).render(any());
 
     // One list lists a content on that day
-    lenient().when(activityListEmailRenderer.render(any(), eq(DAY))).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.NOTHING_OPEN), listing(EmailListedItem.ofAllUsers("news", "1")));
+    lenient().when(activityListEmailRenderer.render(any(), eq(DAY))).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.LIST_CUT), listing(EmailListedItem.ofAllUsers("news", "1")));
     assertNull(composer.getContentWarning(PAGE, AUDIENCE, "editor", DAY));
 
     // The missing selection first
