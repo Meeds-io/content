@@ -140,7 +140,7 @@ class NewsletterChangelogTest {
                                                                    "DESIGN_DRAFTED_VERSION");
 
   /** The changesets the newsletter changelog holds */
-  private static final int          CHANGESETS           = 40;
+  private static final int          CHANGESETS           = 42;
 
   /** The first changeset of the campaigns' sending */
   private static final String       FIRST_SENDING_CHANGESET = "1.0.0-exip-8.0.0.64-25";
@@ -164,6 +164,15 @@ class NewsletterChangelogTest {
                                                                    "NOTICED_RUN");
 
   private static final List<String> SCHEDULED_CAMPAIGN_COLUMNS = List.of("SCHEDULED_RUN", "SENDING_MODE");
+
+  /** The first changeset of the warning a campaign keeps of what its Activity Lists list */
+  private static final String       FIRST_WARNING_CHANGESET = "1.0.0-exip-8.0.0.64-41";
+
+  /** The skip reasons the module holds none of: a campaign is sent whatever its Activity Lists list */
+  private static final List<String> REASONS_NOT_HELD     = List.of("NOTHING_PUBLISHED", "NOTHING_OPEN", "LIST_CUT");
+
+  /** A national type named in a condition, the one text a changeset may hold */
+  private static final Pattern      NATIONAL_TYPE        = Pattern.compile("\\bN(VAR)?CHAR|\\bNCLOB|\\bNATIONAL\\b", Pattern.CASE_INSENSITIVE);
 
   private Connection                connection;
 
@@ -260,6 +269,45 @@ class NewsletterChangelogTest {
     assertScheduleSchema(true);
   }
 
+  /**
+   * The warning's changesets roll back alone, on a database that holds
+   * campaigns. Applied again, they keep as one that could not be sent each
+   * campaign skipped for a reason the module holds none of, each of the
+   * three, and change the reason of no other row.
+   */
+  @Test
+  void testWarningChangesetsRollBackAloneAndKeepAsFailedTheReasonsNotHeld() throws Exception {
+    liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
+    assertTrue(columnExists("NEWSLETTER_CAMPAIGNS", "CONTENT_WARNING"));
+    insertNewsletter(1, "weekly-news");
+    insertCampaign(1, "CAMPAIGN", "DATE '2026-12-14'", 1, "request-1");
+    connection.commit();
+
+    liquibase(MASTER_CHANGELOG).rollback(changesetsSince(FIRST_WARNING_CHANGESET), new Contexts(), new LabelExpression());
+    assertFalse(columnExists("NEWSLETTER_CAMPAIGNS", "CONTENT_WARNING"));
+    assertScheduleSchema(true);
+    assertEquals(1, count("SELECT COUNT(*) FROM NEWSLETTER_CAMPAIGNS"));
+
+    for (int i = 0; i < REASONS_NOT_HELD.size(); i++) {
+      insertCampaign(2 + i, "CAMPAIGN", "DATE '2026-12-14'", 2 + i, "request-" + (2 + i));
+      execute("UPDATE NEWSLETTER_CAMPAIGNS SET STATUS = 'SKIPPED', SKIP_REASON = '" + REASONS_NOT_HELD.get(i) + "' WHERE ID = " + (2 + i));
+    }
+    insertCampaign(9, "CAMPAIGN", "DATE '2026-12-14'", 9, "request-9");
+    execute("UPDATE NEWSLETTER_CAMPAIGNS SET STATUS = 'SKIPPED', SKIP_REASON = 'FAILED' WHERE ID = 9");
+    connection.commit();
+
+    liquibase(MASTER_CHANGELOG).update(new Contexts(), new LabelExpression());
+    assertTrue(columnExists("NEWSLETTER_CAMPAIGNS", "CONTENT_WARNING"));
+    assertEquals(5, count("SELECT COUNT(*) FROM NEWSLETTER_CAMPAIGNS"));
+    for (int i = 0; i < REASONS_NOT_HELD.size(); i++) {
+      assertEquals(1, count("SELECT COUNT(*) FROM NEWSLETTER_CAMPAIGNS WHERE ID = " + (2 + i) + " AND STATUS = 'SKIPPED' AND SKIP_REASON = 'FAILED'"),
+                   REASONS_NOT_HELD.get(i));
+    }
+    assertEquals(1, count("SELECT COUNT(*) FROM NEWSLETTER_CAMPAIGNS WHERE ID = 9 AND SKIP_REASON = 'FAILED'"));
+    assertEquals(1, count("SELECT COUNT(*) FROM NEWSLETTER_CAMPAIGNS WHERE ID = 1 AND STATUS = 'PREPARING' AND SKIP_REASON IS NULL"));
+    assertEquals(5, count("SELECT COUNT(*) FROM NEWSLETTER_CAMPAIGNS WHERE CONTENT_WARNING IS NULL"));
+  }
+
   /** The changesets of the sending roll back alone, on a database that holds a campaign */
   @Test
   void testSendingChangesetsRollBackAloneAndApplyAgain() throws Exception {
@@ -312,7 +360,7 @@ class NewsletterChangelogTest {
                                                   NewsletterAudienceEntity.class, 4,
                                                   NewsletterManagingSpaceEntity.class, 3,
                                                   NewsletterEmailEntity.class, 5,
-                                                  NewsletterCampaignEntity.class, 22,
+                                                  NewsletterCampaignEntity.class, 23,
                                                   NewsletterCampaignAudienceEntity.class, 4,
                                                   NewsletterPageEntity.class, 5,
                                                   NewsletterLiveSettingEntity.class, 4,
@@ -347,7 +395,8 @@ class NewsletterChangelogTest {
    * cannot see it. The changelog is read as Liquibase reads it, element by
    * local name: every attribute whose name ends in Type holds a type the
    * module uses; no changeset holds raw SQL, as an element or as an element's
-   * own text (a rollback's); and a changeset rewrites its generated SQL only
+   * own text (a rollback's), but for the condition of an update, which names
+   * no national type; and a changeset rewrites its generated SQL only
    * when it creates a table, by one MySQL append of the table's engine and
    * utf8mb4 charset that names no context, label or other condition. A changeset needing another type,
    * raw SQL or another rewrite changes this test knowingly.
@@ -376,7 +425,11 @@ class NewsletterChangelogTest {
           }
         }
         assertFalse(RAW_SQL_ELEMENTS.contains(localName(element).toLowerCase()), id + ": raw SQL <" + localName(element) + ">");
-        assertTrue(ownText(element).isBlank(), id + ": raw SQL as the text of <" + localName(element) + ">");
+        if ("where".equalsIgnoreCase(localName(element))) {
+          assertFalse(NATIONAL_TYPE.matcher(ownText(element)).find(), id + ": a national type in the condition " + ownText(element));
+        } else {
+          assertTrue(ownText(element).isBlank(), id + ": raw SQL as the text of <" + localName(element) + ">");
+        }
       }
       List<Element> rewrites = elements(changeSet, "modifySql");
       if (elements(changeSet, "createTable").isEmpty()) {
