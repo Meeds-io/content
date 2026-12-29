@@ -166,11 +166,11 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
   int deleteCampaign(@Param("id") long id);
 
   /**
-   * Takes sent campaigns for their deletion, as its first statement: it
-   * writes only to those that are sent, and holds each until the deletion
-   * ends, so a second deletion of one waits and then finds none. The secret
-   * it forgets is deleted with the row: who reads the campaign meanwhile
-   * still reads it whole.
+   * Takes sent campaigns for their deletion, before any of their rows is
+   * deleted: it writes only to those that are sent, and holds each until the
+   * deletion ends, so a second deletion of one waits and then finds none.
+   * The secret it forgets is deleted with the row: who reads the campaign
+   * meanwhile still reads it whole.
    *
    * @param  ids campaigns, one at least
    * @return     how many of them are sent campaigns, a test never being one

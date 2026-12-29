@@ -488,8 +488,9 @@ public class NewsletterCampaignStorage {
    * Deletes a sent campaign with all it holds: its email, whom it was for,
    * what it listed and counted, who unsubscribed from it and the records of
    * its pictures. The statement that takes it comes first, so a campaign
-   * that is not sent, or that another deletion took, loses nothing. Nothing reserves its
-   * address: a campaign its newsletter sends later the same day can take it
+   * that is not sent, or that another deletion took, loses nothing. Nothing
+   * reserves its address: a campaign its newsletter sends later the same day
+   * can take it
    *
    * @return whether it was a sent campaign, with its pictures' files, for
    *         the caller to delete once this is committed

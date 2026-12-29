@@ -38,7 +38,8 @@ import io.meeds.content.newsletter.util.NewsletterAddressUtils;
 /**
  * Writes a newsletter in one transaction: every row of a save is written, or
  * none. It is a bean of its own so that {@link NewsletterService} runs a
- * refused creation again in a new transaction.
+ * refused creation, or a refused deletion with its campaigns, again in a new
+ * transaction.
  */
 @Component
 public class NewsletterWriter {

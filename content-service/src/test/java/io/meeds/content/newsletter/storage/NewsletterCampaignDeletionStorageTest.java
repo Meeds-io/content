@@ -258,7 +258,7 @@ public class NewsletterCampaignDeletionStorageTest extends AbstractSpringConfigu
    * every campaign
    */
   @Test
-  public void testANewsletterDeletionThatFailsAtACampaignDeletesNothing() {
+  public void testANewsletterDeletionThatFailsMidwayDeletesNothing() {
     long newsletterId = createNewsletter("deletion-6", NewsletterStatus.SCHEDULED);
     long first = createSentCampaign(newsletterId, 1, List.of(51L));
     long second = createSentCampaign(newsletterId, 2, List.of(52L));
