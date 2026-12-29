@@ -165,6 +165,33 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
   @Query("DELETE FROM NewsletterCampaign c WHERE c.id = :id")
   int deleteCampaign(@Param("id") long id);
 
+  /**
+   * Takes a sent campaign for its deletion: the secret that signs the
+   * addresses of its pictures and of its Unsubscribe links is forgotten
+   * first, so none of them answers while its rows are deleted
+   *
+   * @return 1, or 0 when it is no sent campaign, a test included
+   */
+  @Modifying
+  @Query("""
+      UPDATE NewsletterCampaign c
+      SET c.secret = NULL
+      WHERE c.id = :id
+        AND c.kind = io.meeds.content.newsletter.constant.CampaignKind.CAMPAIGN
+        AND c.status = io.meeds.content.newsletter.constant.CampaignStatus.SENT
+      """)
+  int revokeSent(@Param("id") long id);
+
+  /** The sent campaigns of a newsletter, the oldest first */
+  @Query("""
+      SELECT c.id FROM NewsletterCampaign c
+      WHERE c.newsletterId = :newsletterId
+        AND c.kind = io.meeds.content.newsletter.constant.CampaignKind.CAMPAIGN
+        AND c.status = io.meeds.content.newsletter.constant.CampaignStatus.SENT
+      ORDER BY c.id ASC
+      """)
+  List<Long> findSentIds(@Param("newsletterId") long newsletterId);
+
   /** Leaves a preparation that failed to a next attempt */
   @Modifying
   @Query("UPDATE NewsletterCampaign c SET c.claimDate = NULL WHERE c.id = :id AND c.status = :preparing AND c.attempts = :attempt")

@@ -20,6 +20,7 @@ package io.meeds.content.newsletter.storage;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -478,6 +479,44 @@ public class NewsletterCampaignStorage {
     }
     List<Long> fileIds = newsletterCampaignFileDAO.findFileIdsOfNewsletter(newsletterId, CampaignStatus.CANCELLED);
     newsletterCampaignFileDAO.deleteOfNewsletter(newsletterId, CampaignStatus.CANCELLED);
+    return fileIds;
+  }
+
+  /**
+   * Deletes a sent campaign with all it holds: its email, whom it was for,
+   * what it listed and counted, who unsubscribed from it and the records of
+   * its pictures. Its statement comes first, so a campaign that is not sent,
+   * or that another deletion took, loses nothing. Nothing reserves its
+   * address: a campaign its newsletter sends later the same day can take it
+   *
+   * @return whether it was a sent campaign, with its pictures' files, for
+   *         the caller to delete once this is committed
+   */
+  public NewsletterCampaignWrite deleteSent(long id) {
+    if (newsletterCampaignDAO.revokeSent(id) == 0) {
+      return NewsletterCampaignWrite.REFUSED;
+    }
+    List<Long> fileIds = deleteFiles(id);
+    newsletterCampaignAudienceDAO.deleteByCampaign(id);
+    newsletterDeliveryStorage.deleteCampaignRows(id);
+    newsletterCampaignDAO.deleteCampaign(id);
+    return NewsletterCampaignWrite.of(fileIds);
+  }
+
+  /**
+   * Deletes the campaigns a newsletter has sent, each as
+   * {@link #deleteSent(long)}: those sent when this reads them, so one still
+   * being sent is kept and ends as a sent campaign
+   *
+   * @param  newsletterId the newsletter
+   * @return              the pictures' files, for the caller to delete once
+   *                      this is committed
+   */
+  public List<Long> deleteSentOfNewsletter(long newsletterId) {
+    List<Long> fileIds = new ArrayList<>();
+    for (long id : newsletterCampaignDAO.findSentIds(newsletterId)) {
+      fileIds.addAll(deleteSent(id).fileIds());
+    }
     return fileIds;
   }
 

@@ -108,7 +108,7 @@ public class NewsletterStorageWriteTest extends AbstractSpringConfigurationTest 
   @Test
   public void testASecondNewsletterOfTheSameNameTakesTheSuffixedAddressEvenAfterTheFirstIsDeleted() {
     Newsletter first = newsletterWriter.create(write("Weekly News", NewsletterAudienceType.ALL_USERS, false, List.of()));
-    assertTrue(newsletterWriter.delete(first.id()).written());
+    assertTrue(newsletterWriter.delete(first.id(), false).written());
     Newsletter second = newsletterWriter.create(write("Weekly News", NewsletterAudienceType.ALL_USERS, false, List.of()));
     Newsletter third = newsletterWriter.create(write("weekly news!", NewsletterAudienceType.ALL_USERS, false, List.of()));
     restartTransaction();
@@ -282,10 +282,10 @@ public class NewsletterStorageWriteTest extends AbstractSpringConfigurationTest 
     // Each call below is a request of its own, as in the application
     restartTransaction();
 
-    assertTrue(newsletterWriter.delete(created.id()).written());
+    assertTrue(newsletterWriter.delete(created.id(), false).written());
     restartTransaction();
-    assertFalse(newsletterWriter.delete(created.id()).written());
-    assertFalse(newsletterWriter.delete(created.id() + 1000).written());
+    assertFalse(newsletterWriter.delete(created.id(), false).written());
+    assertFalse(newsletterWriter.delete(created.id() + 1000, false).written());
     assertNull(newsletterWriter.update(created.id(), write("Other", NewsletterAudienceType.ALL_USERS, false, List.of())));
     assertNull(newsletterWriter.update(created.id() + 1000, write("Other", NewsletterAudienceType.ALL_USERS, false, List.of())));
     restartTransaction();
@@ -302,7 +302,7 @@ public class NewsletterStorageWriteTest extends AbstractSpringConfigurationTest 
     long second = newsletterWriter.create(write("Second", NewsletterAudienceType.ALL_USERS, false, List.of())).id();
     long third = newsletterWriter.create(write("Third", NewsletterAudienceType.ALL_USERS, false, List.of())).id();
     long deleted = newsletterWriter.create(write("Deleted", NewsletterAudienceType.ALL_USERS, false, List.of())).id();
-    newsletterWriter.delete(deleted);
+    newsletterWriter.delete(deleted, false);
     setUpdatedDate(first, Instant.parse("2026-12-03T10:00:00Z"));
     setUpdatedDate(second, Instant.parse("2026-12-01T10:00:00Z"));
     setUpdatedDate(third, Instant.parse("2026-12-03T10:00:00Z"));
@@ -322,7 +322,7 @@ public class NewsletterStorageWriteTest extends AbstractSpringConfigurationTest 
     long ofSpace6 = newsletterWriter.create(write("Of space 6", NewsletterAudienceType.SPACES, false, List.of(6L))).id();
     long ofNoSpace = newsletterWriter.create(write("Of all users", NewsletterAudienceType.ALL_USERS, false, List.of())).id();
     long deleted = newsletterWriter.create(write("Deleted", NewsletterAudienceType.SPACES, false, List.of(4L))).id();
-    newsletterWriter.delete(deleted);
+    newsletterWriter.delete(deleted, false);
     restartTransaction();
 
     assertEquals(List.of(ofSpace4), ids(newsletterStorage.getManagedNewsletters(NewsletterStatus.DRAFT, null, List.of(4L), 0, 0, 10)));

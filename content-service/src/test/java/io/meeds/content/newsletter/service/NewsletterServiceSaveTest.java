@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -429,9 +430,9 @@ class NewsletterServiceSaveTest {
     assertThrows(ObjectNotFoundException.class,
                  () -> newsletterService.updateNewsletter(NEWSLETTER_ID, save(NewsletterAudienceType.PUBLIC), USERNAME));
     assertThrows(ObjectNotFoundException.class, () -> newsletterService.getNewsletter(NEWSLETTER_ID, USERNAME));
-    assertThrows(ObjectNotFoundException.class, () -> newsletterService.deleteNewsletter(NEWSLETTER_ID, USERNAME));
+    assertThrows(ObjectNotFoundException.class, () -> newsletterService.deleteNewsletter(NEWSLETTER_ID, false, USERNAME));
     verify(newsletterWriter, times(1)).update(anyLong(), any());
-    verify(newsletterWriter, never()).delete(anyLong());
+    verify(newsletterWriter, never()).delete(anyLong(), anyBoolean());
   }
 
   @Test
@@ -482,7 +483,7 @@ class NewsletterServiceSaveTest {
     assertThrows(ObjectNotFoundException.class, () -> newsletterService.getNewsletter(NEWSLETTER_ID, USERNAME));
     assertThrows(ObjectNotFoundException.class,
                  () -> newsletterService.updateNewsletter(NEWSLETTER_ID, save(NewsletterAudienceType.ALL_USERS), USERNAME));
-    assertThrows(ObjectNotFoundException.class, () -> newsletterService.deleteNewsletter(NEWSLETTER_ID, USERNAME));
+    assertThrows(ObjectNotFoundException.class, () -> newsletterService.deleteNewsletter(NEWSLETTER_ID, false, USERNAME));
 
     when(newsletterStorage.getNewsletter(NEWSLETTER_ID)).thenReturn(null);
     assertThrows(ObjectNotFoundException.class, () -> newsletterService.getNewsletter(NEWSLETTER_ID, USERNAME));
@@ -494,14 +495,14 @@ class NewsletterServiceSaveTest {
     mockPlatformAdministrator();
     when(newsletterStorage.getNewsletter(NEWSLETTER_ID)).thenReturn(stored(NewsletterAudienceType.ALL_USERS, false));
     when(newsletterWriter.update(anyLong(), any())).thenReturn(null);
-    when(newsletterWriter.delete(NEWSLETTER_ID)).thenReturn(NewsletterCampaignWrite.REFUSED);
+    when(newsletterWriter.delete(NEWSLETTER_ID, false)).thenReturn(NewsletterCampaignWrite.REFUSED);
 
     assertThrows(ObjectNotFoundException.class,
                  () -> newsletterService.updateNewsletter(NEWSLETTER_ID, save(NewsletterAudienceType.ALL_USERS), USERNAME));
-    assertThrows(ObjectNotFoundException.class, () -> newsletterService.deleteNewsletter(NEWSLETTER_ID, USERNAME));
+    assertThrows(ObjectNotFoundException.class, () -> newsletterService.deleteNewsletter(NEWSLETTER_ID, false, USERNAME));
 
-    when(newsletterWriter.delete(NEWSLETTER_ID)).thenReturn(WRITTEN);
-    newsletterService.deleteNewsletter(NEWSLETTER_ID, USERNAME);
+    when(newsletterWriter.delete(NEWSLETTER_ID, false)).thenReturn(WRITTEN);
+    newsletterService.deleteNewsletter(NEWSLETTER_ID, false, USERNAME);
   }
 
   /**
@@ -518,16 +519,16 @@ class NewsletterServiceSaveTest {
       call.<Consumer<NewsletterPictureService>> getArgument(0).accept(pictures);
       return null;
     }).when(newsletterPictureService).ifAvailable(any());
-    when(newsletterWriter.delete(NEWSLETTER_ID)).thenReturn(NewsletterCampaignWrite.REFUSED);
+    when(newsletterWriter.delete(NEWSLETTER_ID, false)).thenReturn(NewsletterCampaignWrite.REFUSED);
 
-    assertThrows(ObjectNotFoundException.class, () -> newsletterService.deleteNewsletter(NEWSLETTER_ID, USERNAME));
+    assertThrows(ObjectNotFoundException.class, () -> newsletterService.deleteNewsletter(NEWSLETTER_ID, false, USERNAME));
     verifyNoInteractions(pictures);
 
-    when(newsletterWriter.delete(NEWSLETTER_ID)).thenReturn(NewsletterCampaignWrite.of(List.of(51L, 52L)));
-    newsletterService.deleteNewsletter(NEWSLETTER_ID, USERNAME);
+    when(newsletterWriter.delete(NEWSLETTER_ID, false)).thenReturn(NewsletterCampaignWrite.of(List.of(51L, 52L)));
+    newsletterService.deleteNewsletter(NEWSLETTER_ID, false, USERNAME);
 
     InOrder order = inOrder(newsletterWriter, pictures);
-    order.verify(newsletterWriter, times(2)).delete(NEWSLETTER_ID);
+    order.verify(newsletterWriter, times(2)).delete(NEWSLETTER_ID, false);
     order.verify(pictures).deleteCopies(List.of(51L, 52L));
   }
 

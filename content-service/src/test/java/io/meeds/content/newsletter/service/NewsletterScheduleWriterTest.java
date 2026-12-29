@@ -451,7 +451,7 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
                                      .getId();
     restartTransaction();
 
-    NewsletterCampaignWrite deleted = newsletterWriter.delete(id);
+    NewsletterCampaignWrite deleted = newsletterWriter.delete(id, false);
     restartTransaction();
 
     assertTrue(deleted.written());
@@ -487,7 +487,7 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
     doThrow(new IllegalStateException("the campaigns can't be cancelled")).when(failing).cancelUnsent(id);
     ReflectionTestUtils.setField(newsletterWriter, "newsletterCampaignStorage", failing);
     try {
-      assertThrows(IllegalStateException.class, () -> newsletterWriter.delete(id));
+      assertThrows(IllegalStateException.class, () -> newsletterWriter.delete(id, false));
     } finally {
       ReflectionTestUtils.setField(newsletterWriter, "newsletterCampaignStorage", realStorage);
     }
@@ -496,7 +496,7 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
     assertTrue(!newsletterDAO.findById(id).orElseThrow().isDeleted());
     assertEquals(CampaignStatus.WAITING, newsletterCampaignDAO.findById(waiting).orElseThrow().getStatus());
     // Deleted for good once its campaigns can be cancelled
-    assertTrue(newsletterWriter.delete(id).written());
+    assertTrue(newsletterWriter.delete(id, false).written());
     restartTransaction();
     assertEquals(CampaignStatus.CANCELLED, newsletterCampaignDAO.findById(waiting).orElseThrow().getStatus());
   }

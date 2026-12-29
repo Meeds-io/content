@@ -564,7 +564,7 @@ public class NewsletterCampaignApprovalStorageTest extends AbstractSpringConfigu
     long kept = createWaitingCampaign(other, 1, List.of(71L));
     restartTransaction();
 
-    NewsletterCampaignWrite deleted = newsletterWriter.delete(newsletterId);
+    NewsletterCampaignWrite deleted = newsletterWriter.delete(newsletterId, false);
     restartTransaction();
 
     assertTrue(deleted.written());
@@ -576,7 +576,7 @@ public class NewsletterCampaignApprovalStorageTest extends AbstractSpringConfigu
     assertEquals(List.of(53L), newsletterCampaignFileDAO.findFileIds(sent));
     assertEquals(List.of(71L), newsletterCampaignFileDAO.findFileIds(kept));
     // Deleted once
-    assertEquals(NewsletterCampaignWrite.REFUSED, newsletterWriter.delete(newsletterId));
+    assertEquals(NewsletterCampaignWrite.REFUSED, newsletterWriter.delete(newsletterId, false));
   }
 
   /**

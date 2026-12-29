@@ -397,21 +397,25 @@ public class NewsletterService {
   /**
    * Deletes a newsletter the user manages. Its row stays, so its address is
    * never taken again. Its campaigns being prepared or waiting for an
-   * approval are cancelled with it, and their pictures deleted.
+   * approval are cancelled with it, and their pictures deleted. The
+   * campaigns it has sent stay readable unless their deletion is asked; one
+   * still being sent stops and stays, as a sent campaign.
    *
    * @param  newsletterId            the newsletter
+   * @param  deleteCampaigns         whether the campaigns it has sent are
+   *                                   deleted with it
    * @param  username                the user
    * @throws ObjectNotFoundException when the newsletter does not exist, is
    *                                   deleted already or is not managed by
    *                                   the user
    */
-  public void deleteNewsletter(long newsletterId, String username) throws ObjectNotFoundException {
+  public void deleteNewsletter(long newsletterId, boolean deleteCampaigns, String username) throws ObjectNotFoundException {
     getManagedNewsletter(newsletterId, username);
-    NewsletterCampaignWrite deleted = newsletterWriter.delete(newsletterId);
+    NewsletterCampaignWrite deleted = newsletterWriter.delete(newsletterId, deleteCampaigns);
     if (!deleted.written()) {
       throw new ObjectNotFoundException(String.format(NOT_FOUND, newsletterId));
     }
-    // Once the deletion is committed: nothing serves the pictures of the campaigns it cancelled
+    // Once the deletion is committed: nothing serves the pictures of the campaigns it cancelled or deleted
     newsletterPictureService.ifAvailable(pictures -> pictures.deleteCopies(deleted.fileIds()));
   }
 

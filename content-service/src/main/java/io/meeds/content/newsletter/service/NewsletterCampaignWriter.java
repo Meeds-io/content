@@ -188,6 +188,17 @@ public class NewsletterCampaignWriter {
   }
 
   /**
+   * Deletes a sent campaign with all it holds, or writes nothing
+   *
+   * @return whether it was a sent campaign, with the pictures' files, which
+   *         nothing serves any more
+   */
+  @ContainerTransactional(atomic = true)
+  public NewsletterCampaignWrite deleteSent(long id) {
+    return newsletterCampaignStorage.deleteSent(id);
+  }
+
+  /**
    * Ends unsent a campaign that waits for an approval nobody can give it,
    * with the records of its pictures, or writes nothing
    *

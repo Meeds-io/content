@@ -199,7 +199,7 @@ public class NewsletterUnsubscribeServiceTest extends AbstractSpringConfiguratio
   @Test
   public void testTheLinkOutlivesThePurgeOfTheDeliveriesAndTheDeletionOfTheNewsletter() throws Exception {
     newsletterDeliveryWriter.deleteDeliveries(campaignId);
-    newsletterWriter.delete(newsletterId);
+    newsletterWriter.delete(newsletterId, false);
     restartTransaction();
 
     service.unsubscribe(token(DeliveryRecipientType.USER, 11));

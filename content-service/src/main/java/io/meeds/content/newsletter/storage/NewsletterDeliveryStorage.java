@@ -319,6 +319,18 @@ public class NewsletterDeliveryStorage {
     newsletterDeliveryDAO.deleteByCampaign(campaignId);
   }
 
+  /**
+   * What a deleted campaign's deliveries checked, counted and recorded, with
+   * the deliveries a purge has not deleted yet
+   */
+  void deleteCampaignRows(long campaignId) {
+    newsletterCampaignItemDAO.deleteByCampaign(campaignId);
+    newsletterCampaignLinkReaderDAO.deleteByCampaign(campaignId);
+    newsletterCampaignStatDAO.deleteByCampaign(campaignId);
+    newsletterUnsubscriptionDAO.deleteByCampaign(campaignId);
+    newsletterDeliveryDAO.deleteByCampaign(campaignId);
+  }
+
   public List<NewsletterCampaignItem> getItems(long campaignId) {
     return newsletterCampaignItemDAO.findByCampaignIdOrderByIdAsc(campaignId)
                                     .stream()
