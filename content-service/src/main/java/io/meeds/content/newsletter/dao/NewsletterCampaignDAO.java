@@ -37,6 +37,7 @@ import io.meeds.content.newsletter.constant.DeliveryStatus;
 import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
 import io.meeds.content.newsletter.model.NewsletterCampaign;
+import io.meeds.content.newsletter.model.NewsletterWaitingCampaign;
 
 public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignEntity, Long> {
 
@@ -198,6 +199,10 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
                    @Param("designVersion") int designVersion,
                    @Param("attempt") int attempt);
 
+  /** The last email address a campaign is for, null for one stored before it was recorded */
+  @Query("SELECT c.lastEmailId FROM NewsletterCampaign c WHERE c.id = :id")
+  Long findLastEmailId(@Param("id") long id);
+
   /** Read by whoever holds the address of a picture or an Unsubscribe link: the secret alone, never the email */
   @Query("SELECT c.secret FROM NewsletterCampaign c WHERE c.id = :id AND c.status IN :statuses")
   String findSecret(@Param("id") long id, @Param("statuses") Collection<CampaignStatus> statuses);
@@ -209,12 +214,51 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
                @Param("sent") CampaignStatus sent,
                @Param("now") Instant now);
 
+  /**
+   * Ends a campaign unsent, only from the status it is read in
+   *
+   * @param  ended  Skipped, or Cancelled
+   * @param  reason why it is skipped, null for a cancelled one
+   * @return        1, or 0 when it is no longer in that status
+   */
   @Modifying
-  @Query("UPDATE NewsletterCampaign c SET c.status = :skipped, c.skipReason = :reason WHERE c.id = :id AND c.status = :sending")
-  int skip(@Param("id") long id,
-           @Param("sending") CampaignStatus sending,
-           @Param("skipped") CampaignStatus skipped,
-           @Param("reason") CampaignSkipReason reason);
+  @Query("UPDATE NewsletterCampaign c SET c.status = :ended, c.skipReason = :reason WHERE c.id = :id AND c.status = :from")
+  int end(@Param("id") long id,
+          @Param("from") CampaignStatus from,
+          @Param("ended") CampaignStatus ended,
+          @Param("reason") CampaignSkipReason reason);
+
+  /**
+   * Starts the sending of a campaign that waits for an approval: its date is
+   * the day it is sent
+   *
+   * @param  date   the day of the approval
+   * @param  suffix its place among the newsletter's campaigns of that day
+   * @return        1, or 0 when it no longer waits
+   */
+  @Modifying
+  @Query("""
+      UPDATE NewsletterCampaign c SET c.status = :sending, c.campaignDate = :date, c.dateSuffix = :suffix
+      WHERE c.id = :id AND c.status = :waiting
+      """)
+  int approve(@Param("id") long id,
+              @Param("waiting") CampaignStatus waiting,
+              @Param("sending") CampaignStatus sending,
+              @Param("date") LocalDate date,
+              @Param("suffix") int suffix);
+
+  /**
+   * Gives a campaign that waits for an approval back to its preparation:
+   * nobody holds it, and none of its attempts is spent
+   *
+   * @return 1, or 0 when it no longer waits
+   */
+  @Modifying
+  @Query("""
+      UPDATE NewsletterCampaign c SET c.status = :preparing, c.claimDate = NULL, c.attempts = 0
+      WHERE c.id = :id AND c.status = :waiting
+      """)
+  int prepareAgain(@Param("id") long id, @Param("waiting") CampaignStatus waiting, @Param("preparing") CampaignStatus preparing);
 
   /**
    * A deleted newsletter sends nothing more: its campaigns that are prepared
@@ -368,17 +412,22 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
   /**
    * @param  newsletterIds newsletters, one at least
    * @param  kind          a kind
-   * @param  status        a status
-   * @return               those of them that have a campaign of that kind and
-   *                       status, each once
+   * @param  waiting       the status of a campaign that waits for an approval
+   * @return               for each of them that has one, the campaign that
+   *                       waits; of several, the one stored first. The inner
+   *                       query alone decides which: the outer kind and
+   *                       status only narrow the rows it is asked for
    */
   @Query("""
-      SELECT DISTINCT c.newsletterId FROM NewsletterCampaign c
-      WHERE c.newsletterId IN :newsletterIds AND c.kind = :kind AND c.status = :status
+      SELECT new io.meeds.content.newsletter.model.NewsletterWaitingCampaign(c.id, c.newsletterId, c.campaignDate, c.contentWarning)
+      FROM NewsletterCampaign c
+      WHERE c.newsletterId IN :newsletterIds AND c.kind = :kind AND c.status = :waiting
+        AND c.id = (SELECT MIN(o.id) FROM NewsletterCampaign o
+                    WHERE o.newsletterId = c.newsletterId AND o.kind = :kind AND o.status = :waiting)
       """)
-  List<Long> findNewsletterIdsByCampaign(@Param("newsletterIds") Collection<Long> newsletterIds,
-                                         @Param("kind") CampaignKind kind,
-                                         @Param("status") CampaignStatus status);
+  List<NewsletterWaitingCampaign> findFirstWaiting(@Param("newsletterIds") Collection<Long> newsletterIds,
+                                                   @Param("kind") CampaignKind kind,
+                                                   @Param("waiting") CampaignStatus waiting);
 
   /**
    * @param  newsletterIds newsletters, one at least

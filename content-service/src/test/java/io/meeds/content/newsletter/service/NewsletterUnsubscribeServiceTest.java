@@ -69,6 +69,7 @@ import io.meeds.content.newsletter.dao.NewsletterUnsubscriptionDAO;
 import io.meeds.content.newsletter.entity.NewsletterCampaignStatEntity;
 import io.meeds.content.newsletter.entity.NewsletterEmailEntity;
 import io.meeds.content.newsletter.entity.NewsletterEntity;
+import io.meeds.content.newsletter.model.NewsletterCampaignWrite;
 import io.meeds.content.newsletter.model.NewsletterDelivery;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.model.NewsletterUnsubscription;
@@ -370,7 +371,7 @@ public class NewsletterUnsubscribeServiceTest extends AbstractSpringConfiguratio
   private long createSending(String request, int suffix) {
     long id = newsletterCampaignWriter.createCampaign(newsletterId, request, 7, SECRET, LocalDate.of(2026, 12, 24), suffix);
     newsletterCampaignWriter.claim(id, 3, Instant.EPOCH);
-    assertTrue(newsletterCampaignWriter.startCampaign(id, 1, 0, new NewsletterEmailContent("s", "<p>x</p>", "x"), List.of(), List.of(), List.of(), null));
+    assertTrue(newsletterCampaignWriter.startCampaign(id, 1, 0, new NewsletterEmailContent("s", "<p>x</p>", "x"), List.of(), List.of(), List.of(), null).written());
     restartTransaction();
     return id;
   }

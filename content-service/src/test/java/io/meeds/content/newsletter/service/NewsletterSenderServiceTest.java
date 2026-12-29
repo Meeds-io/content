@@ -71,6 +71,7 @@ import io.meeds.content.newsletter.entity.NewsletterCampaignStatEntity;
 import io.meeds.content.newsletter.entity.NewsletterDeliveryEntity;
 import io.meeds.content.newsletter.entity.NewsletterEntity;
 import io.meeds.content.newsletter.model.NewsletterAddressedEmail;
+import io.meeds.content.newsletter.model.NewsletterCampaignWrite;
 import io.meeds.content.newsletter.model.NewsletterDelivery;
 import io.meeds.content.newsletter.model.NewsletterDeliveryBatch;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
@@ -541,7 +542,7 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
     long newsletterId = newsletterDAO.save(newsletter).getId();
     long id = newsletterCampaignWriter.createCampaign(newsletterId, "request-1", 7, "secret", LocalDate.of(2026, 12, 24), 1);
     newsletterCampaignWriter.claim(id, 3, Instant.EPOCH);
-    assertTrue(newsletterCampaignWriter.startCampaign(id, 1, 0, EMAIL, List.of(), List.of(), List.of(), null));
+    assertTrue(newsletterCampaignWriter.startCampaign(id, 1, 0, EMAIL, List.of(), List.of(), List.of(), null).written());
     restartTransaction();
     return id;
   }

@@ -48,16 +48,18 @@ import io.meeds.content.newsletter.entity.NewsletterCampaignEmailEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignFileEntity;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
+import io.meeds.content.newsletter.model.NewsletterCampaignWrite;
 import io.meeds.content.newsletter.model.NewsletterContentLinkReader;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.model.NewsletterPreparation;
 import io.meeds.content.newsletter.model.NewsletterTest;
 
 /**
- * Writes a campaign through its preparation and its sending: each move is one
- * conditional statement on the status it leaves. Only the numbers of a
- * campaign's page are cached. No write opens a transaction: the atomic caller
- * does.
+ * Writes a campaign through its preparation, its approval and its sending:
+ * each move starts with one conditional statement on the status it leaves,
+ * and writes nothing more when that statement changes no row. Only the
+ * numbers of a campaign's page are cached. No write opens a transaction: the
+ * atomic caller does.
  */
 @Component
 public class NewsletterCampaignStorage {
@@ -266,13 +268,24 @@ public class NewsletterCampaignStorage {
     return newsletterCampaignDAO.findSpent(kind, CampaignStatus.PREPARING, maxAttempts, staleBefore, PageRequest.of(0, limit));
   }
 
-  public boolean skipSpent(long id, int maxAttempts, Instant staleBefore) {
-    return newsletterCampaignDAO.skipSpent(id,
-                                           CampaignStatus.PREPARING,
-                                           CampaignStatus.SKIPPED,
-                                           CampaignSkipReason.FAILED,
-                                           maxAttempts,
-                                           staleBefore) > 0;
+  /**
+   * Ends a campaign whose attempts are spent and that nobody prepares any
+   * more. One a manager's approval gave back to its preparation still
+   * records the pictures of its earlier email: those records go with it.
+   *
+   * @return whether it was ended, with the pictures' files, for the caller to
+   *         delete once this is committed
+   */
+  public NewsletterCampaignWrite skipSpent(long id, int maxAttempts, Instant staleBefore) {
+    if (newsletterCampaignDAO.skipSpent(id,
+                                        CampaignStatus.PREPARING,
+                                        CampaignStatus.SKIPPED,
+                                        CampaignSkipReason.FAILED,
+                                        maxAttempts,
+                                        staleBefore) == 0) {
+      return NewsletterCampaignWrite.REFUSED;
+    }
+    return NewsletterCampaignWrite.of(deleteFiles(id));
   }
 
   public List<Long> getTestsCreatedBefore(Instant before, int limit) {
@@ -302,17 +315,22 @@ public class NewsletterCampaignStorage {
    *                       design's current version: nothing is written
    *                       otherwise
    */
-  public boolean startSending(long id, int attempt, int designVersion, NewsletterEmailContent email, List<Long> fileIds) {
+  public NewsletterCampaignWrite startSending(long id, int attempt, int designVersion, NewsletterEmailContent email, List<Long> fileIds) {
     return freeze(id, attempt, designVersion, email, fileIds, null, CampaignStatus.SENDING);
   }
 
-  private boolean freeze(long id, // NOSONAR what a campaign or a test is frozen with
-                         int attempt,
-                         int designVersion,
-                         NewsletterEmailContent email,
-                         List<Long> fileIds,
-                         NewsletterContentWarning warning,
-                         CampaignStatus frozen) {
+  /**
+   * The email replaces the one an earlier composition froze, and the records
+   * of its pictures those of that composition, whose files the caller
+   * deletes once this is committed
+   */
+  private NewsletterCampaignWrite freeze(long id, // NOSONAR what a campaign or a test is frozen with
+                                         int attempt,
+                                         int designVersion,
+                                         NewsletterEmailContent email,
+                                         List<Long> fileIds,
+                                         NewsletterContentWarning warning,
+                                         CampaignStatus frozen) {
     if (newsletterCampaignDAO.startSending(id,
                                            CampaignStatus.PREPARING,
                                            frozen,
@@ -322,12 +340,13 @@ public class NewsletterCampaignStorage {
                                            warning,
                                            designVersion,
                                            attempt) == 0) {
-      return false;
+      return NewsletterCampaignWrite.REFUSED;
     }
+    List<Long> replaced = deleteFiles(id);
     for (int i = 0; i < fileIds.size(); i++) {
       newsletterCampaignFileDAO.save(new NewsletterCampaignFileEntity(null, id, i, fileIds.get(i)));
     }
-    return true;
+    return NewsletterCampaignWrite.of(replaced);
   }
 
   /**
@@ -337,7 +356,7 @@ public class NewsletterCampaignStorage {
    * @return whether it was still being prepared from the design's current
    *         version: nothing is written otherwise
    */
-  public boolean startCampaign(long id, // NOSONAR what a campaign is frozen with
+  public NewsletterCampaignWrite startCampaign(long id, // NOSONAR what a campaign is frozen with
                                int attempt,
                                int designVersion,
                                NewsletterEmailContent email,
@@ -356,7 +375,7 @@ public class NewsletterCampaignStorage {
    * @return whether it was still being prepared from the design's current
    *         version: nothing is written otherwise
    */
-  public boolean holdCampaign(long id, // NOSONAR what a campaign is frozen with
+  public NewsletterCampaignWrite holdCampaign(long id, // NOSONAR what a campaign is frozen with
                               int attempt,
                               int designVersion,
                               NewsletterEmailContent email,
@@ -367,29 +386,99 @@ public class NewsletterCampaignStorage {
     return freezeCampaign(id, attempt, designVersion, email, fileIds, items, linkReaders, warning, CampaignStatus.WAITING);
   }
 
-  private boolean freezeCampaign(long id, // NOSONAR what a campaign is frozen with
-                                 int attempt,
-                                 int designVersion,
-                                 NewsletterEmailContent email,
-                                 List<Long> fileIds,
-                                 List<NewsletterCampaignItem> items,
-                                 List<NewsletterContentLinkReader> linkReaders,
-                                 NewsletterContentWarning warning,
-                                 CampaignStatus frozen) {
-    if (!freeze(id, attempt, designVersion, email, fileIds, warning, frozen)) {
+  private NewsletterCampaignWrite freezeCampaign(long id, // NOSONAR what a campaign is frozen with
+                                                 int attempt,
+                                                 int designVersion,
+                                                 NewsletterEmailContent email,
+                                                 List<Long> fileIds,
+                                                 List<NewsletterCampaignItem> items,
+                                                 List<NewsletterContentLinkReader> linkReaders,
+                                                 NewsletterContentWarning warning,
+                                                 CampaignStatus frozen) {
+    NewsletterCampaignWrite write = freeze(id, attempt, designVersion, email, fileIds, warning, frozen);
+    if (write.written()) {
+      newsletterDeliveryStorage.replaceCampaignRows(id, items, linkReaders);
+    }
+    return write;
+  }
+
+  /**
+   * Starts the sending of a campaign that waits for an approval, with what
+   * was read again for it: its date is the day it is sent
+   *
+   * @param  date          the day of the approval
+   * @param  suffix        its place among the newsletter's campaigns of that
+   *                         day
+   * @param  numbered      the contents its emails show numbers of, with
+   *                         those numbers
+   * @param  closedReaders the readers a content link's title is no longer
+   *                         for
+   * @return               whether it was waiting: nothing is written
+   *                       otherwise
+   */
+  public boolean approve(long id, LocalDate date, int suffix, List<NewsletterCampaignItem> numbered, List<NewsletterContentLinkReader> closedReaders) {
+    if (newsletterCampaignDAO.approve(id, CampaignStatus.WAITING, CampaignStatus.SENDING, date, suffix) == 0) {
       return false;
     }
-    newsletterDeliveryStorage.createCampaignRows(id, items, linkReaders);
+    numbered.forEach(newsletterDeliveryStorage::setItemNumbers);
+    closedReaders.forEach(reader -> newsletterDeliveryStorage.deleteLinkReader(id, reader));
     return true;
   }
 
   /**
-   * @param  newsletterId a newsletter that is deleted
-   * @return              how many of its campaigns, being prepared or waiting
-   *                      for an approval, were cancelled
+   * Gives a campaign that waits for an approval back to its preparation,
+   * with its audience and what its earlier composition wrote, which the
+   * result of the next one replaces
+   *
+   * @return whether it was waiting
    */
-  public int cancelUnsent(long newsletterId) {
-    return newsletterCampaignDAO.cancelOfNewsletter(newsletterId, CampaignStatus.CANCELLED, List.of(CampaignStatus.PREPARING, CampaignStatus.WAITING));
+  public boolean prepareAgain(long id) {
+    return newsletterCampaignDAO.prepareAgain(id, CampaignStatus.WAITING, CampaignStatus.PREPARING) > 0;
+  }
+
+  /**
+   * Cancels a campaign that waits for an approval
+   *
+   * @return whether it was waiting, with its pictures' files, for the caller
+   *         to delete once this is committed
+   */
+  public NewsletterCampaignWrite cancel(long id) {
+    return endWaiting(id, CampaignStatus.CANCELLED, null);
+  }
+
+  /**
+   * Ends unsent a campaign that waits for an approval nobody can give it
+   *
+   * @return whether it was waiting, with its pictures' files, for the caller
+   *         to delete once this is committed
+   */
+  public NewsletterCampaignWrite skipWaiting(long id) {
+    return endWaiting(id, CampaignStatus.SKIPPED, CampaignSkipReason.FAILED);
+  }
+
+  private NewsletterCampaignWrite endWaiting(long id, CampaignStatus ended, CampaignSkipReason reason) {
+    if (newsletterCampaignDAO.end(id, CampaignStatus.WAITING, ended, reason) == 0) {
+      return NewsletterCampaignWrite.REFUSED;
+    }
+    return NewsletterCampaignWrite.of(deleteFiles(id));
+  }
+
+  /**
+   * Cancels the campaigns of a newsletter that is deleted, those being
+   * prepared and those waiting for an approval, with the records of their
+   * pictures
+   *
+   * @param  newsletterId the newsletter
+   * @return              the pictures' files, for the caller to delete once
+   *                      this is committed
+   */
+  public List<Long> cancelUnsent(long newsletterId) {
+    if (newsletterCampaignDAO.cancelOfNewsletter(newsletterId, CampaignStatus.CANCELLED, List.of(CampaignStatus.PREPARING, CampaignStatus.WAITING)) == 0) {
+      return List.of();
+    }
+    List<Long> fileIds = newsletterCampaignFileDAO.findFileIdsOfNewsletter(newsletterId, CampaignStatus.CANCELLED);
+    newsletterCampaignFileDAO.deleteOfNewsletter(newsletterId, CampaignStatus.CANCELLED);
+    return fileIds;
   }
 
   /**
@@ -434,7 +523,17 @@ public class NewsletterCampaignStorage {
   }
 
   public boolean skip(long id, CampaignSkipReason reason) {
-    return newsletterCampaignDAO.skip(id, CampaignStatus.SENDING, CampaignStatus.SKIPPED, reason) > 0;
+    return newsletterCampaignDAO.end(id, CampaignStatus.SENDING, CampaignStatus.SKIPPED, reason) > 0;
+  }
+
+  /**
+   * @return the last email address the campaign is for, as its newsletter
+   *         held them when it was stored: one added later is for the next
+   *         campaign
+   */
+  public long getLastEmailId(long id) {
+    Long lastEmailId = newsletterCampaignDAO.findLastEmailId(id);
+    return lastEmailId == null ? Long.MAX_VALUE : lastEmailId;
   }
 
   /**

@@ -95,8 +95,14 @@ public class NewsletterDeliveryStorage {
   @Autowired
   private NewsletterEmailDAO              newsletterEmailDAO;
 
-  /** What a campaign's deliveries check and count, written with its email */
-  void createCampaignRows(long campaignId, List<NewsletterCampaignItem> items, List<NewsletterContentLinkReader> linkReaders) {
+  /**
+   * What a campaign's deliveries check and count, written with its email, in
+   * place of what an earlier composition of it wrote
+   */
+  void replaceCampaignRows(long campaignId, List<NewsletterCampaignItem> items, List<NewsletterContentLinkReader> linkReaders) {
+    newsletterCampaignItemDAO.deleteByCampaign(campaignId);
+    newsletterCampaignLinkReaderDAO.deleteByCampaign(campaignId);
+    newsletterCampaignStatDAO.deleteByCampaign(campaignId);
     newsletterCampaignItemDAO.saveAll(items.stream()
                                            .map(item -> new NewsletterCampaignItemEntity(null,
                                                                                          campaignId,
@@ -337,6 +343,14 @@ public class NewsletterDeliveryStorage {
 
   public void closeItemToAddresses(long itemId) {
     newsletterCampaignItemDAO.closeToAddresses(itemId);
+  }
+
+  /**
+   * @param item a stored item with the numbers its campaign's emails show of
+   *               it
+   */
+  public void setItemNumbers(NewsletterCampaignItem item) {
+    newsletterCampaignItemDAO.setNumbers(item.id(), item.numbers().reactions(), item.numbers().comments());
   }
 
   public List<NewsletterContentLinkReader> getLinkReaders(long campaignId) {

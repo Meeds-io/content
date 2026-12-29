@@ -46,6 +46,7 @@ import io.meeds.content.newsletter.entity.NewsletterAudienceEntity;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
 import io.meeds.content.newsletter.entity.NewsletterEntity;
 import io.meeds.content.newsletter.entity.NewsletterManagingSpaceEntity;
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterWrite;
@@ -53,6 +54,7 @@ import io.meeds.content.newsletter.model.NewsletterCampaign;
 import io.meeds.content.newsletter.model.NewsletterPreparation;
 import io.meeds.content.newsletter.model.NewsletterSchedule;
 import io.meeds.content.newsletter.model.NewsletterScheduledRun;
+import io.meeds.content.newsletter.model.NewsletterWaitingCampaign;
 import io.meeds.content.newsletter.service.NewsletterCampaignWriter;
 import io.meeds.content.newsletter.service.NewsletterScheduleWriter;
 import io.meeds.content.newsletter.service.NewsletterWriter;
@@ -284,8 +286,43 @@ public class NewsletterScheduleStorageTest extends AbstractSpringConfigurationTe
     assertEquals(Set.of(waiting), ids(newsletterStorage.getManagedNewsletters(NewsletterStatus.SCHEDULED, null, List.of(44L), 0L, 0, 10)));
     assertEquals(Set.of(44L, 45L), Set.copyOf(newsletterStorage.getManagingSpaceIds(NewsletterStatus.SCHEDULED)));
     assertEquals(Set.of(44L), Set.copyOf(newsletterStorage.getManagingSpaceIds(NewsletterStatus.DRAFT)));
-    assertEquals(Set.of(waiting), newsletterStorage.getWaitingNewsletterIds(List.of(scheduled, waiting, draft)));
-    assertTrue(newsletterStorage.getWaitingNewsletterIds(List.of()).isEmpty());
+    assertEquals(Set.of(waiting), newsletterStorage.getWaitingCampaigns(List.of(scheduled, waiting, draft)).keySet());
+    assertTrue(newsletterStorage.getWaitingCampaigns(List.of()).isEmpty());
+  }
+
+  /**
+   * The row's options act on one campaign: of several that wait, the one
+   * prepared first, read with the day of its occurrence and what its
+   * managers are warned of. A campaign that no longer waits, a test and
+   * another newsletter's campaign are none of it.
+   */
+  @Test
+  public void testTheCampaignThatWaitsIsTheOnePreparedFirstWithItsDayAndItsWarning() {
+    long newsletter = createNewsletter("schedule-12-waiting");
+    long other = createNewsletter("schedule-12-other");
+    long none = createNewsletter("schedule-12-none");
+    // Stored before every campaign: a test is none, whatever its status
+    NewsletterCampaignEntity test = new NewsletterCampaignEntity(null, newsletter, CampaignKind.TEST, null, 1, "request-test", CampaignStatus.WAITING, null, NOW);
+    newsletterCampaignDAO.save(test);
+    createCampaign(newsletter, CampaignStatus.CANCELLED, null, 1);
+    long first = createCampaign(newsletter, CampaignStatus.WAITING, null, 2);
+    createCampaign(newsletter, CampaignStatus.WAITING, null, 3);
+    long otherWaiting = createCampaign(other, CampaignStatus.WAITING, null, 1);
+    createCampaign(none, CampaignStatus.SENDING, null, 1);
+    NewsletterCampaignEntity warned = newsletterCampaignDAO.findById(first).orElseThrow();
+    warned.setContentWarning(NewsletterContentWarning.NO_SELECTION);
+    newsletterCampaignDAO.save(warned);
+    restartTransaction();
+
+    Map<Long, NewsletterWaitingCampaign> waiting = newsletterStorage.getWaitingCampaigns(List.of(newsletter, other, none));
+
+    assertEquals(Map.of(newsletter,
+                        new NewsletterWaitingCampaign(first, newsletter, LocalDate.of(2026, 12, 25), NewsletterContentWarning.NO_SELECTION),
+                        other,
+                        new NewsletterWaitingCampaign(otherWaiting, other, LocalDate.of(2026, 12, 25), null)),
+                 waiting);
+    // Asked of one newsletter, another's campaign is not read
+    assertEquals(Set.of(other), newsletterStorage.getWaitingCampaigns(List.of(other)).keySet());
   }
 
   @Test

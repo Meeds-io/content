@@ -44,4 +44,9 @@ public interface NewsletterCampaignLinkReaderDAO extends JpaRepository<Newslette
                    @Param("kind") ContentLinkReaderKind kind,
                    @Param("reader") String reader);
 
+  /** Whom an earlier composition of the campaign showed its content links' titles to */
+  @Modifying
+  @Query("DELETE FROM NewsletterCampaignLinkReader r WHERE r.campaignId = :campaignId")
+  int deleteByCampaign(@Param("campaignId") long campaignId);
+
 }

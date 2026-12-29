@@ -26,6 +26,7 @@ import org.springframework.stereotype.Component;
 
 import io.meeds.common.ContainerTransactional;
 import io.meeds.content.newsletter.model.Newsletter;
+import io.meeds.content.newsletter.model.NewsletterCampaignWrite;
 import io.meeds.content.newsletter.model.NewsletterSchedule;
 import io.meeds.content.newsletter.model.NewsletterWrite;
 import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
@@ -99,12 +100,16 @@ public class NewsletterWriter {
   }
 
   /**
+   * Deletes a newsletter and cancels its campaigns being prepared or waiting
+   * for an approval, with the records of their pictures, or writes nothing
+   *
    * @param  newsletterId the newsletter
-   * @return              whether it was deleted: false when it does not exist
-   *                      or was deleted already
+   * @return              whether it was deleted, false when it does not exist
+   *                      or was deleted already, with the pictures' files,
+   *                      which nothing serves any more
    */
   @ContainerTransactional(atomic = true)
-  public boolean delete(long newsletterId) {
+  public NewsletterCampaignWrite delete(long newsletterId) {
     return deleteNewsletter(newsletterId, Instant.now());
   }
 
@@ -146,12 +151,11 @@ public class NewsletterWriter {
   }
 
   /** A deleted newsletter sends nothing more: its campaigns being prepared or waiting for an approval are cancelled with it */
-  boolean deleteNewsletter(long newsletterId, Instant now) {
-    boolean deleted = newsletterStorage.markDeleted(newsletterId, now);
-    if (deleted) {
-      newsletterCampaignStorage.cancelUnsent(newsletterId);
+  NewsletterCampaignWrite deleteNewsletter(long newsletterId, Instant now) {
+    if (!newsletterStorage.markDeleted(newsletterId, now)) {
+      return NewsletterCampaignWrite.REFUSED;
     }
-    return deleted;
+    return NewsletterCampaignWrite.of(newsletterCampaignStorage.cancelUnsent(newsletterId));
   }
 
 }

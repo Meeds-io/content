@@ -29,14 +29,16 @@ import io.meeds.common.ContainerTransactional;
 import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
+import io.meeds.content.newsletter.model.NewsletterCampaignWrite;
 import io.meeds.content.newsletter.model.NewsletterContentLinkReader;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
 
 /**
- * Moves a campaign through its preparation and its sending, each move one
- * transaction. No composition and no mail runs in one.
+ * Moves a campaign through its preparation, its approval and its sending,
+ * each move one transaction whose first statement decides it. No
+ * composition, no read of what a campaign lists and no mail runs in one.
  */
 @Component
 public class NewsletterCampaignWriter {
@@ -78,8 +80,15 @@ public class NewsletterCampaignWriter {
     newsletterCampaignStorage.releaseClaim(id, attempt);
   }
 
+  /**
+   * Ends a campaign whose attempts are spent with the records of the
+   * pictures an earlier composition left it, or writes nothing
+   *
+   * @return whether it was ended, with the pictures' files, which nothing
+   *         serves any more
+   */
   @ContainerTransactional(atomic = true)
-  public boolean skipSpent(long id, int maxAttempts, Instant staleBefore) {
+  public NewsletterCampaignWrite skipSpent(long id, int maxAttempts, Instant staleBefore) {
     return newsletterCampaignStorage.skipSpent(id, maxAttempts, staleBefore);
   }
 
@@ -96,7 +105,7 @@ public class NewsletterCampaignWriter {
    * writes nothing
    */
   @ContainerTransactional(atomic = true)
-  public boolean startSending(long id, int attempt, int designVersion, NewsletterEmailContent email, List<Long> fileIds) {
+  public NewsletterCampaignWrite startSending(long id, int attempt, int designVersion, NewsletterEmailContent email, List<Long> fileIds) {
     return newsletterCampaignStorage.startSending(id, attempt, designVersion, email, fileIds);
   }
 
@@ -105,31 +114,89 @@ public class NewsletterCampaignWriter {
    * writes nothing
    */
   @ContainerTransactional(atomic = true)
-  public boolean startCampaign(long id, // NOSONAR what a campaign is frozen with
-                               int attempt,
-                               int designVersion,
-                               NewsletterEmailContent email,
-                               List<Long> fileIds,
-                               List<NewsletterCampaignItem> items,
-                               List<NewsletterContentLinkReader> linkReaders,
-                               NewsletterContentWarning warning) {
+  public NewsletterCampaignWrite startCampaign(long id, // NOSONAR what a campaign is frozen with
+                                               int attempt,
+                                               int designVersion,
+                                               NewsletterEmailContent email,
+                                               List<Long> fileIds,
+                                               List<NewsletterCampaignItem> items,
+                                               List<NewsletterContentLinkReader> linkReaders,
+                                               NewsletterContentWarning warning) {
     return newsletterCampaignStorage.startCampaign(id, attempt, designVersion, email, fileIds, items, linkReaders, warning);
   }
 
   /**
    * Freezes a scheduled campaign that waits for an approval with everything
-   * its deliveries check, or writes nothing
+   * its deliveries check, in place of what an earlier composition of it
+   * wrote, or writes nothing
+   *
+   * @return whether it was frozen, with the files of the pictures of that
+   *         earlier composition, which nothing serves any more
    */
   @ContainerTransactional(atomic = true)
-  public boolean holdCampaign(long id, // NOSONAR what a campaign is frozen with
-                              int attempt,
-                              int designVersion,
-                              NewsletterEmailContent email,
-                              List<Long> fileIds,
-                              List<NewsletterCampaignItem> items,
-                              List<NewsletterContentLinkReader> linkReaders,
-                              NewsletterContentWarning warning) {
+  public NewsletterCampaignWrite holdCampaign(long id, // NOSONAR what a campaign is frozen with
+                                              int attempt,
+                                              int designVersion,
+                                              NewsletterEmailContent email,
+                                              List<Long> fileIds,
+                                              List<NewsletterCampaignItem> items,
+                                              List<NewsletterContentLinkReader> linkReaders,
+                                              NewsletterContentWarning warning) {
     return newsletterCampaignStorage.holdCampaign(id, attempt, designVersion, email, fileIds, items, linkReaders, warning);
+  }
+
+  /**
+   * Starts the sending of a campaign that waits for an approval, on the day
+   * it is approved, with the numbers its emails show and without the readers
+   * its content links no longer admit, or writes nothing
+   *
+   * @param  date          the day of the approval
+   * @param  suffix        its place among the newsletter's campaigns of that
+   *                         day: taken in between, the write is refused by
+   *                         the database and nothing is written
+   * @param  numbered      the contents its emails show numbers of, with
+   *                         those numbers
+   * @param  closedReaders the readers a content link's title is no longer
+   *                         for
+   * @return               whether it was waiting
+   */
+  @ContainerTransactional(atomic = true)
+  public boolean approve(long id, LocalDate date, int suffix, List<NewsletterCampaignItem> numbered, List<NewsletterContentLinkReader> closedReaders) {
+    return newsletterCampaignStorage.approve(id, date, suffix, numbered, closedReaders);
+  }
+
+  /**
+   * Gives a campaign that waits for an approval back to its preparation
+   *
+   * @return whether it was waiting
+   */
+  @ContainerTransactional(atomic = true)
+  public boolean prepareAgain(long id) {
+    return newsletterCampaignStorage.prepareAgain(id);
+  }
+
+  /**
+   * Cancels a campaign that waits for an approval with the records of its
+   * pictures, or writes nothing
+   *
+   * @return whether it was waiting, with the pictures' files, which nothing
+   *         serves any more
+   */
+  @ContainerTransactional(atomic = true)
+  public NewsletterCampaignWrite cancel(long id) {
+    return newsletterCampaignStorage.cancel(id);
+  }
+
+  /**
+   * Ends unsent a campaign that waits for an approval nobody can give it,
+   * with the records of its pictures, or writes nothing
+   *
+   * @return whether it was waiting, with the pictures' files, which nothing
+   *         serves any more
+   */
+  @ContainerTransactional(atomic = true)
+  public NewsletterCampaignWrite skipWaiting(long id) {
+    return newsletterCampaignStorage.skipWaiting(id);
   }
 
   /**

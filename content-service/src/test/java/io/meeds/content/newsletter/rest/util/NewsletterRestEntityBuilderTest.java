@@ -48,6 +48,7 @@ import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.CampaignStatus;
 import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.constant.NewsletterFrequency;
 import io.meeds.content.newsletter.constant.NewsletterSendingMode;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
@@ -59,10 +60,12 @@ import io.meeds.content.newsletter.model.NewsletterCampaignSummary;
 import io.meeds.content.newsletter.model.NewsletterDetails;
 import io.meeds.content.newsletter.model.NewsletterSchedule;
 import io.meeds.content.newsletter.model.NewsletterSummary;
+import io.meeds.content.newsletter.model.NewsletterWaitingCampaign;
 import io.meeds.content.newsletter.rest.model.NewsletterAudienceRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterCampaignRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterScheduleRestEntity;
+import io.meeds.content.newsletter.rest.model.NewsletterWaitingCampaignRestEntity;
 import io.meeds.content.newsletter.service.NewsletterDesignService;
 import io.meeds.content.newsletter.service.NewsletterScheduleService;
 import io.meeds.content.newsletter.service.NewsletterTemplateService;
@@ -121,19 +124,24 @@ class NewsletterRestEntityBuilderTest {
                                           NewsletterStatus.SCHEDULED, false, Instant.EPOCH, Instant.EPOCH, schedule);
     NewsletterCampaign last = new NewsletterCampaign(90, 3, CampaignKind.CAMPAIGN, LocalDate.of(2026, 1, 5), 2, null, CampaignStatus.SENT, Instant.EPOCH, Instant.EPOCH);
 
-    NewsletterRestEntity row = builder.toRestEntity(new NewsletterSummary(scheduled, List.of(), 0, 4, true, last));
+    NewsletterWaitingCampaign waiting = new NewsletterWaitingCampaign(77, 3, LocalDate.of(2026, 12, 25), NewsletterContentWarning.NOTHING_NEW);
+
+    NewsletterRestEntity row = builder.toRestEntity(new NewsletterSummary(scheduled, List.of(), 0, 4, waiting, last));
 
     assertEquals(new NewsletterScheduleRestEntity("WEEKLY", 5, "18:00", "AUTOMATIC"), row.getSchedule());
     assertTrue(row.getWaiting());
+    // What its managers' approval or cancellation acts on, with the day the dialog names and what the approval warns of
+    assertEquals(new NewsletterWaitingCampaignRestEntity(77, "2026-12-25", NewsletterContentWarning.NOTHING_NEW), row.getWaitingCampaign());
     assertEquals("/newsletter/weekly/2026-01-05-2", row.getLastCampaignPath());
     assertNull(row.getTimeZone());
     assertNull(row.getNoticeMinutes());
 
     Newsletter draft = new Newsletter(3, "Weekly", "This week", "weekly", NewsletterAudienceType.PUBLIC, 1, 0, 8,
                                       NewsletterStatus.DRAFT, false, Instant.EPOCH, Instant.EPOCH, null);
-    NewsletterRestEntity draftRow = builder.toRestEntity(new NewsletterSummary(draft, List.of(), 0, 0, false, null));
+    NewsletterRestEntity draftRow = builder.toRestEntity(new NewsletterSummary(draft, List.of(), 0, 0, null, null));
     assertNull(draftRow.getSchedule());
     assertFalse(draftRow.getWaiting());
+    assertNull(draftRow.getWaitingCampaign());
     assertNull(draftRow.getLastCampaignPath());
   }
 
@@ -213,7 +221,7 @@ class NewsletterRestEntityBuilderTest {
     assertTrue(builder.toRestEntity(new NewsletterDetails(newsletter, List.of(), List.of(), true)).getCampaignsSkipped());
     assertFalse(builder.toRestEntity(new NewsletterDetails(newsletter, List.of(), List.of(), false)).getCampaignsSkipped());
     assertNull(builder.toRestEntity(new NewsletterDetails(newsletter, List.of(), List.of())).getCampaignsSkipped());
-    assertNull(builder.toRestEntity(new NewsletterSummary(newsletter, List.of(), 0, 0, false, null)).getCampaignsSkipped());
+    assertNull(builder.toRestEntity(new NewsletterSummary(newsletter, List.of(), 0, 0, null, null)).getCampaignsSkipped());
   }
 
   private NewsletterCampaignRestEntity toRestEntity(boolean manager, NewsletterAudience... audience) {

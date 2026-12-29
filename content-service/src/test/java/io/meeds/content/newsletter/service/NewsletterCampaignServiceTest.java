@@ -76,6 +76,7 @@ import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAddressedEmail;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
+import io.meeds.content.newsletter.model.NewsletterCampaignWrite;
 import io.meeds.content.newsletter.model.NewsletterComposedLink;
 import io.meeds.content.newsletter.model.NewsletterComposition;
 import io.meeds.content.newsletter.model.NewsletterContentLinkReader;
@@ -110,6 +111,9 @@ class NewsletterCampaignServiceTest {
   private static final ZoneId         ZONE       = ZoneId.of("Pacific/Kiritimati");
 
   private static final NewsletterCampaignItem ITEM = new NewsletterCampaignItem(0, "news", "7", CampaignItemAccess.ALL_USERS, 0, false);
+
+  /** A write that was made, and that replaced or ended nothing that held pictures */
+  private static final NewsletterCampaignWrite WRITTEN = NewsletterCampaignWrite.of(List.of());
 
   private static final NewsletterContentLinkReader READER = new NewsletterContentLinkReader("notes", "9", ContentLinkReaderKind.GROUP, "/spaces/a");
 
@@ -204,11 +208,15 @@ class NewsletterCampaignServiceTest {
     lenient().when(newsletterCampaignStorage.getPreparation(TEST_ID)).thenReturn(new NewsletterPreparation(TEST_ID, ID, CampaignKind.TEST, 7, "secret", null, null));
     lenient().when(newsletterCampaignStorage.getPreparation(CAMPAIGN_ID)).thenReturn(new NewsletterPreparation(CAMPAIGN_ID, ID, CampaignKind.CAMPAIGN, 7, "secret", null, null));
     lenient().when(newsletterCampaignWriter.claim(eq(CAMPAIGN_ID), eq(3), any())).thenReturn(1, 2, 3, 0);
-    lenient().when(newsletterCampaignWriter.startCampaign(anyLong(), anyInt(), anyInt(), any(), anyList(), anyList(), anyList(), any())).thenReturn(true);
+    // A write no test names is refused, as one that finds its campaign moved meanwhile
+    lenient().when(newsletterCampaignWriter.skipSpent(anyLong(), anyInt(), any())).thenReturn(NewsletterCampaignWrite.REFUSED);
+    lenient().when(newsletterCampaignWriter.holdCampaign(anyLong(), anyInt(), anyInt(), any(), anyList(), anyList(), anyList(), any()))
+             .thenReturn(NewsletterCampaignWrite.REFUSED);
+    lenient().when(newsletterCampaignWriter.startCampaign(anyLong(), anyInt(), anyInt(), any(), anyList(), anyList(), anyList(), any())).thenReturn(WRITTEN);
     lenient().when(newsletterPictureService.getPath(CAMPAIGN_ID, "secret", 51)).thenReturn("/content/rest/newsletters/p/campaign-token");
     lenient().when(activityListService.getZone()).thenReturn(ZONE);
     lenient().when(newsletterCampaignWriter.claim(eq(TEST_ID), eq(3), any())).thenReturn(1, 2, 3, 0);
-    lenient().when(newsletterCampaignWriter.startSending(anyLong(), anyInt(), anyInt(), any(), anyList())).thenReturn(true);
+    lenient().when(newsletterCampaignWriter.startSending(anyLong(), anyInt(), anyInt(), any(), anyList())).thenReturn(WRITTEN);
     lenient().when(newsletterCampaignComposer.compose(any(), anyString(), nullable(io.meeds.layout.model.AudienceAccess.class), any(), anyString(), any()))
              .thenReturn(new NewsletterComposition(new NewsletterEmailContent("This week", "<img src=\"ref-1\">link-1", "text link-1"),
                                                    List.of(new EmailPicture("ref-1", "image/png", null)),
@@ -348,7 +356,7 @@ class NewsletterCampaignServiceTest {
 
   @Test
   void testADesignSavedDuringTheCompositionIsComposedAgainAndItsCopiesDeleted() throws Exception {
-    when(newsletterCampaignWriter.startSending(anyLong(), anyInt(), anyInt(), any(), anyList())).thenReturn(false, true);
+    when(newsletterCampaignWriter.startSending(anyLong(), anyInt(), anyInt(), any(), anyList())).thenReturn(NewsletterCampaignWrite.REFUSED, WRITTEN);
 
     service.prepare(TEST_ID);
 
@@ -371,7 +379,7 @@ class NewsletterCampaignServiceTest {
       versions.add(request);
       return 2;
     });
-    when(newsletterCampaignWriter.startSending(anyLong(), anyInt(), anyInt(), any(), anyList())).thenReturn(false, true);
+    when(newsletterCampaignWriter.startSending(anyLong(), anyInt(), anyInt(), any(), anyList())).thenReturn(NewsletterCampaignWrite.REFUSED, WRITTEN);
 
     service.prepare(TEST_ID);
 
@@ -638,7 +646,7 @@ class NewsletterCampaignServiceTest {
     for (NewsletterContentWarning warning : NewsletterContentWarning.values()) {
       scheduled(NewsletterSendingMode.VALIDATION);
       composed(warning);
-      when(newsletterCampaignWriter.holdCampaign(anyLong(), anyInt(), anyInt(), any(), anyList(), anyList(), anyList(), any())).thenReturn(true);
+      when(newsletterCampaignWriter.holdCampaign(anyLong(), anyInt(), anyInt(), any(), anyList(), anyList(), anyList(), any())).thenReturn(WRITTEN);
 
       service.prepare(SCHEDULED_ID);
 
@@ -679,7 +687,7 @@ class NewsletterCampaignServiceTest {
     when(newsletterCampaignComposer.compose(any(), anyString(), nullable(io.meeds.layout.model.AudienceAccess.class), any(), anyString(), any()))
          .thenReturn(new NewsletterComposition(new NewsletterEmailContent("This week", slot, slot), List.of(), List.of(ITEM), List.of(LINK), null));
     when(newsletterPictureService.copyPictures(anyList())).thenReturn(List.of());
-    when(newsletterCampaignWriter.holdCampaign(anyLong(), anyInt(), anyInt(), any(), anyList(), anyList(), anyList(), any())).thenReturn(true);
+    when(newsletterCampaignWriter.holdCampaign(anyLong(), anyInt(), anyInt(), any(), anyList(), anyList(), anyList(), any())).thenReturn(WRITTEN);
 
     service.prepare(SCHEDULED_ID);
 
@@ -693,7 +701,7 @@ class NewsletterCampaignServiceTest {
   @Test
   void testAScheduledCampaignToValidateWhoseDesignWasSavedMeanwhileIsComposedAgainAndItsCopiesDeleted() throws Exception {
     scheduled(NewsletterSendingMode.VALIDATION);
-    when(newsletterCampaignWriter.holdCampaign(anyLong(), anyInt(), anyInt(), any(), anyList(), anyList(), anyList(), any())).thenReturn(false, true);
+    when(newsletterCampaignWriter.holdCampaign(anyLong(), anyInt(), anyInt(), any(), anyList(), anyList(), anyList(), any())).thenReturn(NewsletterCampaignWrite.REFUSED, WRITTEN);
 
     service.prepare(SCHEDULED_ID);
 
@@ -706,8 +714,8 @@ class NewsletterCampaignServiceTest {
   void testTheManagersOfAScheduledCampaignThatCantBePreparedAreTold() throws Exception {
     scheduled(NewsletterSendingMode.AUTOMATIC);
     when(newsletterCampaignComposer.compose(any(), anyString(), any(), any(), anyString(), any())).thenThrow(new IllegalStateException("page gone"));
-    when(newsletterCampaignWriter.skipSpent(eq(SCHEDULED_ID), eq(3), any())).thenReturn(true);
-    when(newsletterCampaignWriter.skipSpent(eq(CAMPAIGN_ID), eq(3), any())).thenReturn(true);
+    when(newsletterCampaignWriter.skipSpent(eq(SCHEDULED_ID), eq(3), any())).thenReturn(WRITTEN);
+    when(newsletterCampaignWriter.skipSpent(eq(CAMPAIGN_ID), eq(3), any())).thenReturn(WRITTEN);
 
     service.prepare(SCHEDULED_ID);
     service.prepare(CAMPAIGN_ID);
@@ -715,7 +723,7 @@ class NewsletterCampaignServiceTest {
     verify(newsletterManagerNotifier, times(1)).notifySkipped(ID, RUN);
 
     when(newsletterCampaignWriter.claim(eq(SCHEDULED_ID), eq(3), any())).thenReturn(1, 2, 3, 0);
-    when(newsletterCampaignWriter.skipSpent(eq(SCHEDULED_ID), eq(3), any())).thenReturn(false);
+    when(newsletterCampaignWriter.skipSpent(eq(SCHEDULED_ID), eq(3), any())).thenReturn(NewsletterCampaignWrite.REFUSED);
     service.prepare(SCHEDULED_ID);
     verify(newsletterManagerNotifier, times(1)).notifySkipped(anyLong(), any());
   }
@@ -820,10 +828,10 @@ class NewsletterCampaignServiceTest {
     when(newsletterCampaignStorage.getPreparation(SCHEDULED_ID)).thenReturn(new NewsletterPreparation(SCHEDULED_ID, ID, CampaignKind.CAMPAIGN, 7, "secret", RUN,
                                                                                                     NewsletterSendingMode.AUTOMATIC));
     when(newsletterCampaignStorage.getSpent(eq(CampaignKind.CAMPAIGN), eq(3), any(), eq(100))).thenReturn(List.of(SCHEDULED_ID, CAMPAIGN_ID, 92L));
-    when(newsletterCampaignWriter.skipSpent(eq(SCHEDULED_ID), eq(3), any())).thenReturn(true);
-    when(newsletterCampaignWriter.skipSpent(eq(CAMPAIGN_ID), eq(3), any())).thenReturn(true);
+    when(newsletterCampaignWriter.skipSpent(eq(SCHEDULED_ID), eq(3), any())).thenReturn(WRITTEN);
+    when(newsletterCampaignWriter.skipSpent(eq(CAMPAIGN_ID), eq(3), any())).thenReturn(WRITTEN);
     // Ended by its own preparation in between
-    when(newsletterCampaignWriter.skipSpent(eq(92L), eq(3), any())).thenReturn(false);
+    when(newsletterCampaignWriter.skipSpent(eq(92L), eq(3), any())).thenReturn(NewsletterCampaignWrite.REFUSED);
 
     service.runScheduled();
 
