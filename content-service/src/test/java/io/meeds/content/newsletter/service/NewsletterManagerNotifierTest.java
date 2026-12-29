@@ -50,6 +50,7 @@ import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
 import io.meeds.content.activitylist.service.ActivityListService;
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterSkipNotice;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
@@ -137,7 +138,7 @@ class NewsletterManagerNotifierTest {
   void theNoticeOfAnOccurrenceToComeHandsNoReasonAndASkippedOneItsOwn() {
     NotificationContext context = mock(NotificationContext.class, RETURNS_SELF);
 
-    NotificationContext notice = NewsletterManagerNotifier.fill(context, List.of("mary"), newsletter(1, 5), Instant.ofEpochMilli(90), "Europe/Paris", null);
+    NotificationContext notice = NewsletterManagerNotifier.fill(context, List.of("mary"), newsletter(1, 5), Instant.ofEpochMilli(90), "Europe/Paris", null, null);
 
     assertSame(context, notice);
     Map<String, Object> handed = handed(context);
@@ -150,8 +151,15 @@ class NewsletterManagerNotifierTest {
     assertFalse(handed.containsValue(null));
 
     NotificationContext skippedContext = mock(NotificationContext.class, RETURNS_SELF);
-    NewsletterManagerNotifier.fill(skippedContext, List.of("mary"), newsletter(1, 5), Instant.ofEpochMilli(90), "Europe/Paris", NewsletterSkipNotice.NOT_MANAGED);
+    NewsletterManagerNotifier.fill(skippedContext, List.of("mary"), newsletter(1, 5), Instant.ofEpochMilli(90), "Europe/Paris", NewsletterSkipNotice.NOT_MANAGED, null);
     assertEquals("NOT_MANAGED", handed(skippedContext).get(NewsletterManagerPlugin.REASON.getKey()));
+    assertFalse(handed(skippedContext).containsKey(NewsletterManagerPlugin.WARNING.getKey()));
+
+    NotificationContext warnedContext = mock(NotificationContext.class, RETURNS_SELF);
+    NewsletterManagerNotifier.fill(warnedContext, List.of("mary"), newsletter(1, 5), Instant.ofEpochMilli(90), "Europe/Paris", null, NewsletterContentWarning.NO_SELECTION);
+    assertEquals("NO_SELECTION", handed(warnedContext).get(NewsletterManagerPlugin.WARNING.getKey()));
+    assertFalse(handed(warnedContext).containsKey(NewsletterManagerPlugin.REASON.getKey()));
+    assertFalse(handed(warnedContext).containsValue(null));
   }
 
   /** What was appended to a context, by the key of each argument: two arguments of one type are equal, their keys tell them apart */
@@ -175,8 +183,8 @@ class NewsletterManagerNotifierTest {
     when(newsletterStorage.getNewsletter(ID)).thenReturn(deleted);
     when(newsletterStorage.getNewsletter(4)).thenReturn(null);
 
-    notifier.notifyRun(ID, Instant.EPOCH);
-    notifier.notifyRun(4, Instant.EPOCH);
+    notifier.notifyRun(ID, Instant.EPOCH, NewsletterContentWarning.NOTHING_NEW);
+    notifier.notifyRun(4, Instant.EPOCH, null);
     notifier.notifySkipped(ID, Instant.EPOCH);
 
     verify(newsletterService, never()).canManage(anyLong(), org.mockito.ArgumentMatchers.anyString());

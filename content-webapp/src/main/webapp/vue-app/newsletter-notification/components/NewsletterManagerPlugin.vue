@@ -30,8 +30,8 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
 <script>
 import {escapeHtml, stepperUrl} from '../../newsletters/js/NewsletterForm.js';
 
-// What a scheduled newsletter's managers are told of one of its occurrences: the one to come, or the one whose
-// campaign is not sent, with its reason. It opens the newsletter's stepper on its content.
+// What a scheduled newsletter's managers are told of one of its occurrences: the one to come, with what they are
+// warned of, or the one whose campaign is not sent, with its reason. It opens the newsletter's stepper on its content.
 export default {
   props: {
     notification: {
@@ -49,6 +49,11 @@ export default {
       minute: '2-digit',
       timeZoneName: 'short',
     },
+    timeFormat: {
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    },
   }),
   computed: {
     parameters() {
@@ -57,13 +62,21 @@ export default {
     skipped() {
       return this.notification?.plugin === 'NewsletterSkippedPlugin';
     },
+    // What the managers are warned of for an occurrence to come: its sentence names the time alone
+    warning() {
+      return !this.skipped && this.parameters.WARNING || null;
+    },
     // The occurrence is an instant: it is shown in the reader's own time
     run() {
       const run = Number(this.parameters.RUN);
-      return Number.isFinite(run) && run > 0 ? new Intl.DateTimeFormat(eXo.env.portal.language, this.dateFormat).format(new Date(run)) : '';
+      const format = this.warning ? this.timeFormat : this.dateFormat;
+      return Number.isFinite(run) && run > 0 ? new Intl.DateTimeFormat(eXo.env.portal.language, format).format(new Date(run)) : '';
     },
     messageKey() {
-      return this.skipped && this.parameters.REASON ? `newsletter.notification.skipped.${this.parameters.REASON}` : 'newsletter.notification.notice';
+      if (this.skipped) {
+        return this.parameters.REASON ? `newsletter.notification.skipped.${this.parameters.REASON}` : 'newsletter.notification.notice';
+      }
+      return this.warning ? `newsletter.notification.notice.${this.warning}` : 'newsletter.notification.notice';
     },
     // The template renders its message as HTML: the name is text
     message() {

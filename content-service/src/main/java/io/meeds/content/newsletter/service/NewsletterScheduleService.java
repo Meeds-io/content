@@ -36,7 +36,9 @@ import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 
 import io.meeds.content.activitylist.service.ActivityListService;
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.constant.NewsletterMessages;
+import io.meeds.content.newsletter.constant.NewsletterSendingMode;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterDesign;
 import io.meeds.content.newsletter.model.NewsletterDetails;
@@ -89,6 +91,9 @@ public class NewsletterScheduleService {
 
   @Autowired
   private NewsletterManagerNotifier   newsletterManagerNotifier;
+
+  @Autowired
+  private NewsletterCampaignService   newsletterCampaignService;
 
   @Autowired
   private NewsletterPictureService    newsletterPictureService;
@@ -176,10 +181,36 @@ public class NewsletterScheduleService {
     RequestLifeCycle.restartTransaction();
   }
 
-  /** The notification leaves once the record that it does is committed, by the one call that wrote it */
+  /**
+   * The notification leaves once the record that it does is committed, by the
+   * one call that wrote it. What the Activity Lists of the newsletter would
+   * list is read after that record, in no transaction, and the notification
+   * carries what its managers are warned of.
+   */
   private void notice(NewsletterScheduledRun planned) {
     if (newsletterScheduleWriter.markNoticed(planned.newsletterId(), planned.run())) {
-      newsletterManagerNotifier.notifyRun(planned.newsletterId(), planned.run());
+      newsletterManagerNotifier.notifyRun(planned.newsletterId(), planned.run(), getContentWarning(planned));
+    }
+  }
+
+  /**
+   * Only a newsletter sent with no approval warns in its notice: the campaign
+   * of one that waits for an approval warns the manager who approves it. A
+   * reading that fails leaves the notice with no warning.
+   */
+  private NewsletterContentWarning getContentWarning(NewsletterScheduledRun planned) {
+    if (planned.schedule() == null || planned.schedule().mode() != NewsletterSendingMode.AUTOMATIC) {
+      return null;
+    }
+    try {
+      return newsletterCampaignService.getScheduledContentWarning(planned.newsletterId(), planned.run());
+    } catch (RuntimeException e) {
+      LOG.warn("What the Activity Lists of newsletter {} would list can't be read: its managers are told of its occurrence with no warning",
+               planned.newsletterId(),
+               e);
+      // The notification is written from a persistence context the failed reading did not touch
+      restartTransaction();
+      return null;
     }
   }
 

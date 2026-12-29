@@ -35,6 +35,7 @@ import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
 import io.meeds.content.activitylist.service.ActivityListService;
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.constant.NewsletterSkipNotice;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.plugin.NewsletterManagerPlugin;
@@ -76,11 +77,12 @@ public class NewsletterManagerNotifier {
    *
    * @param newsletterId the newsletter
    * @param run          the occurrence
+   * @param warning      what they are warned of, null for nothing
    */
-  public void notifyRun(long newsletterId, Instant run) {
+  public void notifyRun(long newsletterId, Instant run, NewsletterContentWarning warning) {
     Newsletter newsletter = newsletterStorage.getNewsletter(newsletterId);
     if (newsletter != null && !newsletter.deleted()) {
-      notify(NewsletterNoticePlugin.ID, newsletter, run, null);
+      notify(NewsletterNoticePlugin.ID, newsletter, run, null, warning);
     }
   }
 
@@ -94,7 +96,7 @@ public class NewsletterManagerNotifier {
     Newsletter newsletter = newsletterStorage.getNewsletter(newsletterId);
     if (newsletter != null && !newsletter.deleted()) {
       String editor = newsletterRecipientsService.getCampaignEditor(newsletter, newsletter.creatorId());
-      notify(NewsletterSkippedPlugin.ID, newsletter, run, NewsletterSkipNotice.of(newsletterService.canManage(newsletterId, editor)));
+      notify(NewsletterSkippedPlugin.ID, newsletter, run, NewsletterSkipNotice.of(newsletterService.canManage(newsletterId, editor)), null);
     }
   }
 
@@ -116,31 +118,35 @@ public class NewsletterManagerNotifier {
     return managers.isEmpty() ? newsletterService.getManagers(newsletter.id(), MAX_MANAGERS) : List.copyOf(managers);
   }
 
-  private void notify(String pluginId, Newsletter newsletter, Instant run, NewsletterSkipNotice notice) {
+  private void notify(String pluginId, Newsletter newsletter, Instant run, NewsletterSkipNotice notice, NewsletterContentWarning warning) {
     List<String> managers = getManagersToTell(newsletter);
     if (managers.isEmpty()) {
       return;
     }
-    NotificationContext context = fill(NotificationContextImpl.cloneInstance(), managers, newsletter, run, activityListService.getZone().getId(), notice);
+    NotificationContext context = fill(NotificationContextImpl.cloneInstance(), managers, newsletter, run, activityListService.getZone().getId(), notice, warning);
     context.getNotificationExecutor().with(context.makeCommand(PluginKey.key(pluginId))).execute(context);
   }
 
   /**
    * A notification context refuses a null value: the notice of an occurrence
-   * to come, which names no reason, holds none
+   * to come names no reason, and holds a warning only when there is one
    */
   static NotificationContext fill(NotificationContext context, // NOSONAR what a manager's notification is made of
                                   List<String> managers,
                                   Newsletter newsletter,
                                   Instant run,
                                   String zone,
-                                  NewsletterSkipNotice notice) {
+                                  NewsletterSkipNotice notice,
+                                  NewsletterContentWarning warning) {
     context.append(NewsletterManagerPlugin.RECIPIENTS, managers)
            .append(NewsletterManagerPlugin.NEWSLETTER_ID, String.valueOf(newsletter.id()))
            .append(NewsletterManagerPlugin.NEWSLETTER_NAME, newsletter.name())
            .append(NewsletterManagerPlugin.RUN, String.valueOf(run.toEpochMilli()))
            .append(NewsletterManagerPlugin.ZONE, zone);
-    return notice == null ? context : context.append(NewsletterManagerPlugin.REASON, notice.name());
+    if (notice != null) {
+      context.append(NewsletterManagerPlugin.REASON, notice.name());
+    }
+    return warning == null ? context : context.append(NewsletterManagerPlugin.WARNING, warning.name());
   }
 
 }

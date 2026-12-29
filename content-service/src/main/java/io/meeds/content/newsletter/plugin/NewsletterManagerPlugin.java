@@ -51,6 +51,9 @@ public abstract class NewsletterManagerPlugin extends BaseNotificationPlugin {
   /** Why a campaign is not sent; the notice of a campaign to come names none */
   public static final ArgumentLiteral<String> REASON          = new ArgumentLiteral<>(String.class, "REASON");
 
+  /** What the managers are warned of for a campaign to come; none when there is nothing to warn of */
+  public static final ArgumentLiteral<String> WARNING         = new ArgumentLiteral<>(String.class, "WARNING");
+
   protected NewsletterManagerPlugin(InitParams initParams) {
     super(initParams);
   }
@@ -72,6 +75,7 @@ public abstract class NewsletterManagerPlugin extends BaseNotificationPlugin {
                            .with(RUN.getKey(), ctx.value(RUN))
                            .with(ZONE.getKey(), StringUtils.defaultString(ctx.value(ZONE)))
                            .with(REASON.getKey(), StringUtils.defaultString(ctx.value(REASON)))
+                           .with(WARNING.getKey(), StringUtils.defaultString(ctx.value(WARNING)))
                            .end();
   }
 

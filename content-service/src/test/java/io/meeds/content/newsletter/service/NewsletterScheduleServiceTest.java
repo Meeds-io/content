@@ -28,6 +28,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -47,6 +48,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -56,6 +58,7 @@ import org.springframework.mock.env.MockEnvironment;
 import org.exoplatform.commons.exception.ObjectNotFoundException;
 
 import io.meeds.content.activitylist.service.ActivityListService;
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterFrequency;
 import io.meeds.content.newsletter.constant.NewsletterSendingMode;
@@ -81,6 +84,11 @@ class NewsletterScheduleServiceTest {
                                                                               DayOfWeek.FRIDAY.getValue(),
                                                                               LocalTime.of(18, 0),
                                                                               NewsletterSendingMode.VALIDATION);
+
+  private static final NewsletterSchedule AUTOMATIC  = new NewsletterSchedule(NewsletterFrequency.WEEKLY,
+                                                                              DayOfWeek.FRIDAY.getValue(),
+                                                                              LocalTime.of(18, 0),
+                                                                              NewsletterSendingMode.AUTOMATIC);
 
   private static final NewsletterSave     SAVE       = new NewsletterSave("Weekly", "This week", NewsletterAudienceType.ALL_USERS, List.of(), List.of());
 
@@ -108,6 +116,9 @@ class NewsletterScheduleServiceTest {
 
   @Mock
   private NewsletterManagerNotifier       newsletterManagerNotifier;
+
+  @Mock
+  private NewsletterCampaignService       newsletterCampaignService;
 
   @Mock
   private NewsletterPictureService        newsletterPictureService;
@@ -200,8 +211,8 @@ class NewsletterScheduleServiceTest {
 
     service.runScheduled();
 
-    verify(newsletterManagerNotifier).notifyRun(ID, run);
-    verify(newsletterManagerNotifier, never()).notifyRun(eq(4L), any());
+    verify(newsletterManagerNotifier).notifyRun(ID, run, null);
+    verify(newsletterManagerNotifier, never()).notifyRun(eq(4L), any(), any());
     ArgumentCaptor<Instant> now = ArgumentCaptor.forClass(Instant.class);
     ArgumentCaptor<Instant> until = ArgumentCaptor.forClass(Instant.class);
     verify(newsletterStorage).getRunsToNotice(now.capture(), until.capture(), eq(100));
@@ -253,6 +264,57 @@ class NewsletterScheduleServiceTest {
     // Dated the day it is made, in the module's zone
     assertTrue(!date.getValue().isBefore(today) && !date.getValue().isAfter(today.plusDays(1)));
     verify(newsletterCampaignStorage).getNextSuffix(ID, date.getValue());
+  }
+
+  /** Read once the record that they are told is committed, for the occurrence itself, and told with it */
+  @Test
+  void theNoticeOfANewsletterSentWithNoApprovalCarriesWhatItsManagersAreWarnedOf() {
+    Instant run = Instant.parse("2026-12-25T17:00:00Z");
+    when(newsletterStorage.getRunsToNotice(any(), any(), eq(100))).thenReturn(List.of(new NewsletterScheduledRun(ID, AUTOMATIC, run),
+                                                                                    new NewsletterScheduledRun(4, AUTOMATIC, run)));
+    when(newsletterScheduleWriter.markNoticed(ID, run)).thenReturn(true);
+    when(newsletterScheduleWriter.markNoticed(4, run)).thenReturn(false);
+    when(newsletterCampaignService.getScheduledContentWarning(ID, run)).thenReturn(NewsletterContentWarning.NO_SELECTION);
+
+    service.runScheduled();
+
+    InOrder order = inOrder(newsletterScheduleWriter, newsletterCampaignService, newsletterManagerNotifier);
+    order.verify(newsletterScheduleWriter).markNoticed(ID, run);
+    order.verify(newsletterCampaignService).getScheduledContentWarning(ID, run);
+    order.verify(newsletterManagerNotifier).notifyRun(ID, run, NewsletterContentWarning.NO_SELECTION);
+    // Another call recorded the notice of the other newsletter: nothing of it is read
+    verify(newsletterCampaignService, never()).getScheduledContentWarning(eq(4L), any());
+  }
+
+  /** Its campaign waits for an approval, and warns the manager who approves it: the notice reads nothing and warns of nothing */
+  @Test
+  void theNoticeOfANewsletterSentAfterAnApprovalCarriesNoWarning() {
+    Instant run = Instant.parse("2026-12-25T17:00:00Z");
+    when(newsletterStorage.getRunsToNotice(any(), any(), eq(100))).thenReturn(List.of(new NewsletterScheduledRun(ID, WEEKLY, run)));
+    when(newsletterScheduleWriter.markNoticed(ID, run)).thenReturn(true);
+    lenient().when(newsletterCampaignService.getScheduledContentWarning(ID, run)).thenReturn(NewsletterContentWarning.NOTHING_NEW);
+
+    service.runScheduled();
+
+    verify(newsletterManagerNotifier).notifyRun(ID, run, null);
+    verify(newsletterCampaignService, never()).getScheduledContentWarning(anyLong(), any());
+  }
+
+  /** Its managers are told of the occurrence all the same, by a notification written apart from the reading that failed */
+  @Test
+  void aWarningThatCantBeReadLeavesTheNoticeWithNone() {
+    Instant run = Instant.parse("2026-12-25T17:00:00Z");
+    when(newsletterStorage.getRunsToNotice(any(), any(), eq(100))).thenReturn(List.of(new NewsletterScheduledRun(ID, AUTOMATIC, run)));
+    when(newsletterScheduleWriter.markNoticed(ID, run)).thenReturn(true);
+    when(newsletterCampaignService.getScheduledContentWarning(ID, run)).thenThrow(new IllegalStateException("its page can't be read"));
+
+    service.runScheduled();
+
+    InOrder order = inOrder(newsletterCampaignService, service, newsletterManagerNotifier);
+    order.verify(newsletterCampaignService).getScheduledContentWarning(ID, run);
+    order.verify(service).restartTransaction();
+    order.verify(newsletterManagerNotifier).notifyRun(ID, run, null);
+    order.verify(service).restartTransaction();
   }
 
   @Test

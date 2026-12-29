@@ -20,6 +20,7 @@ package io.meeds.content.newsletter.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -717,6 +718,55 @@ class NewsletterCampaignServiceTest {
     when(newsletterCampaignWriter.skipSpent(eq(SCHEDULED_ID), eq(3), any())).thenReturn(false);
     service.prepare(SCHEDULED_ID);
     verify(newsletterManagerNotifier, times(1)).notifySkipped(anyLong(), any());
+  }
+
+  /**
+   * Read as its preparation reads them: as who answers for the content of an
+   * occurrence's campaign, for the audience as last saved, on the occurrence's
+   * day in the lists' zone. Told the day before, an occurrence just after
+   * midnight reads the period its own day holds.
+   */
+  @Test
+  void testTheWarningOfAnOccurrenceReadsTheListsAsItsCampaignWouldOnItsDay() {
+    Instant afterMidnight = java.time.ZonedDateTime.of(2026, 12, 28, 0, 30, 0, 0, ZONE).toInstant();
+    List<NewsletterAudience> audience = List.of(new NewsletterAudience(NewsletterAudienceKind.SPACE, "5"));
+    io.meeds.layout.model.AudienceAccess access = io.meeds.layout.model.AudienceAccess.editor("saved");
+    // The campaign of an occurrence is asked for by nobody: its newsletter's creator stands for its requester
+    when(newsletterRecipientsService.getCampaignEditor(NEWSLETTER, 1)).thenReturn("editor");
+    when(newsletterStorage.getAudience(ID)).thenReturn(audience);
+    when(newsletterRecipientsService.getCampaignAccess(audience, "editor")).thenReturn(access);
+    lenient().when(newsletterCampaignComposer.getContentWarning(PageKey.parse("portal::newsletters::nl3_abc"), access, "editor", LocalDate.of(2026, 12, 28)))
+             .thenReturn(NewsletterContentWarning.NOTHING_NEW);
+
+    assertEquals(NewsletterContentWarning.NOTHING_NEW, service.getScheduledContentWarning(ID, afterMidnight));
+    verify(newsletterStorage, never()).getCampaignAudience(anyLong());
+  }
+
+  /** Its campaign is not sent, or it has none to compose: there is nothing to read, and nothing is */
+  @Test
+  void testAnOccurrenceWhoseCampaignCantBeSentWarnsOfNothing() {
+    lenient().when(newsletterCampaignComposer.getContentWarning(any(), any(), anyString(), any())).thenReturn(NewsletterContentWarning.NOTHING_NEW);
+    lenient().when(newsletterRecipientsService.getCampaignEditor(NEWSLETTER, 1)).thenReturn("editor");
+
+    when(newsletterDesignStorage.getDesign(ID)).thenReturn(new NewsletterDesign(ID, " ", 1, 1, 2, 0, null, null, 0));
+    assertNull(service.getScheduledContentWarning(ID, RUN));
+    when(newsletterDesignStorage.getDesign(ID)).thenReturn(null);
+    assertNull(service.getScheduledContentWarning(ID, RUN));
+
+    when(newsletterDesignStorage.getDesign(ID)).thenReturn(new NewsletterDesign(ID, "nl3_abc", 1, 1, 2, 0, null, null, 0));
+    Newsletter deleted = new Newsletter(ID, "Weekly", "This week", "weekly", NewsletterAudienceType.ALL_USERS, 1, 0, 5, NEWSLETTER.status(), true, Instant.EPOCH,
+                                        Instant.EPOCH, null);
+    when(newsletterStorage.getNewsletter(ID)).thenReturn(deleted);
+    assertNull(service.getScheduledContentWarning(ID, RUN));
+    when(newsletterStorage.getNewsletter(ID)).thenReturn(null);
+    assertNull(service.getScheduledContentWarning(ID, RUN));
+
+    // Who answers for its content no longer manages it
+    when(newsletterStorage.getNewsletter(ID)).thenReturn(NEWSLETTER);
+    when(newsletterService.canManage(ID, "editor")).thenReturn(false);
+    assertNull(service.getScheduledContentWarning(ID, RUN));
+
+    verify(newsletterCampaignComposer, never()).getContentWarning(any(), any(), anyString(), any());
   }
 
   @Test

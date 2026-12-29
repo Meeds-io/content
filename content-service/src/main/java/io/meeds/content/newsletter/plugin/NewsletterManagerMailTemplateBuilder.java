@@ -51,6 +51,8 @@ public class NewsletterManagerMailTemplateBuilder extends AbstractTemplateBuilde
   /** The key a template context names its recipient under: a context that names none is read as the system's */
   static final String           RECIPIENT_KEY = "RECIPIENT";
 
+  static final String           NOTICE_KEY    = "newsletter.notification.notice";
+
   private final IdentityManager identityManager;
 
   private final ChannelKey      channelKey;
@@ -64,12 +66,16 @@ public class NewsletterManagerMailTemplateBuilder extends AbstractTemplateBuilde
    * @param  pluginId the notification's type
    * @param  reason   why a campaign is not sent, blank for an occurrence to
    *                    come
+   * @param  warning  what the managers are warned of for an occurrence to
+   *                    come, blank for nothing
    * @return          the key of the sentence the email and the onsite
    *                  notification say
    */
-  static String getMessageKey(String pluginId, String reason) {
-    return NewsletterSkippedPlugin.ID.equals(pluginId) && StringUtils.isNotBlank(reason) ? "newsletter.notification.skipped." + reason :
-                                                                                         "newsletter.notification.notice";
+  static String getMessageKey(String pluginId, String reason, String warning) {
+    if (NewsletterSkippedPlugin.ID.equals(pluginId)) {
+      return StringUtils.isNotBlank(reason) ? "newsletter.notification.skipped." + reason : NOTICE_KEY;
+    }
+    return StringUtils.isNotBlank(warning) ? NOTICE_KEY + "." + warning : NOTICE_KEY;
   }
 
   /**
@@ -80,11 +86,19 @@ public class NewsletterManagerMailTemplateBuilder extends AbstractTemplateBuilde
    *                names: an email is read wherever its reader is
    */
   static String formatRun(String run, String zone, Locale locale) {
-    ZoneId zoneId = StringUtils.isBlank(zone) ? ZoneId.systemDefault() : ZoneId.of(zone);
-    String date = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.FULL, FormatStyle.SHORT)
-                                   .withLocale(locale)
-                                   .format(Instant.ofEpochMilli(Long.parseLong(run)).atZone(zoneId));
-    return date + " (" + zoneId.getId() + ")";
+    return format(run, zone, DateTimeFormatter.ofLocalizedDateTime(FormatStyle.FULL, FormatStyle.SHORT).withLocale(locale));
+  }
+
+  /**
+   * @param  run    the occurrence, in milliseconds
+   * @param  zone   the module's time zone when the notification was made
+   * @param  locale the reader's language
+   * @return        the occurrence's time in that zone, which it names: the
+   *                sentence that warns of an occurrence says at what time its
+   *                campaign leaves
+   */
+  static String formatRunTime(String run, String zone, Locale locale) {
+    return format(run, zone, DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale));
   }
 
   /**
@@ -96,6 +110,11 @@ public class NewsletterManagerMailTemplateBuilder extends AbstractTemplateBuilde
    */
   static String getStepperUrl(String baseUrl, String site, String newsletterId) {
     return StringUtils.removeEnd(baseUrl, "/") + "/" + site + "/newsletters?newsletterId=" + newsletterId + "&step=content";
+  }
+
+  private static String format(String run, String zone, DateTimeFormatter formatter) {
+    ZoneId zoneId = StringUtils.isBlank(zone) ? ZoneId.systemDefault() : ZoneId.of(zone);
+    return formatter.format(Instant.ofEpochMilli(Long.parseLong(run)).atZone(zoneId)) + " (" + zoneId.getId() + ")";
   }
 
   @Override
@@ -111,11 +130,13 @@ public class NewsletterManagerMailTemplateBuilder extends AbstractTemplateBuilde
     TemplateContext templateContext = TemplateContext.newChannelInstance(channelKey, pluginId, language);
     templateContext.put(RECIPIENT_KEY, notification.getTo());
     templateContext.put("NEWSLETTER_NAME", encoder.encode(notification.getValueOwnerParameter(NewsletterManagerPlugin.NEWSLETTER_NAME.getKey())));
-    templateContext.put("RUN_DATE",
-                        encoder.encode(formatRun(notification.getValueOwnerParameter(NewsletterManagerPlugin.RUN.getKey()),
-                                                 notification.getValueOwnerParameter(NewsletterManagerPlugin.ZONE.getKey()),
-                                                 Locale.forLanguageTag(language.replace('_', '-')))));
-    templateContext.put("MESSAGE_KEY", getMessageKey(pluginId, notification.getValueOwnerParameter(NewsletterManagerPlugin.REASON.getKey())));
+    String run = notification.getValueOwnerParameter(NewsletterManagerPlugin.RUN.getKey());
+    String zone = notification.getValueOwnerParameter(NewsletterManagerPlugin.ZONE.getKey());
+    Locale locale = Locale.forLanguageTag(language.replace('_', '-'));
+    String warning = NewsletterNoticePlugin.ID.equals(pluginId) ? notification.getValueOwnerParameter(NewsletterManagerPlugin.WARNING.getKey()) : null;
+    // The sentence that warns names the time alone
+    templateContext.put("RUN_DATE", encoder.encode(StringUtils.isBlank(warning) ? formatRun(run, zone, locale) : formatRunTime(run, zone, locale)));
+    templateContext.put("MESSAGE_KEY", getMessageKey(pluginId, notification.getValueOwnerParameter(NewsletterManagerPlugin.REASON.getKey()), warning));
     templateContext.put("TITLE_KEY", "UINotification.title." + pluginId);
     String baseUrl = StringUtils.removeEnd(CommonsUtils.getCurrentDomain(), "/") + "/" + PortalContainer.getCurrentPortalContainerName();
     templateContext.put("LINK",

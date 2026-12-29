@@ -19,6 +19,7 @@
 package io.meeds.content.newsletter.plugin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -94,6 +95,24 @@ class NewsletterManagerMailTemplateBuilderTest {
     assertEquals("UINotification.title.NewsletterSkippedPlugin", handed.get("TITLE_KEY"));
   }
 
+  /** The sentence that warns says at what time the campaign leaves: it names the time and its zone, with no date */
+  @Test
+  void theNoticeOfAnOccurrenceThatWarnsIsBuiltWithTheSentenceOfItsWarningAndItsTime() {
+    for (String warning : List.of("NOTHING_NEW", "NO_SELECTION")) {
+      NotificationInfo notification = notification(NewsletterNoticePlugin.ID, "", "Weekly");
+      when(notification.getValueOwnerParameter("WARNING")).thenReturn(warning);
+
+      TemplateContext handed = build(notification);
+
+      assertEquals("newsletter.notification.notice." + warning, handed.get("MESSAGE_KEY"));
+      assertEquals("UINotification.title.NewsletterNoticePlugin", handed.get("TITLE_KEY"));
+      String time = HtmlUtils.htmlUnescape(String.valueOf(handed.get("RUN_DATE")));
+      assertTrue(time.startsWith("6:00"), time);
+      assertTrue(time.endsWith("(Europe/Paris)"), time);
+      assertFalse(time.contains("2026"), time);
+    }
+  }
+
   @Test
   void everyValueTheTemplateReadsIsHandedByTheBuilder() throws Exception {
     String template = Files.readString(TEMPLATE);
@@ -123,11 +142,14 @@ class NewsletterManagerMailTemplateBuilderTest {
   }
 
   private TemplateContext build(String pluginId, String reason, String name) {
+    return build(notification(pluginId, reason, name));
+  }
+
+  private TemplateContext build(NotificationInfo notification) {
     Identity mary = new Identity("7");
     mary.setRemoteId("mary");
     when(identityManager.getOrCreateUserIdentity("mary")).thenReturn(mary);
     NotificationContext ctx = mock(NotificationContext.class);
-    NotificationInfo notification = notification(pluginId, reason, name);
     when(ctx.getNotificationInfo()).thenReturn(notification);
     AtomicReference<TemplateContext> handed = new AtomicReference<>();
     try (MockedStatic<NotificationPluginUtils> languages = mockStatic(NotificationPluginUtils.class);
