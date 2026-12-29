@@ -53,7 +53,7 @@
         class="text-truncate-2">
         {{ name }}
         <v-icon
-          v-if="!link.sameTab"
+          v-if="target === '_blank'"
           size="12"
           class="icon-default-color">
           fa-external-link-alt

@@ -39,7 +39,7 @@
       <div v-if="showName" class="text-body">
         <span :style="nameColor && {color: nameColor}">{{ name }}</span>
         <v-icon
-          v-if="!link.sameTab"
+          v-if="target === '_blank'"
           :color="nameColor"
           :class="!nameColor && 'icon-default-color'"
           size="12">

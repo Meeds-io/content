@@ -129,4 +129,22 @@ class ApplicationSettingsUtilsTest {
     assertEquals("value is not accepted for url", e.getMessage());
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = { "#pricing", "#Controlled-AI-2", "https://meeds.io", "/portal/public" })
+  void testToLinkAcceptsAnchorsAndUrls(String link) {
+    assertEquals(link, ApplicationSettingsUtils.toLink(link, "url"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "#", "#my anchor", "#a\"b", "#pricing\n", "javascript:alert(1)", "" })
+  void testToLinkRefusesAnythingElse(String link) {
+    assertThrows(IllegalArgumentException.class, () -> ApplicationSettingsUtils.toLink(link, "url"));
+  }
+
+  @Test
+  void testToUrlRefusesAnAnchor() {
+    // The News and Activity lists and the newsletter have no section to link to
+    assertThrows(IllegalArgumentException.class, () -> ApplicationSettingsUtils.toUrl("#pricing", "url"));
+  }
+
 }

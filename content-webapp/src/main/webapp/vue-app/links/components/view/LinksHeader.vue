@@ -39,10 +39,10 @@
         :href="seeMoreUrl"
         :title="$t('links.label.seeMore')"
         :aria-label="$t('links.label.seeMore')"
-        target="_blank"
+        :target="seeMoreTarget"
         class="pa-0"
         color="primary"
-        rel="nofollow noreferrer noopener"
+        :rel="seeMoreTarget && 'nofollow noreferrer noopener' || null"
         small
         text>
         <span
@@ -137,7 +137,12 @@ export default {
         urls: true,
         email: true,
         phone: true,
+        anchors: true,
       });
+    },
+    seeMoreTarget() {
+      // An anchor is a section of this page
+      return this.seeMoreUrl?.startsWith?.('#') ? null : '_blank';
     },
   },
 };

@@ -52,7 +52,7 @@
         :class="showDescription && 'text-truncate' || 'text-truncate-2'">
         {{ name }}
         <v-icon
-          v-if="!link.sameTab"
+          v-if="target === '_blank'"
           class="mt-n1 text-color"
           size="12">
           fa-external-link-alt

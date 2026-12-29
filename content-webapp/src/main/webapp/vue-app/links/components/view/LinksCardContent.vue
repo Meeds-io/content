@@ -46,7 +46,7 @@
           :style="nameColor && {color: nameColor}">
           {{ name }}
           <v-icon
-            v-if="!link.sameTab"
+            v-if="target === '_blank'"
             :color="nameColor"
             :class="!nameColor && 'icon-default-color'"
             size="12">

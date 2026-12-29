@@ -183,6 +183,10 @@
                         type="text"
                         outlined
                         dense />
+                      <section-anchor-suggestions
+                        v-if="seeMore"
+                        :value="settings.seeMore"
+                        @select="settings.seeMore = $event" />
                       <setting-option
                         :label="$t('links.label.allowHide')"
                         :value="settings.allowHide"
@@ -311,6 +315,7 @@ export default {
                 urls: true,
                 email: true,
                 phone: true,
+                anchors: true,
               })?.length || this.$t('links.input.invalidLink');
             } catch (e) {
               return this.$t('links.input.invalidLink');

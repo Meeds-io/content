@@ -43,10 +43,12 @@ export default {
         urls: true,
         email: true,
         phone: true,
+        anchors: true,
       });
     },
     target() {
-      return this.link?.sameTab && '_self' || '_blank';
+      // An anchor is a section of this page
+      return (this.link?.sameTab || this.url?.startsWith?.('#')) && '_self' || '_blank';
     },
     iconUrl() {
       if (this.link?.iconSrc) {

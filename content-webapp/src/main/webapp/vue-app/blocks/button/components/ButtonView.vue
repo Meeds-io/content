@@ -58,7 +58,7 @@ export default {
       return this.settings?.url || null;
     },
     target() {
-      return this.url && !this.settings?.sameTab ? '_blank' : null;
+      return this.url && !this.settings?.sameTab && !this.url.startsWith('#') ? '_blank' : null;
     },
     rel() {
       return this.target ? 'noopener noreferrer' : null;

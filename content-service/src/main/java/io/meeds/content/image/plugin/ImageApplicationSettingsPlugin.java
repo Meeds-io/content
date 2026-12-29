@@ -29,7 +29,7 @@ import static io.meeds.content.utils.ApplicationSettingsUtils.objectSchema;
 import static io.meeds.content.utils.ApplicationSettingsUtils.requireKnownOptions;
 import static io.meeds.content.utils.ApplicationSettingsUtils.siteWithoutPage;
 import static io.meeds.content.utils.ApplicationSettingsUtils.stringSchema;
-import static io.meeds.content.utils.ApplicationSettingsUtils.toUrl;
+import static io.meeds.content.utils.ApplicationSettingsUtils.toLink;
 import static io.meeds.content.utils.ApplicationSettingsUtils.toValue;
 
 import java.io.IOException;
@@ -263,8 +263,8 @@ public class ImageApplicationSettingsPlugin implements ApplicationSettingsPlugin
     properties.put(ALT_TEXT,
                    stringSchema("The alternative text read by screen readers, at most 1000 characters, without '<' unless sent back unchanged; an empty text removes it"));
     properties.put(LINK_URL,
-                   stringSchema("The link opened on a click: an http(s) URL or a path of the platform; an empty text removes it"));
-    properties.put(LINK_TARGET, enumSchema(LINK_TARGETS, "Where the link opens: same_tab (default) or new_tab"));
+                   stringSchema("The link opened on a click: an http(s) URL, a path of the platform or the anchor of a section of the page (#anchor); an empty text removes it"));
+    properties.put(LINK_TARGET, enumSchema(LINK_TARGETS, "Where the link opens: same_tab (default) or new_tab; an anchor always opens in the same tab"));
     return objectSchema(properties);
   }
 
@@ -422,7 +422,7 @@ public class ImageApplicationSettingsPlugin implements ApplicationSettingsPlugin
       if ("".equals(linkUrl)) {
         merged.setLinkUrl(null);
       } else if (!linkUrl.equals(merged.getLinkUrl())) {
-        merged.setLinkUrl(toUrl(linkUrl, LINK_URL));
+        merged.setLinkUrl(toLink(linkUrl, LINK_URL));
       }
     }
     if (settings.containsKey(LINK_TARGET)) {

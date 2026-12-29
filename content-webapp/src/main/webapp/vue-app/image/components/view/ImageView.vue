@@ -22,7 +22,7 @@
   <component
     v-bind="linkUrl && {
       href: linkUrl,
-      target: $root.imageLinkTarget,
+      target,
       rel,
     }"
     :is="linkUrl ? 'a' : 'div'"
@@ -94,10 +94,15 @@ export default {
         urls: true,
         email: true,
         phone: true,
+        anchors: true,
       });
     },
+    target() {
+      // An anchor is a section of this page
+      return this.linkUrl?.startsWith?.('#') ? null : this.$root.imageLinkTarget;
+    },
     rel() {
-      return this.$root.imageLinkTarget === '_blank' && 'noopener noreferrer' || null;
+      return this.target === '_blank' && 'noopener noreferrer' || null;
     }
   }
 };
