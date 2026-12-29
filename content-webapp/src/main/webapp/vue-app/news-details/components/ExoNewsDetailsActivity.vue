@@ -114,6 +114,7 @@ export default {
       this.displayedTranslation = translation;
     },
     handleUrlUpdate() {
+      this.switchTranslation = false; // the browser has already changed the address
       const url = new URL(window.location.href);
       const params = new URLSearchParams(url.search);
       const langParam = params?.get('lang');
@@ -174,6 +175,7 @@ export default {
           // the article on the screen stays there, and the menu shows its translation
           this.selectedTranslation = this.displayedTranslation;
           this.switchTranslation = false;
+          this.replaceLangInUrl(lang);
         }
       });
     },
@@ -206,6 +208,17 @@ export default {
       const url = new URL(window.location.href);
       url.searchParams.delete(paramName);
       this.updateBrowserHistoryState(url);
+    },
+    replaceLangInUrl(refusedLang) {
+      const url = new URL(window.location.href);
+      if (refusedLang && url.searchParams.get('lang') === refusedLang) {
+        if (this.news.lang) {
+          url.searchParams.set('lang', this.news.lang);
+        } else {
+          url.searchParams.delete('lang');
+        }
+        history.replaceState(history.state, null, url.toString());
+      }
     },
     changeTranslation(translation) {
       this.switchTranslation = true;
