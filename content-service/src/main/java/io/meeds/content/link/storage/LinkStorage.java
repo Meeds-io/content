@@ -113,7 +113,13 @@ public abstract class LinkStorage {
     updateLastModifiedTime(linkSettingEntity);
   }
 
-  private void updateLastModifiedTime(LinkSettingEntity linkSettingEntity) {
+  /**
+   * Last step of each write of a link
+   *
+   * @param linkSettingEntity the settings of the link's application, as read by
+   *          the write
+   */
+  protected void updateLastModifiedTime(LinkSettingEntity linkSettingEntity) {
     linkSettingEntity.setLastModified(Instant.now());
     linkSettingDAO.save(linkSettingEntity);
   }
