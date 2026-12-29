@@ -732,9 +732,9 @@ class NewsletterCampaignServiceTest {
     List<NewsletterAudience> audience = List.of(new NewsletterAudience(NewsletterAudienceKind.SPACE, "5"));
     io.meeds.layout.model.AudienceAccess access = io.meeds.layout.model.AudienceAccess.editor("saved");
     // The campaign of an occurrence is asked for by nobody: its newsletter's creator stands for its requester
-    when(newsletterRecipientsService.getCampaignEditor(NEWSLETTER, 1)).thenReturn("editor");
-    when(newsletterStorage.getAudience(ID)).thenReturn(audience);
-    when(newsletterRecipientsService.getCampaignAccess(audience, "editor")).thenReturn(access);
+    lenient().when(newsletterRecipientsService.getCampaignEditor(NEWSLETTER, 1)).thenReturn("editor");
+    lenient().when(newsletterStorage.getAudience(ID)).thenReturn(audience);
+    lenient().when(newsletterRecipientsService.getCampaignAccess(audience, "editor")).thenReturn(access);
     lenient().when(newsletterCampaignComposer.getContentWarning(PageKey.parse("portal::newsletters::nl3_abc"), access, "editor", LocalDate.of(2026, 12, 28)))
              .thenReturn(NewsletterContentWarning.NOTHING_NEW);
 
@@ -757,6 +757,8 @@ class NewsletterCampaignServiceTest {
     Newsletter deleted = new Newsletter(ID, "Weekly", "This week", "weekly", NewsletterAudienceType.ALL_USERS, 1, 0, 5, NEWSLETTER.status(), true, Instant.EPOCH,
                                         Instant.EPOCH, null);
     when(newsletterStorage.getNewsletter(ID)).thenReturn(deleted);
+    // Someone who manages it still answers for its content: it is not read because it is deleted
+    lenient().when(newsletterRecipientsService.getCampaignEditor(deleted, 1)).thenReturn("editor");
     assertNull(service.getScheduledContentWarning(ID, RUN));
     when(newsletterStorage.getNewsletter(ID)).thenReturn(null);
     assertNull(service.getScheduledContentWarning(ID, RUN));
