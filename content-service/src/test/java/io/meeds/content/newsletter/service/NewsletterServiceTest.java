@@ -120,6 +120,27 @@ class NewsletterServiceTest {
     verify(newsletterStorage, never()).getManagingSpaceIds(anyLong());
   }
 
+  /**
+   * Who manages a newsletter still does once it is deleted: they delete the
+   * campaigns it keeps, which the list offers them by the same rule
+   */
+  @Test
+  void testADeletedNewsletterKeepsItsManagers() {
+    when(newsletterStorage.getManagingSpaceIds(NEWSLETTER_ID)).thenReturn(List.of(1L));
+    Space space = space(1L);
+    when(spaceService.canManageSpace(space, USERNAME)).thenReturn(true, false);
+    assertTrue(newsletterService.canManage(newsletter(NewsletterAudienceType.SPACES, 0, true), USERNAME));
+    assertFalse(newsletterService.canManage(newsletter(NewsletterAudienceType.SPACES, 0, true), USERNAME));
+
+    when(newsletterStorage.getManagingSpaceIds(NEWSLETTER_ID)).thenReturn(List.of());
+    mockUserIdentity(true, false);
+    when(spaceService.getManagerSpacesCount(USERNAME)).thenReturn(1);
+    assertTrue(newsletterService.canManage(newsletter(NewsletterAudienceType.PUBLIC, USER_ID, true), USERNAME));
+
+    when(userAcl.isAdministrator(aclIdentity)).thenReturn(true);
+    assertTrue(newsletterService.canManage(newsletter(NewsletterAudienceType.ALL_USERS, 0, true), USERNAME));
+  }
+
   @Test
   void testNoManagingSpaceLeavesTheNewsletterToPlatformAdministrators() {
     when(newsletterStorage.getManagingSpaceIds(NEWSLETTER_ID)).thenReturn(List.of());
@@ -365,6 +386,10 @@ class NewsletterServiceTest {
   }
 
   private Newsletter newsletter(NewsletterAudienceType audienceType, long publicManagerId) {
+    return newsletter(audienceType, publicManagerId, false);
+  }
+
+  private Newsletter newsletter(NewsletterAudienceType audienceType, long publicManagerId, boolean deleted) {
     return new Newsletter(NEWSLETTER_ID,
                           "Weekly news",
                           "This week",
@@ -374,7 +399,7 @@ class NewsletterServiceTest {
                           publicManagerId,
                           1,
                           NewsletterStatus.DRAFT,
-                          false,
+                          deleted,
                           Instant.now(),
                           Instant.now(), null);
   }

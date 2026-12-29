@@ -34,9 +34,9 @@ public interface NewsletterCampaignAudienceDAO extends JpaRepository<NewsletterC
 
   List<NewsletterCampaignAudienceEntity> findByCampaignIdInOrderByIdAsc(Collection<Long> campaignIds);
 
-  /** Whom a deleted campaign was for */
+  /** Whom deleted campaigns were for */
   @Modifying
-  @Query("DELETE FROM NewsletterCampaignAudience a WHERE a.campaignId = :campaignId")
-  int deleteByCampaign(@Param("campaignId") long campaignId);
+  @Query("DELETE FROM NewsletterCampaignAudience a WHERE a.campaignId IN :campaignIds")
+  int deleteByCampaigns(@Param("campaignIds") Collection<Long> campaignIds);
 
 }

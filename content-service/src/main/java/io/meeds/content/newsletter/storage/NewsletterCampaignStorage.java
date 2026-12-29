@@ -26,6 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import org.apache.commons.collections4.ListUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -486,28 +487,25 @@ public class NewsletterCampaignStorage {
   /**
    * Deletes a sent campaign with all it holds: its email, whom it was for,
    * what it listed and counted, who unsubscribed from it and the records of
-   * its pictures. Its statement comes first, so a campaign that is not sent,
-   * or that another deletion took, loses nothing. Nothing reserves its
+   * its pictures. The statement that takes it comes first, so a campaign
+   * that is not sent, or that another deletion took, loses nothing. Nothing reserves its
    * address: a campaign its newsletter sends later the same day can take it
    *
    * @return whether it was a sent campaign, with its pictures' files, for
    *         the caller to delete once this is committed
    */
   public NewsletterCampaignWrite deleteSent(long id) {
-    if (newsletterCampaignDAO.revokeSent(id) == 0) {
+    List<Long> ids = List.of(id);
+    if (newsletterCampaignDAO.revokeSent(ids) == 0) {
       return NewsletterCampaignWrite.REFUSED;
     }
-    List<Long> fileIds = deleteFiles(id);
-    newsletterCampaignAudienceDAO.deleteByCampaign(id);
-    newsletterDeliveryStorage.deleteCampaignRows(id);
-    newsletterCampaignDAO.deleteCampaign(id);
-    return NewsletterCampaignWrite.of(fileIds);
+    return NewsletterCampaignWrite.of(deleteTaken(ids));
   }
 
   /**
-   * Deletes the campaigns a newsletter has sent, each as
-   * {@link #deleteSent(long)}: those sent when this reads them, so one still
-   * being sent is kept and ends as a sent campaign
+   * Deletes the campaigns a newsletter has sent, as {@link #deleteSent(long)}
+   * does one, a few statements for all of them: those sent when this reads
+   * them, so one still being sent is kept and ends as a sent campaign
    *
    * @param  newsletterId the newsletter
    * @return              the pictures' files, for the caller to delete once
@@ -515,9 +513,25 @@ public class NewsletterCampaignStorage {
    */
   public List<Long> deleteSentOfNewsletter(long newsletterId) {
     List<Long> fileIds = new ArrayList<>();
-    for (long id : newsletterCampaignDAO.findSentIds(newsletterId)) {
-      fileIds.addAll(deleteSent(id).fileIds());
+    for (List<Long> ids : ListUtils.partition(newsletterCampaignDAO.findSentIds(newsletterId), NewsletterDeliveryStorage.CHUNK_SIZE)) {
+      if (newsletterCampaignDAO.revokeSent(ids) > 0) {
+        fileIds.addAll(deleteTaken(ids));
+      }
     }
+    return fileIds;
+  }
+
+  /**
+   * Deletes the rows of sent campaigns the first statement took, then theirs.
+   * A campaign read as sent and not taken was deleted meanwhile: a sent
+   * campaign changes no more, and that deletion left none of its rows
+   */
+  private List<Long> deleteTaken(List<Long> ids) {
+    List<Long> fileIds = newsletterCampaignFileDAO.findFileIdsOfCampaigns(ids);
+    newsletterCampaignFileDAO.deleteByCampaigns(ids);
+    newsletterCampaignAudienceDAO.deleteByCampaigns(ids);
+    newsletterDeliveryStorage.deleteCampaignRows(ids);
+    newsletterCampaignDAO.deleteSent(ids);
     return fileIds;
   }
 

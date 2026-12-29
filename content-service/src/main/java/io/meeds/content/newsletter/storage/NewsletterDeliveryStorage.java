@@ -72,7 +72,7 @@ public class NewsletterDeliveryStorage {
   private static final Log                LOG        = ExoLogger.getLogger(NewsletterDeliveryStorage.class);
 
   /** The most values one statement names: a database bounds them */
-  private static final int                CHUNK_SIZE = 1000;
+  static final int                        CHUNK_SIZE = 1000;
 
   @Autowired
   private NewsletterCampaignDAO           newsletterCampaignDAO;
@@ -320,15 +320,18 @@ public class NewsletterDeliveryStorage {
   }
 
   /**
-   * What a deleted campaign's deliveries checked, counted and recorded, with
-   * the deliveries a purge has not deleted yet
+   * What the deliveries of deleted campaigns checked, counted and recorded,
+   * with the deliveries a purge has not deleted yet
+   *
+   * @param campaignIds campaigns, one at least and {@value #CHUNK_SIZE} at
+   *                      most
    */
-  void deleteCampaignRows(long campaignId) {
-    newsletterCampaignItemDAO.deleteByCampaign(campaignId);
-    newsletterCampaignLinkReaderDAO.deleteByCampaign(campaignId);
-    newsletterCampaignStatDAO.deleteByCampaign(campaignId);
-    newsletterUnsubscriptionDAO.deleteByCampaign(campaignId);
-    newsletterDeliveryDAO.deleteByCampaign(campaignId);
+  void deleteCampaignRows(List<Long> campaignIds) {
+    newsletterCampaignItemDAO.deleteByCampaigns(campaignIds);
+    newsletterCampaignLinkReaderDAO.deleteByCampaigns(campaignIds);
+    newsletterCampaignStatDAO.deleteByCampaigns(campaignIds);
+    newsletterUnsubscriptionDAO.deleteByCampaigns(campaignIds);
+    newsletterDeliveryDAO.deleteByCampaigns(campaignIds);
   }
 
   public List<NewsletterCampaignItem> getItems(long campaignId) {

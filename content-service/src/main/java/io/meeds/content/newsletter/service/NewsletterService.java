@@ -417,7 +417,7 @@ public class NewsletterService {
    */
   public void deleteNewsletter(long newsletterId, boolean deleteCampaigns, String username) throws ObjectNotFoundException {
     getManagedNewsletter(newsletterId, username);
-    NewsletterCampaignWrite deleted = newsletterWriter.delete(newsletterId, deleteCampaigns);
+    NewsletterCampaignWrite deleted = delete(newsletterId, deleteCampaigns);
     if (!deleted.written()) {
       throw new ObjectNotFoundException(String.format(NOT_FOUND, newsletterId));
     }
@@ -427,8 +427,25 @@ public class NewsletterService {
       try {
         newsletterCampaignStorage.evictPageNumbers();
       } catch (RuntimeException e) {
-        LOG.warn("The numbers kept for the pages of the deleted campaigns of newsletter {} can't be forgotten: they are kept a minute at most", newsletterId, e);
+        LOG.warn("The numbers kept for the pages of the deleted campaigns of newsletter {} can't be forgotten: nothing reads them, and they stay until the cache drops them", newsletterId, e);
       }
+    }
+  }
+
+  /**
+   * A recipient who unsubscribes from a campaign deleted with its newsletter
+   * can write a row the deletion did not see, which the database then refuses
+   * to orphan: the write, which left nothing, is made again once
+   */
+  private NewsletterCampaignWrite delete(long newsletterId, boolean deleteCampaigns) {
+    try {
+      return newsletterWriter.delete(newsletterId, deleteCampaigns);
+    } catch (RuntimeException e) {
+      if (!deleteCampaigns) {
+        throw e;
+      }
+      LOG.debug("The deletion of newsletter {} with its campaigns was refused, as when a recipient unsubscribes meanwhile: it is made again", newsletterId, e);
+      return newsletterWriter.delete(newsletterId, true);
     }
   }
 

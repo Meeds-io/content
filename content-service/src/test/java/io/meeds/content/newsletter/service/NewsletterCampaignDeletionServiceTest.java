@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -147,6 +148,30 @@ class NewsletterCampaignDeletionServiceTest {
     }
     verify(newsletterCampaignWriter, never()).deleteSent(anyLong());
     verifyNoInteractions(newsletterPictureService);
+  }
+
+  /**
+   * A write the database refuses, as when a recipient unsubscribes from the
+   * campaign meanwhile, left nothing: it is made again once, and a second
+   * refusal is the caller's
+   */
+  @Test
+  void testARefusedDeletionIsMadeAgainOnce() throws Exception {
+    when(newsletterStorage.getCampaign(CAMPAIGN_ID)).thenReturn(campaign(CampaignKind.CAMPAIGN, CampaignStatus.SENT));
+    when(newsletterService.canManage(NEWSLETTER_ID, USERNAME)).thenReturn(true);
+    when(newsletterCampaignWriter.deleteSent(CAMPAIGN_ID)).thenThrow(new IllegalStateException("foreign key"))
+                                                          .thenReturn(NewsletterCampaignWrite.of(List.of(51L)))
+                                                          .thenThrow(new IllegalStateException("foreign key"), new IllegalStateException("again"));
+
+    service.delete(CAMPAIGN_ID, USERNAME);
+
+    verify(newsletterCampaignWriter, times(2)).deleteSent(CAMPAIGN_ID);
+    verify(newsletterPictureService).deleteCopies(List.of(51L));
+
+    IllegalStateException refusal = assertThrows(IllegalStateException.class, () -> service.delete(CAMPAIGN_ID, USERNAME));
+    assertEquals("again", refusal.getMessage());
+    verify(newsletterCampaignWriter, times(4)).deleteSent(CAMPAIGN_ID);
+    verify(newsletterPictureService).deleteCopies(List.of(51L));
   }
 
   /** Read sent, then deleted by another manager before this write: not found, and no file is deleted twice */

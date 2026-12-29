@@ -83,7 +83,7 @@ public class NewsletterCampaignDeletionService {
     } else if (campaign.status() != CampaignStatus.SENT) {
       throw new NewsletterCampaignRefusedException(NewsletterMessages.CAMPAIGN_NOT_SENT);
     }
-    NewsletterCampaignWrite deleted = newsletterCampaignWriter.deleteSent(campaignId);
+    NewsletterCampaignWrite deleted = deleteSent(campaignId);
     if (!deleted.written()) {
       // A sent campaign stays sent: only another deletion took it since it was read
       throw notFound(campaignId);
@@ -93,7 +93,21 @@ public class NewsletterCampaignDeletionService {
     try {
       newsletterCampaignStorage.evictPageNumbers(campaignId);
     } catch (RuntimeException e) {
-      LOG.warn("The numbers kept for the page of the deleted campaign {} can't be forgotten: they are kept a minute at most", campaignId, e);
+      LOG.warn("The numbers kept for the page of the deleted campaign {} can't be forgotten: nothing reads them, and they stay until the cache drops them", campaignId, e);
+    }
+  }
+
+  /**
+   * A recipient who unsubscribes from the campaign while it is deleted can
+   * write a row the deletion did not see, which the database then refuses to
+   * orphan: the write, which left nothing, is made again once
+   */
+  private NewsletterCampaignWrite deleteSent(long campaignId) {
+    try {
+      return newsletterCampaignWriter.deleteSent(campaignId);
+    } catch (RuntimeException e) {
+      LOG.debug("The deletion of campaign {} was refused, as when a recipient unsubscribes from it meanwhile: it is made again", campaignId, e);
+      return newsletterCampaignWriter.deleteSent(campaignId);
     }
   }
 

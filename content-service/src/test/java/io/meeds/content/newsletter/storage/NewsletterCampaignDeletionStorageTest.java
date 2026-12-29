@@ -188,7 +188,7 @@ public class NewsletterCampaignDeletionStorageTest extends AbstractSpringConfigu
     long id = createSentCampaign(createNewsletter("deletion-3", NewsletterStatus.SCHEDULED), 1, List.of(51L));
     Map<String, Long> rows = rows(id);
 
-    failingAtTheCampaignRows(id, () -> assertThrows(IllegalStateException.class, () -> newsletterCampaignWriter.deleteSent(id)));
+    failingAtTheCampaignRows(List.of(id), () -> assertThrows(IllegalStateException.class, () -> newsletterCampaignWriter.deleteSent(id)));
     restartTransaction();
 
     NewsletterCampaignEntity campaign = newsletterCampaignDAO.findById(id).orElseThrow();
@@ -252,9 +252,10 @@ public class NewsletterCampaignDeletionStorageTest extends AbstractSpringConfigu
   }
 
   /**
-   * One write: the newsletter is marked, its waiting campaign cancelled and a
-   * first sent campaign deleted for real, then the second one's deletion
-   * fails, and the newsletter is read as it was, with every campaign
+   * One write: the newsletter is marked, its waiting campaign cancelled, its
+   * sent campaigns taken and the records of their pictures deleted for real,
+   * then a later deletion fails, and the newsletter is read as it was, with
+   * every campaign
    */
   @Test
   public void testANewsletterDeletionThatFailsAtACampaignDeletesNothing() {
@@ -264,7 +265,7 @@ public class NewsletterCampaignDeletionStorageTest extends AbstractSpringConfigu
     long waiting = createWaitingCampaign(newsletterId, 3, List.of(54L));
     Map<String, Long> firstRows = rows(first);
 
-    failingAtTheCampaignRows(second, () -> assertThrows(IllegalStateException.class, () -> newsletterWriter.delete(newsletterId, true)));
+    failingAtTheCampaignRows(List.of(first, second), () -> assertThrows(IllegalStateException.class, () -> newsletterWriter.delete(newsletterId, true)));
     restartTransaction();
 
     assertFalse(newsletterDAO.findById(newsletterId).orElseThrow().isDeleted());
@@ -272,6 +273,7 @@ public class NewsletterCampaignDeletionStorageTest extends AbstractSpringConfigu
     assertEquals(firstRows, rows(first));
     assertEquals("secret", newsletterCampaignStorage.getLinksSecret(first));
     assertEquals(CampaignStatus.SENT, newsletterCampaignDAO.findById(second).orElseThrow().getStatus());
+    assertEquals(List.of(52L), newsletterCampaignFileDAO.findFileIds(second));
     assertEquals(CampaignStatus.WAITING, newsletterCampaignDAO.findById(waiting).orElseThrow().getStatus());
     assertEquals(List.of(54L), newsletterCampaignFileDAO.findFileIds(waiting));
   }
@@ -374,10 +376,10 @@ public class NewsletterCampaignDeletionStorageTest extends AbstractSpringConfigu
   }
 
   /** Makes the deletion of what a campaign's deliveries wrote fail, inside the write that calls it */
-  private void failingAtTheCampaignRows(long campaignId, Runnable write) {
+  private void failingAtTheCampaignRows(List<Long> campaignIds, Runnable write) {
     Object realStorage = ReflectionTestUtils.getField(newsletterCampaignStorage, "newsletterDeliveryStorage");
     NewsletterDeliveryStorage failing = spy((NewsletterDeliveryStorage) realStorage);
-    doThrow(new IllegalStateException("the rows can't be deleted")).when(failing).deleteCampaignRows(campaignId);
+    doThrow(new IllegalStateException("the rows can't be deleted")).when(failing).deleteCampaignRows(campaignIds);
     ReflectionTestUtils.setField(newsletterCampaignStorage, "newsletterDeliveryStorage", failing);
     try {
       write.run();
@@ -396,7 +398,7 @@ public class NewsletterCampaignDeletionStorageTest extends AbstractSpringConfigu
       // The second write's statement runs, or waits for this transaction's end
       Thread.sleep(500); // NOSONAR no signal tells a statement that waits for a row from one not sent yet
       return call.callRealMethod();
-    }).when(held).deleteCampaignRows(campaignId);
+    }).when(held).deleteCampaignRows(List.of(campaignId));
     ReflectionTestUtils.setField(newsletterCampaignStorage, "newsletterDeliveryStorage", held);
     try {
       race.call();

@@ -18,6 +18,7 @@
  */
 package io.meeds.content.newsletter.dao;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -52,5 +53,10 @@ public interface NewsletterCampaignItemDAO extends JpaRepository<NewsletterCampa
   @Modifying
   @Query("DELETE FROM NewsletterCampaignItem i WHERE i.campaignId = :campaignId")
   int deleteByCampaign(@Param("campaignId") long campaignId);
+
+  /** What deleted campaigns listed */
+  @Modifying
+  @Query("DELETE FROM NewsletterCampaignItem i WHERE i.campaignId IN :campaignIds")
+  int deleteByCampaigns(@Param("campaignIds") Collection<Long> campaignIds);
 
 }

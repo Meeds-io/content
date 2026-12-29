@@ -44,7 +44,7 @@ export default {
   data: () => ({
     // The row deleted: a newsletter, or a sent campaign
     row: null,
-    // While a deletion is not answered, another one is not asked
+    // While a deletion is not answered, another one is neither asked nor sent
     deleting: false,
     dateFormat: {year: 'numeric', month: 'short', day: 'numeric'},
   }),
@@ -75,7 +75,11 @@ export default {
         this.$refs.campaignDialog.open();
       }
     },
+    // A confirmation clicked twice while its dialog closes sends one request
     deleteNewsletter(deleteCampaigns) {
+      if (this.deleting) {
+        return Promise.resolve();
+      }
       const name = this.name;
       this.deleting = true;
       return this.$newsletterService.deleteNewsletter(this.row.id, deleteCampaigns)
@@ -83,6 +87,9 @@ export default {
         .catch(() => this.deleted(this.$t('newsletters.error'), 'error'));
     },
     deleteCampaign() {
+      if (this.deleting) {
+        return Promise.resolve();
+      }
       const name = this.name;
       const day = this.campaignDay;
       this.deleting = true;

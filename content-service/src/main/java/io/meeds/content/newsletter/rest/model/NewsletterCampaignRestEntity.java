@@ -36,7 +36,8 @@ import io.meeds.content.newsletter.constant.NewsletterAudienceType;
  * @param emailsCount    how many of the newsletter's email addresses are
  *                         subscribed now, not when it was sent
  * @param campaignsCount how many campaigns of the newsletter the reader reads
- * @param manager        whether the reader manages the newsletter
+ * @param manager        whether the reader manages the newsletter, which is not
+ *                         deleted
  * @param deletable      whether the reader may delete the campaign: they
  *                         manage its newsletter, deleted or not
  */

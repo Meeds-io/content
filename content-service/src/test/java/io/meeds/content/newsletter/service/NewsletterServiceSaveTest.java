@@ -539,6 +539,26 @@ class NewsletterServiceSaveTest {
     verifyNoInteractions(newsletterCampaignStorage);
   }
 
+  /**
+   * A deletion with its campaigns that the database refuses, as when a
+   * recipient unsubscribes from one meanwhile, left nothing: it is made again
+   * once. A deletion alone that fails is not made again
+   */
+  @Test
+  void testARefusedDeletionWithItsCampaignsIsMadeAgainOnce() throws Exception {
+    mockPlatformAdministrator();
+    when(newsletterStorage.getNewsletter(NEWSLETTER_ID)).thenReturn(stored(NewsletterAudienceType.ALL_USERS, false));
+    when(newsletterWriter.delete(NEWSLETTER_ID, true)).thenThrow(new IllegalStateException("foreign key")).thenReturn(NewsletterCampaignWrite.of(List.of(51L)));
+    when(newsletterWriter.delete(NEWSLETTER_ID, false)).thenThrow(new IllegalStateException("alone"));
+
+    newsletterService.deleteNewsletter(NEWSLETTER_ID, true, USERNAME);
+    verify(newsletterWriter, times(2)).delete(NEWSLETTER_ID, true);
+
+    IllegalStateException refusal = assertThrows(IllegalStateException.class, () -> newsletterService.deleteNewsletter(NEWSLETTER_ID, false, USERNAME));
+    assertEquals("alone", refusal.getMessage());
+    verify(newsletterWriter).delete(NEWSLETTER_ID, false);
+  }
+
   /** The campaigns a newsletter has sent are deleted with it only when that is asked, and their pictures with those of the cancelled ones */
   @Test
   void testADeletionDeletesTheSentCampaignsOnlyWhenAsked() throws Exception {

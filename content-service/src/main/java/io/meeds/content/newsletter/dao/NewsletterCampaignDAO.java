@@ -166,21 +166,37 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
   int deleteCampaign(@Param("id") long id);
 
   /**
-   * Takes a sent campaign for its deletion: the secret that signs the
-   * addresses of its pictures and of its Unsubscribe links is forgotten
-   * first, so none of them answers while its rows are deleted
+   * Takes sent campaigns for their deletion, as its first statement: it
+   * writes only to those that are sent, and holds each until the deletion
+   * ends, so a second deletion of one waits and then finds none. The secret
+   * it forgets is deleted with the row: who reads the campaign meanwhile
+   * still reads it whole.
    *
-   * @return 1, or 0 when it is no sent campaign, a test included
+   * @param  ids campaigns, one at least
+   * @return     how many of them are sent campaigns, a test never being one
    */
   @Modifying
   @Query("""
       UPDATE NewsletterCampaign c
       SET c.secret = NULL
-      WHERE c.id = :id
+      WHERE c.id IN :ids
         AND c.kind = io.meeds.content.newsletter.constant.CampaignKind.CAMPAIGN
         AND c.status = io.meeds.content.newsletter.constant.CampaignStatus.SENT
       """)
-  int revokeSent(@Param("id") long id);
+  int revokeSent(@Param("ids") Collection<Long> ids);
+
+  /**
+   * @param  ids campaigns, one at least
+   * @return     how many of them, sent campaigns, were deleted
+   */
+  @Modifying
+  @Query("""
+      DELETE FROM NewsletterCampaign c
+      WHERE c.id IN :ids
+        AND c.kind = io.meeds.content.newsletter.constant.CampaignKind.CAMPAIGN
+        AND c.status = io.meeds.content.newsletter.constant.CampaignStatus.SENT
+      """)
+  int deleteSent(@Param("ids") Collection<Long> ids);
 
   /** The sent campaigns of a newsletter, the oldest first */
   @Query("""
