@@ -433,9 +433,11 @@ public class NewsletterService {
   }
 
   /**
-   * A recipient who unsubscribes from a campaign deleted with its newsletter
-   * can write a row the deletion did not see, which the database then refuses
-   * to orphan: the write, which left nothing, is made again once
+   * A deletion with its campaigns that throws is made again once, for the
+   * case and with the limit
+   * {@link NewsletterCampaignDeletionService#delete(long, String)}'s write
+   * has: a recipient who unsubscribes from one of the campaigns meanwhile,
+   * as read from PostgreSQL's documented row locks and not run on it.
    */
   private NewsletterCampaignWrite delete(long newsletterId, boolean deleteCampaigns) {
     try {

@@ -98,9 +98,14 @@ public class NewsletterCampaignDeletionService {
   }
 
   /**
-   * A recipient who unsubscribes from the campaign while it is deleted can
-   * write a row the deletion did not see, which the database then refuses to
-   * orphan: the write, which left nothing, is made again once
+   * A write that throws is made again once. The case it is for is read from
+   * PostgreSQL's documented row locks and not run on it: a recipient who
+   * unsubscribes from the campaign while it is deleted writes a row the
+   * deletion did not see, and the database refuses to orphan it. A write
+   * that throws is rolled back, so the second one starts from what the
+   * first found; but for a commit that went through and whose answer was
+   * lost, where the second one finds no campaign: the deletion then answers
+   * not found, and the pictures' files stay.
    */
   private NewsletterCampaignWrite deleteSent(long campaignId) {
     try {

@@ -22,6 +22,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
       ref="newsletterDialog"
       :name="name"
       @dialog-opened="returnFocusToMenu('newsletterDialog')"
+      @dialog-closed="closed"
       @confirm="deleteNewsletter" />
     <exo-confirm-dialog
       ref="campaignDialog"
@@ -31,6 +32,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
       :cancel-label="$t('newsletters.delete.cancel')"
       content-class="newsletterDeleteCampaignDialog"
       @dialog-opened="returnFocusToMenu('campaignDialog')"
+      @dialog-closed="closed"
       @ok="deleteCampaign" />
   </div>
 </template>
@@ -46,8 +48,8 @@ export default {
     row: null,
     // While a deletion is not answered, another one is not asked
     deleting: false,
-    // Whether the dialog opened last still waits for its answer: one opening sends one deletion,
-    // however many times its confirmation is clicked while the dialog closes
+    // Whether the dialog opened last still waits for its answer: one opening sends one deletion at
+    // most, and none once it is closed, whatever is clicked while the dialog fades
     asked: false,
     dateFormat: {year: 'numeric', month: 'short', day: 'numeric'},
   }),
@@ -102,6 +104,10 @@ export default {
       return this.$newsletterService.deleteCampaign(this.row.id)
         .then(() => this.deleted(this.$t('newsletters.campaign.deleted', {0: day, 1: name}), 'success'))
         .catch(error => this.deleted(this.$t(campaignRefusalKey(error?.message)), 'error'));
+    },
+    // Cancelled, or confirmed already: a confirmation clicked while the dialog fades deletes nothing
+    closed() {
+      this.asked = false;
     },
     deleted(message, type) {
       this.deleting = false;

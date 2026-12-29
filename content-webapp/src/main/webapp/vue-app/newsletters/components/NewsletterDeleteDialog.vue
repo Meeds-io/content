@@ -97,6 +97,7 @@ export default {
         document.dispatchEvent(new CustomEvent('modalOpened'));
       } else {
         this.dialogFocus.close({confirmed: this.confirmed});
+        this.$emit('dialog-closed');
         document.dispatchEvent(new CustomEvent('modalClosed'));
       }
     },
@@ -127,7 +128,11 @@ export default {
       this.confirmed = false;
       this.dialog = true;
     },
+    // A dialog that is closing confirms nothing more
     confirm() {
+      if (!this.dialog) {
+        return;
+      }
       this.confirmed = true;
       this.$emit('confirm', this.deleteCampaigns);
       this.dialog = false;
