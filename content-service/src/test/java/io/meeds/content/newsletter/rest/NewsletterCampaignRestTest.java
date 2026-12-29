@@ -227,6 +227,7 @@ class NewsletterCampaignRestTest {
     when(newsletterPictureService.getPicture("bad")).thenThrow(new ObjectNotFoundException("none"));
     assertEquals(404, mockMvc.perform(get("/newsletters/p/bad")).andReturn().getResponse().getStatus());
   }
+
   @Test
   void testADeletionAnswersNothingAndEachRefusalItsStatusAndItsCode() throws Exception {
     assertDeletion(204, "");

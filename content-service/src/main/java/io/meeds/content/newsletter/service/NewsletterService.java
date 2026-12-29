@@ -433,11 +433,11 @@ public class NewsletterService {
   }
 
   /**
-   * A deletion with its campaigns that throws is made again once, for the
-   * case and with the limit
-   * {@link NewsletterCampaignDeletionService#delete(long, String)}'s write
-   * has: a recipient who unsubscribes from one of the campaigns meanwhile,
-   * as read from PostgreSQL's documented row locks and not run on it.
+   * A deletion with its campaigns that throws is rolled back and made again
+   * once, for an unsubscription from one of them that crosses it: a row it
+   * did not see, which the database refuses to orphan. When a commit went
+   * through and its answer was lost, the second write finds the newsletter
+   * deleted: the deletion answers not found, and the pictures' files stay.
    */
   private NewsletterCampaignWrite delete(long newsletterId, boolean deleteCampaigns) {
     try {
