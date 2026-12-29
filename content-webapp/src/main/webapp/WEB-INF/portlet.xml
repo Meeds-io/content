@@ -177,6 +177,14 @@
       <name>layout-css-class</name>
       <value>overflow-hidden</value>
     </init-param>
+    <!-- image-path is the image shipped with the platform that a window starts
+         with: the configuration that places the window sets it, and the block
+         reads it once, at its first display, then removes it. Comma-separated
+         names. -->
+    <init-param>
+      <name>layout-protected-preferences</name>
+      <value>image-path</value>
+    </init-param>
     <supports>
       <mime-type>text/html</mime-type>
     </supports>
