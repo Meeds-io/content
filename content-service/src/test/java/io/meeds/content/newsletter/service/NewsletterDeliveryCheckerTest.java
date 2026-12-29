@@ -548,6 +548,38 @@ class NewsletterDeliveryCheckerTest {
     verify(newsletterDeliveryStorage, times(1)).getLinkReaders(CAMPAIGN);
   }
 
+  /**
+   * To user recipients, a content fewer people may open than the campaign
+   * stores is a campaign to compose again, though the Activity List still
+   * lists it to every one of them: sent as stored, its first turn would
+   * narrow it and skip the campaign's email addresses, or everyone for a
+   * content moved to another space. One as open as stored, or more, passes.
+   */
+  @Test
+  void testAWaitingCampaignToUsersWhoseContentNarrowedIsReadAsChanged() {
+    lenient().when(activityListService.isItemListed(any(), any())).thenReturn(true);
+    NewsletterCampaignItem toAll = item(CampaignItemAccess.ALL_USERS, 0, false);
+    NewsletterCampaignItem toSpace = item(CampaignItemAccess.SPACE, 5, false);
+
+    assertApproval(true, toAll, ActivityListItemAccess.ofSpace(5));
+    assertApproval(true, toAll, ActivityListItemAccess.NO_USER);
+    assertApproval(true, toSpace, ActivityListItemAccess.ofSpace(6));
+    assertApproval(true, toSpace, ActivityListItemAccess.NO_USER);
+    assertApproval(false, toAll, ActivityListItemAccess.ALL_USERS);
+    assertApproval(false, toSpace, ActivityListItemAccess.ofSpace(5));
+    assertApproval(false, toSpace, ActivityListItemAccess.ALL_USERS);
+
+    // A Public or address-only campaign stores no access its recipients are checked against: only its last editor's right is asked
+    when(newsletterRecipientsService.getCampaignAccess(AUDIENCE, "editor")).thenReturn(AudienceAccess.editor("editor"));
+    assertApproval(false, toAll, ActivityListItemAccess.NO_USER);
+  }
+
+  private void assertApproval(boolean changed, NewsletterCampaignItem stored, ActivityListItemAccess current) {
+    when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of(stored));
+    lenient().when(activityListService.getItemAccess(ARTICLE)).thenReturn(current);
+    assertEquals(changed, checker.readApproval(CAMPAIGN, "editor").changed(), stored.access() + " -> " + current);
+  }
+
   /** What a Public or address-only campaign lists is what who answers for its content may open */
   @Test
   void testAWaitingPublicCampaignIsReadAsItsLastEditor() {

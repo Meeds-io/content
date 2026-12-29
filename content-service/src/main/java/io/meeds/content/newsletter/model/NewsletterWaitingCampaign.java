@@ -19,6 +19,7 @@
 package io.meeds.content.newsletter.model;
 
 import java.io.Serializable;
+import java.time.Instant;
 import java.time.LocalDate;
 
 import io.meeds.content.newsletter.constant.NewsletterContentWarning;
@@ -29,9 +30,18 @@ import io.meeds.content.newsletter.constant.NewsletterContentWarning;
  *
  * @param id           the campaign
  * @param newsletterId its newsletter
- * @param campaignDate the day of the occurrence it was prepared for
+ * @param campaignDate the day it was made, which its approval replaces by
+ *                       the day it is sent
+ * @param scheduledRun the occurrence of its newsletter's schedule it was
+ *                       made for: made late, after the platform was
+ *                       stopped, it is dated a later day than that one
  * @param warning      what its managers are warned of before they approve
  *                       it, null for nothing
  */
-public record NewsletterWaitingCampaign(long id, long newsletterId, LocalDate campaignDate, NewsletterContentWarning warning) implements Serializable {
+public record NewsletterWaitingCampaign(long id,
+                                        long newsletterId,
+                                        LocalDate campaignDate,
+                                        Instant scheduledRun,
+                                        NewsletterContentWarning warning)
+    implements Serializable {
 }

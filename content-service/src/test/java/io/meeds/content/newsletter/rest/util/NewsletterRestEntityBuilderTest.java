@@ -124,14 +124,21 @@ class NewsletterRestEntityBuilderTest {
                                           NewsletterStatus.SCHEDULED, false, Instant.EPOCH, Instant.EPOCH, schedule);
     NewsletterCampaign last = new NewsletterCampaign(90, 3, CampaignKind.CAMPAIGN, LocalDate.of(2026, 1, 5), 2, null, CampaignStatus.SENT, Instant.EPOCH, Instant.EPOCH);
 
-    NewsletterWaitingCampaign waiting = new NewsletterWaitingCampaign(77, 3, LocalDate.of(2026, 12, 25), NewsletterContentWarning.NOTHING_NEW);
+    // Made on Monday the 28th for the occurrence of Friday the 25th at 23:30 UTC, which is Saturday the 26th in Paris
+    NewsletterWaitingCampaign waiting = new NewsletterWaitingCampaign(77, 3, LocalDate.of(2026, 12, 28), Instant.parse("2026-12-25T23:30:00Z"),
+                                                                      NewsletterContentWarning.NOTHING_NEW);
+    NewsletterScheduleService scheduleService = mock(NewsletterScheduleService.class);
+    when(newsletterScheduleService.getIfAvailable()).thenReturn(scheduleService, (NewsletterScheduleService) null);
+    when(scheduleService.getZone()).thenReturn(ZoneId.of("Europe/Paris"));
 
     NewsletterRestEntity row = builder.toRestEntity(new NewsletterSummary(scheduled, List.of(), 0, 4, waiting, last));
 
     assertEquals(new NewsletterScheduleRestEntity("WEEKLY", 5, "18:00", "AUTOMATIC"), row.getSchedule());
     assertTrue(row.getWaiting());
-    // What its managers' approval or cancellation acts on, with the day the dialog names and what the approval warns of
-    assertEquals(new NewsletterWaitingCampaignRestEntity(77, "2026-12-25", NewsletterContentWarning.NOTHING_NEW), row.getWaitingCampaign());
+    // What its managers' approval or cancellation acts on, with the day of its occurrence where schedules are read, and what the approval warns of
+    assertEquals(new NewsletterWaitingCampaignRestEntity(77, "2026-12-26", NewsletterContentWarning.NOTHING_NEW), row.getWaitingCampaign());
+    // Where no schedule runs, the day it was made
+    assertEquals("2026-12-28", builder.toRestEntity(new NewsletterSummary(scheduled, List.of(), 0, 4, waiting, last)).getWaitingCampaign().date());
     assertEquals("/newsletter/weekly/2026-01-05-2", row.getLastCampaignPath());
     assertNull(row.getTimeZone());
     assertNull(row.getNoticeMinutes());

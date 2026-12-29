@@ -59,15 +59,23 @@ export default {
     name() {
       return escapeHtml(this.newsletter?.name || '');
     },
+    // A Public newsletter with no email address is sent to no one: it is published, as Send now says. The
+    // audience is the newsletter's as the row shows it, which is the campaign's unless it was changed while
+    // the campaign waited
     approveMessage() {
-      const message = this.recipientsCount === 1
-        ? this.$t('newsletters.send.messageOne', {0: this.name})
-        : this.$t('newsletters.send.message', {0: this.name, 1: formatNumber(this.recipientsCount)});
+      let message;
+      if (this.newsletter?.audienceType === 'PUBLIC' && !this.recipientsCount) {
+        message = this.$t('newsletters.send.publish', {0: this.name});
+      } else if (this.recipientsCount === 1) {
+        message = this.$t('newsletters.send.messageOne', {0: this.name});
+      } else {
+        message = this.$t('newsletters.send.message', {0: this.name, 1: formatNumber(this.recipientsCount)});
+      }
       const warningKey = this.warning && `newsletters.send.warning.${this.warning}`;
       const warning = warningKey && this.$te(warningKey) ? this.$t(warningKey, {0: this.name}) : null;
       return [message, warning].filter(Boolean).join(' ');
     },
-    // The day of the occurrence the campaign was prepared for, as the list writes a day
+    // The day of the occurrence the campaign was made for, as the list writes a day
     campaignDay() {
       const date = this.newsletter?.waitingCampaign?.date;
       return date ? this.$dateUtil.formatDateObjectToDisplay(new Date(toLocalTime(date)), this.dateFormat, eXo.env.portal.language) : '';

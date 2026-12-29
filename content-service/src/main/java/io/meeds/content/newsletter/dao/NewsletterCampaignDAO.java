@@ -412,7 +412,7 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
    *                       status only narrow the rows it is asked for
    */
   @Query("""
-      SELECT new io.meeds.content.newsletter.model.NewsletterWaitingCampaign(c.id, c.newsletterId, c.campaignDate, c.contentWarning)
+      SELECT new io.meeds.content.newsletter.model.NewsletterWaitingCampaign(c.id, c.newsletterId, c.campaignDate, c.scheduledRun, c.contentWarning)
       FROM NewsletterCampaign c
       WHERE c.newsletterId IN :newsletterIds AND c.kind = :kind AND c.status = :waiting
         AND c.id = (SELECT MIN(o.id) FROM NewsletterCampaign o

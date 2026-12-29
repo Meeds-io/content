@@ -311,15 +311,16 @@ public class NewsletterScheduleStorageTest extends AbstractSpringConfigurationTe
     createCampaign(none, CampaignStatus.SENDING, null, 1);
     NewsletterCampaignEntity warned = newsletterCampaignDAO.findById(first).orElseThrow();
     warned.setContentWarning(NewsletterContentWarning.NO_SELECTION);
+    warned.setScheduledRun(FRIDAY);
     newsletterCampaignDAO.save(warned);
     restartTransaction();
 
     Map<Long, NewsletterWaitingCampaign> waiting = newsletterStorage.getWaitingCampaigns(List.of(newsletter, other, none));
 
     assertEquals(Map.of(newsletter,
-                        new NewsletterWaitingCampaign(first, newsletter, LocalDate.of(2026, 12, 25), NewsletterContentWarning.NO_SELECTION),
+                        new NewsletterWaitingCampaign(first, newsletter, LocalDate.of(2026, 12, 25), FRIDAY, NewsletterContentWarning.NO_SELECTION),
                         other,
-                        new NewsletterWaitingCampaign(otherWaiting, other, LocalDate.of(2026, 12, 25), null)),
+                        new NewsletterWaitingCampaign(otherWaiting, other, LocalDate.of(2026, 12, 25), null, null)),
                  waiting);
     // Asked of one newsletter, another's campaign is not read
     assertEquals(Set.of(other), newsletterStorage.getWaitingCampaigns(List.of(other)).keySet());

@@ -166,8 +166,9 @@ public class NewsletterDeliveryChecker {
    * content no longer open to the campaign's audience fail, the users'
    * memberships and the content's access being those of now. An article is
    * asked on its own state alone: one that was listed through its post, and
-   * whose post was hidden since, passes. Its design is not read. It writes
-   * nothing.
+   * whose post was hidden since, passes. For user recipients a content must
+   * also be as open as the campaign stores it. Its design is not read. It
+   * writes nothing.
    *
    * @param  campaignId a campaign that waits
    * @param  editor     who answers for its content, and manages its
@@ -183,7 +184,7 @@ public class NewsletterDeliveryChecker {
       AudienceAccess access = newsletterRecipientsService.getCampaignAccess(newsletterStorage.getCampaignAudience(campaignId), editor);
       ActivityListAudience audience = access.isEveryUserRecipient() ? ActivityListAudience.everyUserRecipient(access.recipientsAccess()::noUserRecipientOutside) :
                                                                     ActivityListAudience.lastEditor(access.editor());
-      if (!items.stream().allMatch(item -> activityListService.isItemListed(item.toSelection(), audience))) {
+      if (!items.stream().allMatch(item -> passesApproval(item, audience, access.isEveryUserRecipient()))) {
         return NewsletterApprovalReading.CHANGED;
       }
     }
@@ -373,6 +374,19 @@ public class NewsletterDeliveryChecker {
   private boolean isOpenToAddresses(NewsletterCampaignItem item, NewsletterCampaignItem current, AudienceAccess access) {
     return access.isEveryUserRecipient() ? current == item
                                          : activityListService.isItemOpen(item.toSelection(), ActivityListAudience.lastEditor(access.editor()));
+  }
+
+  /**
+   * For user recipients, a content that fewer people may open than the
+   * campaign stores does not pass, though every one of them may still open
+   * it: the sender, which narrows the stored access at its first turn, then
+   * sends the campaign to none of its email addresses, and to no one when the
+   * content went to another space, while a new preparation stores the access
+   * of now and reaches them all
+   */
+  private boolean passesApproval(NewsletterCampaignItem item, ActivityListAudience audience, boolean toUsers) {
+    ActivityListSelection selection = item.toSelection();
+    return activityListService.isItemListed(selection, audience) && (!toUsers || narrow(item, activityListService.getItemAccess(selection)) == item);
   }
 
   /** @return the item itself unless its access is narrower now */

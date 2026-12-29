@@ -26,7 +26,8 @@ import io.meeds.content.newsletter.constant.NewsletterContentWarning;
  * on.
  *
  * @param id      the campaign
- * @param date    the day of the occurrence it was prepared for, as yyyy-MM-dd
+ * @param date    the day of the occurrence it was made for, in the time
+ *                  zone schedules are read in, as yyyy-MM-dd
  * @param warning what its managers are warned of before they approve it: an
  *                  Activity List with no space or news target selected, or
  *                  Activity Lists that had nothing new to list; null for
