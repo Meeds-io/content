@@ -53,6 +53,8 @@ const config = {
     blockLanguageSwitcherSettings: './src/main/webapp/vue-app/blocks/language-switcher/settings.js',
     blockImageSlideshow: './src/main/webapp/vue-app/blocks/image-slideshow/main.js',
     blockImageSlideshowSettings: './src/main/webapp/vue-app/blocks/image-slideshow/settings.js',
+    blockAnnouncementBar: './src/main/webapp/vue-app/blocks/announcement-bar/main.js',
+    blockAnnouncementBarSettings: './src/main/webapp/vue-app/blocks/announcement-bar/settings.js',
   },
   output: {
     filename: 'js/[name].bundle.js',

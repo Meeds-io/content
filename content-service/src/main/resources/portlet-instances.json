@@ -199,6 +199,24 @@
       "system":true
     },
     {
+      "nameId":"AnnouncementBar",
+      "categoryNameId":"website",
+      "portletName":"AnnouncementBar",
+      "names":{
+        "en":"layout.portletInstance.AnnouncementBar.name"
+      },
+      "descriptions":{
+        "en":"layout.portletInstance.AnnouncementBar.description"
+      },
+      "illustrationPath":"war:/../images/portlets/announcement-bar.webp",
+      "preferences":[
+      ],
+      "permissions":[
+        "*:/platform/users"
+      ],
+      "system":true
+    },
+    {
       "nameId":"NewsListView",
       "categoryNameId":"content",
       "portletName":"NewsListView",

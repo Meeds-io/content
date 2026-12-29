@@ -61,6 +61,7 @@ import org.exoplatform.portal.pom.spi.portlet.Portlet;
 
 import io.meeds.content.block.model.ContentBlockSchema;
 import io.meeds.content.block.plugin.AccordionBlockTypePlugin;
+import io.meeds.content.block.plugin.AnnouncementBarBlockTypePlugin;
 import io.meeds.content.block.plugin.ButtonBlockTypePlugin;
 import io.meeds.content.block.plugin.CardsGridBlockTypePlugin;
 import io.meeds.content.block.plugin.ComparisonTableBlockTypePlugin;
@@ -114,6 +115,7 @@ class SectionTemplateDescriptorsTest {
   private static final Pattern      IMAGE_SOURCE      = Pattern.compile("<img[^>]+src=\"/content/([^\"]+)\"");
 
   private static final List<ContentBlockTypePlugin> BLOCK_TYPES = List.of(new AccordionBlockTypePlugin(),
+                                                                          new AnnouncementBarBlockTypePlugin(),
                                                                           new ButtonBlockTypePlugin(),
                                                                           new CardsGridBlockTypePlugin(),
                                                                           new ComparisonTableBlockTypePlugin(),
