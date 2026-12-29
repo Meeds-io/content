@@ -614,6 +614,9 @@ public class NewsletterCampaignApprovalStorageTest extends AbstractSpringConfigu
     newsletterEmailDAO.save(new NewsletterEmailEntity(null, newsletterId, "d@example.com", "d@example.com", false));
     restartTransaction();
 
+    // What its approver is warned of is read as its preparation stored it, without its email
+    assertNull(newsletterCampaignStorage.getContentWarning(id));
+    assertEquals(NewsletterContentWarning.NOTHING_NEW, newsletterCampaignStorage.getContentWarning(createWaitingCampaign(newsletterId, 3, List.of())));
     assertEquals(last, newsletterCampaignStorage.getLastEmailId(id));
     assertEquals(2, newsletterStorage.countEmails(newsletterId, newsletterCampaignStorage.getLastEmailId(id)));
     // Stored before its last address was recorded: every address of now

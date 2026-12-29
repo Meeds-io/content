@@ -19,6 +19,7 @@
 package io.meeds.content.newsletter.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -59,6 +60,7 @@ import io.meeds.content.newsletter.constant.CampaignStatus;
 import io.meeds.content.newsletter.constant.ContentLinkReaderKind;
 import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.constant.NewsletterSendingMode;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.model.Newsletter;
@@ -358,6 +360,7 @@ class NewsletterApprovalServiceTest {
       assertRefused("newsletter.campaign.notWaiting", () -> service.approve(CAMPAIGN_ID, "manager"));
       assertRefused("newsletter.campaign.notWaiting", () -> service.cancel(CAMPAIGN_ID, "manager"));
       assertRefused("newsletter.campaign.notWaiting", () -> service.countRecipients(CAMPAIGN_ID, "manager"));
+      assertRefused("newsletter.campaign.notWaiting", () -> service.getContentWarning(CAMPAIGN_ID, "manager"));
     }
     verifyNoInteractions(newsletterCampaignWriter, newsletterDeliveryChecker, newsletterRecipientReader, newsletterPictureService);
   }
@@ -400,10 +403,22 @@ class NewsletterApprovalServiceTest {
     verify(newsletterStorage, never()).getAudience(anyLong());
   }
 
+  /** What its approver is warned of is what its preparation found, read as stored: nothing is read again of its page */
+  @Test
+  void testTheWarningOfAWaitingCampaignIsTheOneItsPreparationStored() throws Exception {
+    when(newsletterCampaignStorage.getContentWarning(CAMPAIGN_ID)).thenReturn(NewsletterContentWarning.NO_SELECTION, (NewsletterContentWarning) null);
+
+    assertEquals(NewsletterContentWarning.NO_SELECTION, service.getContentWarning(CAMPAIGN_ID, "manager"));
+    assertNull(service.getContentWarning(CAMPAIGN_ID, "manager"));
+
+    verifyNoInteractions(newsletterDeliveryChecker, newsletterCampaignWriter);
+  }
+
   private void assertNotFound(String username) {
     assertThrows(ObjectNotFoundException.class, () -> service.approve(CAMPAIGN_ID, username));
     assertThrows(ObjectNotFoundException.class, () -> service.cancel(CAMPAIGN_ID, username));
     assertThrows(ObjectNotFoundException.class, () -> service.countRecipients(CAMPAIGN_ID, username));
+    assertThrows(ObjectNotFoundException.class, () -> service.getContentWarning(CAMPAIGN_ID, username));
   }
 
   private static void assertRefused(String messageCode, org.junit.jupiter.api.function.Executable call) {

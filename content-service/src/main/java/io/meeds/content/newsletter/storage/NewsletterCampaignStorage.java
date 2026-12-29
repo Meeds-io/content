@@ -527,6 +527,14 @@ public class NewsletterCampaignStorage {
   }
 
   /**
+   * @return what the campaign's managers are warned of, as its preparation
+   *         found it, null for nothing
+   */
+  public NewsletterContentWarning getContentWarning(long id) {
+    return newsletterCampaignDAO.findContentWarning(id);
+  }
+
+  /**
    * @return the last email address the campaign is for, as its newsletter
    *         held them when it was stored: one added later is for the next
    *         campaign

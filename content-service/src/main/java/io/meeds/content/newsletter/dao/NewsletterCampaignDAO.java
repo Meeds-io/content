@@ -199,6 +199,10 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
                    @Param("designVersion") int designVersion,
                    @Param("attempt") int attempt);
 
+  /** What a campaign's managers are warned of, as its preparation found it, null for nothing */
+  @Query("SELECT c.contentWarning FROM NewsletterCampaign c WHERE c.id = :id")
+  NewsletterContentWarning findContentWarning(@Param("id") long id);
+
   /** The last email address a campaign is for, null for one stored before it was recorded */
   @Query("SELECT c.lastEmailId FROM NewsletterCampaign c WHERE c.id = :id")
   Long findLastEmailId(@Param("id") long id);

@@ -31,6 +31,7 @@ import org.exoplatform.services.log.Log;
 import io.meeds.content.activitylist.service.ActivityListService;
 import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.CampaignStatus;
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterApprovalReading;
@@ -165,6 +166,24 @@ public class NewsletterApprovalService {
     return newsletterRecipientReader.count(campaign.newsletterId(),
                                            newsletterStorage.getCampaignAudience(campaignId),
                                            newsletterCampaignStorage.getLastEmailId(campaignId));
+  }
+
+  /**
+   * @param  campaignId                         a campaign that waits
+   * @param  username                           the manager
+   * @return                                    what they are warned of as
+   *                                            they approve it, as its
+   *                                            preparation found it: null
+   *                                            for nothing
+   * @throws ObjectNotFoundException            when no campaign has that id,
+   *                                              or its newsletter is
+   *                                              deleted or not managed by
+   *                                              the user
+   * @throws NewsletterCampaignRefusedException when it no longer waits
+   */
+  public NewsletterContentWarning getContentWarning(long campaignId, String username) throws ObjectNotFoundException, NewsletterCampaignRefusedException {
+    getWaitingCampaign(campaignId, username);
+    return newsletterCampaignStorage.getContentWarning(campaignId);
   }
 
   /**
