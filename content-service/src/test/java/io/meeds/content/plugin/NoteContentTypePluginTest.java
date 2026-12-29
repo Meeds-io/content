@@ -25,6 +25,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
@@ -59,7 +60,6 @@ import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.core.space.spi.SpaceService;
 import org.exoplatform.social.metadata.MetadataService;
-import org.exoplatform.social.metadata.favorite.FavoriteService;
 import org.exoplatform.social.metadata.model.Metadata;
 import org.exoplatform.social.metadata.model.MetadataItem;
 import org.exoplatform.wiki.model.DraftPage;
@@ -105,9 +105,6 @@ public class NoteContentTypePluginTest {
 
   @Mock
   private SpaceService        spaceService;
-
-  @Mock
-  private FavoriteService     favoriteService;
 
   @InjectMocks
   private NoteContentTypePlugin plugin;
@@ -265,10 +262,10 @@ public class NoteContentTypePluginTest {
     when(metadataService.getMetadataItemsByMetadataTypeAndObjectIds("attachments",
                                                                     note.getAttachmentObjectType(),
                                                                     List.of("1"))).thenReturn(List.of(attachment("1", "f1")));
-    when(favoriteService.isFavorite(any())).thenReturn(true);
+    when(metadataService.getMetadataObjectIds("favorites", "1", "notes", 0, 0)).thenReturn(List.of("1"));
 
     List<ContentEntry> entries = plugin.search(filter, 20, currentIdentity, null);
-    plugin.complete(entries);
+    plugin.complete(entries, currentIdentity);
 
     assertEquals(1, entries.size());
     ContentEntry entry = entries.get(0);
@@ -368,14 +365,14 @@ public class NoteContentTypePluginTest {
     when(categoryLinkService.getLinkedIds("news", List.of("12"))).thenReturn(Map.of("12", List.of(7L, 8L)));
 
     List<ContentEntry> entries = plugin.search(filter, 20, currentIdentity, null);
-    plugin.complete(entries);
+    plugin.complete(entries, currentIdentity);
 
     assertEquals(1, entries.size());
     assertEquals(Arrays.asList(7L, 8L), entries.get(0).getCategoryIds());
   }
 
   @Test
-  public void testCompleteReadsCategoriesAndAttachmentsOnceForAPageOfNotes() throws Exception {
+  public void testCompleteReadsCategoriesAttachmentsAndFavoritesOnceForAPageOfNotes() throws Exception {
     SearchResult published = new SearchResult();
     published.setId(1L);
     SearchResult plain = new SearchResult();
@@ -400,10 +397,11 @@ public class NoteContentTypePluginTest {
                                  attachment("1", "f2"),
                                  attachment("1", "f1"),
                                  attachment("2", "f3")));
+    lenient().when(metadataService.getMetadataObjectIds("favorites", "1", "notes", 0, 0)).thenReturn(List.of("7", "2", "3"));
 
     List<ContentEntry> entries = plugin.search(new ContentFilter(), 20, currentIdentity, null);
     verifyNoInteractions(metadataService, categoryLinkService);
-    plugin.complete(entries);
+    plugin.complete(entries, currentIdentity);
 
     assertEquals(Arrays.asList(7L), entries.get(0).getCategoryIds());
     assertEquals(Arrays.asList(8L, 9L), entries.get(1).getCategoryIds());
@@ -417,6 +415,10 @@ public class NoteContentTypePluginTest {
     verify(metadataService).getMetadataItemsByMetadataTypeAndObjectIds("attachments", "wikiPage", List.of("1", "2"));
     verify(metadataService).getMetadataItemsByMetadataTypeAndObjectIds("attachments", "otherPage", List.of("3"));
     verify(categoryLinkService, never()).getLinkedIds(any(CategoryObject.class));
+    assertFalse(entries.get(0).isFavorite());
+    assertTrue(entries.get(1).isFavorite());
+    assertTrue(entries.get(2).isFavorite());
+    verify(metadataService).getMetadataObjectIds(anyString(), anyString(), anyString(), anyLong(), anyLong());
 
     String json = new ObjectMapper().writeValueAsString(entries.get(0));
     assertFalse(json.contains("categoryObject"));
@@ -424,7 +426,7 @@ public class NoteContentTypePluginTest {
   }
 
   @Test
-  public void testCompleteLeavesDraftsWithoutCategoriesAndAttachments() throws Exception {
+  public void testCompleteLeavesDraftsWithoutCategoriesAttachmentsAndFavorites() throws Exception {
     ContentFilter filter = new ContentFilter();
     filter.setStatus(ContentUtils.STATUS_DRAFT);
     Space space = mock(Space.class);
@@ -439,10 +441,11 @@ public class NoteContentTypePluginTest {
                                                                                                               .thenReturn(Arrays.asList(draft));
 
     List<ContentEntry> entries = plugin.search(filter, 20, currentIdentity, null);
-    plugin.complete(entries);
+    plugin.complete(entries, currentIdentity);
 
     assertNull(entries.get(0).getCategoryIds());
     assertEquals(0, entries.get(0).getAttachmentsCount());
+    assertFalse(entries.get(0).isFavorite());
     verifyNoInteractions(metadataService, categoryLinkService);
   }
 

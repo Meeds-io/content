@@ -155,7 +155,7 @@ public class ContentService {
     // the returned page is
     boolean completeAllEntries = excludesCategories || byIncludedCategories;
     if (completeAllEntries) {
-      completeEntries(entries);
+      completeEntries(entries, currentIdentity);
     }
 
     if (excludesCategories) {
@@ -191,18 +191,18 @@ public class ContentService {
       page = page.subList(0, limit);
     }
     if (!completeAllEntries) {
-      completeEntries(page);
+      completeEntries(page, currentIdentity);
     }
     return new ContentPage(page, hasMore);
   }
 
-  private void completeEntries(List<ContentEntry> entries) {
+  private void completeEntries(List<ContentEntry> entries, Identity currentIdentity) {
     for (ContentTypePlugin plugin : getContentTypePlugins()) {
       List<ContentEntry> pluginEntries = entries.stream()
                                                 .filter(entry -> plugin.getType().equals(entry.getContentType()))
                                                 .toList();
       if (!pluginEntries.isEmpty()) {
-        plugin.complete(pluginEntries);
+        plugin.complete(pluginEntries, currentIdentity);
       }
     }
   }

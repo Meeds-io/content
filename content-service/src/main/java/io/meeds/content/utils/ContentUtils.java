@@ -19,6 +19,7 @@
 package io.meeds.content.utils;
 
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -30,6 +31,7 @@ import org.exoplatform.commons.api.settings.data.Context;
 import org.exoplatform.commons.api.settings.data.Scope;
 import org.exoplatform.social.attachment.AttachmentService;
 import org.exoplatform.social.metadata.MetadataService;
+import org.exoplatform.social.metadata.favorite.FavoriteService;
 import org.exoplatform.social.metadata.model.MetadataItem;
 import org.exoplatform.wiki.utils.Utils;
 
@@ -116,6 +118,29 @@ public class ContentUtils {
                                                                          Collectors.toSet())));
     entries.forEach(entry -> entry.setAttachmentsCount(fileIdsByObjectId.getOrDefault(entry.getId(), Collections.emptySet())
                                                                         .size()));
+  }
+
+  /**
+   * Tells for several entries, with one read, whether each is a favorite of a
+   * user. The read answers the ids of all the favorites of this user of that
+   * type, whatever the entries: social has no read that takes the ids of the
+   * entries for one user only.
+   *
+   * @param metadataService where the favorites are linked to their object
+   * @param objectType the favorite object type of the entries
+   * @param userIdentityId social identity id of the user
+   * @param entries entries whose id is the favorite object id
+   */
+  public static void setFavorites(MetadataService metadataService,
+                                  String objectType,
+                                  String userIdentityId,
+                                  List<ContentEntry> entries) {
+    Set<String> favoriteIds = new HashSet<>(metadataService.getMetadataObjectIds(FavoriteService.METADATA_TYPE.getName(),
+                                                                                 userIdentityId,
+                                                                                 objectType,
+                                                                                 0,
+                                                                                 0));
+    entries.forEach(entry -> entry.setFavorite(favoriteIds.contains(entry.getId())));
   }
 
 }

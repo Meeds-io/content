@@ -90,16 +90,17 @@ public interface ContentTypePlugin {
 
   /**
    * Fills the values {@link #search} leaves out because reading them entry by
-   * entry costs one query each, such as the categories and the number of
-   * attachments: they are read here for all the given entries at once. The
-   * entries are the ones of this plugin on the returned page, or all of them
-   * when the list excludes categories or is ordered by the included ones,
-   * which reads their categories first. A plugin filling every value in
-   * {@link #search} needs no override.
+   * entry costs one query each, such as the categories, the number of
+   * attachments and whether the entry is a favorite of the user: they are read
+   * here for all the given entries at once. The entries are the ones of this
+   * plugin on the returned page, or all of them when the list excludes
+   * categories or is ordered by the included ones, which reads their categories
+   * first. A plugin filling every value in {@link #search} needs no override.
    *
    * @param entries entries returned by this plugin's {@link #search}, not empty
+   * @param currentIdentity identity of the user the list is read for
    */
-  default void complete(List<ContentEntry> entries) {
+  default void complete(List<ContentEntry> entries, Identity currentIdentity) {
     // Nothing left to fill
   }
 

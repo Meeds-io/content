@@ -41,8 +41,6 @@ import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.core.space.spi.SpaceService;
 import org.exoplatform.social.metadata.MetadataService;
-import org.exoplatform.social.metadata.favorite.FavoriteService;
-import org.exoplatform.social.metadata.favorite.model.Favorite;
 import org.exoplatform.wiki.model.DraftPage;
 import org.exoplatform.wiki.model.Page;
 import org.exoplatform.wiki.model.PermissionType;
@@ -85,9 +83,6 @@ public class NoteContentTypePlugin implements ContentTypePlugin {
 
   @Autowired
   private CategoryPluginService categoryPluginService;
-
-  @Autowired
-  private FavoriteService favoriteService;
 
   @Autowired
   private ContentService  contentService;
@@ -153,9 +148,6 @@ public class NoteContentTypePlugin implements ContentTypePlugin {
     if (CollectionUtils.isEmpty(results)) {
       return Collections.emptyList();
     }
-    // Resolved once for the whole page rather than once per item: the
-    // viewer's own identity id never changes across the loop.
-    long userIdentityId = Long.parseLong(identityManager.getOrCreateUserIdentity(currentIdentity.getUserId()).getId());
     List<ContentEntry> entries = new ArrayList<>();
     for (SearchResult result : results) {
       String noteId = String.valueOf(result.getId());
@@ -168,7 +160,7 @@ public class NoteContentTypePlugin implements ContentTypePlugin {
             && StringUtils.equals(PortalConfig.GROUP_TYPE, note.getWikiType())
             && (!StringUtils.equals(status, ContentUtils.STATUS_MY_CONTENT)
                 || StringUtils.equals(note.getAuthor(), currentIdentity.getUserId()))) {
-          entries.add(toContentEntry(note, currentIdentity, userIdentityId));
+          entries.add(toContentEntry(note, currentIdentity));
         }
       } catch (IllegalAccessException e) {
         // Current user cannot view this note, skip it.
@@ -178,16 +170,23 @@ public class NoteContentTypePlugin implements ContentTypePlugin {
   }
 
   @Override
-  public void complete(List<ContentEntry> entries) {
-    // A draft carries no category object nor attachment object type: it keeps
-    // neither value
+  public void complete(List<ContentEntry> entries, Identity currentIdentity) {
+    // A draft carries no category object nor attachment object type, and is no
+    // favorite: it keeps none of these values
     List<ContentEntry> notes = entries.stream()
                                       .filter(entry -> entry.getCategoryObject() != null)
                                       .toList();
+    if (notes.isEmpty()) {
+      return;
+    }
     setCategoryIds(notes);
     notes.stream()
          .collect(Collectors.groupingBy(ContentEntry::getAttachmentObjectType))
          .forEach((objectType, ofType) -> ContentUtils.setAttachmentsCounts(metadataService, objectType, ofType));
+    ContentUtils.setFavorites(metadataService,
+                              ContentUtils.CONTENT_TYPE_NOTES,
+                              identityManager.getOrCreateUserIdentity(currentIdentity.getUserId()).getId(),
+                              notes);
   }
 
   @Override
@@ -275,7 +274,7 @@ public class NoteContentTypePlugin implements ContentTypePlugin {
     return entry;
   }
 
-  private ContentEntry toContentEntry(Page note, Identity currentIdentity, long userIdentityId) {
+  private ContentEntry toContentEntry(Page note, Identity currentIdentity) {
     ContentEntry entry = new ContentEntry();
     entry.setId(note.getId());
     entry.setContentType(ContentUtils.CONTENT_TYPE_NOTES);
@@ -300,10 +299,10 @@ public class NoteContentTypePlugin implements ContentTypePlugin {
     entry.setSpaceGroupId(note.getWikiOwner());
     entry.setParentId(note.getParentPageId());
     entry.setDate(note.getUpdatedDate());
-    // The number of attachments and the categories are read for all the
-    // entries at once, in complete(). Page.getCategoryIds() is never populated
-    // by NoteService itself: the object the links are read on is the one
-    // NoteCategoryPlugin names, as the Notes application reads them.
+    // The number of attachments, the categories and the favorites are read for
+    // all the entries at once, in complete(). Page.getCategoryIds() is never
+    // populated by NoteService itself: the object the links are read on is the
+    // one NoteCategoryPlugin names, as the Notes application reads them.
     entry.setAttachmentObjectType(note.getAttachmentObjectType());
     entry.setCategoryObject(NoteCategoryPlugin.toCategoryObject(note));
     entry.setPublished(true);
@@ -313,7 +312,6 @@ public class NoteContentTypePlugin implements ContentTypePlugin {
     entry.setCanDelete(entry.isCanEdit());
     entry.setCanPublish(canPublishNote(note, entry.isCanEdit()));
     entry.setCanSchedule(false);
-    entry.setFavorite(isFavorite(note.getId(), userIdentityId));
     return entry;
   }
 
@@ -335,10 +333,6 @@ public class NoteContentTypePlugin implements ContentTypePlugin {
       notes.get(i)
            .setCategoryIds(categoryIdsByType.get(object.getType()).getOrDefault(object.getId(), Collections.emptyList()));
     }
-  }
-
-  private boolean isFavorite(String noteId, long userIdentityId) {
-    return favoriteService.isFavorite(new Favorite(ContentUtils.CONTENT_TYPE_NOTES, noteId, null, userIdentityId));
   }
 
   private boolean canPublishNote(Page note, boolean canEdit) {

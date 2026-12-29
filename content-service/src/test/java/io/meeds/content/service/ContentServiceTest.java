@@ -324,10 +324,10 @@ public class ContentServiceTest {
     assertEquals(Arrays.asList(note1, news2), page.getItems());
     assertTrue(page.isHasMore());
     ArgumentCaptor<List<ContentEntry>> news = ArgumentCaptor.forClass(List.class);
-    verify(newsPlugin).complete(news.capture());
+    verify(newsPlugin).complete(news.capture(), eq(currentIdentity));
     assertEquals(Arrays.asList(news2), news.getValue());
     ArgumentCaptor<List<ContentEntry>> notes = ArgumentCaptor.forClass(List.class);
-    verify(notesPlugin).complete(notes.capture());
+    verify(notesPlugin).complete(notes.capture(), eq(currentIdentity));
     assertEquals(Arrays.asList(note1), notes.getValue());
   }
 
@@ -348,7 +348,7 @@ public class ContentServiceTest {
     assertEquals(Arrays.asList(newer), page.getItems());
     assertTrue(page.isHasMore());
     ArgumentCaptor<List<ContentEntry>> completed = ArgumentCaptor.forClass(List.class);
-    verify(notesPlugin).complete(completed.capture());
+    verify(notesPlugin).complete(completed.capture(), eq(currentIdentity));
     assertEquals(Arrays.asList(newer), completed.getValue());
   }
 
@@ -361,7 +361,7 @@ public class ContentServiceTest {
       List<ContentEntry> entries = invocation.getArgument(0);
       entries.forEach(entry -> entry.setCategoryIds(entry == excluded ? Arrays.asList(9L) : Collections.emptyList()));
       return null;
-    }).when(notesPlugin).complete(anyList());
+    }).when(notesPlugin).complete(anyList(), eq(currentIdentity));
     ContentFilter filter = new ContentFilter();
     filter.setContentTypes(Arrays.asList("notes"));
     filter.setExcludeCategoryIds(Arrays.asList(9L));
@@ -370,7 +370,7 @@ public class ContentServiceTest {
     ContentPage page = contentService.getContentList(filter, currentIdentity);
 
     assertEquals(Arrays.asList(kept), page.getItems());
-    verify(notesPlugin).complete(anyList());
+    verify(notesPlugin).complete(anyList(), eq(currentIdentity));
   }
 
   @Test
@@ -383,7 +383,7 @@ public class ContentServiceTest {
       List<ContentEntry> entries = invocation.getArgument(0);
       entries.forEach(entry -> entry.setCategoryIds(Arrays.asList(entry == first ? 1L : 2L)));
       return null;
-    }).when(notesPlugin).complete(anyList());
+    }).when(notesPlugin).complete(anyList(), eq(currentIdentity));
     ContentFilter filter = new ContentFilter();
     filter.setContentTypes(Arrays.asList("notes"));
     filter.setIncludeCategoryIds(Arrays.asList(1L, 2L));
@@ -392,7 +392,7 @@ public class ContentServiceTest {
     ContentPage page = contentService.getContentList(filter, currentIdentity);
 
     assertEquals(Arrays.asList(first, second), page.getItems());
-    verify(notesPlugin).complete(anyList());
+    verify(notesPlugin).complete(anyList(), eq(currentIdentity));
   }
 
   @Test
