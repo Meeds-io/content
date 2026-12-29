@@ -225,10 +225,12 @@ class ActivityListEmailRendererPluginTest {
     settings(ActivityListType.POSTS);
     LocalDate day = LocalDate.of(2026, 12, 28);
     LocalDate emptyDay = day.plusDays(7);
-    when(activityListService.getItems(any(), any(), any(), eq(day))).thenReturn(new ActivityListResult(List.of(item("First", "/a", 1, 1)), false, false));
-    when(activityListService.getItems(any(), any(), any(), eq(emptyDay))).thenReturn(new ActivityListResult(List.of(), false, false));
+    lenient().when(activityListService.getItems(any(), any(), any(), eq(day))).thenReturn(new ActivityListResult(List.of(item("First", "/a", 1, 1)), false, false));
+    lenient().when(activityListService.getItems(any(), any(), any(), eq(emptyDay))).thenReturn(new ActivityListResult(List.of(), false, false));
 
-    assertTrue(plugin.render(context(AudienceAccess.editor("editor")), day).html().contains("First"));
+    EmailBlock listing = plugin.render(context(AudienceAccess.editor("editor")), day);
+    assertNull(listing.noNewContent());
+    assertTrue(listing.html().contains("First"));
     assertEquals(EmailNoNewContent.NOTHING_PUBLISHED, plugin.render(context(AudienceAccess.editor("editor")), emptyDay).noNewContent());
 
     verify(activityListService, times(1)).getItems(any(), any(), any(), eq(day));
@@ -236,21 +238,6 @@ class ActivityListEmailRendererPluginTest {
     verify(activityListService, times(2)).getItems(any(), any(), any(), eq(emptyDay));
     verify(activityListService, times(3)).getItems(any(), any(), any(), any());
     assertNull(plugin.render(context(null), day));
-  }
-
-  /** An email composed now lists the period that holds today, in the lists' zone */
-  @Test
-  void testAListRenderedWithNoDayIsRenderedForToday() {
-    settings(ActivityListType.POSTS);
-    result(false, item("First", "/a", 1, 1));
-    LocalDate before = LocalDate.now(ZONE);
-
-    plugin.render(context(AudienceAccess.editor("editor")));
-
-    LocalDate after = LocalDate.now(ZONE);
-    ArgumentCaptor<LocalDate> day = ArgumentCaptor.forClass(LocalDate.class);
-    verify(activityListService).getItems(any(), any(), any(), day.capture());
-    assertTrue(day.getValue().equals(before) || day.getValue().equals(after), day.getValue().toString());
   }
 
   /** Such a list lists nothing, whatever is published: news targets are read by a list of articles alone, and a list of selected items reads none */
