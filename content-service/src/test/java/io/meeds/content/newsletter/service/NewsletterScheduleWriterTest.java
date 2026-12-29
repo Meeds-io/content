@@ -49,7 +49,6 @@ import org.exoplatform.container.ExoContainerContext;
 import io.meeds.content.AbstractSpringConfigurationTest;
 import io.meeds.content.newsletter.constant.CampaignItemAccess;
 import io.meeds.content.newsletter.constant.CampaignKind;
-import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.CampaignStatus;
 import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
