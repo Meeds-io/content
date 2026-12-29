@@ -50,7 +50,7 @@
     </div>
     <div
       :class="mobile ? 'flex-column' : 'align-center'"
-      class="d-flex flex-grow-1"
+      class="d-flex flex-grow-1 text-start"
       style="min-width: 0;">
       <div class="flex-grow-1" style="min-width: 0;">
         <div class="block-feature-list-title text-font-size font-weight-bold text-break">{{ item.title }}</div>
@@ -63,7 +63,7 @@
       <div
         v-if="url && (item.linkLabel || active || mobile)"
         :class="mobile ? 'mt-1' : 'ms-4 flex-shrink-0'"
-        class="block-feature-list-link d-flex align-center">
+        class="block-feature-list-link d-flex align-center text-start">
         <span v-if="item.linkLabel" class="block-feature-list-link-label text-font-size font-weight-bold">{{ item.linkLabel }}</span>
         <v-icon
           v-if="active || mobile"
