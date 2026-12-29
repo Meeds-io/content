@@ -501,13 +501,18 @@ class NewsletterCampaignComposerTest {
     verify(activityListEmailRenderer, times(1)).hasNoSelection(any());
   }
 
-  /** What a campaign composed that day would warn of: the Activity Lists are read as the editor for the audience, on that day, and no other block is */
+  /**
+   * What a campaign composed that day would warn of: the Activity Lists are
+   * read as the editor for the audience, on that day, and no other block is.
+   * The lists answer for that day alone: read on another, they say nothing and
+   * the warning is lost.
+   */
   @Test
   void testTheWarningOfACampaignToComeReadsTheActivityListsAloneOnItsDay() throws Exception {
     page(cell(12, window(LIST, "")), cell(12, window(LIST, "")), cell(12, window("a/C", "<p>Text</p>")));
     EmailRendererPlugin lists = emailRendererService.getRenderer(LIST);
     EmailRendererPlugin other = emailRendererService.getRenderer("a/C");
-    when(activityListEmailRenderer.render(any(), eq(DAY))).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.NOTHING_PUBLISHED), (EmailBlock) null);
+    lenient().when(activityListEmailRenderer.render(any(), eq(DAY))).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.NOTHING_PUBLISHED), (EmailBlock) null);
 
     assertEquals(NewsletterContentWarning.NOTHING_NEW, composer.getContentWarning(PAGE, AUDIENCE, "editor", DAY));
 
@@ -521,13 +526,13 @@ class NewsletterCampaignComposerTest {
     verify(other, never()).render(any());
 
     // One list lists a content on that day
-    when(activityListEmailRenderer.render(any(), eq(DAY))).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.NOTHING_OPEN), listing(EmailListedItem.ofAllUsers("news", "1")));
+    lenient().when(activityListEmailRenderer.render(any(), eq(DAY))).thenReturn(EmailBlock.noNewContent(EmailNoNewContent.NOTHING_OPEN), listing(EmailListedItem.ofAllUsers("news", "1")));
     assertNull(composer.getContentWarning(PAGE, AUDIENCE, "editor", DAY));
 
     // The missing selection first
     windows.get(1).setPreferences(Map.of("name", "unset"));
     lenient().when(activityListEmailRenderer.hasNoSelection(Map.of("name", "unset"))).thenReturn(true);
-    when(activityListEmailRenderer.render(any(), eq(DAY))).thenReturn(listing(EmailListedItem.ofAllUsers("news", "1")), EmailBlock.noNewContent(EmailNoNewContent.NOTHING_PUBLISHED));
+    lenient().when(activityListEmailRenderer.render(any(), eq(DAY))).thenReturn(listing(EmailListedItem.ofAllUsers("news", "1")), EmailBlock.noNewContent(EmailNoNewContent.NOTHING_PUBLISHED));
     assertEquals(NewsletterContentWarning.NO_SELECTION, composer.getContentWarning(PAGE, AUDIENCE, "editor", DAY));
   }
 
