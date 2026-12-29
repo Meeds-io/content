@@ -23,11 +23,13 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
@@ -45,12 +47,13 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
 import org.exoplatform.services.security.Identity;
-import org.exoplatform.social.attachment.AttachmentService;
 import org.exoplatform.social.core.identity.provider.OrganizationIdentityProvider;
 import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.core.space.spi.SpaceService;
-import org.exoplatform.social.metadata.favorite.FavoriteService;
+import org.exoplatform.social.metadata.MetadataService;
+import org.exoplatform.social.metadata.model.Metadata;
+import org.exoplatform.social.metadata.model.MetadataItem;
 
 import io.meeds.content.model.ContentEntry;
 import io.meeds.content.model.filter.ContentFilter;
@@ -75,10 +78,7 @@ public class NewsContentTypePluginTest {
   private IdentityManager     identityManager;
 
   @Mock
-  private AttachmentService   attachmentService;
-
-  @Mock
-  private FavoriteService     favoriteService;
+  private MetadataService     metadataService;
 
   @InjectMocks
   private NewsContentTypePlugin plugin;
@@ -88,10 +88,9 @@ public class NewsContentTypePluginTest {
   @Before
   public void setUp() {
     currentIdentity = new Identity(JOHN);
-    when(attachmentService.getAttachmentFileIds(anyString(), anyString())).thenReturn(Collections.emptyList());
     org.exoplatform.social.core.identity.model.Identity johnIdentity = mock(org.exoplatform.social.core.identity.model.Identity.class);
-    when(johnIdentity.getId()).thenReturn("1");
-    when(identityManager.getOrCreateUserIdentity(JOHN)).thenReturn(johnIdentity);
+    lenient().when(johnIdentity.getId()).thenReturn("1");
+    lenient().when(identityManager.getOrCreateUserIdentity(JOHN)).thenReturn(johnIdentity);
   }
 
   @Test
@@ -135,10 +134,14 @@ public class NewsContentTypePluginTest {
     news.setSpaceUrl("/portal/g/:spaces:space1/space-1");
     news.setLang("fr");
     when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(Arrays.asList(news));
-    when(attachmentService.getAttachmentFileIds(eq(NewsPageAttachmentPlugin.OBJECT_TYPE), eq("1"))).thenReturn(Arrays.asList("f1", "f2"));
-    when(favoriteService.isFavorite(any())).thenReturn(true);
+    when(metadataService.getMetadataItemsByMetadataTypeAndObjectIds("attachments",
+                                                                    NewsPageAttachmentPlugin.OBJECT_TYPE,
+                                                                    List.of("1"))).thenReturn(List.of(attachment("1", "f1"),
+                                                                                                      attachment("1", "f2")));
+    when(metadataService.getMetadataObjectIds("favorites", "1", "news", 0, 0)).thenReturn(List.of("1"));
 
     List<ContentEntry> entries = plugin.search(filter, 20, currentIdentity, null);
+    plugin.complete(entries, currentIdentity);
 
     assertEquals(1, entries.size());
     ContentEntry entry = entries.get(0);
@@ -489,6 +492,40 @@ public class NewsContentTypePluginTest {
     assertEquals(1, entries.size());
     assertTrue(entries.get(0).isDraft());
     assertFalse(entries.get(0).isLinkedToNote());
+  }
+
+  @Test
+  public void testCompleteReadsTheAttachmentsAndTheFavoritesOfAllArticlesAtOnce() throws Exception {
+    News first = new News();
+    first.setId("1");
+    News second = new News();
+    second.setId("2");
+    when(newsService.getNews(any(NewsFilter.class), eq(currentIdentity))).thenReturn(Arrays.asList(first, second));
+    when(metadataService.getMetadataItemsByMetadataTypeAndObjectIds("attachments",
+                                                                    NewsPageAttachmentPlugin.OBJECT_TYPE,
+                                                                    List.of("1", "2"))).thenReturn(List.of(attachment("1", "f1"),
+                                                                                                          attachment("1", "f2"),
+                                                                                                          attachment("1", "f1")));
+    when(metadataService.getMetadataObjectIds("favorites", "1", "news", 0, 0)).thenReturn(List.of("7", "2"));
+
+    List<ContentEntry> entries = plugin.search(new ContentFilter(), 20, currentIdentity, null);
+    verifyNoInteractions(metadataService);
+    plugin.complete(entries, currentIdentity);
+
+    assertEquals(2, entries.get(0).getAttachmentsCount());
+    assertEquals(0, entries.get(1).getAttachmentsCount());
+    assertFalse(entries.get(0).isFavorite());
+    assertTrue(entries.get(1).isFavorite());
+    verify(metadataService).getMetadataObjectIds(anyString(), anyString(), anyString(), anyLong(), anyLong());
+  }
+
+  private MetadataItem attachment(String objectId, String fileId) {
+    Metadata metadata = new Metadata();
+    metadata.setName(fileId);
+    MetadataItem item = new MetadataItem();
+    item.setMetadata(metadata);
+    item.setObjectId(objectId);
+    return item;
   }
 
   @Test
