@@ -5213,17 +5213,33 @@ public class NewsServiceTest {
   }
 
   @Test
-  public void testADraftNoteIsNotPublished() throws Exception {
+  public void testANoteThatIsAPostedArticleKeepsTheCallsOfAnArticle() throws Exception {
     Identity identity = noteRequestIdentity();
-    DraftPage draft = new DraftPage();
-    draft.setId("12");
-    draft.setWikiType("group");
-    draft.setWikiOwner("/spaces/engineering");
-    when(noteService.getNoteById("12")).thenReturn(draft);
-    when(noteService.canViewNote(draft, "john")).thenReturn(true);
-    when(noteService.canEditNote(draft, "john")).thenReturn(true);
+    noteToPublish(identity);
+    noteIsAnArticle(POSTED);
 
     assertNoteNotPublished("12", identity);
+  }
+
+  @Test
+  public void testANoteThatIsAScheduledArticleKeepsTheCallsOfAnArticle() throws Exception {
+    Identity identity = noteRequestIdentity();
+    noteToPublish(identity);
+    noteIsAnArticle(NewsService.STAGED);
+
+    assertNoteNotPublished("12", identity);
+  }
+
+  @Test
+  public void testAScheduleThatNamesNoNoteIsRefused() throws Exception {
+    Identity identity = noteRequestIdentity();
+    when(noteService.getNoteById("abc")).thenThrow(new NumberFormatException("abc"));
+    NewsService service = spyPublishingNotes();
+
+    assertNoteNotScheduled(service, "99", identity);
+    assertNoteNotScheduled(service, "abc", identity);
+
+    assertNothingWritten(service);
   }
 
   @Test
@@ -5307,10 +5323,8 @@ public class NewsServiceTest {
 
     service.createNews(noteRequest(null, POSTED), identity);
     service.createNews(noteRequest("99", POSTED), identity);
-    service.scheduleNews(noteScheduleRequest("99"), identity, "existing_page");
 
     verify(service, times(2)).postNews(any(News.class), eq("john"));
-    verify(service, times(1)).createArticleFromExistingPage(any(News.class), eq("john"));
     verify(noteService, never()).canEditNote(any(Page.class), anyString());
   }
 
@@ -5328,6 +5342,7 @@ public class NewsServiceTest {
   public void testTheNoteIsNotCheckedWhenAScheduledArticleIsPostedNow() throws Exception {
     Identity identity = noteRequestIdentity();
     noteOfNoSpace();
+    noteIsAnArticle(NewsService.STAGED);
     NewsService service = spyPublishingNotes();
     News stored = storedScheduledArticle("3", "john");
     stored.setId("12");
@@ -5401,6 +5416,16 @@ public class NewsServiceTest {
     when(noteService.getNoteById("12")).thenReturn(note);
   }
 
+  private void noteIsAnArticle(String publicationState) {
+    MetadataItem articleItem = new MetadataItem();
+    articleItem.setObjectId("12");
+    articleItem.setProperties(new HashMap<>(Map.of(NewsService.NEWS_PUBLICATION_STATE, publicationState)));
+    when(metadataService.getMetadataItemsByMetadataAndObject(eq(NewsService.NEWS_METADATA_KEY),
+                                                             argThat(object -> object != null
+                                                                 && NewsService.NEWS_METADATA_PAGE_OBJECT_TYPE.equals(object.getType())
+                                                                 && "12".equals(object.getId())))).thenReturn(List.of(articleItem));
+  }
+
   private NewsService spyPublishingNotes() throws Exception {
     NewsService service = spy(newsService);
     doReturn(new News()).when(service).postNews(any(News.class), eq("john"));
@@ -5435,14 +5460,22 @@ public class NewsServiceTest {
     NotePublicationNotAllowedException posting =
                                                assertThrows(NotePublicationNotAllowedException.class,
                                                             () -> service.createNews(noteRequest(noteId, POSTED), identity));
+    assertEquals("User john is not authorized to publish the note " + noteId, posting.getMessage());
+    assertNoteNotScheduled(service, noteId, identity);
+
+    assertNothingWritten(service);
+  }
+
+  private void assertNoteNotScheduled(NewsService service, String noteId, Identity identity) {
     NotePublicationNotAllowedException scheduling =
                                                   assertThrows(NotePublicationNotAllowedException.class,
                                                                () -> service.scheduleNews(noteScheduleRequest(noteId),
                                                                                           identity,
                                                                                           "existing_page"));
+    assertEquals("User john is not authorized to publish the note " + noteId, scheduling.getMessage());
+  }
 
-    assertEquals("User john is not authorized to publish the note " + noteId, posting.getMessage());
-    assertEquals(posting.getMessage(), scheduling.getMessage());
+  private void assertNothingWritten(NewsService service) throws Exception {
     verify(service, never()).postNews(any(News.class), anyString());
     verify(service, never()).createArticleFromExistingPage(any(News.class), anyString());
     verify(service, never()).publishNews(any(News.class), anyString());

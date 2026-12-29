@@ -20,8 +20,9 @@ package io.meeds.content.news.exception;
 
 /**
  * An existing note is published in its own space, by a user who can open and
- * edit it. Thrown when a request names a note and this isn't met. The answer is
- * a 403 in this case.
+ * edit it. A note that is already an article keeps the calls of an article, and
+ * a schedule that names no note is refused. Thrown when this isn't met. The
+ * answer is a 403 in this case.
  */
 public class NotePublicationNotAllowedException extends IllegalAccessException {
 

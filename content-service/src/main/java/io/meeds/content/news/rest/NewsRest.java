@@ -168,7 +168,7 @@ public class NewsRest {
   @ApiResponses(value = { @ApiResponse(responseCode = "200", description = "News created"),
     @ApiResponse(responseCode = "400", description = "Invalid query input"),
     @ApiResponse(responseCode = "403",
-        description = "User not authorized to publish the note, or to schedule the article, its id names"),
+        description = "The note its id names is already an article, or the user is not authorized to publish it, or to schedule the article its id names"),
     @ApiResponse(responseCode = "500", description = "Internal server error") })
   public ResponseEntity<News> createNews(@RequestBody
   News news) {
@@ -705,7 +705,8 @@ public class NewsRest {
   @ApiResponses(value = { @ApiResponse(responseCode = "200", description = "News scheduled"),
     @ApiResponse(responseCode = "400", description = "Invalid query input"),
     @ApiResponse(responseCode = "401", description = "User not authorized to schedule the news"),
-    @ApiResponse(responseCode = "403", description = "User not authorized to publish the note its id names"),
+    @ApiResponse(responseCode = "403",
+        description = "Its id names no note, or a note that is already an article or that the user is not authorized to publish"),
     @ApiResponse(responseCode = "500", description = "Internal server error") })
   public ResponseEntity<News> scheduleNews(@Parameter(description = "News object type to be fetched")
   @RequestParam("type")
