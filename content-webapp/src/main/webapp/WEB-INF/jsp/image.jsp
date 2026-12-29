@@ -22,6 +22,7 @@
 <%@page import="org.apache.commons.lang3.StringUtils"%>
 <%@page import="java.util.List"%>
 <%@ page import="org.exoplatform.social.webui.Utils" %>
+<%@page import="io.meeds.content.util.UrlComponentUtils"%>
 <%@page import="org.exoplatform.web.PortalHttpServletResponseWrapper"%>
 <%@page import="org.exoplatform.portal.application.PortalRequestContext"%>
 <%@taglib uri="http://java.sun.com/portlet_2_0" prefix="portlet" %>
@@ -37,7 +38,8 @@
     PortalHttpServletResponseWrapper responseWrapper = (PortalHttpServletResponseWrapper) rcontext.getResponse();
     // The browser uses this answer for the <img> of ImageView.vue only if the address is the same and the
     // announcement holds no crossorigin, since that <img> has none
-    responseWrapper.addHeader("Link", "</portal/rest/v1/social/attachments/imagePortlet/" + name + "/" + files.get(0).getId() + ">; rel=preload; as=image", false);
+    String imageUrl = "/portal/rest/v1/social/attachments/imagePortlet/" + UrlComponentUtils.encodeUrlComponent(name) + "/" + files.get(0).getId();
+    responseWrapper.addHeader("Link", "<" + imageUrl + ">; rel=preload; as=image", false);
   }
 %>
 <div class="VuetifyApp">

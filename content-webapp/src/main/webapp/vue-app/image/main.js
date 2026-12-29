@@ -70,7 +70,7 @@ export function init(appId, name, canEdit, files) {
           imageUrl() {
             if (this.hasImages) {
               const fileId = this.files?.[0]?.id;
-              return `${eXo.env.portal.context}/${eXo.env.portal.rest}/v1/social/attachments/${this.objectType}/${this.name}/${fileId}`;
+              return `${eXo.env.portal.context}/${eXo.env.portal.rest}/v1/social/attachments/${this.objectType}/${encodeURIComponent(this.name)}/${fileId}`;
             } else {
               return null;
             }
