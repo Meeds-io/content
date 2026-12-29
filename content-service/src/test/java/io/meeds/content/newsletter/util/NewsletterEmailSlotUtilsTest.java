@@ -22,8 +22,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
+import io.meeds.content.activitylist.model.ActivityListItemNumbers;
+import io.meeds.content.activitylist.util.ActivityListNumbersUtils;
+import io.meeds.content.newsletter.constant.CampaignItemAccess;
+import io.meeds.content.newsletter.model.NewsletterCampaignItem;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 
 class NewsletterEmailSlotUtilsTest {
@@ -63,6 +69,24 @@ class NewsletterEmailSlotUtilsTest {
 
     NewsletterEmailContent former = new NewsletterEmailContent("s", "<p>x</p>", "x");
     assertSame(former, NewsletterEmailSlotUtils.withUnsubscribeLink(former, "https://x.example", true));
+  }
+
+  /**
+   * A content whose numbers could not be read as its sending started, its
+   * activity being gone, shows none in the place the email holds for them,
+   * and keeps the email from no one; the other contents show theirs
+   */
+  @Test
+  void testAContentStoredWithoutNumbersShowsNoneAndTheOthersTheirs() {
+    String html = ActivityListNumbersUtils.toSlot("news", "7", "{0} & {1}") + "|"
+        + ActivityListNumbersUtils.toSlot("news", "8", "{0} & {1}");
+    NewsletterEmailContent email = new NewsletterEmailContent("s", html, html);
+    NewsletterCampaignItem without = new NewsletterCampaignItem(1, "news", "7", CampaignItemAccess.ALL_USERS, 0, false);
+    NewsletterCampaignItem with = new NewsletterCampaignItem(2, "news", "8", CampaignItemAccess.ALL_USERS, 0, false).withNumbers(new ActivityListItemNumbers(24, 8));
+
+    NewsletterEmailContent filled = NewsletterEmailSlotUtils.withNumbers(email, List.of(without, with));
+
+    assertEquals(new NewsletterEmailContent("s", "|24 &amp; 8", "|24 & 8"), filled);
   }
 
 }
