@@ -218,6 +218,8 @@ class NewsletterScheduleServiceTest {
     verify(newsletterStorage).getRunsToNotice(now.capture(), until.capture(), eq(100));
     assertEquals(Duration.ofMinutes(60), Duration.between(now.getValue(), until.getValue()));
     verify(service, times(2)).restartTransaction();
+    // No occurrence is claimed by this work: the job claims those that are due before it
+    verify(newsletterStorage, never()).getDueRuns(any(), anyInt());
   }
 
   @Test
@@ -264,6 +266,9 @@ class NewsletterScheduleServiceTest {
     // Dated the day it is made, in the module's zone
     assertTrue(!date.getValue().isBefore(today) && !date.getValue().isAfter(today.plusDays(1)));
     verify(newsletterCampaignStorage).getNextSuffix(ID, date.getValue());
+    // The coming occurrences are told of in a work of their own, which the job runs after the campaigns are handed over
+    verify(newsletterStorage, never()).getRunsToNotice(any(), any(), anyInt());
+    verify(newsletterManagerNotifier, never()).notifyRun(anyLong(), any(), any());
   }
 
   /**
