@@ -479,14 +479,14 @@ class NewsletterDeliveryCheckerTest {
   }
 
   /**
-   * Before its approval a campaign that waits is read as its preparation
-   * selected it: every content it lists still exists and is still listed to
-   * every user recipient, whose memberships are those of now. The numbers are
-   * read of the contents its email shows some of, and the readers its content
-   * links no longer admit are named.
+   * Before its approval each content a campaign that waits lists is asked of
+   * the Activity List's rule for a content already listed, for every user
+   * recipient of its own audience, whose memberships are those of now. When
+   * all pass, the numbers are read of the contents its email shows some of,
+   * and the readers its content links no longer admit are named.
    */
   @Test
-  void testAWaitingCampaignThatStillListsWhatItWouldListIsReadWithItsNumbersAndItsClosedReaders() {
+  void testAWaitingCampaignWhoseContentsAllPassIsReadWithItsNumbersAndItsClosedReaders() {
     NewsletterCampaignItem article = item(CampaignItemAccess.ALL_USERS, 0, false);
     NewsletterCampaignItem post = new NewsletterCampaignItem(2, "activity", "12", CampaignItemAccess.SPACE, 5, false);
     NewsletterCampaignItem orphan = new NewsletterCampaignItem(3, "news", "8", CampaignItemAccess.ALL_USERS, 0, false);

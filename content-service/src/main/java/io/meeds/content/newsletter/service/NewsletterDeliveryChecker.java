@@ -80,8 +80,9 @@ import io.meeds.social.cms.service.ContentLinkPluginService;
 /**
  * Says, right before an email leaves, whether its recipient still gets it and
  * what it shows them, and, before a campaign that waits is approved, whether
- * it still lists what it would list now. It writes nothing. Who may open the contents is read once
- * for the emails of a batch: narrowed meanwhile, it reaches the next batch. All
+ * each content it lists still exists, is no post hidden since and is still
+ * open to its audience. It writes nothing. Who may open the contents is read
+ * once for the emails of a batch: narrowed meanwhile, it reaches the next batch. All
  * the rest is read for each email: changed after that, it reaches that email
  * alone. The numbers a campaign's page shows follow the same reading of who
  * may open its contents.

@@ -344,11 +344,10 @@ class ActivityListServiceTest {
   }
 
   /**
-   * What a selection made now would still list of what it listed: a post
-   * that exists, is not hidden and is open to the audience; an article that
-   * exists and is open to it, whatever became of the post that shows it. One
-   * that no longer exists is not listed, though nothing is left to protect of
-   * it.
+   * What is asked of a content already listed: a post exists, is not hidden
+   * and is open to the audience; an article exists and is open to it,
+   * whatever became of the post that shows it. One that no longer exists
+   * fails, though nothing is left to protect of it.
    */
   @Test
   void aListedItemIsStillListedWhileItExistsIsNotHiddenAndIsOpenToItsAudience() {
