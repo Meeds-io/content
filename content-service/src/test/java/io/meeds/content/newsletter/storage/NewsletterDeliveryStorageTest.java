@@ -495,7 +495,7 @@ public class NewsletterDeliveryStorageTest extends AbstractSpringConfigurationTe
   private long startSending(long newsletterId, String requestId, int suffix) {
     long id = newsletterCampaignWriter.createCampaign(newsletterId, requestId, 7, "secret", DATE, suffix);
     assertEquals(1, newsletterCampaignWriter.claim(id, 3, STALE));
-    assertTrue(newsletterCampaignWriter.startCampaign(id, 1, 0, EMAIL, List.of(), List.of(ITEM), List.of(LINK), null));
+    assertTrue(newsletterCampaignWriter.startCampaign(id, 1, 0, EMAIL, List.of(), List.of(ITEM), List.of(LINK), null).written());
     restartTransaction();
     return id;
   }

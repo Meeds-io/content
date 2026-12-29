@@ -19,13 +19,16 @@
 package io.meeds.content.newsletter.constant;
 
 /**
- * What a newsletter's managers are told when a scheduled campaign is not sent
+ * What a newsletter's managers are told when a scheduled campaign is not
+ * sent, or not yet
  */
 public enum NewsletterSkipNotice {
   /** Who answers for its content no longer manages the newsletter: a manager saves its design */
   NOT_MANAGED,
   /** It could not be prepared */
-  FAILED;
+  FAILED,
+  /** A content it lists failed what its approval asked of it: it is prepared again and waits for a new approval */
+  CONTENT_CHANGED;
 
   /**
    * @param  managed whether who answers for the newsletter's content still

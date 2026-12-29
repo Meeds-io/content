@@ -67,4 +67,12 @@ public interface NewsletterEmailDAO extends JpaRepository<NewsletterEmailEntity,
       """)
   List<Object[]> countSubscribedByNewsletterIds(@Param("newsletterIds") Collection<Long> newsletterIds);
 
+  /**
+   * @param  lastId the id the count never goes past
+   * @return        how many addresses of the newsletter, up to that one, did
+   *                not unsubscribe
+   */
+  @Query("SELECT COUNT(e.id) FROM NewsletterEmail e WHERE e.newsletterId = :newsletterId AND e.unsubscribed = false AND e.id <= :lastId")
+  long countSubscribedUpTo(@Param("newsletterId") long newsletterId, @Param("lastId") long lastId);
+
 }

@@ -90,6 +90,12 @@ public class NewsletterRestEntity {
   private Boolean                            waiting;
 
   /**
+   * Its campaign that waits for an approval, for a row of the list: of
+   * several, the one prepared first; null when none waits.
+   */
+  private NewsletterWaitingCampaignRestEntity waitingCampaign;
+
+  /**
    * The path of the web page of the campaign it sent last, for a row of the
    * list; null when it sent none. Not named as a campaign row's path is: a
    * newsletter's row has none of its own.

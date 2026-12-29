@@ -108,6 +108,8 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
         <template #[`item.actions`]="{item}">
           <newsletter-item-menu
             :newsletter="item"
+            @approve="$refs.campaignDecision.approve(item)"
+            @cancel-campaign="$refs.campaignDecision.cancel(item)"
             @edit="$refs.drawer.open(item.newsletterId || item.id)"
             @copy-link="copyLink(item)"
             @delete="confirmDelete(item)" />
@@ -130,6 +132,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
       @sent="load()"
       @scheduled="showScheduled" />
     <newsletter-filter-drawer ref="filterDrawer" @apply="applyStatus" />
+    <newsletter-campaign-decision ref="campaignDecision" @decided="load()" />
     <exo-confirm-dialog
       ref="deleteDialog"
       :title="$t('newsletters.delete.title')"

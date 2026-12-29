@@ -47,11 +47,13 @@ import io.meeds.content.activitylist.model.ActivityListItemAccess;
 import io.meeds.content.activitylist.model.ActivityListItemNumbers;
 import io.meeds.content.activitylist.model.ActivityListSelection;
 import io.meeds.content.activitylist.service.ActivityListService;
+import io.meeds.content.activitylist.util.ActivityListNumbersUtils;
 import io.meeds.content.newsletter.constant.CampaignItemAccess;
 import io.meeds.content.newsletter.constant.CampaignStatus;
 import io.meeds.content.newsletter.constant.DeliveryRecipientType;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAddressedEmail;
+import io.meeds.content.newsletter.model.NewsletterApprovalReading;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaign;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
@@ -77,8 +79,11 @@ import io.meeds.social.cms.service.ContentLinkPluginService;
 
 /**
  * Says, right before an email leaves, whether its recipient still gets it and
- * what it shows them. It writes nothing. Who may open the contents is read once
- * for the emails of a batch: narrowed meanwhile, it reaches the next batch. All
+ * what it shows them, and, before a campaign that waits is approved, whether
+ * each content it lists still exists, is no post hidden since, is still
+ * open to its audience and, for user recipients, is as open as the campaign
+ * stores it. It writes nothing. Who may open the contents is read
+ * once for the emails of a batch: narrowed meanwhile, it reaches the next batch. All
  * the rest is read for each email: changed after that, it reaches that email
  * alone. The numbers a campaign's page shows follow the same reading of who
  * may open its contents.
@@ -153,6 +158,48 @@ public class NewsletterDeliveryChecker {
       }
     }
     return new NewsletterNarrowing(narrowed, closed, readClosedReaders(campaignId));
+  }
+
+  /**
+   * Reads again what a campaign that waits for an approval lists: each
+   * content is asked of the Activity List's rule for a content already
+   * listed, which one that no longer exists, a post hidden since and a
+   * content no longer open to the campaign's audience fail, the users'
+   * memberships and the content's access being those of now. An article is
+   * asked on its own state alone: one that was listed through its post, and
+   * whose post was hidden since, passes. For user recipients a content must
+   * also be as open as the campaign stores it. Its design is not read. It
+   * writes nothing.
+   *
+   * @param  campaignId a campaign that waits
+   * @param  editor     who answers for its content, and manages its
+   *                      newsletter
+   * @return            what its approval writes as its sending starts: the
+   *                    numbers its emails show and the readers its content
+   *                    links no longer admit; or that a content fails
+   *                    what is asked of it
+   */
+  public NewsletterApprovalReading readApproval(long campaignId, String editor) {
+    List<NewsletterCampaignItem> items = newsletterDeliveryStorage.getItems(campaignId);
+    if (!items.isEmpty()) {
+      AudienceAccess access = newsletterRecipientsService.getCampaignAccess(newsletterStorage.getCampaignAudience(campaignId), editor);
+      ActivityListAudience audience = access.isEveryUserRecipient() ? ActivityListAudience.everyUserRecipient(access.recipientsAccess()::noUserRecipientOutside) :
+                                                                    ActivityListAudience.lastEditor(access.editor());
+      if (!items.stream().allMatch(item -> passesApproval(item, audience, access.isEveryUserRecipient()))) {
+        return NewsletterApprovalReading.CONTENT_CHANGED;
+      }
+    }
+    NewsletterEmailContent email = newsletterCampaignStorage.getEmail(campaignId);
+    List<NewsletterCampaignItem> numbered = new ArrayList<>();
+    for (NewsletterCampaignItem item : items) {
+      ActivityListItemNumbers numbers = email != null && ActivityListNumbersUtils.hasSlot(email.html(), item.toSelection()) ?
+                                                                                                                         activityListService.getItemNumbers(item.toSelection()) :
+                                                                                                                         null;
+      if (numbers != null) {
+        numbered.add(item.withNumbers(numbers));
+      }
+    }
+    return new NewsletterApprovalReading(false, numbered, readClosedReaders(campaignId));
   }
 
   /**
@@ -328,6 +375,19 @@ public class NewsletterDeliveryChecker {
   private boolean isOpenToAddresses(NewsletterCampaignItem item, NewsletterCampaignItem current, AudienceAccess access) {
     return access.isEveryUserRecipient() ? current == item
                                          : activityListService.isItemOpen(item.toSelection(), ActivityListAudience.lastEditor(access.editor()));
+  }
+
+  /**
+   * For user recipients, a content that fewer people may open than the
+   * campaign stores does not pass, though every one of them may still open
+   * it: the sender, which narrows the stored access at its first turn, then
+   * sends the campaign to none of its email addresses, and to no one when the
+   * content went to another space, while a new preparation stores the access
+   * of now and reaches them all
+   */
+  private boolean passesApproval(NewsletterCampaignItem item, ActivityListAudience audience, boolean toUsers) {
+    ActivityListSelection selection = item.toSelection();
+    return activityListService.isItemListed(selection, audience) && (!toUsers || narrow(item, activityListService.getItemAccess(selection)) == item);
   }
 
   /** @return the item itself unless its access is narrower now */

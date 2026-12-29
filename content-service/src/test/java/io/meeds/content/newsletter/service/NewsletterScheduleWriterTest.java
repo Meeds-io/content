@@ -61,6 +61,7 @@ import io.meeds.content.newsletter.entity.NewsletterEntity;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
+import io.meeds.content.newsletter.model.NewsletterCampaignWrite;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.model.NewsletterSchedule;
 import io.meeds.content.newsletter.model.NewsletterWrite;
@@ -363,7 +364,7 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
     restartTransaction();
     NewsletterCampaignItem item = new NewsletterCampaignItem(0, "news", "7", CampaignItemAccess.ALL_USERS, 0, false);
 
-    assertTrue(newsletterCampaignWriter.holdCampaign(campaignId, 1, 0, EMAIL, List.of(), List.of(item), List.of(), NewsletterContentWarning.NOTHING_NEW));
+    assertTrue(newsletterCampaignWriter.holdCampaign(campaignId, 1, 0, EMAIL, List.of(), List.of(item), List.of(), NewsletterContentWarning.NOTHING_NEW).written());
     restartTransaction();
 
     NewsletterCampaignEntity campaign = newsletterCampaignDAO.findById(campaignId).orElseThrow();
@@ -376,7 +377,7 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
     assertNull(campaign.getSentDate());
     assertEquals(1, newsletterCampaignItemDAO.findAll().stream().filter(row -> row.getCampaignId() == campaignId).count());
     // Frozen once: a second attempt of the same claim writes nothing
-    assertTrue(!newsletterCampaignWriter.holdCampaign(campaignId, 1, 0, EMAIL, List.of(), List.of(item), List.of(), null));
+    assertTrue(!newsletterCampaignWriter.holdCampaign(campaignId, 1, 0, EMAIL, List.of(), List.of(item), List.of(), null).written());
     restartTransaction();
     assertEquals(1, newsletterCampaignItemDAO.findAll().stream().filter(row -> row.getCampaignId() == campaignId).count());
 
@@ -384,7 +385,7 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
     long sentId = newsletterScheduleWriter.claimRun(id, NEXT_FRIDAY, NEXT_FRIDAY, NEXT_FRIDAY.plusSeconds(7 * 86400L), 9, "secret", DATE, 2);
     newsletterCampaignWriter.claim(sentId, 3, STALE);
     restartTransaction();
-    assertTrue(newsletterCampaignWriter.startCampaign(sentId, 1, 0, EMAIL, List.of(), List.of(item), List.of(), NewsletterContentWarning.NO_SELECTION));
+    assertTrue(newsletterCampaignWriter.startCampaign(sentId, 1, 0, EMAIL, List.of(), List.of(item), List.of(), NewsletterContentWarning.NO_SELECTION).written());
     restartTransaction();
     assertEquals(CampaignStatus.SENDING, newsletterCampaignDAO.findById(sentId).orElseThrow().getStatus());
     assertEquals(NewsletterContentWarning.NO_SELECTION, newsletterCampaignDAO.findById(sentId).orElseThrow().getContentWarning());
@@ -392,7 +393,7 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
     long plainId = newsletterScheduleWriter.claimRun(id, NEXT_FRIDAY.plusSeconds(7 * 86400L), NEXT_FRIDAY.plusSeconds(7 * 86400L), NEXT_FRIDAY.plusSeconds(14 * 86400L), 9, "secret", DATE, 3);
     newsletterCampaignWriter.claim(plainId, 3, STALE);
     restartTransaction();
-    assertTrue(newsletterCampaignWriter.startCampaign(plainId, 1, 0, EMAIL, List.of(), List.of(item), List.of(), null));
+    assertTrue(newsletterCampaignWriter.startCampaign(plainId, 1, 0, EMAIL, List.of(), List.of(item), List.of(), null).written());
     restartTransaction();
     assertNull(newsletterCampaignDAO.findById(plainId).orElseThrow().getContentWarning());
   }
@@ -409,7 +410,7 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
     long campaignId = newsletterScheduleWriter.claimRun(id, FRIDAY, FRIDAY, NEXT_FRIDAY, 9, "secret", DATE, 1);
     assertEquals(1, newsletterCampaignWriter.claim(campaignId, 3, STALE));
     restartTransaction();
-    assertTrue(newsletterCampaignWriter.holdCampaign(campaignId, 1, 0, EMAIL, List.of(), List.of(), List.of(), NewsletterContentWarning.NOTHING_NEW));
+    assertTrue(newsletterCampaignWriter.holdCampaign(campaignId, 1, 0, EMAIL, List.of(), List.of(), List.of(), NewsletterContentWarning.NOTHING_NEW).written());
     restartTransaction();
     NewsletterCampaignEntity waiting = newsletterCampaignDAO.findById(campaignId).orElseThrow();
     assertEquals(NewsletterContentWarning.NOTHING_NEW, waiting.getContentWarning());
@@ -420,7 +421,7 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
     restartTransaction();
 
     // The same statement, with no warning and none of the rows of a campaign
-    assertTrue(newsletterCampaignWriter.startSending(campaignId, 1, 0, EMAIL, List.of()));
+    assertTrue(newsletterCampaignWriter.startSending(campaignId, 1, 0, EMAIL, List.of()).written());
     restartTransaction();
 
     NewsletterCampaignEntity frozenAgain = newsletterCampaignDAO.findById(campaignId).orElseThrow();
@@ -430,12 +431,12 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
 
   /**
    * A deleted newsletter sends nothing more: its campaigns being prepared or
-   * waiting for an approval are cancelled in the deletion's own write, the
-   * one it sent stays, and the pictures of the cancelled ones are left to the
-   * job, which deletes their records then their files
+   * waiting for an approval are cancelled in the deletion's own write, with
+   * the records of their pictures, whose files the deletion names; the one
+   * it sent stays
    */
   @Test
-  public void testADeletedNewsletterHasItsUnsentCampaignsCancelledAndTheirPicturesLeftToTheJob() {
+  public void testADeletedNewsletterHasItsUnsentCampaignsCancelledWithTheRecordsOfTheirPictures() {
     long id = createScheduledNewsletter("schedule-writer-14");
     long other = createScheduledNewsletter("schedule-writer-14-kept");
     long waiting = newsletterScheduleWriter.claimRun(id, FRIDAY, FRIDAY, NEXT_FRIDAY, 9, "secret", DATE, 1);
@@ -443,26 +444,26 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
     newsletterCampaignWriter.claim(waiting, 3, STALE);
     newsletterCampaignWriter.claim(kept, 3, STALE);
     restartTransaction();
-    assertTrue(newsletterCampaignWriter.holdCampaign(waiting, 1, 0, EMAIL, List.of(51L), List.of(), List.of(), null));
-    assertTrue(newsletterCampaignWriter.holdCampaign(kept, 1, 0, EMAIL, List.of(61L), List.of(), List.of(), null));
+    assertTrue(newsletterCampaignWriter.holdCampaign(waiting, 1, 0, EMAIL, List.of(51L), List.of(), List.of(), null).written());
+    assertTrue(newsletterCampaignWriter.holdCampaign(kept, 1, 0, EMAIL, List.of(61L), List.of(), List.of(), null).written());
     long preparing = newsletterScheduleWriter.claimRun(id, NEXT_FRIDAY, NEXT_FRIDAY, NEXT_FRIDAY.plusSeconds(7 * 86400L), 9, "secret", DATE, 2);
     long sent = newsletterCampaignDAO.save(new NewsletterCampaignEntity(null, id, CampaignKind.CAMPAIGN, DATE, 3, "request-3", CampaignStatus.SENT, FRIDAY, FRIDAY))
                                      .getId();
     restartTransaction();
 
-    assertTrue(newsletterWriter.delete(id));
+    NewsletterCampaignWrite deleted = newsletterWriter.delete(id);
     restartTransaction();
 
+    assertTrue(deleted.written());
     assertEquals(CampaignStatus.CANCELLED, newsletterCampaignDAO.findById(waiting).orElseThrow().getStatus());
     assertEquals(CampaignStatus.CANCELLED, newsletterCampaignDAO.findById(preparing).orElseThrow().getStatus());
     assertEquals(CampaignStatus.SENT, newsletterCampaignDAO.findById(sent).orElseThrow().getStatus());
     // Another newsletter's campaign waits on
     assertEquals(CampaignStatus.WAITING, newsletterCampaignDAO.findById(kept).orElseThrow().getStatus());
 
-    assertEquals(List.of(waiting), newsletterCampaignStorage.getCancelledWithPictures(10));
-    assertEquals(List.of(51L), newsletterCampaignWriter.deleteFiles(waiting));
-    restartTransaction();
-    assertTrue(newsletterCampaignStorage.getCancelledWithPictures(10).isEmpty());
+    // The records of the cancelled campaign's pictures went with the deletion, which names their files
+    assertEquals(List.of(51L), deleted.fileIds());
+    assertTrue(!newsletterCampaignStorage.hasPicture(waiting, 51));
     assertTrue(newsletterCampaignStorage.hasPicture(kept, 61));
   }
 
@@ -479,7 +480,7 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
     long waiting = newsletterScheduleWriter.claimRun(id, FRIDAY, FRIDAY, NEXT_FRIDAY, 9, "secret", DATE, 1);
     newsletterCampaignWriter.claim(waiting, 3, STALE);
     restartTransaction();
-    assertTrue(newsletterCampaignWriter.holdCampaign(waiting, 1, 0, EMAIL, List.of(), List.of(), List.of(), null));
+    assertTrue(newsletterCampaignWriter.holdCampaign(waiting, 1, 0, EMAIL, List.of(), List.of(), List.of(), null).written());
     restartTransaction();
     Object realStorage = ReflectionTestUtils.getField(newsletterWriter, "newsletterCampaignStorage");
     NewsletterCampaignStorage failing = spy((NewsletterCampaignStorage) realStorage);
@@ -495,7 +496,7 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
     assertTrue(!newsletterDAO.findById(id).orElseThrow().isDeleted());
     assertEquals(CampaignStatus.WAITING, newsletterCampaignDAO.findById(waiting).orElseThrow().getStatus());
     // Deleted for good once its campaigns can be cancelled
-    assertTrue(newsletterWriter.delete(id));
+    assertTrue(newsletterWriter.delete(id).written());
     restartTransaction();
     assertEquals(CampaignStatus.CANCELLED, newsletterCampaignDAO.findById(waiting).orElseThrow().getStatus());
   }
