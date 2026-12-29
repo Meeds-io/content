@@ -759,4 +759,23 @@
     </rollback>
   </changeSet>
 
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-41" dbms="mysql,postgresql,hsqldb">
+    <addColumn tableName="NEWSLETTER_CAMPAIGNS">
+      <column name="CONTENT_WARNING" type="VARCHAR(20)" />
+    </addColumn>
+    <rollback>
+      <dropColumn tableName="NEWSLETTER_CAMPAIGNS" columnName="CONTENT_WARNING" />
+    </rollback>
+  </changeSet>
+
+  <!-- The module holds no skip reason for what a campaign's Activity Lists list: a row stored with one is kept as a
+       campaign that could not be sent. Which reason it held is not kept, so the rollback restores nothing. -->
+  <changeSet author="content" id="1.0.0-exip-8.0.0.64-42" dbms="mysql,postgresql,hsqldb">
+    <update tableName="NEWSLETTER_CAMPAIGNS">
+      <column name="SKIP_REASON" value="FAILED" />
+      <where>SKIP_REASON IN ('NOTHING_PUBLISHED', 'NOTHING_OPEN', 'LIST_CUT')</where>
+    </update>
+    <rollback />
+  </changeSet>
+
 </databaseChangeLog>

@@ -127,15 +127,19 @@ public class NewsletterCampaignRest {
   @Secured("users")
   @Operation(summary = "Counts the recipients of a newsletter",
              method = "GET",
-             description = "Returns how many users and email addresses a sending of the newsletter, as last saved, reaches now.")
+             description = "Returns how many users and email addresses a sending of the newsletter, as last saved, reaches now, "
+                 + "and what its manager is warned of: an Activity List with no space or news target selected, or Activity Lists that have nothing new to list.")
   @ApiResponses(value = {
     @ApiResponse(responseCode = "200", description = "Request fulfilled"),
     @ApiResponse(responseCode = "404", description = "The newsletter does not exist, is deleted or is not managed by the user"),
   })
   public ResponseEntity<NewsletterRecipientsCountRestEntity> countRecipients(@Parameter(description = "Newsletter id", required = true) @PathVariable("id") long id) {
     try {
-      long count = newsletterCampaignService.countRecipients(id, RestUtils.getCurrentUser());
-      return ResponseEntity.ok().cacheControl(NO_STORE).body(new NewsletterRecipientsCountRestEntity(count));
+      String username = RestUtils.getCurrentUser();
+      long count = newsletterCampaignService.countRecipients(id, username);
+      return ResponseEntity.ok()
+                           .cacheControl(NO_STORE)
+                           .body(new NewsletterRecipientsCountRestEntity(count, newsletterCampaignService.getContentWarning(id, username)));
     } catch (ObjectNotFoundException _) {
       return ResponseEntity.notFound().cacheControl(NO_STORE).build();
     }

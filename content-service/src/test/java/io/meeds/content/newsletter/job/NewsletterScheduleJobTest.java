@@ -90,9 +90,15 @@ class NewsletterScheduleJobTest {
     verify(sweepProvider).ifAvailable(any());
   }
 
-  /** The occurrences that are due make their campaigns before the campaigns left unprepared are taken, in the same run */
+  /**
+   * The occurrences that are due make their campaigns before the campaigns
+   * left unprepared are taken, in the same run. The managers are told of the
+   * coming occurrences after both: a notice reads its newsletter's Activity
+   * Lists, which delays neither within a run. Each step runs though the one
+   * before it failed.
+   */
   @Test
-  void aRunOfTheJobTakesTheOccurrencesThenTheCampaignsEvenWhenTheOccurrencesFail() {
+  void aRunOfTheJobClaimsTheOccurrencesTakesTheCampaignsThenTellsOfTheComingOnesEvenWhenTheyFail() {
     NewsletterScheduleService scheduleService = mock(NewsletterScheduleService.class);
     NewsletterCampaignService campaignService = mock(NewsletterCampaignService.class);
     doAnswer(invocation -> {
@@ -107,8 +113,9 @@ class NewsletterScheduleJobTest {
     job.runSweep();
 
     InOrder order = inOrder(scheduleService, campaignService, sweepProvider);
-    order.verify(scheduleService).runScheduled();
+    order.verify(scheduleService).claimDueRuns();
     order.verify(campaignService).runScheduled();
+    order.verify(scheduleService).noticeComingRuns();
     order.verify(sweepProvider).ifAvailable(any());
   }
 

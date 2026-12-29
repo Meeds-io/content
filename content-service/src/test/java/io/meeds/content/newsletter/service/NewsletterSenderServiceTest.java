@@ -541,7 +541,7 @@ public class NewsletterSenderServiceTest extends AbstractSpringConfigurationTest
     long newsletterId = newsletterDAO.save(newsletter).getId();
     long id = newsletterCampaignWriter.createCampaign(newsletterId, "request-1", 7, "secret", LocalDate.of(2026, 12, 24), 1);
     newsletterCampaignWriter.claim(id, 3, Instant.EPOCH);
-    assertTrue(newsletterCampaignWriter.startCampaign(id, 1, 0, EMAIL, List.of(), List.of(), List.of()));
+    assertTrue(newsletterCampaignWriter.startCampaign(id, 1, 0, EMAIL, List.of(), List.of(), List.of(), null));
     restartTransaction();
     return id;
   }

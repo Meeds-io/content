@@ -21,6 +21,7 @@ package io.meeds.content.activitylist.plugin;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 import org.apache.commons.lang3.StringUtils;
@@ -81,6 +82,20 @@ public class ActivityListEmailRendererPlugin implements EmailRendererPlugin {
 
   @Override
   public EmailBlock render(EmailRenderContext context) {
+    return render(context, LocalDate.now(activityListService.getZone()));
+  }
+
+  /**
+   * Renders a window for an email composed on a given day: the newsletter
+   * module reads with it what a campaign to come would list
+   *
+   * @param  context       the window, the user it is read as and the audience
+   * @param  referenceDate the day the week, month or quarter of a list of a
+   *                         period holds
+   * @return               the block, as {@link #render(EmailRenderContext)}
+   *                       answers it on that day
+   */
+  public EmailBlock render(EmailRenderContext context, LocalDate referenceDate) {
     AudienceAccess access = context.audienceAccess();
     if (access == null) {
       return null;
@@ -88,12 +103,11 @@ public class ActivityListEmailRendererPlugin implements EmailRendererPlugin {
     ActivityListSettings settings = activityListSettingsService.readSettings(context.preferences());
     ActivityListAudience audience = access.isEveryUserRecipient() ? ActivityListAudience.everyUserRecipient(access.recipientsAccess()::noUserRecipientOutside)
                                                                   : ActivityListAudience.lastEditor(access.editor());
-    LocalDate referenceDate = LocalDate.now(activityListService.getZone());
     ActivityListResult result = activityListService.getItems(settings, audience, context.locale(), referenceDate);
     List<ActivityListItem> items = result == null || result.items() == null ? List.of() : result.items();
     if (items.isEmpty()) {
       // A list of selected activities lists no period: it has nothing new to miss
-      return settings.type() == ActivityListType.SELECTED ? null : EmailBlock.noNewContent(getNoNewContent(settings, audience, result, context, referenceDate));
+      return settings.type() == ActivityListType.SELECTED ? null : EmailBlock.noNewContent(getNoNewContent(result));
     }
     StringBuilder html = new StringBuilder();
     if (StringUtils.isNotBlank(settings.title())) {
@@ -110,25 +124,24 @@ public class ActivityListEmailRendererPlugin implements EmailRendererPlugin {
   }
 
   /**
-   * Why the list's period lists nothing: its read stopped at its bound, or
-   * the audience alone keeps out what was published, or nothing was. What the
-   * audience keeps out is read a second time, as its manager is told of it:
-   * the list that shows items never pays for that read.
+   * @param  preferences a window's preferences
+   * @return             whether the window lists a period and names no space,
+   *                     nor, for a list of articles, a news target: it lists
+   *                     nothing, whatever is published
    */
-  private EmailNoNewContent getNoNewContent(ActivityListSettings settings,
-                                            ActivityListAudience audience,
-                                            ActivityListResult result,
-                                            EmailRenderContext context,
-                                            LocalDate referenceDate) {
-    if (result != null && result.cut()) {
-      return EmailNoNewContent.LIST_CUT;
-    }
-    String editor = context.identity() == null ? null : context.identity().getUserId();
-    if (StringUtils.isBlank(editor)) {
-      return EmailNoNewContent.NOTHING_PUBLISHED;
-    }
-    ActivityListResult told = activityListService.getItems(settings, audience.toldTo(editor), context.locale(), referenceDate);
-    return told == null || told.leftOut() == null || told.leftOut().isEmpty() ? EmailNoNewContent.NOTHING_PUBLISHED : EmailNoNewContent.NOTHING_OPEN;
+  public boolean hasNoSelection(Map<String, String> preferences) {
+    ActivityListSettings settings = activityListSettingsService.readSettings(preferences);
+    return settings.type() != ActivityListType.SELECTED && !settings.hasSource();
+  }
+
+  /**
+   * Why the list's period lists nothing: its read stopped at its bound, or it
+   * found nothing to list. What its audience alone keeps out is not told
+   * apart from what was not published: no reader of the block tells them
+   * apart, and telling them takes a second read of the list.
+   */
+  private static EmailNoNewContent getNoNewContent(ActivityListResult result) {
+    return result != null && result.cut() ? EmailNoNewContent.LIST_CUT : EmailNoNewContent.NOTHING_PUBLISHED;
   }
 
   /** One gone since it was listed is open to no user: what it was open to is not known */

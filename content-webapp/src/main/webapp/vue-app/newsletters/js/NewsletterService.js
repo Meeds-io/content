@@ -59,12 +59,12 @@ export function getCampaigns(query, offset, limit) {
 
 /**
  * @param {number} id the newsletter
- * @returns {Promise} how many users and email addresses a sending of it, as last saved, reaches now
+ * @returns {Promise} what a sending of it, as last saved, is confirmed with: `count`, how many users and email
+ * addresses it reaches now, and `warning`, what its Activity Lists would list that its manager is warned of, if anything
  */
 export function countRecipients(id) {
   return fetch(`${BASE_URL}/${id}/recipients/count`, {credentials: 'include'})
-    .then(resp => (resp?.ok ? resp.json() : refuse(resp)))
-    .then(recipients => recipients.count);
+    .then(resp => (resp?.ok ? resp.json() : refuse(resp)));
 }
 
 /**
