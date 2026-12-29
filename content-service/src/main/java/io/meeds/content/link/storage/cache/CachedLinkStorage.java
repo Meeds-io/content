@@ -30,6 +30,7 @@ import org.exoplatform.commons.cache.future.Loader;
 import org.exoplatform.services.cache.CacheService;
 import org.exoplatform.services.cache.ExoCache;
 
+import io.meeds.content.link.entity.LinkSettingEntity;
 import io.meeds.content.link.model.Link;
 import io.meeds.content.link.model.LinkListKey;
 import io.meeds.content.link.model.LinkSetting;
@@ -90,7 +91,7 @@ public class CachedLinkStorage extends LinkStorage {
   @Override
   public LinkSetting initLinkSetting(String name, String pageId, long spaceId) {
     try {
-      return super.initLinkSetting(name, pageId, spaceId);
+      return forgetById(super.initLinkSetting(name, pageId, spaceId));
     } finally {
       clearLinkSetting(name);
     }
@@ -99,7 +100,7 @@ public class CachedLinkStorage extends LinkStorage {
   @Override
   public LinkSetting saveLinkSetting(LinkSetting linkSetting) {
     try {
-      return super.saveLinkSetting(linkSetting);
+      return forgetById(super.saveLinkSetting(linkSetting));
     } finally {
       clearLinkSetting(linkSetting.getName());
     }
@@ -133,17 +134,31 @@ public class CachedLinkStorage extends LinkStorage {
   }
 
   /**
-   * Forgets what the cache holds of a links application, its settings and its
-   * links. The keys made of its name are removed even when this node holds
+   * A write of a link changes the settings of its application too
+   */
+  @Override
+  protected void updateLastModifiedTime(LinkSettingEntity linkSettingEntity) {
+    super.updateLastModifiedTime(linkSettingEntity);
+    forget(futureCache, linkSettingEntity.getId());
+  }
+
+  /**
+   * Forgets what the cache holds under the name of a links application, its
+   * settings and its links. The keys are removed even when this node holds
    * nothing for them: the removal is what the other nodes of a cluster receive.
    */
   private void clearLinkSetting(String name) {
-    LinkSetting linkSetting = futureCache.get(name);
-    if (linkSetting != null) {
-      forget(futureCache, linkSetting.getId());
-    }
     forget(futureCache, name);
     forget(linksFutureCache, new LinkListKey(name));
+  }
+
+  /**
+   * Forgets the settings kept by id. The id is the one of the written settings:
+   * this node may hold nothing under their name.
+   */
+  private LinkSetting forgetById(LinkSetting writtenSetting) {
+    forget(futureCache, writtenSetting.getId());
+    return writtenSetting;
   }
 
   private <K extends Serializable, V> void forget(FutureExoCache<K, V, Object> cache, K key) {

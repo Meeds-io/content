@@ -26,12 +26,12 @@ import static org.mockito.Mockito.when;
 import java.io.Serializable;
 import java.time.Instant;
 
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import org.exoplatform.services.cache.CacheService;
 import org.exoplatform.services.cache.ExoCache;
@@ -49,10 +49,12 @@ import io.meeds.content.link.model.LinkSetting;
  * A node of a cluster that holds nothing of a links application must still
  * remove its entries after a write: the removal is what the other nodes receive
  */
-@RunWith(MockitoJUnitRunner.class)
-public class CachedLinkStorageClusterTest {
+@ExtendWith(MockitoExtension.class)
+class CachedLinkStorageClusterTest {
 
-  private static final String            NAME = "clusteredLinks";
+  private static final String            NAME       = "clusteredLinks";
+
+  private static final Long              SETTING_ID = 1L;
 
   @Mock
   private CacheService                   cacheService;
@@ -69,13 +71,13 @@ public class CachedLinkStorageClusterTest {
   @InjectMocks
   private CachedLinkStorage              linkStorage;
 
-  @Before
-  public void setUp() {
+  @BeforeEach
+  void setUp() {
     when(cacheService.<Serializable, Object> getCacheInstance(CachedLinkStorage.CACHE_NAME)).thenReturn(cache);
     linkStorage.init();
 
     LinkSettingEntity setting = new LinkSettingEntity();
-    setting.setId(1L);
+    setting.setId(SETTING_ID);
     setting.setName(NAME);
     setting.setType(LinkDisplayType.ROW);
     setting.setLastModified(Instant.now());
@@ -89,13 +91,13 @@ public class CachedLinkStorageClusterTest {
   }
 
   @Test
-  public void testInitialisationRemovesTheEntries() {
+  void testInitialisationRemovesTheEntries() {
     linkStorage.initLinkSetting(NAME, "portal::test::page", 0);
     verifyRemoved();
   }
 
   @Test
-  public void testSaveOfTheSettingsRemovesTheEntries() {
+  void testSaveOfTheSettingsRemovesTheEntries() {
     LinkSetting setting = new LinkSetting();
     setting.setName(NAME);
     setting.setType(LinkDisplayType.ROW);
@@ -104,25 +106,26 @@ public class CachedLinkStorageClusterTest {
   }
 
   @Test
-  public void testLinkCreationRemovesTheEntries() {
+  void testLinkCreationRemovesTheEntries() {
     linkStorage.createLink(NAME, newLink(0));
     verifyRemoved();
   }
 
   @Test
-  public void testLinkUpdateRemovesTheEntries() {
+  void testLinkUpdateRemovesTheEntries() {
     linkStorage.updateLink(NAME, newLink(2));
     verifyRemoved();
   }
 
   @Test
-  public void testLinkDeletionRemovesTheEntries() {
+  void testLinkDeletionRemovesTheEntries() {
     linkStorage.deleteLink(NAME, 2);
     verifyRemoved();
   }
 
   private void verifyRemoved() {
     verify(cache).remove(NAME);
+    verify(cache).remove(SETTING_ID);
     verify(cache).remove(new LinkListKey(NAME));
   }
 

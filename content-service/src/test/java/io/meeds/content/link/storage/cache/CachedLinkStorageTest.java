@@ -153,6 +153,27 @@ public class CachedLinkStorageTest extends AbstractSpringConfigurationTest { // 
   }
 
   @Test
+  public void testAWriteForgetsTheSettingsKeptByTheirIdOnly() {
+    long id = linkStorage.initLinkSetting(NAME, PAGE, 0).getId();
+    LinkSetting setting = linkStorage.getLinkSetting(id);
+    clearInvocations(linkSettingDaoSpy);
+    linkStorage.getLinkSetting(id);
+    verifyNoInteractions(linkSettingDaoSpy);
+
+    setting.setIconSize(setting.getIconSize() + 1);
+    linkStorage.saveLinkSetting(setting);
+    assertEquals("After a save", setting.getIconSize(), linkStorage.getLinkSetting(id).getIconSize());
+
+    linkStorage.initLinkSetting(NAME, OTHER_PAGE, 0);
+    assertEquals("After an initialisation", OTHER_PAGE, linkStorage.getLinkSetting(id).getPageReference());
+
+    linkStorage.createLink(NAME, newLink(URL));
+    clearInvocations(linkSettingDaoSpy);
+    linkStorage.getLinkSetting(id);
+    verify(linkSettingDaoSpy).findById(id);
+  }
+
+  @Test
   public void testAnInitialisationOfTheSettingsForgetsWhatIsKeptOfThem() {
     linkStorage.initLinkSetting(NAME, PAGE, 0);
     linkStorage.getLinks(NAME);
