@@ -31,11 +31,14 @@ import java.util.List;
  * @param campaignsCount how many campaigns of the newsletter the reader reads
  * @param manager        whether the reader manages the newsletter, which is not
  *                         deleted
+ * @param deletable      whether the reader may delete the campaign: they
+ *                         manage its newsletter, deleted or not
  */
 public record NewsletterCampaignSummary(NewsletterCampaign campaign,
                                         Newsletter newsletter,
                                         List<NewsletterAudience> audience,
                                         long emailsCount,
                                         long campaignsCount,
-                                        boolean manager) {
+                                        boolean manager,
+                                        boolean deletable) {
 }

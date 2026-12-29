@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
@@ -547,6 +548,18 @@ public class NewsletterCampaignStorage {
   public Map<ActivityListSelection, ActivityListItemNumbers> getPageNumbers(long id,
                                                                             Supplier<Map<ActivityListSelection, ActivityListItemNumbers>> reader) {
     return reader.get();
+  }
+
+  /** Forgets the numbers kept for the page of a campaign that is deleted, on every node */
+  @CacheEvict(cacheNames = NUMBERS_CACHE, key = "#p0")
+  public void evictPageNumbers(long id) {
+    // The annotation evicts
+  }
+
+  /** Forgets the numbers kept for every campaign's page: those of a newsletter's campaigns deleted together are not named one by one */
+  @CacheEvict(cacheNames = NUMBERS_CACHE, allEntries = true)
+  public void evictPageNumbers() {
+    // The annotation evicts
   }
 
   public boolean markSent(long id, Instant now) {

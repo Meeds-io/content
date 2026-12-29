@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -45,6 +46,7 @@ import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.CampaignStatus;
 import io.meeds.content.newsletter.model.NewsletterCampaign;
 import io.meeds.content.newsletter.model.NewsletterCampaignWrite;
+import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
 
 /**
@@ -68,6 +70,9 @@ class NewsletterCampaignDeletionServiceTest {
   private NewsletterStorage                 newsletterStorage;
 
   @Mock
+  private NewsletterCampaignStorage         newsletterCampaignStorage;
+
+  @Mock
   private NewsletterCampaignWriter          newsletterCampaignWriter;
 
   @Mock
@@ -85,9 +90,23 @@ class NewsletterCampaignDeletionServiceTest {
 
     service.delete(CAMPAIGN_ID, USERNAME);
 
-    InOrder order = inOrder(newsletterCampaignWriter, newsletterPictureService);
+    InOrder order = inOrder(newsletterCampaignWriter, newsletterPictureService, newsletterCampaignStorage);
     order.verify(newsletterCampaignWriter).deleteSent(CAMPAIGN_ID);
     order.verify(newsletterPictureService).deleteCopies(List.of(51L, 52L));
+    order.verify(newsletterCampaignStorage).evictPageNumbers(CAMPAIGN_ID);
+  }
+
+  /** The numbers kept for its page are forgotten last: a cache that fails leaves the campaign deleted and its pictures too */
+  @Test
+  void testACacheThatFailsStopsNothingOfADeletion() throws Exception {
+    when(newsletterStorage.getCampaign(CAMPAIGN_ID)).thenReturn(campaign(CampaignKind.CAMPAIGN, CampaignStatus.SENT));
+    when(newsletterService.canManage(NEWSLETTER_ID, USERNAME)).thenReturn(true);
+    when(newsletterCampaignWriter.deleteSent(CAMPAIGN_ID)).thenReturn(NewsletterCampaignWrite.of(List.of(51L)));
+    doThrow(new IllegalStateException("no cache")).when(newsletterCampaignStorage).evictPageNumbers(CAMPAIGN_ID);
+
+    service.delete(CAMPAIGN_ID, USERNAME);
+
+    verify(newsletterPictureService).deleteCopies(List.of(51L));
   }
 
   /**
@@ -103,7 +122,7 @@ class NewsletterCampaignDeletionServiceTest {
 
     verify(newsletterService).canManage(NEWSLETTER_ID, USERNAME);
     verify(newsletterCampaignWriter, never()).deleteSent(anyLong());
-    verifyNoInteractions(newsletterPictureService);
+    verifyNoInteractions(newsletterPictureService, newsletterCampaignStorage);
   }
 
   @Test
@@ -140,6 +159,7 @@ class NewsletterCampaignDeletionServiceTest {
     assertThrows(ObjectNotFoundException.class, () -> service.delete(CAMPAIGN_ID, USERNAME));
 
     verify(newsletterPictureService, never()).deleteCopies(anyList());
+    verifyNoInteractions(newsletterCampaignStorage);
   }
 
   private static NewsletterCampaign campaign(CampaignKind kind, CampaignStatus status) {

@@ -116,10 +116,10 @@ public interface NewsletterDAO extends JpaRepository<NewsletterEntity, Long> {
    * @param  managedSpaceIds the spaces the user can manage, one at least
    * @param  publicManagerId the identity id of a user who administers a
    *                           space, 0 when that user has no identity
-   * @return                 those of them the user manages and that are not
-   *                         deleted
+   * @return                 those of them the user manages, the deleted ones
+   *                         included
    */
-  @Query("SELECT n.id FROM Newsletter n WHERE n.deleted = false AND n.id IN :ids AND " + MANAGED)
+  @Query("SELECT n.id FROM Newsletter n WHERE n.id IN :ids AND " + MANAGED)
   List<Long> findManagedIds(@Param("ids") Collection<Long> ids,
                             @Param("managedSpaceIds") Collection<Long> managedSpaceIds,
                             @Param("publicManagerId") Long publicManagerId);

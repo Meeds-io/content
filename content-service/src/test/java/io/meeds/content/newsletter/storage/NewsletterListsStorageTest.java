@@ -131,7 +131,8 @@ public class NewsletterListsStorageTest extends AbstractSpringConfigurationTest 
     newsletterDAO.save(deleted);
     restartTransaction();
     assertRead(spacesManager, sent);
-    assertTrue(newsletterStorage.getManagedNewsletterIds(ids, List.of(4L, 5L), 0).isEmpty());
+    // Still theirs: they delete the campaigns it keeps
+    assertEquals(List.of(ofSpaces), newsletterStorage.getManagedNewsletterIds(ids, List.of(4L, 5L), 0));
     assertTrue(newsletterStorage.getNewslettersById(ids).get(ofSpaces).deleted());
   }
 

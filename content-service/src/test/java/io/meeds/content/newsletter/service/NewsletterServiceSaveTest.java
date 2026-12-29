@@ -30,6 +30,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -89,6 +90,7 @@ import io.meeds.content.newsletter.model.NewsletterEmail;
 import io.meeds.content.newsletter.model.NewsletterPage;
 import io.meeds.content.newsletter.model.NewsletterSave;
 import io.meeds.content.newsletter.model.NewsletterWrite;
+import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
 import io.meeds.social.space.template.service.SpaceTemplateService;
 
@@ -112,6 +114,9 @@ class NewsletterServiceSaveTest {
 
   @Mock
   private NewsletterStorage    newsletterStorage;
+
+  @Mock
+  private NewsletterCampaignStorage newsletterCampaignStorage;
 
   @Mock
   private NewsletterWriter     newsletterWriter;
@@ -530,6 +535,8 @@ class NewsletterServiceSaveTest {
     InOrder order = inOrder(newsletterWriter, pictures);
     order.verify(newsletterWriter, times(2)).delete(NEWSLETTER_ID, false);
     order.verify(pictures).deleteCopies(List.of(51L, 52L));
+    // Its sent campaigns are kept: so are their pages' numbers
+    verifyNoInteractions(newsletterCampaignStorage);
   }
 
   /** The campaigns a newsletter has sent are deleted with it only when that is asked, and their pictures with those of the cancelled ones */
@@ -544,11 +551,16 @@ class NewsletterServiceSaveTest {
     }).when(newsletterPictureService).ifAvailable(any());
     when(newsletterWriter.delete(NEWSLETTER_ID, true)).thenReturn(NewsletterCampaignWrite.of(List.of(54L, 51L)));
 
+    // The numbers kept for their pages are forgotten last, and a cache that fails stops nothing
+    doThrow(new IllegalStateException("no cache")).when(newsletterCampaignStorage).evictPageNumbers();
+
     newsletterService.deleteNewsletter(NEWSLETTER_ID, true, USERNAME);
 
     verify(newsletterWriter).delete(NEWSLETTER_ID, true);
     verify(newsletterWriter, never()).delete(NEWSLETTER_ID, false);
-    verify(pictures).deleteCopies(List.of(54L, 51L));
+    InOrder order = inOrder(pictures, newsletterCampaignStorage);
+    order.verify(pictures).deleteCopies(List.of(54L, 51L));
+    order.verify(newsletterCampaignStorage).evictPageNumbers();
   }
 
   @Test
@@ -660,11 +672,13 @@ class NewsletterServiceSaveTest {
     when(newsletterStorage.countEmails(Set.of(NEWSLETTER_ID))).thenReturn(Map.of(NEWSLETTER_ID, 2L));
     when(newsletterStorage.countReadableCampaigns(administrator, Set.of(NEWSLETTER_ID))).thenReturn(Map.of(NEWSLETTER_ID, 5L));
 
-    assertEquals(new NewsletterCampaignPage(List.of(new NewsletterCampaignSummary(first, newsletter, audience, 2, 5, true)), true),
+    assertEquals(new NewsletterCampaignPage(List.of(new NewsletterCampaignSummary(first, newsletter, audience, 2, 5, true, true)), true),
                  newsletterService.getSentCampaigns("week", 3, 1, USERNAME));
 
+    // A deleted newsletter is no longer edited, and the campaigns it keeps are still deleted by who manages it
     when(newsletterStorage.getNewslettersById(Set.of(NEWSLETTER_ID))).thenReturn(Map.of(NEWSLETTER_ID, stored(NewsletterAudienceType.ALL_USERS, true)));
     assertFalse(newsletterService.getSentCampaigns("week", 3, 1, USERNAME).campaigns().getFirst().manager());
+    assertTrue(newsletterService.getSentCampaigns("week", 3, 1, USERNAME).campaigns().getFirst().deletable());
     when(newsletterStorage.getReadableCampaigns(administrator, "full", 0, 2)).thenReturn(List.of(first));
     assertFalse(newsletterService.getSentCampaigns("full", 0, 1, USERNAME).hasMore());
     newsletterService.getSentCampaigns(null, -1, 1000, USERNAME);
@@ -710,8 +724,26 @@ class NewsletterServiceSaveTest {
     when(newsletterStorage.getReadableCampaigns(any(), any(), anyInt(), anyInt())).thenReturn(List.of(campaign(90)));
     when(newsletterStorage.getNewslettersById(any())).thenReturn(Map.of(NEWSLETTER_ID, stored(NewsletterAudienceType.PUBLIC, false)));
     when(newsletterStorage.getManagedNewsletterIds(Set.of(NEWSLETTER_ID), List.of(), USER_ID)).thenReturn(List.of(NEWSLETTER_ID), List.of());
-    assertTrue(newsletterService.getSentCampaigns(null, 0, 20, USERNAME).campaigns().getFirst().manager());
-    assertFalse(newsletterService.getSentCampaigns(null, 0, 20, USERNAME).campaigns().getFirst().manager());
+    NewsletterCampaignSummary managed = newsletterService.getSentCampaigns(null, 0, 20, USERNAME).campaigns().getFirst();
+    assertTrue(managed.manager());
+    assertTrue(managed.deletable());
+    NewsletterCampaignSummary read = newsletterService.getSentCampaigns(null, 0, 20, USERNAME).campaigns().getFirst();
+    assertFalse(read.manager());
+    assertFalse(read.deletable());
+  }
+
+  /** The campaigns a deleted newsletter keeps are deleted by the space administrator who managed it, who edits it no more */
+  @Test
+  void testAManagerOfADeletedNewsletterDeletesItsCampaignsAndEditsNothing() {
+    mockSpaceAdministrator();
+    when(newsletterStorage.getReadableCampaigns(any(), any(), anyInt(), anyInt())).thenReturn(List.of(campaign(90)));
+    when(newsletterStorage.getNewslettersById(any())).thenReturn(Map.of(NEWSLETTER_ID, stored(NewsletterAudienceType.PUBLIC, true)));
+    when(newsletterStorage.getManagedNewsletterIds(Set.of(NEWSLETTER_ID), List.of(), USER_ID)).thenReturn(List.of(NEWSLETTER_ID));
+
+    NewsletterCampaignSummary kept = newsletterService.getSentCampaigns(null, 0, 20, USERNAME).campaigns().getFirst();
+
+    assertFalse(kept.manager());
+    assertTrue(kept.deletable());
   }
 
   private void assertReader(NewsletterReader reader) {

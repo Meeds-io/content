@@ -37,6 +37,8 @@ import io.meeds.content.newsletter.constant.NewsletterAudienceType;
  *                         subscribed now, not when it was sent
  * @param campaignsCount how many campaigns of the newsletter the reader reads
  * @param manager        whether the reader manages the newsletter
+ * @param deletable      whether the reader may delete the campaign: they
+ *                         manage its newsletter, deleted or not
  */
 public record NewsletterCampaignRestEntity(long id,
                                            long newsletterId,
@@ -47,5 +49,6 @@ public record NewsletterCampaignRestEntity(long id,
                                            List<NewsletterAudienceRestEntity> audience,
                                            long emailsCount,
                                            long campaignsCount,
-                                           boolean manager) {
+                                           boolean manager,
+                                           boolean deletable) {
 }

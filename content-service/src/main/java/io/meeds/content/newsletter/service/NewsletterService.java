@@ -67,6 +67,7 @@ import io.meeds.content.newsletter.model.NewsletterSchedule;
 import io.meeds.content.newsletter.model.NewsletterSummary;
 import io.meeds.content.newsletter.model.NewsletterWaitingCampaign;
 import io.meeds.content.newsletter.model.NewsletterWrite;
+import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
 import io.meeds.content.newsletter.util.NewsletterEmailAddressUtils;
 import io.meeds.social.space.template.service.SpaceTemplateService;
@@ -109,6 +110,9 @@ public class NewsletterService {
   private static final Log     LOG                      = ExoLogger.getLogger(NewsletterService.class);
 
   private static final String  NOT_FOUND                = "Newsletter %s not found";
+
+  @Autowired
+  private NewsletterCampaignStorage newsletterCampaignStorage;
 
   @Autowired
   private NewsletterStorage    newsletterStorage;
@@ -234,6 +238,8 @@ public class NewsletterService {
                                                                                          audiences.getOrDefault(campaign.id(), List.of()),
                                                                                          emailsCounts.getOrDefault(campaign.newsletterId(), 0L),
                                                                                          counts.getOrDefault(campaign.newsletterId(), 0L),
+                                                                                         managed.contains(campaign.newsletterId())
+                                                                                             && !newsletters.get(campaign.newsletterId()).deleted(),
                                                                                          managed.contains(campaign.newsletterId())))
                                           .toList(),
                                       hasMore);
@@ -417,6 +423,13 @@ public class NewsletterService {
     }
     // Once the deletion is committed: nothing serves the pictures of the campaigns it cancelled or deleted
     newsletterPictureService.ifAvailable(pictures -> pictures.deleteCopies(deleted.fileIds()));
+    if (deleteCampaigns) {
+      try {
+        newsletterCampaignStorage.evictPageNumbers();
+      } catch (RuntimeException e) {
+        LOG.warn("The numbers kept for the pages of the deleted campaigns of newsletter {} can't be forgotten: they are kept a minute at most", newsletterId, e);
+      }
+    }
   }
 
   /**
@@ -693,9 +706,10 @@ public class NewsletterService {
                                 spaceService.isSuperManager(username));
   }
 
+  /** Those of the newsletters the reader manages, deleted or not: a deleted one is no longer edited, and its kept campaigns are still deleted */
   private Set<Long> getManagedIds(NewsletterReader reader, Map<Long, Newsletter> newsletters) {
     if (reader.administrator()) {
-      return newsletters.values().stream().filter(newsletter -> !newsletter.deleted()).map(Newsletter::id).collect(Collectors.toSet());
+      return Set.copyOf(newsletters.keySet());
     } else if (reader.managedSpaceIds().isEmpty() && reader.publicManagerId() == 0) {
       return Set.of();
     }

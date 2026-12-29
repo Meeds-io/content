@@ -92,6 +92,21 @@ class NewsletterPageNumbersCacheTest {
     assertEquals(1, read(90));
   }
 
+  /** A deleted campaign's numbers are forgotten alone, and those of a newsletter's campaigns deleted together all at once */
+  @Test
+  void testTheNumbersOfADeletedCampaignAreForgotten() {
+    assertEquals(1, read(92));
+    assertEquals(2, read(93));
+
+    newsletterCampaignStorage.evictPageNumbers(92);
+    assertEquals(3, read(92));
+    assertEquals(2, read(93));
+
+    newsletterCampaignStorage.evictPageNumbers();
+    assertEquals(4, read(92));
+    assertEquals(5, read(93));
+  }
+
   private int read(long campaignId) {
     return newsletterCampaignStorage.getPageNumbers(campaignId, () -> Map.of(ITEM, new ActivityListItemNumbers(reads.incrementAndGet(), 0))).get(ITEM).reactions();
   }

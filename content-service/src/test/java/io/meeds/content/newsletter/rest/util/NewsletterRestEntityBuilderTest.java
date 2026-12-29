@@ -185,6 +185,9 @@ class NewsletterRestEntityBuilderTest {
     assertEquals(NewsletterAudienceType.GUESTS, entity.audienceType());
     assertEquals(2, entity.emailsCount());
     assertEquals(5, entity.campaignsCount());
+    // Who manages a deleted newsletter edits it no more and still deletes the campaigns it keeps
+    assertFalse(entity.manager());
+    assertTrue(entity.deletable());
     for (NewsletterAudienceKind kind : List.of(NewsletterAudienceKind.ALL_USERS, NewsletterAudienceKind.INTERNAL, NewsletterAudienceKind.PUBLIC)) {
       assertEquals(kind.name(), toRestEntity(false, new NewsletterAudience(kind, null)).audienceType().name());
     }
@@ -253,7 +256,7 @@ class NewsletterRestEntityBuilderTest {
                                            false,
                                            Instant.EPOCH,
                                            Instant.EPOCH, null);
-    return builder.toRestEntity(new NewsletterCampaignPage(List.of(new NewsletterCampaignSummary(campaign, newsletter, List.of(audience), 2, 5, manager)), false),
+    return builder.toRestEntity(new NewsletterCampaignPage(List.of(new NewsletterCampaignSummary(campaign, newsletter, List.of(audience), 2, 5, manager, true)), false),
                                 "mary")
                   .campaigns()
                   .getFirst();

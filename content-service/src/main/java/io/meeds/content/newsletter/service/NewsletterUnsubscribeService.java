@@ -124,6 +124,11 @@ public class NewsletterUnsubscribeService {
     try {
       return newsletterDeliveryWriter.unsubscribe(delivery.campaignId(), delivery.recipientType(), delivery.recipientId());
     } catch (RuntimeException e) {
+      if (newsletterStorage.getCampaign(delivery.campaignId()) == null) {
+        // Deleted since the token was read: its links answer nothing any more, this one included
+        LOG.debug("An unsubscription from campaign {} was refused: the campaign was deleted meanwhile", delivery.campaignId(), e);
+        return false;
+      }
       LOG.debug("An unsubscription from campaign {} was refused, as when asked twice at once: it is recorded again", delivery.campaignId(), e);
       return newsletterDeliveryWriter.unsubscribe(delivery.campaignId(), delivery.recipientType(), delivery.recipientId());
     }

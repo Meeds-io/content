@@ -23,12 +23,15 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 import org.exoplatform.commons.exception.ObjectNotFoundException;
+import org.exoplatform.services.log.ExoLogger;
+import org.exoplatform.services.log.Log;
 
 import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.CampaignStatus;
 import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.model.NewsletterCampaign;
 import io.meeds.content.newsletter.model.NewsletterCampaignWrite;
+import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
 
 /**
@@ -40,11 +43,16 @@ import io.meeds.content.newsletter.storage.NewsletterStorage;
 @Profile("layout")
 public class NewsletterCampaignDeletionService {
 
+  private static final Log         LOG = ExoLogger.getLogger(NewsletterCampaignDeletionService.class);
+
   @Autowired
   private NewsletterService        newsletterService;
 
   @Autowired
   private NewsletterStorage        newsletterStorage;
+
+  @Autowired
+  private NewsletterCampaignStorage newsletterCampaignStorage;
 
   @Autowired
   private NewsletterCampaignWriter newsletterCampaignWriter;
@@ -82,6 +90,11 @@ public class NewsletterCampaignDeletionService {
     }
     // Once the deletion is committed: nothing serves its pictures
     newsletterPictureService.deleteCopies(deleted.fileIds());
+    try {
+      newsletterCampaignStorage.evictPageNumbers(campaignId);
+    } catch (RuntimeException e) {
+      LOG.warn("The numbers kept for the page of the deleted campaign {} can't be forgotten: they are kept a minute at most", campaignId, e);
+    }
   }
 
   private static ObjectNotFoundException notFound(long campaignId) {
