@@ -27,7 +27,7 @@ public enum NewsletterSkipNotice {
   NOT_MANAGED,
   /** It could not be prepared */
   FAILED,
-  /** A content it lists failed what its approval asked of it, who may open it having changed: it is prepared again and waits for a new approval */
+  /** A content it lists failed what its approval asked of it: it is prepared again and waits for a new approval */
   CONTENT_CHANGED;
 
   /**

@@ -164,7 +164,7 @@ public class NewsletterCampaignRest {
     @ApiResponse(responseCode = "404", description = "The campaign does not exist, or its newsletter is deleted or not managed by the user"),
     @ApiResponse(responseCode = "409",
                  description = "The campaign is not sent: the body is a message code. newsletter.campaign.notWaiting: it no longer waits for an "
-                     + "approval. newsletter.contentChanged: who may open a content it lists changed, or the content is gone or hidden, it is prepared again. "
+                     + "approval. newsletter.contentChanged: a content it lists fails what is read again of it, it is prepared again. "
                      + "newsletter.campaign.lastEditorNoLongerManages: who answers for its content no longer manages the newsletter, it is "
                      + "ended. newsletter.send.tryAgain: the approval is to make again."),
   })
