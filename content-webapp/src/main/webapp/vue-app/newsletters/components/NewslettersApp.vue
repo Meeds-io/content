@@ -37,7 +37,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
           @filter-text-input-end-typing="search"
           @filter-expand="searching = $event">
           <template #left>
-            <h2 class="text-title my-0">{{ $t('newsletters.title') }}</h2>
+            <h2 class="text-title my-0 ms-n4">{{ $t('newsletters.title') }}</h2>
           </template>
         </application-toolbar>
         <v-btn

@@ -8,6 +8,7 @@
       "application": {
         "title": "Newsletters",
         "url": "./newsletters",
+        "sameTab": true,
         "icon": "fa-newspaper",
         "active": true,
         "mandatory": false,
