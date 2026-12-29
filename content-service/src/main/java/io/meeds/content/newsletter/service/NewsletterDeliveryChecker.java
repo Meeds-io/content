@@ -80,8 +80,9 @@ import io.meeds.social.cms.service.ContentLinkPluginService;
 /**
  * Says, right before an email leaves, whether its recipient still gets it and
  * what it shows them, and, before a campaign that waits is approved, whether
- * each content it lists still exists, is no post hidden since and is still
- * open to its audience. It writes nothing. Who may open the contents is read
+ * each content it lists still exists, is no post hidden since, is still
+ * open to its audience and, for user recipients, is as open as the campaign
+ * stores it. It writes nothing. Who may open the contents is read
  * once for the emails of a batch: narrowed meanwhile, it reaches the next batch. All
  * the rest is read for each email: changed after that, it reaches that email
  * alone. The numbers a campaign's page shows follow the same reading of who
@@ -175,8 +176,8 @@ public class NewsletterDeliveryChecker {
    *                      newsletter
    * @return            what its approval writes as its sending starts: the
    *                    numbers its emails show and the readers its content
-   *                    links no longer admit; or that a content is no
-   *                    longer listed
+   *                    links no longer admit; or that a content fails
+   *                    what is asked of it
    */
   public NewsletterApprovalReading readApproval(long campaignId, String editor) {
     List<NewsletterCampaignItem> items = newsletterDeliveryStorage.getItems(campaignId);

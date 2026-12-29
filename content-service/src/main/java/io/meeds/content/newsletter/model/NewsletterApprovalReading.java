@@ -24,16 +24,17 @@ import java.util.List;
  * What is read again of a campaign that waits, for its approval
  *
  * @param changed       whether a content it lists no longer exists, is a
- *                        post hidden since or is no longer open to its
- *                        audience: it is then composed again, and nothing
- *                        else is read
+ *                        post hidden since, is no longer open to its
+ *                        audience or, for user recipients, is open to
+ *                        fewer people than the campaign stores: it is then
+ *                        composed again, and nothing else is read
  * @param numbered      the contents its emails show numbers of, with those
  *                        numbers as read now
  * @param closedReaders the readers a content link's title is no longer for
  */
 public record NewsletterApprovalReading(boolean changed, List<NewsletterCampaignItem> numbered, List<NewsletterContentLinkReader> closedReaders) {
 
-  /** A content the campaign lists no longer exists, is hidden or is no longer open to its audience */
+  /** A content the campaign lists fails what its approval asks of it */
   public static final NewsletterApprovalReading CHANGED = new NewsletterApprovalReading(true, List.of(), List.of());
 
 }

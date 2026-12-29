@@ -169,11 +169,12 @@ class NewsletterCampaignRestTest {
     when(newsletterApprovalService.countRecipients(org.mockito.ArgumentMatchers.eq(91L), any())).thenReturn(12L);
     MockHttpServletResponse response = mockMvc.perform(get("/newsletters/campaigns/91/recipients/count")).andReturn().getResponse();
     assertEquals(200, response.getStatus());
-    assertEquals("{\"count\":12,\"warning\":null}", response.getContentAsString());
+    assertEquals("{\"count\":12,\"warning\":null,\"publicAudience\":false}", response.getContentAsString());
     assertEquals("no-store, private", response.getHeader("Cache-Control"));
 
     when(newsletterApprovalService.getContentWarning(org.mockito.ArgumentMatchers.eq(91L), any())).thenReturn(NewsletterContentWarning.NOTHING_NEW);
-    assertEquals("{\"count\":12,\"warning\":\"NOTHING_NEW\"}",
+    when(newsletterApprovalService.isPublic(org.mockito.ArgumentMatchers.eq(91L), any())).thenReturn(true);
+    assertEquals("{\"count\":12,\"warning\":\"NOTHING_NEW\",\"publicAudience\":true}",
                  mockMvc.perform(get("/newsletters/campaigns/91/recipients/count")).andReturn().getResponse().getContentAsString());
     // The newsletter's own count, of the audience last saved, is another one
     verify(newsletterCampaignService, never()).countRecipients(anyLong(), any());

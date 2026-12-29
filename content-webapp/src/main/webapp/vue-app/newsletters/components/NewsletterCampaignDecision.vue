@@ -50,6 +50,8 @@ export default {
     newsletter: null,
     recipientsCount: 0,
     warning: null,
+    // Whether the audience the campaign was prepared for is Public, as its count answers
+    publicAudience: false,
     // While a request of a decision is not answered, another one is not made
     deciding: false,
     dateFormat: {year: 'numeric', month: 'short', day: 'numeric'},
@@ -59,12 +61,11 @@ export default {
     name() {
       return escapeHtml(this.newsletter?.name || '');
     },
-    // A Public newsletter with no email address is sent to no one: it is published, as Send now says. The
-    // audience is the newsletter's as the row shows it, which is the campaign's unless it was changed while
-    // the campaign waited
+    // A campaign prepared for a Public audience with no email address is sent to no one: it is published,
+    // as Send now says
     approveMessage() {
       let message;
-      if (this.newsletter?.audienceType === 'PUBLIC' && !this.recipientsCount) {
+      if (this.publicAudience && !this.recipientsCount) {
         message = this.$t('newsletters.send.publish', {0: this.name});
       } else if (this.recipientsCount === 1) {
         message = this.$t('newsletters.send.messageOne', {0: this.name});
@@ -101,6 +102,7 @@ export default {
         .then(recipients => {
           this.recipientsCount = recipients.count;
           this.warning = recipients.warning || null;
+          this.publicAudience = !!recipients.publicAudience;
           this.deciding = false;
           this.$refs.approveDialog.open();
         })

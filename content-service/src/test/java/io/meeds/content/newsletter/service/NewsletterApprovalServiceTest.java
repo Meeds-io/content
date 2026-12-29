@@ -19,9 +19,11 @@
 package io.meeds.content.newsletter.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -363,6 +365,7 @@ class NewsletterApprovalServiceTest {
       assertRefused("newsletter.campaign.notWaiting", () -> service.cancel(CAMPAIGN_ID, "manager"));
       assertRefused("newsletter.campaign.notWaiting", () -> service.countRecipients(CAMPAIGN_ID, "manager"));
       assertRefused("newsletter.campaign.notWaiting", () -> service.getContentWarning(CAMPAIGN_ID, "manager"));
+      assertRefused("newsletter.campaign.notWaiting", () -> service.isPublic(CAMPAIGN_ID, "manager"));
     }
     verifyNoInteractions(newsletterCampaignWriter, newsletterDeliveryChecker, newsletterRecipientReader, newsletterPictureService);
   }
@@ -408,6 +411,16 @@ class NewsletterApprovalServiceTest {
     verify(newsletterStorage, never()).getAudience(anyLong());
   }
 
+  /** Whether it is published rather than sent is said of the audience it was prepared for, never of its newsletter's of now */
+  @Test
+  void testAWaitingCampaignIsPublicWhenTheAudienceItWasPreparedForIs() throws Exception {
+    when(newsletterStorage.getCampaignAudience(CAMPAIGN_ID)).thenReturn(AUDIENCE, List.of(new NewsletterAudience(NewsletterAudienceKind.PUBLIC, null)));
+
+    assertFalse(service.isPublic(CAMPAIGN_ID, "manager"));
+    assertTrue(service.isPublic(CAMPAIGN_ID, "manager"));
+    verify(newsletterStorage, never()).getAudience(anyLong());
+  }
+
   /** What its approver is warned of is what its preparation found, read as stored: nothing is read again of its page */
   @Test
   void testTheWarningOfAWaitingCampaignIsTheOneItsPreparationStored() throws Exception {
@@ -424,6 +437,7 @@ class NewsletterApprovalServiceTest {
     assertThrows(ObjectNotFoundException.class, () -> service.cancel(CAMPAIGN_ID, username));
     assertThrows(ObjectNotFoundException.class, () -> service.countRecipients(CAMPAIGN_ID, username));
     assertThrows(ObjectNotFoundException.class, () -> service.getContentWarning(CAMPAIGN_ID, username));
+    assertThrows(ObjectNotFoundException.class, () -> service.isPublic(CAMPAIGN_ID, username));
   }
 
   private static void assertRefused(String messageCode, org.junit.jupiter.api.function.Executable call) {

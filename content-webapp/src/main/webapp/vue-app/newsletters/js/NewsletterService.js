@@ -86,7 +86,8 @@ export function sendNow(id, requestId) {
 /**
  * @param {number} campaignId a campaign that waits for an approval
  * @returns {Promise} what its approval is confirmed with: `count`, how many users and email addresses it
- * reaches now, and `warning`, what its preparation found that its manager is warned of, if anything
+ * reaches now, `warning`, what its preparation found that its manager is warned of, if anything, and
+ * `publicAudience`, whether the audience it was prepared for is Public
  */
 export function countCampaignRecipients(campaignId) {
   return fetch(`${BASE_URL}/campaigns/${campaignId}/recipients/count`, {credentials: 'include'})

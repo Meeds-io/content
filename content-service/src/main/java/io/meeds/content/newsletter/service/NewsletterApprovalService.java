@@ -31,6 +31,7 @@ import org.exoplatform.services.log.Log;
 import io.meeds.content.activitylist.service.ActivityListService;
 import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.CampaignStatus;
+import io.meeds.content.newsletter.constant.NewsletterAudienceKind;
 import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.model.Newsletter;
@@ -93,8 +94,9 @@ public class NewsletterApprovalService {
   /**
    * Approves a campaign that waits: it is sent as it was prepared, on the day
    * of its approval, when every content it lists still exists, is no post
-   * hidden since and is still open to its audience. Otherwise it is not
-   * sent: prepared again when a content fails that, to wait for a new
+   * hidden since, is still open to its audience and, for user recipients, is
+   * as open as the campaign stores it. Otherwise it is not sent: prepared
+   * again when a content fails that, to wait for a new
    * approval, and ended when who answers for its content no longer manages
    * the newsletter. Its managers are told of both.
    * <p>
@@ -177,6 +179,22 @@ public class NewsletterApprovalService {
     return newsletterRecipientReader.count(campaign.newsletterId(),
                                            newsletterStorage.getCampaignAudience(campaignId),
                                            newsletterCampaignStorage.getLastEmailId(campaignId));
+  }
+
+  /**
+   * @param  campaignId                         a campaign that waits
+   * @param  username                           the manager
+   * @return                                    whether the audience it was
+   *                                            prepared for is Public
+   * @throws ObjectNotFoundException            when no campaign has that id,
+   *                                              or its newsletter is
+   *                                              deleted or not managed by
+   *                                              the user
+   * @throws NewsletterCampaignRefusedException when it no longer waits
+   */
+  public boolean isPublic(long campaignId, String username) throws ObjectNotFoundException, NewsletterCampaignRefusedException {
+    getWaitingCampaign(campaignId, username);
+    return newsletterStorage.getCampaignAudience(campaignId).stream().anyMatch(entry -> entry.kind() == NewsletterAudienceKind.PUBLIC);
   }
 
   /**

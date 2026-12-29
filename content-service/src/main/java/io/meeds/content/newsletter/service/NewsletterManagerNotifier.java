@@ -102,9 +102,8 @@ public class NewsletterManagerNotifier {
 
   /**
    * Tells the managers that the campaign of an occurrence was not sent as
-   * one of them approved it: a content it lists no longer exists, is hidden
-   * or is no longer open to its audience, so it is prepared again and waits
-   * for a new approval
+   * one of them approved it: a content it lists failed what the approval
+   * asked of it, so it is prepared again and waits for a new approval
    *
    * @param newsletterId the newsletter
    * @param run          the occurrence

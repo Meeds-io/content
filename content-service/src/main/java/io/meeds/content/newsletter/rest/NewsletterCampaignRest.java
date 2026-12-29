@@ -40,6 +40,7 @@ import org.exoplatform.commons.file.services.FileStorageException;
 import org.exoplatform.social.rest.api.RestUtils;
 
 import io.meeds.content.newsletter.constant.NewsletterMessages;
+import io.meeds.content.newsletter.rest.model.NewsletterCampaignRecipientsRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterRecipientsCountRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterSendRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterTestRestEntity;
@@ -155,14 +156,15 @@ public class NewsletterCampaignRest {
   @Operation(summary = "Approves a newsletter campaign that waits for an approval",
              method = "POST",
              description = "Sends, as it was prepared, a scheduled campaign that waits for the approval of a manager of its newsletter. "
-                 + "What it lists is read again first: a content that no longer exists, a post hidden since, or a content no longer "
-                 + "open to its audience leaves it unsent, prepared again to wait for a new approval.")
+                 + "What it lists is read again first: a content that no longer exists, a post hidden since, a content no longer "
+                 + "open to its audience, or one open to fewer people than when the campaign was prepared, leaves it unsent, "
+                 + "prepared again to wait for a new approval.")
   @ApiResponses(value = {
     @ApiResponse(responseCode = "204", description = "The campaign is being sent"),
     @ApiResponse(responseCode = "404", description = "The campaign does not exist, or its newsletter is deleted or not managed by the user"),
     @ApiResponse(responseCode = "409",
                  description = "The campaign is not sent: the body is a message code. newsletter.campaign.notWaiting: it no longer waits for an "
-                     + "approval. newsletter.contentChanged: a content it lists no longer exists, is hidden or is no longer open to its audience, it is prepared again. "
+                     + "approval. newsletter.contentChanged: who may open a content it lists changed, or the content is gone or hidden, it is prepared again. "
                      + "newsletter.campaign.lastEditorNoLongerManages: who answers for its content no longer manages the newsletter, it is "
                      + "ended. newsletter.send.tryAgain: the approval is to make again."),
   })
@@ -204,8 +206,8 @@ public class NewsletterCampaignRest {
   @Operation(summary = "Counts the recipients of a newsletter campaign that waits for an approval",
              method = "GET",
              description = "Returns how many users and email addresses the approval of the campaign reaches now, those of the audience it "
-                 + "was prepared for, and what its manager is warned of, as its preparation found it: an Activity List with no space or news "
-                 + "target selected, or Activity Lists that had nothing new to list.")
+                 + "was prepared for, whether that audience is Public, and what its manager is warned of, as its preparation found it: an "
+                 + "Activity List with no space or news target selected, or Activity Lists that had nothing new to list.")
   @ApiResponses(value = {
     @ApiResponse(responseCode = "200", description = "Request fulfilled"),
     @ApiResponse(responseCode = "404", description = "The campaign does not exist, or its newsletter is deleted or not managed by the user"),
@@ -217,7 +219,9 @@ public class NewsletterCampaignRest {
       long count = newsletterApprovalService.countRecipients(id, username);
       return ResponseEntity.ok()
                            .cacheControl(NO_STORE)
-                           .body(new NewsletterRecipientsCountRestEntity(count, newsletterApprovalService.getContentWarning(id, username)));
+                           .body(new NewsletterCampaignRecipientsRestEntity(count,
+                                                                            newsletterApprovalService.getContentWarning(id, username),
+                                                                            newsletterApprovalService.isPublic(id, username)));
     } catch (ObjectNotFoundException _) {
       return ResponseEntity.notFound().cacheControl(NO_STORE).build();
     } catch (NewsletterCampaignRefusedException e) {
