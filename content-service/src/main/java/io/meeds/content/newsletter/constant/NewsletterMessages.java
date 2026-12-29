@@ -69,8 +69,9 @@ public final class NewsletterMessages {
   public static final String CAMPAIGN_NOT_WAITING  = "newsletter.campaign.notWaiting";
 
   /**
-   * A content the campaign lists no longer exists or is no longer open to its
-   * audience: it is prepared again, and waits for a new approval.
+   * A content the campaign lists would no longer be listed to its audience:
+   * it no longer exists, a post was hidden, or a recipient may no longer open
+   * it. The campaign is prepared again, and waits for a new approval.
    */
   public static final String CONTENT_CHANGED       = "newsletter.contentChanged";
 

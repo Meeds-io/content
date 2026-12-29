@@ -66,7 +66,6 @@ import io.meeds.content.newsletter.entity.NewsletterEmailEntity;
 import io.meeds.content.newsletter.entity.NewsletterEntity;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
-import io.meeds.content.newsletter.model.NewsletterCampaignWrite;
 import io.meeds.content.newsletter.model.NewsletterContentLinkReader;
 import io.meeds.content.newsletter.model.NewsletterDelivery;
 import io.meeds.content.newsletter.model.NewsletterDeliveryBatch;

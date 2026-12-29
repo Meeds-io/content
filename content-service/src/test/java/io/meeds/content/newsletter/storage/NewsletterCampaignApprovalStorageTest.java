@@ -57,7 +57,6 @@ import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
-import io.meeds.content.newsletter.entity.NewsletterCampaignFileEntity;
 import io.meeds.content.newsletter.entity.NewsletterEmailEntity;
 import io.meeds.content.newsletter.entity.NewsletterEntity;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
@@ -408,7 +407,6 @@ public class NewsletterCampaignApprovalStorageTest extends AbstractSpringConfigu
     // Nothing of it is served, nothing of it is approved
     assertNull(newsletterCampaignStorage.getLinksSecret(id));
     assertFalse(newsletterCampaignWriter.approve(id, APPROVAL, 1, List.of(), List.of()));
-    assertTrue(newsletterCampaignStorage.getCancelledWithPictures(10).isEmpty());
     assertEquals(CampaignStatus.WAITING, newsletterCampaignDAO.findById(kept).orElseThrow().getStatus());
     assertEquals(List.of(71L), newsletterCampaignFileDAO.findFileIds(kept));
   }
@@ -571,26 +569,8 @@ public class NewsletterCampaignApprovalStorageTest extends AbstractSpringConfigu
     assertTrue(newsletterCampaignFileDAO.findFileIds(again).isEmpty());
     assertEquals(List.of(53L), newsletterCampaignFileDAO.findFileIds(sent));
     assertEquals(List.of(71L), newsletterCampaignFileDAO.findFileIds(kept));
-    assertTrue(newsletterCampaignStorage.getCancelledWithPictures(10).isEmpty());
     // Deleted once
     assertEquals(NewsletterCampaignWrite.REFUSED, newsletterWriter.delete(newsletterId));
-  }
-
-  /** A cancelled campaign that still holds picture records is found for the schedule job's turn, which deletes them */
-  @Test
-  public void testTheRecordsACancelledCampaignStillHoldsAreFound() {
-    long newsletterId = createNewsletter("approval-17");
-    long cancelled = createCampaign(newsletterId, 1, CampaignStatus.CANCELLED);
-    long waiting = createWaitingCampaign(newsletterId, 2, List.of(71L));
-    newsletterCampaignFileDAO.save(new NewsletterCampaignFileEntity(null, cancelled, 0, 51L));
-    restartTransaction();
-
-    assertEquals(List.of(cancelled), newsletterCampaignStorage.getCancelledWithPictures(10));
-    assertEquals(List.of(51L), newsletterCampaignWriter.deleteFiles(cancelled));
-    restartTransaction();
-
-    assertTrue(newsletterCampaignStorage.getCancelledWithPictures(10).isEmpty());
-    assertEquals(List.of(71L), newsletterCampaignFileDAO.findFileIds(waiting));
   }
 
   /**

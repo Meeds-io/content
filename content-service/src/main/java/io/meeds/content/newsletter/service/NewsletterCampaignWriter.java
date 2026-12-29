@@ -199,15 +199,6 @@ public class NewsletterCampaignWriter {
     return newsletterCampaignStorage.skipWaiting(id);
   }
 
-  /**
-   * @return the files of a cancelled campaign's pictures, which nothing
-   *         serves: their records are deleted, the caller deletes the files
-   */
-  @ContainerTransactional(atomic = true)
-  public List<Long> deleteFiles(long id) {
-    return newsletterCampaignStorage.deleteFiles(id);
-  }
-
   @ContainerTransactional(atomic = true)
   public boolean markSent(long id) {
     return newsletterCampaignStorage.markSent(id, Instant.now());

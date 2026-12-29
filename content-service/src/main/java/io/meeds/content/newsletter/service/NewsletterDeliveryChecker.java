@@ -160,10 +160,11 @@ public class NewsletterDeliveryChecker {
 
   /**
    * Reads again what a campaign that waits for an approval lists, as its
-   * preparation selected it: each content must still exist and still be
-   * listed to the campaign's audience, by the rule that listed it, the
-   * users' memberships and the content's access being those of now. Its
-   * design is not read. It writes nothing.
+   * preparation selected it: each content must still be listed to the
+   * campaign's audience by the Activity List's own rule, which a content
+   * that no longer exists, a post hidden since and a content no longer open
+   * to that audience fail, the users' memberships and the content's access
+   * being those of now. Its design is not read. It writes nothing.
    *
    * @param  campaignId a campaign that waits
    * @param  editor     who answers for its content, and manages its
@@ -178,7 +179,7 @@ public class NewsletterDeliveryChecker {
       AudienceAccess access = newsletterRecipientsService.getCampaignAccess(newsletterStorage.getCampaignAudience(campaignId), editor);
       ActivityListAudience audience = access.isEveryUserRecipient() ? ActivityListAudience.everyUserRecipient(access.recipientsAccess()::noUserRecipientOutside) :
                                                                     ActivityListAudience.lastEditor(access.editor());
-      if (!items.stream().allMatch(item -> isStillListed(item, audience))) {
+      if (!items.stream().allMatch(item -> activityListService.isItemListed(item.toSelection(), audience))) {
         return NewsletterApprovalReading.CHANGED;
       }
     }
@@ -368,15 +369,6 @@ public class NewsletterDeliveryChecker {
   private boolean isOpenToAddresses(NewsletterCampaignItem item, NewsletterCampaignItem current, AudienceAccess access) {
     return access.isEveryUserRecipient() ? current == item
                                          : activityListService.isItemOpen(item.toSelection(), ActivityListAudience.lastEditor(access.editor()));
-  }
-
-  /**
-   * The rule that lists a content answers that one that no longer exists is
-   * open, nothing being left to protect; a selection made now would not list
-   * it, so whether it exists is asked first
-   */
-  private boolean isStillListed(NewsletterCampaignItem item, ActivityListAudience audience) {
-    return activityListService.getItemAccess(item.toSelection()) != null && activityListService.isItemOpen(item.toSelection(), audience);
   }
 
   /** @return the item itself unless its access is narrower now */

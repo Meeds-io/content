@@ -482,20 +482,12 @@ public class NewsletterCampaignStorage {
   }
 
   /**
-   * @param  limit how many to return
-   * @return       the cancelled campaigns whose pictures are still recorded
-   */
-  public List<Long> getCancelledWithPictures(int limit) {
-    return newsletterCampaignDAO.findWithFiles(CampaignStatus.CANCELLED, PageRequest.of(0, limit));
-  }
-
-  /**
    * Deletes the records of a campaign's pictures
    *
    * @return the pictures' files, for the caller to delete once this is
    *         committed
    */
-  public List<Long> deleteFiles(long id) {
+  List<Long> deleteFiles(long id) {
     List<Long> fileIds = newsletterCampaignFileDAO.findFileIds(id);
     newsletterCampaignFileDAO.deleteByCampaign(id);
     return fileIds;

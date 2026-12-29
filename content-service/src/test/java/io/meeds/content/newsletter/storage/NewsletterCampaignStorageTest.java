@@ -47,7 +47,6 @@ import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
 import io.meeds.content.newsletter.entity.NewsletterEntity;
-import io.meeds.content.newsletter.model.NewsletterCampaignWrite;
 import io.meeds.content.newsletter.model.NewsletterEmailContent;
 import io.meeds.content.newsletter.model.NewsletterTest;
 import io.meeds.content.newsletter.service.NewsletterCampaignWriter;

@@ -492,9 +492,8 @@ class NewsletterDeliveryCheckerTest {
     NewsletterCampaignItem orphan = new NewsletterCampaignItem(3, "news", "8", CampaignItemAccess.ALL_USERS, 0, false);
     when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of(article, post, orphan));
     when(newsletterRecipientsService.getCampaignAccess(AUDIENCE, "editor")).thenReturn(AudienceAccess.everyUserRecipient(spaceId -> spaceId == 5));
-    when(activityListService.getItemAccess(any())).thenReturn(ActivityListItemAccess.ALL_USERS);
     ArgumentCaptor<ActivityListAudience> audience = ArgumentCaptor.forClass(ActivityListAudience.class);
-    when(activityListService.isItemOpen(any(), audience.capture())).thenReturn(true);
+    when(activityListService.isItemListed(any(), audience.capture())).thenReturn(true);
     String email = ActivityListNumbersUtils.toSlot("news", "7", "{0} & {1}") + ActivityListNumbersUtils.toSlot("news", "8", "{0} & {1}");
     when(newsletterCampaignStorage.getEmail(CAMPAIGN)).thenReturn(new NewsletterEmailContent("s", email, email));
     // The numbers of the post exist: its email shows none, so they are not read
@@ -509,9 +508,9 @@ class NewsletterDeliveryCheckerTest {
 
     assertEquals(new NewsletterApprovalReading(false, List.of(article.withNumbers(new ActivityListItemNumbers(24, 8))), List.of(EVERYONE)), reading);
     // Each content is asked of the rule that listed it, for every user recipient of the campaign's own audience
-    verify(activityListService).isItemOpen(eq(ARTICLE), any());
-    verify(activityListService).isItemOpen(eq(post.toSelection()), any());
-    verify(activityListService).isItemOpen(eq(orphan.toSelection()), any());
+    verify(activityListService).isItemListed(eq(ARTICLE), any());
+    verify(activityListService).isItemListed(eq(post.toSelection()), any());
+    verify(activityListService).isItemListed(eq(orphan.toSelection()), any());
     for (ActivityListAudience asked : audience.getAllValues()) {
       assertEquals(ActivityListAudienceKind.EVERY_USER_RECIPIENT, asked.kind());
       assertTrue(asked.recipientsAccess().noUserRecipientOutside(5));
@@ -523,34 +522,29 @@ class NewsletterDeliveryCheckerTest {
   }
 
   /**
-   * A content that no longer exists would not be listed now, though the rule
-   * answers that nothing is left to protect of it; nor would one the rule no
-   * longer opens to every user recipient. One of several is enough: nothing
-   * else is read, and the campaign is composed again.
+   * A content the Activity List would no longer list to the campaign's
+   * audience, one of several being enough, is a campaign to compose again:
+   * nothing else is read of it. The rule that only says whether a content is
+   * open, which answers yes of one that no longer exists, is not the one
+   * asked.
    */
   @Test
-  void testAWaitingCampaignThatListsAContentGoneOrNoLongerOpenIsReadAsChanged() {
+  void testAWaitingCampaignThatListsAContentNoLongerListedIsReadAsChanged() {
     NewsletterCampaignItem article = item(CampaignItemAccess.ALL_USERS, 0, false);
     NewsletterCampaignItem post = new NewsletterCampaignItem(2, "activity", "12", CampaignItemAccess.SPACE, 5, false);
     when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of(article, post));
-    lenient().when(activityListService.getItemAccess(ARTICLE)).thenReturn(ActivityListItemAccess.ALL_USERS);
-    lenient().when(activityListService.isItemOpen(eq(ARTICLE), any())).thenReturn(true);
+    lenient().when(activityListService.isItemListed(eq(ARTICLE), any())).thenReturn(true);
+    lenient().when(activityListService.isItemOpen(any(), any())).thenReturn(true);
+    lenient().when(activityListService.getItemAccess(any())).thenReturn(ActivityListItemAccess.ALL_USERS);
 
-    // Gone
-    when(activityListService.getItemAccess(post.toSelection())).thenReturn(null);
-    lenient().when(activityListService.isItemOpen(eq(post.toSelection()), any())).thenReturn(true);
+    when(activityListService.isItemListed(eq(post.toSelection()), any())).thenReturn(false);
     assertSame(NewsletterApprovalReading.CHANGED, checker.readApproval(CAMPAIGN, "editor"));
-
-    // There, and no longer open to every user recipient
-    when(activityListService.getItemAccess(post.toSelection())).thenReturn(ActivityListItemAccess.ofSpace(6));
-    when(activityListService.isItemOpen(eq(post.toSelection()), any())).thenReturn(false);
-    assertSame(NewsletterApprovalReading.CHANGED, checker.readApproval(CAMPAIGN, "editor"));
-
-    // There and open again: the campaign is read whole
-    when(activityListService.isItemOpen(eq(post.toSelection()), any())).thenReturn(true);
-    assertFalse(checker.readApproval(CAMPAIGN, "editor").changed());
-
     verify(activityListService, never()).getItemNumbers(any());
+    verify(newsletterDeliveryStorage, never()).getLinkReaders(CAMPAIGN);
+
+    // Listed again: the campaign is read whole
+    when(activityListService.isItemListed(eq(post.toSelection()), any())).thenReturn(true);
+    assertFalse(checker.readApproval(CAMPAIGN, "editor").changed());
     verify(newsletterDeliveryStorage, times(1)).getLinkReaders(CAMPAIGN);
   }
 
@@ -559,8 +553,7 @@ class NewsletterDeliveryCheckerTest {
   void testAWaitingPublicCampaignIsReadAsItsLastEditor() {
     when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of(item(CampaignItemAccess.NO_USER, 0, false)));
     when(newsletterRecipientsService.getCampaignAccess(AUDIENCE, "editor")).thenReturn(AudienceAccess.editor("editor"));
-    when(activityListService.getItemAccess(ARTICLE)).thenReturn(ActivityListItemAccess.NO_USER);
-    when(activityListService.isItemOpen(ARTICLE, ActivityListAudience.lastEditor("editor"))).thenReturn(true, false);
+    when(activityListService.isItemListed(ARTICLE, ActivityListAudience.lastEditor("editor"))).thenReturn(true, false);
 
     assertEquals(new NewsletterApprovalReading(false, List.of(), List.of()), checker.readApproval(CAMPAIGN, "editor"));
     assertSame(NewsletterApprovalReading.CHANGED, checker.readApproval(CAMPAIGN, "editor"));
@@ -583,7 +576,7 @@ class NewsletterDeliveryCheckerTest {
   @Test
   void testAContentThatCantBeReadFailsTheReadingOfAWaitingCampaign() {
     when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of(item(CampaignItemAccess.ALL_USERS, 0, false)));
-    when(activityListService.getItemAccess(ARTICLE)).thenThrow(new IllegalStateException("storage"));
+    when(activityListService.isItemListed(eq(ARTICLE), any())).thenThrow(new IllegalStateException("storage"));
 
     assertThrows(IllegalStateException.class, () -> checker.readApproval(CAMPAIGN, "editor"));
   }

@@ -464,7 +464,6 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
     // The records of the cancelled campaign's pictures went with the deletion, which names their files
     assertEquals(List.of(51L), deleted.fileIds());
     assertTrue(!newsletterCampaignStorage.hasPicture(waiting, 51));
-    assertTrue(newsletterCampaignStorage.getCancelledWithPictures(10).isEmpty());
     assertTrue(newsletterCampaignStorage.hasPicture(kept, 61));
   }
 

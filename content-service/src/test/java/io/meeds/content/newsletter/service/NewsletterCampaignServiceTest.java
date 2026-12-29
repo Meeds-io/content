@@ -890,18 +890,6 @@ class NewsletterCampaignServiceTest {
     verify(newsletterCampaignStorage, never()).getPreparation(92L);
   }
 
-  /** Their records are deleted in a transaction, their files once it is committed */
-  @Test
-  void testTheScheduleJobDeletesThePicturesOfTheCancelledCampaigns() {
-    doNothing().when(service).restartTransaction();
-    when(newsletterCampaignStorage.getCancelledWithPictures(100)).thenReturn(List.of(95L));
-    when(newsletterCampaignWriter.deleteFiles(95)).thenReturn(List.of(51L, 52L));
-
-    service.runScheduled();
-
-    verify(newsletterPictureService).deleteCopies(List.of(51L, 52L));
-  }
-
   private void scheduled(NewsletterSendingMode mode) {
     lenient().when(newsletterCampaignStorage.getPreparation(SCHEDULED_ID)).thenReturn(new NewsletterPreparation(SCHEDULED_ID, ID, CampaignKind.CAMPAIGN, 7, "secret", RUN, mode));
     lenient().when(newsletterCampaignWriter.claim(eq(SCHEDULED_ID), eq(3), any())).thenReturn(1, 2, 3, 0);

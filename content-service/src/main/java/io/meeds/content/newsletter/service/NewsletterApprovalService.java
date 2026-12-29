@@ -96,6 +96,15 @@ public class NewsletterApprovalService {
    * audience. Otherwise it is not sent: prepared again when a content
    * changed, to wait for a new approval, and ended when who answers for its
    * content no longer manages the newsletter. Its managers are told of both.
+   * <p>
+   * The reading and the write are two steps, and the write states only that
+   * the campaign still waits. A content that changes between them is sent
+   * as read: the sender reads it again at each of its turns, as it does of
+   * any campaign being sent. A campaign another approval gave back to its
+   * preparation, and that was composed again between them, is sent as that
+   * composition left it, which listed its contents as it was composed; the
+   * numbers read of the earlier one find no content to be written on, and
+   * its emails show none.
    *
    * @param  campaignId                         the campaign
    * @param  username                           the manager

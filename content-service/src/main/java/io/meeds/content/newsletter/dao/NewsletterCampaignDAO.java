@@ -283,17 +283,6 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
                          @Param("cancelled") CampaignStatus cancelled,
                          @Param("unsent") Collection<CampaignStatus> unsent);
 
-  /**
-   * @return the campaigns of that status that still record pictures, the
-   *         oldest first
-   */
-  @Query("""
-      SELECT DISTINCT f.campaignId FROM NewsletterCampaignFile f, NewsletterCampaign c
-      WHERE c.id = f.campaignId AND c.status = :status
-      ORDER BY f.campaignId ASC
-      """)
-  List<Long> findWithFiles(@Param("status") CampaignStatus status, Pageable pageable);
-
   /** The last suffix a newsletter's campaigns took on a day, null for none */
   @Query("SELECT MAX(c.dateSuffix) FROM NewsletterCampaign c WHERE c.newsletterId = :newsletterId AND c.campaignDate = :date")
   Integer findLastSuffix(@Param("newsletterId") long newsletterId, @Param("date") LocalDate date);
