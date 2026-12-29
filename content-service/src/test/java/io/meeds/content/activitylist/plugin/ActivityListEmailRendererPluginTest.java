@@ -47,9 +47,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.exoplatform.services.resources.ResourceBundleService;
 import org.exoplatform.services.security.Identity;
 
-import io.meeds.content.activitylist.constant.ActivityListLeftOutReason;
 import io.meeds.content.activitylist.constant.ActivityListType;
-import io.meeds.content.activitylist.model.ActivityListLeftOutItem;
 import io.meeds.layout.constant.EmailNoNewContent;
 import io.meeds.content.activitylist.constant.ActivityListAudienceKind;
 import io.meeds.content.activitylist.model.ActivityListAudience;
@@ -181,20 +179,16 @@ class ActivityListEmailRendererPluginTest {
     }
   }
 
-  /** What the audience alone keeps out is read as its manager is told of it, a second time and only for a list that lists nothing */
+  /** What its audience alone keeps out is not told apart from what was not published: the list is read once, for its audience, never as its manager is told of it */
   @Test
-  void testAPeriodWhoseItemsTheAudienceKeepsOutSaysSo() {
+  void testAPeriodThatListsNothingIsReadOnce() {
     settings(ActivityListType.POSTS);
-    when(activityListService.getItems(any(), argThat(audience -> audience != null && audience.manager() == null), any(), any()))
-                                                                                                                         .thenReturn(new ActivityListResult(List.of(), false, false));
-    when(activityListService.getItems(any(), argThat(audience -> audience != null && "editor".equals(audience.manager())), any(), any()))
-                                                                                                                               .thenReturn(new ActivityListResult(List.of(),
-                                                                                                                                                                  false,
-                                                                                                                                                                  false,
-                                                                                                                                                                  List.of(new ActivityListLeftOutItem("Private post",
-                                                                                                                                                                                                      ActivityListLeftOutReason.RECIPIENTS))));
+    when(activityListService.getItems(any(), any(), any(), any())).thenReturn(new ActivityListResult(List.of(), false, false));
 
-    assertEquals(EmailNoNewContent.NOTHING_OPEN, plugin.render(context(AudienceAccess.editor("editor"))).noNewContent());
+    assertEquals(EmailNoNewContent.NOTHING_PUBLISHED, plugin.render(context(AudienceAccess.editor("editor"))).noNewContent());
+
+    verify(activityListService, times(1)).getItems(any(), argThat(audience -> audience != null && audience.manager() == null), any(), any());
+    verify(activityListService, times(1)).getItems(any(), any(), any(), any());
   }
 
   @Test
@@ -203,7 +197,6 @@ class ActivityListEmailRendererPluginTest {
     when(activityListService.getItems(any(), any(), any(), any())).thenReturn(new ActivityListResult(List.of(), false, true));
 
     assertEquals(EmailNoNewContent.LIST_CUT, plugin.render(context(AudienceAccess.editor("editor"))).noNewContent());
-    // The bound tells enough: what the audience keeps out is not read
     verify(activityListService, times(1)).getItems(any(), any(), any(), any());
   }
 
@@ -219,7 +212,7 @@ class ActivityListEmailRendererPluginTest {
     verify(activityListService, times(1)).getItems(any(), any(), any(), any());
   }
 
-  /** The newsletter module reads with it what a campaign to come would list: the period is the one that holds the day given, the reason of an empty one read on that day too */
+  /** The newsletter module reads with it what a campaign to come would list: the period is the one that holds the day given */
   @Test
   void testAListIsRenderedForTheDayItIsGiven() {
     settings(ActivityListType.POSTS);
@@ -234,9 +227,8 @@ class ActivityListEmailRendererPluginTest {
     assertEquals(EmailNoNewContent.NOTHING_PUBLISHED, plugin.render(context(AudienceAccess.editor("editor")), emptyDay).noNewContent());
 
     verify(activityListService, times(1)).getItems(any(), any(), any(), eq(day));
-    // The list, then what its audience keeps out
-    verify(activityListService, times(2)).getItems(any(), any(), any(), eq(emptyDay));
-    verify(activityListService, times(3)).getItems(any(), any(), any(), any());
+    verify(activityListService, times(1)).getItems(any(), any(), any(), eq(emptyDay));
+    verify(activityListService, times(2)).getItems(any(), any(), any(), any());
     assertNull(plugin.render(context(null), day));
   }
 
