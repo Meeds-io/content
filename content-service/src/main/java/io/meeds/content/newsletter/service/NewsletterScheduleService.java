@@ -195,14 +195,16 @@ public class NewsletterScheduleService {
 
   /**
    * Only a newsletter sent with no approval warns in its notice: the campaign
-   * of one that waits for an approval warns the manager who approves it. A
+   * of one that waits for an approval warns the manager who approves it. The
+   * mode is read at the notice's turn, as the occurrence's claim reads it: one
+   * saved since the runs were listed keeps the occurrence that is planned. A
    * reading that fails leaves the notice with no warning.
    */
   private NewsletterContentWarning getContentWarning(NewsletterScheduledRun planned) {
-    if (planned.schedule() == null || planned.schedule().mode() != NewsletterSendingMode.AUTOMATIC) {
-      return null;
-    }
     try {
+      if (newsletterStorage.getScheduleMode(planned.newsletterId()) != NewsletterSendingMode.AUTOMATIC) {
+        return null;
+      }
       return newsletterCampaignService.getScheduledContentWarning(planned.newsletterId(), planned.run());
     } catch (RuntimeException e) {
       LOG.warn("What the Activity Lists of newsletter {} would list can't be read: its managers are told of its occurrence with no warning",

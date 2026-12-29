@@ -266,14 +266,19 @@ class NewsletterScheduleServiceTest {
     verify(newsletterCampaignStorage).getNextSuffix(ID, date.getValue());
   }
 
-  /** Read once the record that they are told is committed, for the occurrence itself, and told with it */
+  /**
+   * Read once the record that they are told is committed, for the occurrence
+   * itself, and told with it. The mode is the one read at the notice's turn:
+   * the run was listed while the newsletter still waited for an approval.
+   */
   @Test
   void theNoticeOfANewsletterSentWithNoApprovalCarriesWhatItsManagersAreWarnedOf() {
     Instant run = Instant.parse("2026-12-25T17:00:00Z");
-    when(newsletterStorage.getRunsToNotice(any(), any(), eq(100))).thenReturn(List.of(new NewsletterScheduledRun(ID, AUTOMATIC, run),
+    when(newsletterStorage.getRunsToNotice(any(), any(), eq(100))).thenReturn(List.of(new NewsletterScheduledRun(ID, WEEKLY, run),
                                                                                     new NewsletterScheduledRun(4, AUTOMATIC, run)));
     when(newsletterScheduleWriter.markNoticed(ID, run)).thenReturn(true);
     when(newsletterScheduleWriter.markNoticed(4, run)).thenReturn(false);
+    when(newsletterStorage.getScheduleMode(ID)).thenReturn(NewsletterSendingMode.AUTOMATIC);
     when(newsletterCampaignService.getScheduledContentWarning(ID, run)).thenReturn(NewsletterContentWarning.NO_SELECTION);
 
     service.runScheduled();
@@ -286,12 +291,18 @@ class NewsletterScheduleServiceTest {
     verify(newsletterCampaignService, never()).getScheduledContentWarning(eq(4L), any());
   }
 
-  /** Its campaign waits for an approval, and warns the manager who approves it: the notice reads nothing and warns of nothing */
+  /**
+   * Its campaign waits for an approval, and warns the manager who approves it:
+   * the notice reads nothing and warns of nothing. The mode is the one read at
+   * the notice's turn: the run was listed while the newsletter was still sent
+   * with no approval.
+   */
   @Test
   void theNoticeOfANewsletterSentAfterAnApprovalCarriesNoWarning() {
     Instant run = Instant.parse("2026-12-25T17:00:00Z");
-    when(newsletterStorage.getRunsToNotice(any(), any(), eq(100))).thenReturn(List.of(new NewsletterScheduledRun(ID, WEEKLY, run)));
+    when(newsletterStorage.getRunsToNotice(any(), any(), eq(100))).thenReturn(List.of(new NewsletterScheduledRun(ID, AUTOMATIC, run)));
     when(newsletterScheduleWriter.markNoticed(ID, run)).thenReturn(true);
+    when(newsletterStorage.getScheduleMode(ID)).thenReturn(NewsletterSendingMode.VALIDATION);
     lenient().when(newsletterCampaignService.getScheduledContentWarning(ID, run)).thenReturn(NewsletterContentWarning.NOTHING_NEW);
 
     service.runScheduled();
@@ -306,6 +317,7 @@ class NewsletterScheduleServiceTest {
     Instant run = Instant.parse("2026-12-25T17:00:00Z");
     when(newsletterStorage.getRunsToNotice(any(), any(), eq(100))).thenReturn(List.of(new NewsletterScheduledRun(ID, AUTOMATIC, run)));
     when(newsletterScheduleWriter.markNoticed(ID, run)).thenReturn(true);
+    when(newsletterStorage.getScheduleMode(ID)).thenReturn(NewsletterSendingMode.AUTOMATIC);
     when(newsletterCampaignService.getScheduledContentWarning(ID, run)).thenThrow(new IllegalStateException("its page can't be read"));
 
     service.runScheduled();
