@@ -216,6 +216,14 @@ class ActivityNewsProcessorTest {
   }
 
   @Test
+  void theTextIsCutBeforeItIsEncoded() {
+    // 500 characters of the text, each apostrophe written on five
+    String text = "l'" + "a".repeat(497) + "'" + "b".repeat(100);
+
+    assertEquals("l&#39;" + "a".repeat(497) + "&#39;", startOfText("<p>" + text + "</p>"));
+  }
+
+  @Test
   void aPostWhichHasItsNewsIsNotProcessedAgain() {
     ExoSocialActivity activity = activity();
     givenArticle(activity, article("<p>Text</p>", null));

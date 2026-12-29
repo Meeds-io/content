@@ -22,7 +22,7 @@
   <exo-news-details
     v-if="news"
     :news="news"
-    :key="`activity_${news.id}${news.lang && '_' + news.lang || ''}`"
+    :key="`activity_${news.id}${news.lang && '_' + news.lang || ''}_${viewIndex}`"
     :news-id="newsId || sharedNewsId"
     :activity-id="activityId"
     :activity="activity"
@@ -47,10 +47,12 @@ export default {
   data: () => ({
     news: null,
     selectedTranslation: {value: eXo.env.portal.language},
+    // the translation of the text on the screen
+    displayedTranslation: null,
+    viewIndex: 0,
     translations: [],
     languages: [],
     originalVersion: null,
-    previousSelectedTranslation: null,
     switchTranslation: false,
   }),
   computed: {
@@ -105,12 +107,11 @@ export default {
   },
   methods: {
     handleChangeArticleTranslation(lang) {
-      this.previousSelectedTranslation = this.selectedTranslation.value;
       this.changeTranslation(lang);
     },
     handleUpdateContentSelectedTranslation(translation) {
       this.updateSelectedTranslation(translation);
-      this.previousSelectedTranslation = translation.value;
+      this.displayedTranslation = translation;
     },
     handleUrlUpdate() {
       const url = new URL(window.location.href);
@@ -130,6 +131,10 @@ export default {
       });
     },
     retrieveNews() {
+      if (this.selectedTranslation?.value === 'autoTranslation') {
+        // made from the article on the screen: there is none to read
+        return;
+      }
       if (this.activity.news) {
         this.activityId = this.activity.news.activityId;
         const newsId = this.activity.news.id;
@@ -139,58 +144,52 @@ export default {
           this.getArticleVersionWithLang(newsId, this.selectedTranslation.value);
           this.fetchTranslation(newsId);
         } else {
-          this.news = this.activity.news;
+          this.displayNews(this.activity.news, this.selectedTranslation);
           this.fetchTranslation(newsId);
-          if (this.news.lang) {
-            this.addParamToUrl('lang', this.news.lang);
-          } else {
-            this.removeParamFromUrl('lang');
-            this.selectedTranslation = this.originalVersion;
-          }
         }
       } else {
-        this.$newsServices.getNewsByActivityId(this.activityId, this.selectedTranslation.value)
-          .then(news => {
-            if (this.previousSelectedTranslation === 'autoTranslation') {
-              // reset the news model after the automatic translation
-              this.news = null;
-            }
-            this.news = news;
-            if (this.news.lang) {
-              this.addParamToUrl('lang', this.news.lang);
-            } else {
-              this.removeParamFromUrl('lang');
-              this.selectedTranslation = this.originalVersion;
-            }
-          })
+        const translation = this.selectedTranslation;
+        this.$newsServices.getNewsByActivityId(this.activityId, translation.value)
+          .then(news => this.displayNews(news, translation))
           .catch(() => {
             this.$root.$emit('activity-extension-abort', this.activityId);
           });
       }
     },
     getArticleVersionWithLang(id, lang) {
-      if (this.previousSelectedTranslation === 'autoTranslation') {
-        // reset the news model after the automatic translation
-        this.news = null;
-      }
+      const translation = this.selectedTranslation;
       return this.$newsServices.getNewsById(id, false, 'article', lang).then((resp) => {
         // a refused read resolves without an article
         if (!resp?.id) {
           throw new Error('The article could not be read');
         }
-        this.news = resp;
-        if (this.news.lang) {
-          this.addParamToUrl('lang', this.news.lang);
-        } else {
-          this.removeParamFromUrl('lang');
-          this.selectedTranslation = this.originalVersion;
+        // the answer of a translation that is no longer the chosen one isn't displayed
+        if (!this.news || this.selectedTranslation === translation) {
+          this.displayNews(resp, translation);
         }
       }).catch(() => {
-        // an article already on the screen stays there
         if (!this.news) {
           this.$root.$emit('activity-extension-abort', this.activityId);
+        } else if (this.selectedTranslation === translation) {
+          // the article on the screen stays there, and the menu shows its translation
+          this.selectedTranslation = this.displayedTranslation;
+          this.switchTranslation = false;
         }
       });
+    },
+    displayNews(news, translation) {
+      if (this.displayedTranslation?.value === 'autoTranslation') {
+        // the view holds the text of the automatic translation: it is created again
+        this.viewIndex++;
+      }
+      this.news = news;
+      if (this.news.lang) {
+        this.addParamToUrl('lang', this.news.lang);
+      } else {
+        this.removeParamFromUrl('lang');
+        this.selectedTranslation = this.originalVersion;
+      }
+      this.displayedTranslation = this.news.lang ? translation : this.originalVersion;
     },
     updateBrowserHistoryState(url) {
       if (this.switchTranslation) {
