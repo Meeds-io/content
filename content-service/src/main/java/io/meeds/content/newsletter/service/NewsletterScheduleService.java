@@ -160,20 +160,31 @@ public class NewsletterScheduleService {
   }
 
   /**
-   * One run of the schedule job: the managers of the newsletters whose next
-   * occurrence comes within the notice's delay are told of it, then each
-   * occurrence that is due is claimed with its campaign. Each has its own
-   * transaction, and a failing one is left to the next run.
+   * The first work of a run of the schedule job: each occurrence that is due
+   * is claimed with its campaign. Each has its own transaction, and a failing
+   * one is left to the next run.
    */
-  public void runScheduled() {
+  public void claimDueRuns() {
+    Instant now = Instant.now();
+    ZoneId zone = getZone();
+    for (NewsletterScheduledRun due : newsletterStorage.getDueRuns(now, RUN_LIMIT)) {
+      turn(() -> claim(due, now, zone), "the occurrence of newsletter " + due.newsletterId());
+    }
+  }
+
+  /**
+   * The managers of the newsletters whose next occurrence comes within the
+   * notice's delay are told of it. Each has its own transaction, and a failing
+   * one is left to the next run. A notice reads the newsletter's Activity
+   * Lists: the job runs it once the occurrences that are due have their
+   * campaigns and these are handed to their preparation, which it must not
+   * hold back.
+   */
+  public void noticeComingRuns() {
     Instant now = Instant.now();
     Instant noticeUntil = now.plus(Duration.ofMinutes(getNoticeMinutes()));
     for (NewsletterScheduledRun planned : newsletterStorage.getRunsToNotice(now, noticeUntil, RUN_LIMIT)) {
       turn(() -> notice(planned), "the notice of newsletter " + planned.newsletterId());
-    }
-    ZoneId zone = getZone();
-    for (NewsletterScheduledRun due : newsletterStorage.getDueRuns(now, RUN_LIMIT)) {
-      turn(() -> claim(due, now, zone), "the occurrence of newsletter " + due.newsletterId());
     }
   }
 
@@ -200,7 +211,9 @@ public class NewsletterScheduleService {
    * saved since the runs were listed keeps the occurrence that is planned. One
    * saved after this reading changes nothing of the notice, which is told
    * once: the claim reads the mode again for the campaign. A reading that
-   * fails, the mode's included, leaves the notice with no warning.
+   * fails, the mode's included and with an Error as with an exception, leaves
+   * the notice with no warning: the record that it is told is committed, and
+   * nothing would tell its managers later.
    */
   private NewsletterContentWarning getContentWarning(NewsletterScheduledRun planned) {
     try {
@@ -208,7 +221,7 @@ public class NewsletterScheduleService {
         return null;
       }
       return newsletterCampaignService.getScheduledContentWarning(planned.newsletterId(), planned.run());
-    } catch (RuntimeException e) {
+    } catch (Throwable e) { // NOSONAR an Error too must not cost its managers the notice whose record is committed
       LOG.warn("What the Activity Lists of newsletter {} would list can't be read: its managers are told of its occurrence with no warning",
                planned.newsletterId(),
                e);

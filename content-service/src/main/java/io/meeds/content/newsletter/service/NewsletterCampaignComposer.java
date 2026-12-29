@@ -207,18 +207,14 @@ public class NewsletterCampaignComposer {
     List<String> items = new ArrayList<>();
     Map<String, NewsletterCampaignItem> listedItems = new LinkedHashMap<>();
     List<Integer> lastWindows = new ArrayList<>();
-    boolean noSelection = false;
-    boolean emptyPeriod = false;
-    boolean listed = false;
+    Map<ApplicationSettingsContext, EmailBlock> activityLists = new IdentityHashMap<>();
     for (int i = 0; i < page.applications().size(); i++) {
       ApplicationSettingsContext window = page.windows().get(i);
       EmailRendererPlugin renderer = emailRendererService.getRenderer(window.getContentId());
       if (renderer != null && renderer.isReady() && !renderer.isWrittenFromItems()) {
         EmailBlock block = renderer.render(new EmailRenderContext(window.getPreferences(), locale, baseUrl, audienceAccess, identity));
         if (isActivityList(window)) {
-          noSelection |= activityListEmailRenderer.hasNoSelection(window.getPreferences());
-          emptyPeriod |= isEmptyPeriod(block);
-          listed |= isListing(block);
+          activityLists.put(window, block);
         }
         if (isShown(block)) {
           items.addAll(block.items());
@@ -246,7 +242,7 @@ public class NewsletterCampaignComposer {
                                      pictures,
                                      List.copyOf(listedItems.values()),
                                      List.copyOf(resolvedLinks.values()),
-                                     NewsletterContentWarning.of(noSelection, emptyPeriod, listed));
+                                     getContentWarning(activityLists));
   }
 
   /**
@@ -270,32 +266,40 @@ public class NewsletterCampaignComposer {
     Locale locale = localeConfigService.getDefaultLocaleConfig().getLocale();
     String baseUrl = StringUtils.removeEnd(CommonsUtils.getCurrentDomain(), "/");
     Identity identity = userAcl.getUserIdentity(editor);
+    Map<ApplicationSettingsContext, EmailBlock> activityLists = new IdentityHashMap<>();
+    for (ApplicationSettingsContext window : page.windows()) {
+      if (isActivityList(window)) {
+        activityLists.put(window, activityListEmailRenderer.render(new EmailRenderContext(window.getPreferences(), locale, baseUrl, audienceAccess, identity), day));
+      }
+    }
+    return getContentWarning(activityLists);
+  }
+
+  /**
+   * The one reading of a page's Activity Lists, for a composition as for a
+   * campaign to come
+   *
+   * @param  activityLists each Activity List window of the page with the
+   *                         block it rendered, null for one that shows
+   *                         nothing and says nothing
+   * @return               what the managers are warned of, null for nothing
+   */
+  private NewsletterContentWarning getContentWarning(Map<ApplicationSettingsContext, EmailBlock> activityLists) {
     boolean noSelection = false;
     boolean emptyPeriod = false;
     boolean listed = false;
-    for (ApplicationSettingsContext window : page.windows()) {
-      if (isActivityList(window)) {
-        EmailBlock block = activityListEmailRenderer.render(new EmailRenderContext(window.getPreferences(), locale, baseUrl, audienceAccess, identity),
-                                                            day);
-        noSelection |= activityListEmailRenderer.hasNoSelection(window.getPreferences());
-        emptyPeriod |= isEmptyPeriod(block);
-        listed |= isListing(block);
-      }
+    for (Map.Entry<ApplicationSettingsContext, EmailBlock> activityList : activityLists.entrySet()) {
+      EmailBlock block = activityList.getValue();
+      noSelection |= activityListEmailRenderer.hasNoSelection(activityList.getKey().getPreferences());
+      // A list of a period that lists nothing of it says why; a list of selected contents never does
+      emptyPeriod |= block != null && block.noNewContent() != null;
+      listed |= block != null && !block.listed().isEmpty();
     }
     return NewsletterContentWarning.of(noSelection, emptyPeriod, listed);
   }
 
   private static boolean isActivityList(ApplicationSettingsContext window) {
     return ActivityListEmailRendererPlugin.APPLICATION_KEY.equals(window.getContentId());
-  }
-
-  /** A list of a period that lists nothing of it says why; a list of selected contents never does */
-  private static boolean isEmptyPeriod(EmailBlock block) {
-    return block != null && block.noNewContent() != null;
-  }
-
-  private static boolean isListing(EmailBlock block) {
-    return block != null && !block.listed().isEmpty();
   }
 
   private static NewsletterCampaignItem toItem(EmailListedItem item) {

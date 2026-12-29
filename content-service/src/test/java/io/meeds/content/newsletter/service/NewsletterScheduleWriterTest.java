@@ -398,6 +398,37 @@ public class NewsletterScheduleWriterTest extends AbstractSpringConfigurationTes
   }
 
   /**
+   * The freezing statement writes the warning it is given over the one an
+   * earlier composition left, none included. The rows a composition writes
+   * beside it are not written twice here: a campaign composed again replaces
+   * them with EXO-94776, which composes one again.
+   */
+  @Test
+  public void testACampaignFrozenAgainKeepsTheWarningOfItsLastFreezingAlone() {
+    long id = createScheduledNewsletter("schedule-writer-warning");
+    long campaignId = newsletterScheduleWriter.claimRun(id, FRIDAY, FRIDAY, NEXT_FRIDAY, 9, "secret", DATE, 1);
+    assertEquals(1, newsletterCampaignWriter.claim(campaignId, 3, STALE));
+    restartTransaction();
+    assertTrue(newsletterCampaignWriter.holdCampaign(campaignId, 1, 0, EMAIL, List.of(), List.of(), List.of(), NewsletterContentWarning.NOTHING_NEW));
+    restartTransaction();
+    NewsletterCampaignEntity waiting = newsletterCampaignDAO.findById(campaignId).orElseThrow();
+    assertEquals(NewsletterContentWarning.NOTHING_NEW, waiting.getContentWarning());
+    waiting.setStatus(CampaignStatus.PREPARING);
+    newsletterCampaignDAO.save(waiting);
+    restartTransaction();
+    assertEquals(1, newsletterCampaignWriter.claim(campaignId, 3, STALE));
+    restartTransaction();
+
+    // The same statement, with no warning and none of the rows of a campaign
+    assertTrue(newsletterCampaignWriter.startSending(campaignId, 1, 0, EMAIL, List.of()));
+    restartTransaction();
+
+    NewsletterCampaignEntity frozenAgain = newsletterCampaignDAO.findById(campaignId).orElseThrow();
+    assertEquals(CampaignStatus.SENDING, frozenAgain.getStatus());
+    assertNull(frozenAgain.getContentWarning());
+  }
+
+  /**
    * A deleted newsletter sends nothing more: its campaigns being prepared or
    * waiting for an approval are cancelled in the deletion's own write, the
    * one it sent stays, and the pictures of the cancelled ones are left to the

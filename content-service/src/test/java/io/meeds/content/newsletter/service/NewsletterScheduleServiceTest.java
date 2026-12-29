@@ -209,7 +209,7 @@ class NewsletterScheduleServiceTest {
     when(newsletterScheduleWriter.markNoticed(ID, run)).thenReturn(true);
     when(newsletterScheduleWriter.markNoticed(4, run)).thenReturn(false);
 
-    service.runScheduled();
+    service.noticeComingRuns();
 
     verify(newsletterManagerNotifier).notifyRun(ID, run, null);
     verify(newsletterManagerNotifier, never()).notifyRun(eq(4L), any(), any());
@@ -223,11 +223,11 @@ class NewsletterScheduleServiceTest {
   @Test
   void theDelayOfTheNoticeIsItsPropertyAndTheDefaultOneWhenItIsNotANumberAccepted() {
     environment.setProperty("meeds.newsletter.notice.minutes", "90");
-    service.runScheduled();
+    service.noticeComingRuns();
     environment.setProperty("meeds.newsletter.notice.minutes", "0");
-    service.runScheduled();
+    service.noticeComingRuns();
     environment.setProperty("meeds.newsletter.notice.minutes", "soon");
-    service.runScheduled();
+    service.noticeComingRuns();
 
     ArgumentCaptor<Instant> now = ArgumentCaptor.forClass(Instant.class);
     ArgumentCaptor<Instant> until = ArgumentCaptor.forClass(Instant.class);
@@ -250,7 +250,7 @@ class NewsletterScheduleServiceTest {
     when(newsletterCampaignStorage.getNextSuffix(eq(ID), any())).thenReturn(2);
     when(newsletterScheduleWriter.claimRun(anyLong(), any(), any(), any(), anyLong(), any(), any(), anyInt())).thenReturn(90L);
 
-    service.runScheduled();
+    service.claimDueRuns();
 
     ArgumentCaptor<LocalDate> date = ArgumentCaptor.forClass(LocalDate.class);
     verify(newsletterScheduleWriter).claimRun(eq(ID),
@@ -281,7 +281,7 @@ class NewsletterScheduleServiceTest {
     when(newsletterStorage.getScheduleMode(ID)).thenReturn(NewsletterSendingMode.AUTOMATIC);
     when(newsletterCampaignService.getScheduledContentWarning(ID, run)).thenReturn(NewsletterContentWarning.NO_SELECTION);
 
-    service.runScheduled();
+    service.noticeComingRuns();
 
     InOrder order = inOrder(newsletterScheduleWriter, newsletterCampaignService, newsletterManagerNotifier);
     order.verify(newsletterScheduleWriter).markNoticed(ID, run);
@@ -305,7 +305,7 @@ class NewsletterScheduleServiceTest {
     when(newsletterStorage.getScheduleMode(ID)).thenReturn(NewsletterSendingMode.VALIDATION);
     lenient().when(newsletterCampaignService.getScheduledContentWarning(ID, run)).thenReturn(NewsletterContentWarning.NOTHING_NEW);
 
-    service.runScheduled();
+    service.noticeComingRuns();
 
     verify(newsletterManagerNotifier).notifyRun(ID, run, null);
     verify(newsletterCampaignService, never()).getScheduledContentWarning(anyLong(), any());
@@ -320,7 +320,25 @@ class NewsletterScheduleServiceTest {
     when(newsletterStorage.getScheduleMode(ID)).thenReturn(NewsletterSendingMode.AUTOMATIC);
     when(newsletterCampaignService.getScheduledContentWarning(ID, run)).thenThrow(new IllegalStateException("its page can't be read"));
 
-    service.runScheduled();
+    service.noticeComingRuns();
+
+    InOrder order = inOrder(newsletterCampaignService, service, newsletterManagerNotifier);
+    order.verify(newsletterCampaignService).getScheduledContentWarning(ID, run);
+    order.verify(service).restartTransaction();
+    order.verify(newsletterManagerNotifier).notifyRun(ID, run, null);
+    order.verify(service).restartTransaction();
+  }
+
+  /** As an exception does: the record that they are told is committed, and no later run tells them */
+  @Test
+  void anErrorWhileTheWarningIsReadLeavesTheNoticeWithNone() {
+    Instant run = Instant.parse("2026-12-25T17:00:00Z");
+    when(newsletterStorage.getRunsToNotice(any(), any(), eq(100))).thenReturn(List.of(new NewsletterScheduledRun(ID, AUTOMATIC, run)));
+    when(newsletterScheduleWriter.markNoticed(ID, run)).thenReturn(true);
+    when(newsletterStorage.getScheduleMode(ID)).thenReturn(NewsletterSendingMode.AUTOMATIC);
+    when(newsletterCampaignService.getScheduledContentWarning(ID, run)).thenThrow(new LinkageError("a class of a renderer is missing"));
+
+    service.noticeComingRuns();
 
     InOrder order = inOrder(newsletterCampaignService, service, newsletterManagerNotifier);
     order.verify(newsletterCampaignService).getScheduledContentWarning(ID, run);
@@ -337,7 +355,7 @@ class NewsletterScheduleServiceTest {
     when(newsletterScheduleWriter.markNoticed(ID, run)).thenReturn(true);
     when(newsletterStorage.getScheduleMode(ID)).thenThrow(new IllegalStateException("the newsletter can't be read"));
 
-    service.runScheduled();
+    service.noticeComingRuns();
 
     InOrder order = inOrder(newsletterStorage, service, newsletterManagerNotifier);
     order.verify(newsletterStorage).getScheduleMode(ID);
@@ -359,7 +377,7 @@ class NewsletterScheduleServiceTest {
     doThrow(new IllegalStateException("its place of the day was taken")).when(newsletterScheduleWriter)
                                                                          .claimRun(eq(ID), any(), any(), any(), anyLong(), any(), any(), anyInt());
 
-    service.runScheduled();
+    service.claimDueRuns();
 
     verify(newsletterScheduleWriter).claimRun(eq(4L), eq(due), any(), any(), anyLong(), any(), any(), anyInt());
     verify(newsletterScheduleWriter, never()).claimRun(eq(5L), any(), any(), any(), anyLong(), any(), any(), anyInt());

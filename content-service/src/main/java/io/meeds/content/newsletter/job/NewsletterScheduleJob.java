@@ -74,7 +74,7 @@ public class NewsletterScheduleJob {
    */
   void runSweep() {
     try {
-      newsletterScheduleService.ifAvailable(NewsletterScheduleService::runScheduled);
+      newsletterScheduleService.ifAvailable(NewsletterScheduleService::claimDueRuns);
     } catch (RuntimeException e) {
       LOG.warn("The newsletters' occurrences are left to the next run", e);
     }
@@ -82,6 +82,12 @@ public class NewsletterScheduleJob {
       newsletterCampaignService.ifAvailable(NewsletterCampaignService::runScheduled);
     } catch (RuntimeException e) {
       LOG.warn("The newsletters' tests are left to the next run", e);
+    }
+    // Told last: what a notice reads of a newsletter's Activity Lists holds back no campaign that is due
+    try {
+      newsletterScheduleService.ifAvailable(NewsletterScheduleService::noticeComingRuns);
+    } catch (RuntimeException e) {
+      LOG.warn("The notices of the newsletters' coming occurrences are left to the next run", e);
     }
     newsletterSweepService.ifAvailable(NewsletterSweepService::sweep);
   }
