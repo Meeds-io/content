@@ -93,14 +93,16 @@ public class NewsletterApprovalService {
   /**
    * Approves a campaign that waits: it is sent as it was prepared, on the day
    * of its approval, when every content it lists is still listed to its
-   * audience. Otherwise it is not sent: prepared again when a content
-   * changed, to wait for a new approval, and ended when who answers for its
-   * content no longer manages the newsletter. Its managers are told of both.
+   * audience. Otherwise it is not sent: prepared again when a content can no
+   * longer be listed, to wait for a new approval, and ended when who answers
+   * for its content no longer manages the newsletter. Its managers are told
+   * of both.
    * <p>
    * The reading and the write are two steps, and the write states only that
    * the campaign still waits. A content that changes between them is sent
-   * as read: the sender reads it again at each of its turns, as it does of
-   * any campaign being sent. A campaign another approval gave back to its
+   * as read. The sender reads again, at each of its turns, who may open each
+   * content, and nothing else of it: a content deleted, or a post hidden,
+   * after the reading is sent. A campaign another approval gave back to its
    * preparation, and that was composed again between them, is sent as that
    * composition left it, which listed its contents as it was composed; the
    * numbers read of the earlier one find no content to be written on, and

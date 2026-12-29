@@ -159,19 +159,22 @@ public class NewsletterDeliveryChecker {
   }
 
   /**
-   * Reads again what a campaign that waits for an approval lists, as its
-   * preparation selected it: each content must still be listed to the
-   * campaign's audience by the Activity List's own rule, which a content
-   * that no longer exists, a post hidden since and a content no longer open
-   * to that audience fail, the users' memberships and the content's access
-   * being those of now. Its design is not read. It writes nothing.
+   * Reads again what a campaign that waits for an approval lists: each
+   * content is asked of the Activity List's rule for a content already
+   * listed, which one that no longer exists, a post hidden since and a
+   * content no longer open to the campaign's audience fail, the users'
+   * memberships and the content's access being those of now. An article is
+   * asked on its own state alone: one that was listed through its post, and
+   * whose post was hidden since, passes. Its design is not read. It writes
+   * nothing.
    *
    * @param  campaignId a campaign that waits
    * @param  editor     who answers for its content, and manages its
    *                      newsletter
    * @return            what its approval writes as its sending starts: the
    *                    numbers its emails show and the readers its content
-   *                    links no longer admit; or that a content changed
+   *                    links no longer admit; or that a content is no
+   *                    longer listed
    */
   public NewsletterApprovalReading readApproval(long campaignId, String editor) {
     List<NewsletterCampaignItem> items = newsletterDeliveryStorage.getItems(campaignId);

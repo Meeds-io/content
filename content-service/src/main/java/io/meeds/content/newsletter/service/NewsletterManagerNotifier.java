@@ -102,8 +102,8 @@ public class NewsletterManagerNotifier {
 
   /**
    * Tells the managers that the campaign of an occurrence was not sent as
-   * one of them approved it: what it lists changed since it was prepared, so
-   * it is prepared again and waits for a new approval
+   * one of them approved it: a content it lists can no longer be listed in
+   * it, so it is prepared again and waits for a new approval
    *
    * @param newsletterId the newsletter
    * @param run          the occurrence

@@ -281,10 +281,15 @@ public class ActivityListService {
   /**
    * @param  item     an item already listed
    * @param  audience for whom it was listed
-   * @return          whether a selection made now would still list it to the
-   *                  audience: it exists, a post was not hidden since, and it
-   *                  is open to the audience. An article is listed on its own
-   *                  state, whatever became of the post that shows it.
+   * @return          whether it still exists, is open to the audience and,
+   *                  for a post, was not hidden since: what a selection made
+   *                  now asks of it. An article is answered on its own state
+   *                  alone, as a selection of a news target's or of chosen
+   *                  articles lists it; a selection that lists an article
+   *                  through its post in a stream drops it once that post is
+   *                  hidden, which a listed item, that does not say how it
+   *                  was listed, can't tell: such an article is answered as
+   *                  listed.
    */
   public boolean isItemListed(ActivityListSelection item, ActivityListAudience audience) {
     if (ACTIVITY_OBJECT_TYPE.equals(item.objectType())) {

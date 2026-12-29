@@ -155,14 +155,14 @@ public class NewsletterCampaignRest {
   @Operation(summary = "Approves a newsletter campaign that waits for an approval",
              method = "POST",
              description = "Sends, as it was prepared, a scheduled campaign that waits for the approval of a manager of its newsletter. "
-                 + "What it lists is read again first: a content that no longer exists or is no longer open to its audience leaves it "
-                 + "unsent, prepared again to wait for a new approval.")
+                 + "What it lists is read again first: a content that no longer exists, a post hidden since, or a content no longer "
+                 + "open to its audience leaves it unsent, prepared again to wait for a new approval.")
   @ApiResponses(value = {
     @ApiResponse(responseCode = "204", description = "The campaign is being sent"),
     @ApiResponse(responseCode = "404", description = "The campaign does not exist, or its newsletter is deleted or not managed by the user"),
     @ApiResponse(responseCode = "409",
                  description = "The campaign is not sent: the body is a message code. newsletter.campaign.notWaiting: it no longer waits for an "
-                     + "approval. newsletter.contentChanged: what it lists changed, it is prepared again. "
+                     + "approval. newsletter.contentChanged: a content it lists can no longer be listed in it, it is prepared again. "
                      + "newsletter.campaign.lastEditorNoLongerManages: who answers for its content no longer manages the newsletter, it is "
                      + "ended. newsletter.send.tryAgain: the approval is to make again."),
   })

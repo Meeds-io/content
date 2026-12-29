@@ -70,8 +70,10 @@ public final class NewsletterMessages {
 
   /**
    * A content the campaign lists would no longer be listed to its audience:
-   * it no longer exists, a post was hidden, or a recipient may no longer open
-   * it. The campaign is prepared again, and waits for a new approval.
+   * it no longer exists, a post was hidden, or it is no longer open to that
+   * audience, every user recipient or, for a Public or address-only one, who
+   * answers for the campaign's content. The campaign is prepared again, and
+   * waits for a new approval.
    */
   public static final String CONTENT_CHANGED       = "newsletter.contentChanged";
 
