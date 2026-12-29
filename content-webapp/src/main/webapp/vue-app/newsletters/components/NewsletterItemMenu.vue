@@ -86,7 +86,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
         <v-list-item-title>{{ $t('newsletters.menu.edit') }}</v-list-item-title>
       </v-list-item>
       <v-list-item
-        v-if="!newsletter.path"
+        v-if="!newsletter.path || newsletter.manager"
         class="newsletterDeleteMenuItem px-3"
         dense
         @click="$emit('delete')">
@@ -100,8 +100,8 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
 </template>
 <script>
 // The options of a row: a newsletter its manager edits or deletes, and whose campaign that waits for an
-// approval they approve or cancel; or a sent campaign, which alone has a path, that its readers open and
-// whose newsletter its manager edits
+// approval they approve or cancel; or a sent campaign, which alone has a path, that its readers open,
+// that its newsletter's manager deletes, and whose newsletter that manager edits
 export default {
   props: {
     newsletter: {

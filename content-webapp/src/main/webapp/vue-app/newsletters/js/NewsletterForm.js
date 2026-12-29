@@ -216,13 +216,14 @@ export function sendRefusalKey(code) {
 }
 
 /**
- * @param {string} code what a refused approval or cancellation of a campaign answered: a message code,
- *   else an HTTP status
+ * @param {string} code what a refused approval, cancellation or deletion of a campaign answered: a
+ *   message code, else an HTTP status
  * @returns {string} the label that tells it
  */
 export function campaignRefusalKey(code) {
   return [
     'newsletter.campaign.notWaiting',
+    'newsletter.campaign.notSent',
     'newsletter.contentChanged',
     'newsletter.campaign.lastEditorNoLongerManages',
     'newsletter.send.tryAgain',
