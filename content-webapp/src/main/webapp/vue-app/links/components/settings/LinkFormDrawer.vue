@@ -85,6 +85,9 @@
           outlined
           dense
           mandatory />
+        <section-anchor-suggestions
+          :value="link.url"
+          @select="link.url = $event" />
 
         <div class="d-flex mb-4">
           <div class="d-flex align-center flex-grow-1 flex-shrink-1 text-truncate text-color">
@@ -179,6 +182,7 @@ export default {
                 urls: true,
                 email: true,
                 phone: true,
+                anchors: true,
               })?.length || this.$t('links.input.invalidLink');
             } catch (e) {
               return this.$t('links.input.invalidLink');

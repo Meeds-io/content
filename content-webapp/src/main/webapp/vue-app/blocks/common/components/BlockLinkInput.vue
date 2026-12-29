@@ -33,6 +33,9 @@
       outlined
       dense
       @input="$emit('update:url', $event)" />
+    <section-anchor-suggestions
+      :value="url"
+      @select="$emit('update:url', $event)" />
     <div
       v-if="sameTabSwitch"
       class="d-flex align-center mt-2">

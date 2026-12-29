@@ -168,7 +168,7 @@ export default {
       return this.images[this.index] || this.images[0] || null;
     },
     sameTab() {
-      return this.$imageSlideshowStyle.opensInSameTab(this.image);
+      return this.$imageSlideshowStyle.opensInSameTab(this.image) || !!this.image?.url?.startsWith?.('#');
     },
     // What makes the shown image a link, nothing for an image without one
     linkAttributes() {

@@ -237,6 +237,9 @@
                           type="text"
                           outlined
                           dense />
+                        <section-anchor-suggestions
+                          :value="settings.seeMore"
+                          @select="settings.seeMore = $event" />
                       </div>
                     </div>
                     <div class="d-flex mb-4">
@@ -425,6 +428,7 @@ export default {
                 urls: true,
                 email: true,
                 phone: true,
+                anchors: true,
               })?.length || this.$t('links.input.invalidLink');
             } catch (e) {
               return this.$t('links.input.invalidLink');

@@ -104,7 +104,7 @@ export default {
       return this.image?.image?.altText || '';
     },
     target() {
-      return this.image?.sameTab ? '_self' : '_blank';
+      return this.image?.sameTab || this.image?.url?.startsWith?.('#') ? '_self' : '_blank';
     },
     boxStyle() {
       return {
