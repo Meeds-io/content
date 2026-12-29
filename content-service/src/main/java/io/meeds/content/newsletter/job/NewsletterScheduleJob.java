@@ -83,7 +83,7 @@ public class NewsletterScheduleJob {
     } catch (RuntimeException e) {
       LOG.warn("The newsletters' tests are left to the next run", e);
     }
-    // After them: the campaigns this run claimed do not wait for what a notice reads of a newsletter's Activity Lists
+    // After them: within a run, what a notice reads of a newsletter's Activity Lists delays neither the claims nor the hand-over
     try {
       newsletterScheduleService.ifAvailable(NewsletterScheduleService::noticeComingRuns);
     } catch (RuntimeException e) {

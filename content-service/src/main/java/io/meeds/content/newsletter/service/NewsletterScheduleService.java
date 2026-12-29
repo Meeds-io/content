@@ -179,11 +179,10 @@ public class NewsletterScheduleService {
    * notice's delay are told of it. Each has its own transaction, and a failing
    * one is left to the next run. A notice reads the newsletter's Activity
    * Lists, on the job's thread: the job runs it after {@link #claimDueRuns()}
-   * and the hand-over of the campaigns to their preparation, so that the
-   * campaigns that run claimed do not wait for it. An occurrence that run did
-   * not claim (one past its bound, one whose claim failed, one that fell due
-   * since) is claimed at the job's next run, after the notices and the Sweep:
-   * the job never runs twice at once.
+   * and after the campaigns are handed to their preparation, so that within
+   * one run of the job that reading delays neither. The job never runs twice
+   * at once: whatever a run leaves to the next one, of the occurrences or of
+   * the campaigns, waits behind that run's notices and its Sweep.
    */
   public void noticeComingRuns() {
     Instant now = Instant.now();
