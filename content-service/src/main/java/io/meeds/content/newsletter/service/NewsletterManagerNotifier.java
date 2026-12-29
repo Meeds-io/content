@@ -101,6 +101,21 @@ public class NewsletterManagerNotifier {
   }
 
   /**
+   * Tells the managers that the campaign of an occurrence was not sent as
+   * one of them approved it: what it lists changed since it was prepared, so
+   * it is prepared again and waits for a new approval
+   *
+   * @param newsletterId the newsletter
+   * @param run          the occurrence
+   */
+  public void notifyChanged(long newsletterId, Instant run) {
+    Newsletter newsletter = newsletterStorage.getNewsletter(newsletterId);
+    if (newsletter != null && !newsletter.deleted()) {
+      notify(NewsletterSkippedPlugin.ID, newsletter, run, NewsletterSkipNotice.CONTENT_CHANGED, null);
+    }
+  }
+
+  /**
    * @param  newsletter the newsletter
    * @return            whom to tell: its creator and its last editor while
    *                    they manage it, else its managers, the most one

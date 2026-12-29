@@ -65,6 +65,22 @@ public final class NewsletterMessages {
   /** Too many sendings of the newsletter were asked for at once. */
   public static final String SEND_TRY_AGAIN        = "newsletter.send.tryAgain";
 
+  /** The campaign no longer waits for an approval: it was approved, cancelled or given back to its preparation meanwhile. */
+  public static final String CAMPAIGN_NOT_WAITING  = "newsletter.campaign.notWaiting";
+
+  /**
+   * A content the campaign lists no longer exists or is no longer open to its
+   * audience: it is prepared again, and waits for a new approval.
+   */
+  public static final String CONTENT_CHANGED       = "newsletter.contentChanged";
+
+  /**
+   * Who answers for the campaign's content no longer manages the newsletter:
+   * the campaign is not sent, and a manager saves the design before the next
+   * one.
+   */
+  public static final String CAMPAIGN_LAST_EDITOR_NO_LONGER_MANAGES = "newsletter.campaign.lastEditorNoLongerManages";
+
   /** A schedule names no frequency, day, time or mode, or one that is not accepted. */
   public static final String SCHEDULE_INVALID      = "newsletter.schedule.invalid";
 

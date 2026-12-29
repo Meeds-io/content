@@ -33,6 +33,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
@@ -50,6 +51,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -707,6 +709,55 @@ class NewsletterCampaignServiceTest {
 
     verify(newsletterCampaignWriter, times(2)).holdCampaign(eq(SCHEDULED_ID), anyInt(), eq(2), any(), anyList(), anyList(), anyList(), any());
     verify(newsletterPictureService, times(1)).deleteCopies(List.of(51L));
+  }
+
+  /**
+   * A campaign a manager's approval gave back to its preparation is composed
+   * again: once its new email is frozen, the pictures of the one it replaces
+   * are deleted, and those of the new one are kept
+   */
+  @Test
+  void testACampaignComposedAgainLosesThePicturesOfItsEarlierEmailOnceTheNewOneIsFrozen() throws Exception {
+    scheduled(NewsletterSendingMode.VALIDATION);
+    when(newsletterCampaignWriter.holdCampaign(anyLong(), anyInt(), anyInt(), any(), anyList(), anyList(), anyList(), any()))
+                                                                                                                         .thenReturn(NewsletterCampaignWrite.of(List.of(41L, 42L)));
+
+    service.prepare(SCHEDULED_ID);
+
+    InOrder order = inOrder(newsletterCampaignWriter, newsletterPictureService);
+    order.verify(newsletterCampaignWriter).holdCampaign(eq(SCHEDULED_ID), eq(1), eq(2), any(), eq(List.of(51L)), anyList(), anyList(), any());
+    order.verify(newsletterPictureService).deleteCopies(List.of(41L, 42L));
+    verify(newsletterPictureService, never()).deleteCopies(List.of(51L));
+  }
+
+  /**
+   * A campaign given back to its preparation that can't be composed ends
+   * with the pictures of its earlier email, deleted once its end is written,
+   * by its own preparation as by the schedule job; an end another node wrote
+   * deletes nothing here
+   */
+  @Test
+  void testACampaignWhoseNewPreparationIsSpentLosesThePicturesOfItsEarlierEmail() throws Exception {
+    scheduled(NewsletterSendingMode.VALIDATION);
+    when(newsletterCampaignComposer.compose(any(), anyString(), any(), any(), anyString(), any())).thenThrow(new IllegalStateException("page gone"));
+    when(newsletterCampaignWriter.skipSpent(eq(SCHEDULED_ID), eq(3), any())).thenReturn(NewsletterCampaignWrite.of(List.of(41L, 42L)));
+
+    service.prepare(SCHEDULED_ID);
+
+    InOrder order = inOrder(newsletterCampaignWriter, newsletterPictureService, newsletterManagerNotifier);
+    order.verify(newsletterCampaignWriter).skipSpent(eq(SCHEDULED_ID), eq(3), any());
+    order.verify(newsletterPictureService).deleteCopies(List.of(41L, 42L));
+    order.verify(newsletterManagerNotifier).notifySkipped(ID, RUN);
+
+    doNothing().when(service).restartTransaction();
+    when(newsletterCampaignStorage.getSpent(eq(CampaignKind.CAMPAIGN), eq(3), any(), eq(100))).thenReturn(List.of(93L, 94L));
+    when(newsletterCampaignWriter.skipSpent(eq(93L), eq(3), any())).thenReturn(NewsletterCampaignWrite.of(List.of(43L)));
+    when(newsletterCampaignWriter.skipSpent(eq(94L), eq(3), any())).thenReturn(NewsletterCampaignWrite.REFUSED);
+
+    service.runScheduled();
+
+    verify(newsletterPictureService).deleteCopies(List.of(43L));
+    verify(newsletterPictureService, times(2)).deleteCopies(anyList());
   }
 
   /** Its managers wait for it; a campaign a manager asked for tells nobody, nor does one another node ended */

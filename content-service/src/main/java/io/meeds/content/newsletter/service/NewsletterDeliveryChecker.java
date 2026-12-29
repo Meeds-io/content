@@ -47,11 +47,13 @@ import io.meeds.content.activitylist.model.ActivityListItemAccess;
 import io.meeds.content.activitylist.model.ActivityListItemNumbers;
 import io.meeds.content.activitylist.model.ActivityListSelection;
 import io.meeds.content.activitylist.service.ActivityListService;
+import io.meeds.content.activitylist.util.ActivityListNumbersUtils;
 import io.meeds.content.newsletter.constant.CampaignItemAccess;
 import io.meeds.content.newsletter.constant.CampaignStatus;
 import io.meeds.content.newsletter.constant.DeliveryRecipientType;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAddressedEmail;
+import io.meeds.content.newsletter.model.NewsletterApprovalReading;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaign;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
@@ -77,7 +79,8 @@ import io.meeds.social.cms.service.ContentLinkPluginService;
 
 /**
  * Says, right before an email leaves, whether its recipient still gets it and
- * what it shows them. It writes nothing. Who may open the contents is read once
+ * what it shows them, and, before a campaign that waits is approved, whether
+ * it still lists what it would list now. It writes nothing. Who may open the contents is read once
  * for the emails of a batch: narrowed meanwhile, it reaches the next batch. All
  * the rest is read for each email: changed after that, it reaches that email
  * alone. The numbers a campaign's page shows follow the same reading of who
@@ -153,6 +156,43 @@ public class NewsletterDeliveryChecker {
       }
     }
     return new NewsletterNarrowing(narrowed, closed, readClosedReaders(campaignId));
+  }
+
+  /**
+   * Reads again what a campaign that waits for an approval lists, as its
+   * preparation selected it: each content must still exist and still be
+   * listed to the campaign's audience, by the rule that listed it, the
+   * users' memberships and the content's access being those of now. Its
+   * design is not read. It writes nothing.
+   *
+   * @param  campaignId a campaign that waits
+   * @param  editor     who answers for its content, and manages its
+   *                      newsletter
+   * @return            what its approval writes as its sending starts: the
+   *                    numbers its emails show and the readers its content
+   *                    links no longer admit; or that a content changed
+   */
+  public NewsletterApprovalReading readApproval(long campaignId, String editor) {
+    List<NewsletterCampaignItem> items = newsletterDeliveryStorage.getItems(campaignId);
+    if (!items.isEmpty()) {
+      AudienceAccess access = newsletterRecipientsService.getCampaignAccess(newsletterStorage.getCampaignAudience(campaignId), editor);
+      ActivityListAudience audience = access.isEveryUserRecipient() ? ActivityListAudience.everyUserRecipient(access.recipientsAccess()::noUserRecipientOutside) :
+                                                                    ActivityListAudience.lastEditor(access.editor());
+      if (!items.stream().allMatch(item -> isStillListed(item, audience))) {
+        return NewsletterApprovalReading.CHANGED;
+      }
+    }
+    NewsletterEmailContent email = newsletterCampaignStorage.getEmail(campaignId);
+    List<NewsletterCampaignItem> numbered = new ArrayList<>();
+    for (NewsletterCampaignItem item : items) {
+      ActivityListItemNumbers numbers = email != null && ActivityListNumbersUtils.hasSlot(email.html(), item.toSelection()) ?
+                                                                                                                         activityListService.getItemNumbers(item.toSelection()) :
+                                                                                                                         null;
+      if (numbers != null) {
+        numbered.add(item.withNumbers(numbers));
+      }
+    }
+    return new NewsletterApprovalReading(false, numbered, readClosedReaders(campaignId));
   }
 
   /**
@@ -328,6 +368,15 @@ public class NewsletterDeliveryChecker {
   private boolean isOpenToAddresses(NewsletterCampaignItem item, NewsletterCampaignItem current, AudienceAccess access) {
     return access.isEveryUserRecipient() ? current == item
                                          : activityListService.isItemOpen(item.toSelection(), ActivityListAudience.lastEditor(access.editor()));
+  }
+
+  /**
+   * The rule that lists a content answers that one that no longer exists is
+   * open, nothing being left to protect; a selection made now would not list
+   * it, so whether it exists is asked first
+   */
+  private boolean isStillListed(NewsletterCampaignItem item, ActivityListAudience audience) {
+    return activityListService.getItemAccess(item.toSelection()) != null && activityListService.isItemOpen(item.toSelection(), audience);
   }
 
   /** @return the item itself unless its access is narrower now */

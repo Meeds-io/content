@@ -19,20 +19,26 @@
 package io.meeds.content.newsletter.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.meeds.content.activitylist.constant.ActivityListAudienceKind;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -44,6 +50,7 @@ import org.exoplatform.commons.utils.CommonsUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -77,6 +84,7 @@ import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAddressedEmail;
+import io.meeds.content.newsletter.model.NewsletterApprovalReading;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaign;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
@@ -468,6 +476,114 @@ class NewsletterDeliveryCheckerTest {
 
     when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(narrowing.items());
     assertEquals(Map.of(ARTICLE, new ActivityListItemNumbers(24, 8)), checker.readPageNumbers(CAMPAIGN));
+  }
+
+  /**
+   * Before its approval a campaign that waits is read as its preparation
+   * selected it: every content it lists still exists and is still listed to
+   * every user recipient, whose memberships are those of now. The numbers are
+   * read of the contents its email shows some of, and the readers its content
+   * links no longer admit are named.
+   */
+  @Test
+  void testAWaitingCampaignThatStillListsWhatItWouldListIsReadWithItsNumbersAndItsClosedReaders() {
+    NewsletterCampaignItem article = item(CampaignItemAccess.ALL_USERS, 0, false);
+    NewsletterCampaignItem post = new NewsletterCampaignItem(2, "activity", "12", CampaignItemAccess.SPACE, 5, false);
+    NewsletterCampaignItem orphan = new NewsletterCampaignItem(3, "news", "8", CampaignItemAccess.ALL_USERS, 0, false);
+    when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of(article, post, orphan));
+    when(newsletterRecipientsService.getCampaignAccess(AUDIENCE, "editor")).thenReturn(AudienceAccess.everyUserRecipient(spaceId -> spaceId == 5));
+    when(activityListService.getItemAccess(any())).thenReturn(ActivityListItemAccess.ALL_USERS);
+    ArgumentCaptor<ActivityListAudience> audience = ArgumentCaptor.forClass(ActivityListAudience.class);
+    when(activityListService.isItemOpen(any(), audience.capture())).thenReturn(true);
+    String email = ActivityListNumbersUtils.toSlot("news", "7", "{0} & {1}") + ActivityListNumbersUtils.toSlot("news", "8", "{0} & {1}");
+    when(newsletterCampaignStorage.getEmail(CAMPAIGN)).thenReturn(new NewsletterEmailContent("s", email, email));
+    when(activityListService.getItemNumbers(ARTICLE)).thenReturn(new ActivityListItemNumbers(24, 8));
+    // Its article is there, the activity that counts its reactions no longer is
+    when(activityListService.getItemNumbers(orphan.toSelection())).thenReturn(null);
+    when(newsletterDeliveryStorage.getLinkReaders(CAMPAIGN)).thenReturn(List.of(EVERYONE, GROUP));
+    when(contentLinkPlugin.getReaders("9", Locale.FRENCH)).thenReturn(new ContentLinkReaders(false, List.of("/spaces/a"), "Title", null));
+
+    NewsletterApprovalReading reading = checker.readApproval(CAMPAIGN, "editor");
+
+    assertEquals(new NewsletterApprovalReading(false, List.of(article.withNumbers(new ActivityListItemNumbers(24, 8))), List.of(EVERYONE)), reading);
+    // Each content is asked of the rule that listed it, for every user recipient of the campaign's own audience
+    verify(activityListService).isItemOpen(eq(ARTICLE), any());
+    verify(activityListService).isItemOpen(eq(post.toSelection()), any());
+    verify(activityListService).isItemOpen(eq(orphan.toSelection()), any());
+    for (ActivityListAudience asked : audience.getAllValues()) {
+      assertEquals(ActivityListAudienceKind.EVERY_USER_RECIPIENT, asked.kind());
+      assertTrue(asked.recipientsAccess().noUserRecipientOutside(5));
+      assertFalse(asked.recipientsAccess().noUserRecipientOutside(6));
+    }
+    // The email shows no number of the post
+    verify(activityListService, never()).getItemNumbers(post.toSelection());
+    verify(newsletterService, never()).canManage(anyLong(), anyString());
+  }
+
+  /**
+   * A content that no longer exists would not be listed now, though the rule
+   * answers that nothing is left to protect of it; nor would one the rule no
+   * longer opens to every user recipient. One of several is enough: nothing
+   * else is read, and the campaign is composed again.
+   */
+  @Test
+  void testAWaitingCampaignThatListsAContentGoneOrNoLongerOpenIsReadAsChanged() {
+    NewsletterCampaignItem article = item(CampaignItemAccess.ALL_USERS, 0, false);
+    NewsletterCampaignItem post = new NewsletterCampaignItem(2, "activity", "12", CampaignItemAccess.SPACE, 5, false);
+    when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of(article, post));
+    lenient().when(activityListService.getItemAccess(ARTICLE)).thenReturn(ActivityListItemAccess.ALL_USERS);
+    lenient().when(activityListService.isItemOpen(eq(ARTICLE), any())).thenReturn(true);
+
+    // Gone
+    when(activityListService.getItemAccess(post.toSelection())).thenReturn(null);
+    lenient().when(activityListService.isItemOpen(eq(post.toSelection()), any())).thenReturn(true);
+    assertSame(NewsletterApprovalReading.CHANGED, checker.readApproval(CAMPAIGN, "editor"));
+
+    // There, and no longer open to every user recipient
+    when(activityListService.getItemAccess(post.toSelection())).thenReturn(ActivityListItemAccess.ofSpace(6));
+    when(activityListService.isItemOpen(eq(post.toSelection()), any())).thenReturn(false);
+    assertSame(NewsletterApprovalReading.CHANGED, checker.readApproval(CAMPAIGN, "editor"));
+
+    // There and open again: the campaign is read whole
+    when(activityListService.isItemOpen(eq(post.toSelection()), any())).thenReturn(true);
+    assertFalse(checker.readApproval(CAMPAIGN, "editor").changed());
+
+    verify(activityListService, never()).getItemNumbers(any());
+    verify(newsletterDeliveryStorage, times(1)).getLinkReaders(CAMPAIGN);
+  }
+
+  /** What a Public or address-only campaign lists is what who answers for its content may open */
+  @Test
+  void testAWaitingPublicCampaignIsReadAsItsLastEditor() {
+    when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of(item(CampaignItemAccess.NO_USER, 0, false)));
+    when(newsletterRecipientsService.getCampaignAccess(AUDIENCE, "editor")).thenReturn(AudienceAccess.editor("editor"));
+    when(activityListService.getItemAccess(ARTICLE)).thenReturn(ActivityListItemAccess.NO_USER);
+    when(activityListService.isItemOpen(ARTICLE, ActivityListAudience.lastEditor("editor"))).thenReturn(true, false);
+
+    assertEquals(new NewsletterApprovalReading(false, List.of(), List.of()), checker.readApproval(CAMPAIGN, "editor"));
+    assertSame(NewsletterApprovalReading.CHANGED, checker.readApproval(CAMPAIGN, "editor"));
+  }
+
+  /** A campaign that lists no content has none that changed: only its content links are read again */
+  @Test
+  void testAWaitingCampaignThatListsNothingIsReadForItsContentLinksAlone() {
+    when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of());
+    when(newsletterDeliveryStorage.getLinkReaders(CAMPAIGN)).thenReturn(List.of(EVERYONE, ADDRESS));
+    when(contentLinkPlugin.getReaders("9", Locale.FRENCH)).thenReturn(new ContentLinkReaders(true, null, "Title", null));
+
+    assertEquals(new NewsletterApprovalReading(false, List.of(), List.of(ADDRESS)), checker.readApproval(CAMPAIGN, "editor"));
+
+    verify(newsletterRecipientsService, never()).getCampaignAccess(any(), anyString());
+    verifyNoInteractions(activityListService);
+  }
+
+  /** A content that can't be read is the request's failure, never a content that changed: the campaign waits on */
+  @Test
+  void testAContentThatCantBeReadFailsTheReadingOfAWaitingCampaign() {
+    when(newsletterDeliveryStorage.getItems(CAMPAIGN)).thenReturn(List.of(item(CampaignItemAccess.ALL_USERS, 0, false)));
+    when(activityListService.getItemAccess(ARTICLE)).thenThrow(new IllegalStateException("storage"));
+
+    assertThrows(IllegalStateException.class, () -> checker.readApproval(CAMPAIGN, "editor"));
   }
 
   private void assertPageNumbers(int reactions, CampaignItemAccess stored, long spaceId, boolean closedToAddresses, ActivityListItemAccess current) {
