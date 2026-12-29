@@ -26,6 +26,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 
 import org.junit.Before;
@@ -42,6 +43,7 @@ import org.exoplatform.services.security.MembershipEntry;
 
 import io.meeds.content.AbstractSpringConfigurationTest;
 import io.meeds.content.link.model.LinkSetting;
+import io.meeds.content.link.utils.LinkStyleUtils;
 import io.meeds.social.translation.model.TranslationField;
 import io.meeds.social.translation.service.TranslationService;
 
@@ -91,7 +93,7 @@ public class LinkSettingTranslationPluginTest extends AbstractSpringConfiguratio
                                                                              null);
     assertNotNull(translationField);
     assertNotNull(translationField.getLabels());
-    assertTrue(translationField.getLabels().isEmpty());
+    assertEquals(List.of(LinkStyleUtils.NEW_LIST_HEADER), List.copyOf(translationField.getLabels().values()));
 
     pageId = createPage("testLinkSettingHeaderTranslation1", USERS_GROUP, ADMINISTRATORS_GROUP);
     linkService.initLinkSetting(LINK_SETTING_NAME, pageId, 0l);
@@ -108,7 +110,7 @@ public class LinkSettingTranslationPluginTest extends AbstractSpringConfiguratio
                                                               USERNAME);
     assertNotNull(translationField);
     assertNotNull(translationField.getLabels());
-    assertTrue(translationField.getLabels().isEmpty());
+    assertEquals(List.of(LinkStyleUtils.NEW_LIST_HEADER), List.copyOf(translationField.getLabels().values()));
 
     String translationValue = "value1";
     assertThrows(IllegalAccessException.class,

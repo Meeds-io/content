@@ -24,6 +24,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import java.util.ListResourceBundle;
@@ -33,15 +34,18 @@ import java.util.Map;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.InjectMocks;
+import org.mockito.MockedStatic;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
+import org.exoplatform.portal.config.UserPortalConfigService;
 import org.exoplatform.portal.mop.service.LayoutService;
 import org.exoplatform.services.resources.ResourceBundleService;
 import org.exoplatform.services.security.Identity;
 
 import io.meeds.content.link.model.LinkSetting;
 import io.meeds.content.link.service.LinkService;
+import io.meeds.social.cms.utils.PageContentBlockUtils;
 import io.meeds.social.hidden.model.HiddenApplication;
 
 @RunWith(MockitoJUnitRunner.class)
@@ -59,6 +63,9 @@ public class LinkHiddenApplicationPluginTest {
 
   @Mock
   private LayoutService               layoutService;
+
+  @Mock
+  private UserPortalConfigService     portalConfigService;
 
   @InjectMocks
   private LinkHiddenApplicationPlugin plugin;
@@ -107,6 +114,21 @@ public class LinkHiddenApplicationPluginTest {
     mockBundle(Locale.FRENCH, "links.label.defaultListName", "Liste");
 
     assertEquals("Liste", plugin.getApplication(NAME, "fr").getTitle());
+  }
+
+  /** A window in a site's layout is listed with no page; on its own page, a page no longer holding it means it was removed */
+  @Test
+  public void getApplicationListsAWindowWithTheOwnPageItIsOn() {
+    mockLinkSetting(Map.of(), true, "fr");
+    when(portalConfigService.getMetaPortal()).thenReturn("global");
+    try (MockedStatic<PageContentBlockUtils> blocks = mockStatic(PageContentBlockUtils.class)) {
+      blocks.when(() -> PageContentBlockUtils.getListedPageReference(layoutService, PAGE_REFERENCE, "global", NAME))
+            .thenReturn(PAGE_REFERENCE, (String) null);
+      assertTrue(plugin.getApplication(NAME, "fr").isOwnPage());
+      HiddenApplication inLayout = plugin.getApplication(NAME, "fr");
+      assertNull(inLayout.getPageReference());
+      assertFalse(inLayout.isOwnPage());
+    }
   }
 
   @Test

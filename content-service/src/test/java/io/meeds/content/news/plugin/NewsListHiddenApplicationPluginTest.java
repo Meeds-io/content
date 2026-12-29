@@ -30,6 +30,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -42,17 +43,21 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.InjectMocks;
+import org.mockito.MockedStatic;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
 import org.exoplatform.commons.api.settings.SettingService;
 import org.exoplatform.commons.api.settings.SettingValue;
+import org.exoplatform.portal.config.UserPortalConfigService;
+import org.exoplatform.portal.mop.service.LayoutService;
 import org.exoplatform.services.resources.ResourceBundleService;
 import org.exoplatform.services.security.Identity;
 
 import io.meeds.content.news.utils.NewsUtils;
 import io.meeds.social.cms.model.CMSSetting;
 import io.meeds.social.cms.service.CMSService;
+import io.meeds.social.cms.utils.PageContentBlockUtils;
 import io.meeds.social.hidden.model.HiddenApplication;
 import io.meeds.social.hidden.service.HiddenApplicationService;
 import io.meeds.social.translation.service.TranslationService;
@@ -81,6 +86,12 @@ public class NewsListHiddenApplicationPluginTest {
   @Mock
   private ResourceBundleService           resourceBundleService;
 
+  @Mock
+  private LayoutService                   layoutService;
+
+  @Mock
+  private UserPortalConfigService         portalConfigService;
+
   @InjectMocks
   private NewsListHiddenApplicationPlugin plugin;
 
@@ -99,6 +110,21 @@ public class NewsListHiddenApplicationPluginTest {
   @Test
   public void getApplicationOfAnUnknownWindowIsNull() {
     assertNull(plugin.getApplication(NAME, "fr"));
+  }
+
+  /** Its setting records the page of its first display: in a site's layout, it is listed with no page */
+  @Test
+  public void getApplicationListsAWindowWithTheOwnPageItIsOn() {
+    mockSetting();
+    when(portalConfigService.getMetaPortal()).thenReturn("global");
+    try (MockedStatic<PageContentBlockUtils> blocks = mockStatic(PageContentBlockUtils.class)) {
+      blocks.when(() -> PageContentBlockUtils.getListedPageReference(layoutService, PAGE_REFERENCE, "global", NAME))
+            .thenReturn(PAGE_REFERENCE, (String) null);
+      assertTrue(plugin.getApplication(NAME, "fr").isOwnPage());
+      HiddenApplication inLayout = plugin.getApplication(NAME, "fr");
+      assertNull(inLayout.getPageReference());
+      assertFalse(inLayout.isOwnPage());
+    }
   }
 
   @Test

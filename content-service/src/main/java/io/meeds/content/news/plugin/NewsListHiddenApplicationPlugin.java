@@ -30,12 +30,15 @@ import org.springframework.stereotype.Service;
 
 import org.exoplatform.commons.api.settings.SettingService;
 import org.exoplatform.commons.api.settings.SettingValue;
+import org.exoplatform.portal.config.UserPortalConfigService;
+import org.exoplatform.portal.mop.service.LayoutService;
 import org.exoplatform.services.resources.ResourceBundleService;
 import org.exoplatform.services.security.Identity;
 
 import io.meeds.content.news.utils.NewsUtils;
 import io.meeds.social.cms.model.CMSSetting;
 import io.meeds.social.cms.service.CMSService;
+import io.meeds.social.cms.utils.PageContentBlockUtils;
 import io.meeds.social.hidden.model.HiddenApplication;
 import io.meeds.social.hidden.plugin.HiddenApplicationPlugin;
 import io.meeds.social.hidden.service.HiddenApplicationService;
@@ -72,6 +75,12 @@ public class NewsListHiddenApplicationPlugin implements HiddenApplicationPlugin 
   @Autowired
   private ResourceBundleService      resourceBundleService;
 
+  @Autowired
+  private LayoutService              layoutService;
+
+  @Autowired
+  private UserPortalConfigService    portalConfigService;
+
   @Override
   public String getApplicationType() {
     return APPLICATION_TYPE;
@@ -83,11 +92,19 @@ public class NewsListHiddenApplicationPlugin implements HiddenApplicationPlugin 
     if (setting == null) {
       return null;
     }
-    return new HiddenApplication(APPLICATION_TYPE,
-                                 name,
-                                 getTitle(name, language),
-                                 setting.getPageReference(),
-                                 hiddenApplicationService.isHideAllowed(APPLICATION_TYPE, name));
+    // Its setting records the page of its first display: a window in a site's layout is listed with no page
+    String pageReference = PageContentBlockUtils.getListedPageReference(layoutService,
+                                                                        setting.getPageReference(),
+                                                                        portalConfigService.getMetaPortal(),
+                                                                        name);
+    HiddenApplication application = new HiddenApplication(APPLICATION_TYPE,
+                                                          name,
+                                                          getTitle(name, language),
+                                                          pageReference,
+                                                          hiddenApplicationService.isHideAllowed(APPLICATION_TYPE, name));
+    // Else its page is its own: a page no longer holding it means it was removed
+    application.setOwnPage(pageReference != null);
+    return application;
   }
 
   @Override
