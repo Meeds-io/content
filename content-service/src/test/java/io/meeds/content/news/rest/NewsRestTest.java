@@ -88,6 +88,7 @@ import org.exoplatform.social.metadata.tag.TagService;
 import org.exoplatform.social.rest.api.RestUtils;
 
 import io.meeds.content.news.exception.InvalidPublicationStateException;
+import io.meeds.content.news.exception.NotePublicationNotAllowedException;
 import io.meeds.content.news.model.ArticleTarget;
 import io.meeds.content.news.model.News;
 import io.meeds.content.news.model.filter.NewsFilter;
@@ -428,6 +429,39 @@ public class NewsRestTest {
 
     assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), error.getStatusCode().value());
     assertEquals("news.publicationState.unknown", error.getReason());
+  }
+
+  @Test
+  public void shouldGetForbiddenWhenPostingANoteTheUserCannotPublish() throws Exception {
+    Identity currentIdentity = new Identity(JOHN);
+    ConversationState.setCurrent(new ConversationState(currentIdentity));
+    News news = new News();
+    news.setId("1");
+    news.setPublicationState(POSTED);
+    news.setSpaceId("1");
+    when(newsService.createNews(any(News.class), any())).thenThrow(new NotePublicationNotAllowedException("refused"));
+
+    ResponseEntity<News> response = newsRestController.createNews(news);
+
+    assertEquals(Response.Status.FORBIDDEN.getStatusCode(), response.getStatusCode().value());
+    assertNull(response.getBody());
+  }
+
+  @Test
+  public void shouldGetForbiddenWhenSchedulingANoteTheUserCannotPublish() throws Exception {
+    Identity currentIdentity = new Identity(JOHN);
+    ConversationState.setCurrent(new ConversationState(currentIdentity));
+    News news = new News();
+    news.setId("1");
+    news.setPublicationState("staged");
+    news.setSpaceId("1");
+    when(newsService.scheduleNews(any(News.class), any(), anyString()))
+                                                                       .thenThrow(new NotePublicationNotAllowedException("refused"));
+
+    ResponseEntity<News> response = newsRestController.scheduleNews("existing_page", news);
+
+    assertEquals(Response.Status.FORBIDDEN.getStatusCode(), response.getStatusCode().value());
+    assertNull(response.getBody());
   }
 
   @Test
