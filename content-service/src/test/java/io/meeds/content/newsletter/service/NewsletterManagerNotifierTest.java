@@ -27,11 +27,13 @@ import static org.mockito.Mockito.RETURNS_SELF;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,10 +44,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import org.exoplatform.commons.api.notification.NotificationContext;
+import org.exoplatform.commons.api.notification.command.NotificationExecutor;
 import org.exoplatform.commons.api.notification.model.ArgumentLiteral;
+import org.exoplatform.commons.api.notification.model.PluginKey;
+import org.exoplatform.commons.notification.impl.NotificationContextImpl;
 import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
@@ -56,6 +62,7 @@ import io.meeds.content.newsletter.constant.NewsletterSkipNotice;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.plugin.NewsletterManagerPlugin;
+import io.meeds.content.newsletter.plugin.NewsletterSkippedPlugin;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
 
 /**
@@ -175,6 +182,36 @@ class NewsletterManagerNotifierTest {
     return handed;
   }
 
+  /**
+   * A campaign prepared again after an approval is told of as one that is
+   * not sent, with its own reason, to those a skipped one is told to
+   */
+  @Test
+  void aCampaignPreparedAgainIsToldOfAsNotSentWithItsOwnReason() {
+    when(newsletterStorage.getNewsletter(ID)).thenReturn(newsletter(1, 5));
+    when(newsletterService.canManage(ID, "mary")).thenReturn(true);
+    when(newsletterService.canManage(ID, "john")).thenReturn(false);
+    when(activityListService.getZone()).thenReturn(ZoneId.of("Europe/Paris"));
+    NotificationContext context = mock(NotificationContext.class, RETURNS_SELF);
+    NotificationExecutor executor = mock(NotificationExecutor.class, RETURNS_SELF);
+    when(context.getNotificationExecutor()).thenReturn(executor);
+
+    try (MockedStatic<NotificationContextImpl> contexts = mockStatic(NotificationContextImpl.class)) {
+      contexts.when(NotificationContextImpl::cloneInstance).thenReturn(context);
+      notifier.notifyChanged(ID, Instant.ofEpochMilli(90));
+    }
+
+    ArgumentCaptor<PluginKey> plugin = ArgumentCaptor.forClass(PluginKey.class);
+    verify(context).makeCommand(plugin.capture());
+    assertEquals(NewsletterSkippedPlugin.ID, plugin.getValue().getId());
+    Map<String, Object> handed = handed(context);
+    assertEquals("CONTENT_CHANGED", handed.get(NewsletterManagerPlugin.REASON.getKey()));
+    assertEquals(List.of("mary"), handed.get(NewsletterManagerPlugin.RECIPIENTS.getKey()));
+    assertEquals("90", handed.get(NewsletterManagerPlugin.RUN.getKey()));
+    assertFalse(handed.containsKey(NewsletterManagerPlugin.WARNING.getKey()));
+    verify(executor).execute(context);
+  }
+
   /** Nothing is handed over for a newsletter deleted since its occurrence was read */
   @Test
   void theManagersOfADeletedNewsletterAreToldNothing() {
@@ -186,6 +223,8 @@ class NewsletterManagerNotifierTest {
     notifier.notifyRun(ID, Instant.EPOCH, NewsletterContentWarning.NOTHING_NEW);
     notifier.notifyRun(4, Instant.EPOCH, null);
     notifier.notifySkipped(ID, Instant.EPOCH);
+    notifier.notifyChanged(ID, Instant.EPOCH);
+    notifier.notifyChanged(4, Instant.EPOCH);
 
     verify(newsletterService, never()).canManage(anyLong(), org.mockito.ArgumentMatchers.anyString());
     verify(newsletterService, never()).getManagers(anyLong(), anyInt());

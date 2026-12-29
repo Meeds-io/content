@@ -60,6 +60,7 @@ import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAddressedEmail;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaignItem;
+import io.meeds.content.newsletter.model.NewsletterCampaignWrite;
 import io.meeds.content.newsletter.model.NewsletterComposition;
 import io.meeds.content.newsletter.model.NewsletterContentLinkReader;
 import io.meeds.content.newsletter.model.NewsletterDesign;
@@ -319,10 +320,10 @@ public class NewsletterCampaignService {
 
   /**
    * One run of the schedule job: the campaigns and tests nobody prepares any
-   * more are queued again on this node, those whose attempts are spent end,
-   * the pictures of the cancelled campaigns are deleted, the old tests are
-   * deleted with their pictures and the deliveries of the campaigns sent long
-   * ago too. Each has its own transaction.
+   * more are queued again on this node, those whose attempts are spent end
+   * with the pictures an earlier composition left them, the old tests are
+   * deleted with their pictures and the deliveries of the campaigns sent
+   * long ago too. Each has its own transaction.
    */
   public void runScheduled() {
     Instant staleBefore = getStaleBefore();
@@ -331,15 +332,11 @@ public class NewsletterCampaignService {
            "the preparations to take again of kind " + kind);
       for (Long id : newsletterCampaignStorage.getSpent(kind, MAX_ATTEMPTS, staleBefore, RUN_LIMIT)) {
         turn(() -> {
-          if (newsletterCampaignWriter.skipSpent(id, MAX_ATTEMPTS, staleBefore)) {
+          if (endSpent(id, staleBefore)) {
             notifyFailed(id);
           }
         }, "the end of preparation " + id);
       }
-    }
-    // A cancelled campaign's pictures are served to nobody: their records go first, then their files
-    for (Long id : newsletterCampaignStorage.getCancelledWithPictures(RUN_LIMIT)) {
-      turn(() -> newsletterPictureService.deleteCopies(newsletterCampaignWriter.deleteFiles(id)), "the pictures of cancelled campaign " + id);
     }
     Instant purgeBefore = Instant.now().minus(NewsletterPropertyUtils.getNumber(environment, RETENTION_PROPERTY, DEFAULT_RETENTION_DAYS, NewsletterPropertyUtils.MAX_NUMBER), ChronoUnit.DAYS);
     for (Long id : newsletterCampaignStorage.getTestsCreatedBefore(purgeBefore, RUN_LIMIT)) {
@@ -387,8 +384,12 @@ public class NewsletterCampaignService {
     throw new NewsletterSendRefusedException(NewsletterMessages.SEND_TRY_AGAIN);
   }
 
-  /** Once per node at a time: the job may find one this node has queued and not taken yet */
-  private void queue(long id) {
+  /**
+   * Hands a campaign or a test to prepare to this node's threads, once at a
+   * time: the job may find one this node has queued and not taken yet. Called
+   * once the write that leaves it to prepare is committed.
+   */
+  void queue(long id) {
     if (queued.add(id)) {
       try {
         getExecutor().execute(() -> {
@@ -449,7 +450,7 @@ public class NewsletterCampaignService {
         newsletterCampaignWriter.releaseClaim(id, current);
       }
     }
-    if (taken && newsletterCampaignWriter.skipSpent(id, MAX_ATTEMPTS, getStaleBefore())) {
+    if (taken && endSpent(id, getStaleBefore())) {
       try {
         newsletterRequestRunner.call(() -> {
           notifyFailed(id);
@@ -459,6 +460,21 @@ public class NewsletterCampaignService {
         LOG.warn("The managers of the newsletter of campaign {} can't be told that it is not sent", id, e);
       }
     }
+  }
+
+  /**
+   * Ends a campaign or a test whose attempts are spent. One a manager's
+   * approval gave back to its preparation still held the pictures of its
+   * earlier email: their files are deleted once its end is committed.
+   *
+   * @return whether it was ended
+   */
+  private boolean endSpent(long id, Instant staleBefore) {
+    NewsletterCampaignWrite ended = newsletterCampaignWriter.skipSpent(id, MAX_ATTEMPTS, staleBefore);
+    if (!ended.fileIds().isEmpty()) {
+      newsletterPictureService.deleteCopies(ended.fileIds());
+    }
+    return ended.written();
   }
 
   /**
@@ -526,7 +542,11 @@ public class NewsletterCampaignService {
     return new NewsletterPreparedEmail(preparation, attempt, version, editor, composition);
   }
 
-  /** Copies the pictures and freezes the email with them, or leaves no copy */
+  /**
+   * Copies the pictures and freezes the email with them, or leaves no copy.
+   * The email of a campaign composed again replaces its earlier one, whose
+   * pictures are deleted once the new one is frozen.
+   */
   private NewsletterEmailContent freeze(NewsletterPreparedEmail prepared) throws Exception {
     NewsletterPreparation preparation = prepared.preparation();
     NewsletterComposition composition = prepared.composition();
@@ -536,36 +556,42 @@ public class NewsletterCampaignService {
     try {
       List<Long> copies = fileIds.stream().filter(Objects::nonNull).toList();
       NewsletterEmailContent email = withPictureAddresses(preparation, composition, fileIds);
+      NewsletterCampaignWrite write;
       if (preparation.kind() == CampaignKind.TEST) {
         email = NewsletterEmailSlotUtils.withNumbers(NewsletterContentLinkUtils.toPublicEmail(email, composition.links()), readNumbers(composition));
         email = NewsletterEmailSlotUtils.withUnsubscribeLink(NewsletterEmailSlotUtils.withPageLink(email, null), null, false);
-        frozen = newsletterCampaignWriter.startSending(preparation.id(), prepared.attempt(), prepared.designVersion(), email, copies);
+        write = newsletterCampaignWriter.startSending(preparation.id(), prepared.attempt(), prepared.designVersion(), email, copies);
       } else {
         email = NewsletterContentLinkUtils.toStoredEmail(email, composition.links());
         List<NewsletterContentLinkReader> linkReaders = composition.links().stream().flatMap(link -> link.readers().stream()).toList();
         if (preparation.isScheduled() && preparation.mode() == NewsletterSendingMode.VALIDATION) {
           // The numbers an email shows are those of its sending: they are read when it is approved
-          frozen = newsletterCampaignWriter.holdCampaign(preparation.id(),
+          write = newsletterCampaignWriter.holdCampaign(preparation.id(),
+                                                        prepared.attempt(),
+                                                        prepared.designVersion(),
+                                                        email,
+                                                        copies,
+                                                        composition.items(),
+                                                        linkReaders,
+                                                        composition.warning());
+        } else {
+          write = newsletterCampaignWriter.startCampaign(preparation.id(),
                                                          prepared.attempt(),
                                                          prepared.designVersion(),
                                                          email,
                                                          copies,
-                                                         composition.items(),
+                                                         readNumbers(composition),
                                                          linkReaders,
                                                          composition.warning());
-        } else {
-          frozen = newsletterCampaignWriter.startCampaign(preparation.id(),
-                                                          prepared.attempt(),
-                                                          prepared.designVersion(),
-                                                          email,
-                                                          copies,
-                                                          readNumbers(composition),
-                                                          linkReaders,
-                                                          composition.warning());
         }
       }
+      frozen = write.written();
       if (!frozen) {
         throw new IllegalStateException(String.format("%s is no longer being prepared, or its design was saved meanwhile", preparation.id()));
+      }
+      if (!write.fileIds().isEmpty()) {
+        // Committed: nothing serves the pictures of the email this one replaces
+        newsletterPictureService.deleteCopies(write.fileIds());
       }
       return email;
     } finally {

@@ -57,6 +57,7 @@ import io.meeds.content.newsletter.model.NewsletterEmail;
 import io.meeds.content.newsletter.model.NewsletterReader;
 import io.meeds.content.newsletter.model.NewsletterSchedule;
 import io.meeds.content.newsletter.model.NewsletterScheduledRun;
+import io.meeds.content.newsletter.model.NewsletterWaitingCampaign;
 import io.meeds.content.newsletter.model.NewsletterWrite;
 import io.meeds.content.newsletter.util.NewsletterEntityMapper;
 import io.meeds.content.newsletter.util.OffsetPageRequest;
@@ -309,14 +310,24 @@ public class NewsletterStorage {
 
   /**
    * @param  newsletterIds newsletters
-   * @return               those of them one campaign of which waits for an
-   *                       approval
+   * @return               for each of them that has one, its campaign that
+   *                       waits for an approval: of several, the one
+   *                       prepared first
    */
-  public Set<Long> getWaitingNewsletterIds(Collection<Long> newsletterIds) {
-    return newsletterIds.isEmpty() ? Set.of() :
-                                   Set.copyOf(newsletterCampaignDAO.findNewsletterIdsByCampaign(newsletterIds,
-                                                                                              CampaignKind.CAMPAIGN,
-                                                                                              CampaignStatus.WAITING));
+  public Map<Long, NewsletterWaitingCampaign> getWaitingCampaigns(Collection<Long> newsletterIds) {
+    return newsletterIds.isEmpty() ? Map.of() :
+                                   newsletterCampaignDAO.findFirstWaiting(newsletterIds, CampaignKind.CAMPAIGN, CampaignStatus.WAITING)
+                                                        .stream()
+                                                        .collect(Collectors.toMap(NewsletterWaitingCampaign::newsletterId, Function.identity()));
+  }
+
+  /**
+   * @param  lastEmailId the id the count never goes past
+   * @return             how many email addresses of the newsletter, up to
+   *                     that one, did not unsubscribe
+   */
+  public long countEmails(long newsletterId, long lastEmailId) {
+    return newsletterEmailDAO.countSubscribedUpTo(newsletterId, lastEmailId);
   }
 
   /**

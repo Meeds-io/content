@@ -279,6 +279,28 @@ public class ActivityListService {
   }
 
   /**
+   * @param  item     an item already listed
+   * @param  audience for whom it was listed
+   * @return          whether it still exists, is open to the audience and,
+   *                  for a post, was not hidden since. Nothing of a list's
+   *                  settings is asked: its sources, its categories and its
+   *                  period are those of the list that listed it. An article
+   *                  is answered on its own state alone: one that a list
+   *                  showed through its post in a stream is answered true
+   *                  once that post is hidden, though that list drops it,
+   *                  since a listed item does not say how it was listed.
+   */
+  public boolean isItemListed(ActivityListSelection item, ActivityListAudience audience) {
+    if (ACTIVITY_OBJECT_TYPE.equals(item.objectType())) {
+      ExoSocialActivity activity = activityManager.getActivity(item.objectId());
+      return activity != null && !activity.isHidden() && isOpen(audience, activity, null);
+    }
+    // A read that fails throws: it is not an article that no longer exists
+    News article = newsService.buildArticle(item.objectId());
+    return article != null && isOpen(audience, null, article);
+  }
+
+  /**
    * @param  item an item already listed
    * @return      its numbers now, whoever may open it, null when it or its
    *              activity no longer exists

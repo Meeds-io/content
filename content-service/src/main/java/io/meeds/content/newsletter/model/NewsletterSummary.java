@@ -28,14 +28,15 @@ import java.util.List;
  * @param audience       its audience rows
  * @param emailsCount    how many of its email addresses did not unsubscribe
  * @param campaignsCount how many campaigns it has sent
- * @param waiting        whether one of its campaigns waits for an approval
+ * @param waiting        its campaign that waits for an approval, the one
+ *                         prepared first of several; null when none waits
  * @param lastCampaign   the campaign it sent last, null when it sent none
  */
 public record NewsletterSummary(Newsletter newsletter,
                                 List<NewsletterAudience> audience,
                                 long emailsCount,
                                 long campaignsCount,
-                                boolean waiting,
+                                NewsletterWaitingCampaign waiting,
                                 NewsletterCampaign lastCampaign)
     implements Serializable {
 }

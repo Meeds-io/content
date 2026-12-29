@@ -344,6 +344,42 @@ class ActivityListServiceTest {
   }
 
   /**
+   * What is asked of a content already listed: a post exists, is not hidden
+   * and is open to the audience; an article exists and is open to it,
+   * whatever became of the post that shows it. One that no longer exists
+   * fails, though nothing is left to protect of it.
+   */
+  @Test
+  void aListedItemIsStillListedWhileItExistsIsNotHiddenAndIsOpenToItsAudience() {
+    ActivityListSelection listedPost = new ActivityListSelection("activity", "1");
+    ExoSocialActivity post = activity("1", null, "Post");
+    when(activityManager.getActivity("1")).thenReturn(post);
+    assertFalse(service.isItemListed(listedPost, viewer()));
+    when(activityManager.isActivityViewable(post, viewerIdentity)).thenReturn(true);
+    assertTrue(service.isItemListed(listedPost, viewer()));
+    // Hidden since: open still, and listed no more
+    when(post.isHidden()).thenReturn(true);
+    assertTrue(service.isItemOpen(listedPost, viewer()));
+    assertFalse(service.isItemListed(listedPost, viewer()));
+    // Gone
+    assertTrue(service.isItemOpen(new ActivityListSelection("activity", "2"), viewer()));
+    assertFalse(service.isItemListed(new ActivityListSelection("activity", "2"), viewer()));
+
+    ActivityListSelection listedArticle = new ActivityListSelection("news", "1");
+    News article = article("5", NewsService.POSTED, true, "space");
+    when(newsService.buildArticle("1")).thenReturn(article);
+    assertFalse(service.isItemListed(listedArticle, viewer()));
+    when(newsService.canViewNews(article, VIEWER)).thenReturn(true);
+    assertTrue(service.isItemListed(listedArticle, viewer()));
+    // To every user recipient: its space's members alone open it
+    assertTrue(service.isItemListed(listedArticle, ActivityListAudience.everyUserRecipient(spaceId -> spaceId == 5)));
+    assertFalse(service.isItemListed(listedArticle, ActivityListAudience.everyUserRecipient(spaceId -> spaceId != 5)));
+    // Gone
+    assertTrue(service.isItemOpen(new ActivityListSelection("news", "2"), viewer()));
+    assertFalse(service.isItemListed(new ActivityListSelection("news", "2"), viewer()));
+  }
+
+  /**
    * An article published to all users, read by a viewer who is not a member
    * of its space: the platform's own rule, canViewNews, answers; a draft is
    * never listed, even to its editor

@@ -18,6 +18,7 @@
  */
 package io.meeds.content.newsletter.rest.util;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
@@ -53,6 +54,7 @@ import io.meeds.content.newsletter.model.NewsletterPage;
 import io.meeds.content.newsletter.model.NewsletterSave;
 import io.meeds.content.newsletter.model.NewsletterSchedule;
 import io.meeds.content.newsletter.model.NewsletterSummary;
+import io.meeds.content.newsletter.model.NewsletterWaitingCampaign;
 import io.meeds.content.newsletter.rest.model.NewsletterAudienceRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterCampaignListRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterCampaignRestEntity;
@@ -61,6 +63,7 @@ import io.meeds.content.newsletter.rest.model.NewsletterListRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterSaveRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterScheduleRestEntity;
+import io.meeds.content.newsletter.rest.model.NewsletterWaitingCampaignRestEntity;
 import io.meeds.content.newsletter.service.NewsletterDesignService;
 import io.meeds.content.newsletter.service.NewsletterScheduleService;
 import io.meeds.content.newsletter.service.NewsletterTemplateService;
@@ -111,12 +114,26 @@ public class NewsletterRestEntityBuilder {
 
   public NewsletterRestEntity toRestEntity(NewsletterSummary summary) {
     NewsletterRestEntity entity = toRestEntity(summary.newsletter(), summary.audience(), null, summary.emailsCount(), summary.campaignsCount());
-    entity.setWaiting(summary.waiting());
+    NewsletterWaitingCampaign waiting = summary.waiting();
+    entity.setWaiting(waiting != null);
+    if (waiting != null) {
+      entity.setWaitingCampaign(new NewsletterWaitingCampaignRestEntity(waiting.id(), getScheduledDay(waiting).toString(), waiting.warning()));
+    }
     NewsletterCampaign lastCampaign = summary.lastCampaign();
     if (lastCampaign != null) {
       entity.setLastCampaignPath(NewsletterAddressUtils.toCampaignPath(summary.newsletter().address(), lastCampaign.campaignDate(), lastCampaign.dateSuffix()));
     }
     return entity;
+  }
+
+  /**
+   * A campaign is made for an occurrence, which its managers know it by; made
+   * late, after the platform was stopped, it is dated the day it was made
+   */
+  private LocalDate getScheduledDay(NewsletterWaitingCampaign waiting) {
+    NewsletterScheduleService scheduleService = newsletterScheduleService.getIfAvailable();
+    return scheduleService == null || waiting.scheduledRun() == null ? waiting.campaignDate() :
+                                                                     LocalDate.ofInstant(waiting.scheduledRun(), scheduleService.getZone());
   }
 
   public NewsletterRestEntity toRestEntity(NewsletterDetails details) {
@@ -204,6 +221,7 @@ public class NewsletterRestEntityBuilder {
                                     null,
                                     null,
                                     toRestEntity(newsletter.schedule()),
+                                    null,
                                     null,
                                     null,
                                     null,

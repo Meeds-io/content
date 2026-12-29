@@ -40,9 +40,12 @@ import org.exoplatform.commons.file.services.FileStorageException;
 import org.exoplatform.social.rest.api.RestUtils;
 
 import io.meeds.content.newsletter.constant.NewsletterMessages;
+import io.meeds.content.newsletter.rest.model.NewsletterCampaignRecipientsRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterRecipientsCountRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterSendRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterTestRestEntity;
+import io.meeds.content.newsletter.service.NewsletterApprovalService;
+import io.meeds.content.newsletter.service.NewsletterCampaignRefusedException;
 import io.meeds.content.newsletter.service.NewsletterCampaignService;
 import io.meeds.content.newsletter.service.NewsletterDesignConflictException;
 import io.meeds.content.newsletter.service.NewsletterPictureService;
@@ -70,6 +73,9 @@ public class NewsletterCampaignRest {
 
   @Autowired
   private NewsletterPictureService  newsletterPictureService;
+
+  @Autowired
+  private NewsletterApprovalService newsletterApprovalService;
 
   @PostMapping(path = "{id}/test", consumes = MediaType.APPLICATION_JSON_VALUE)
   @Secured("users")
@@ -142,6 +148,84 @@ public class NewsletterCampaignRest {
                            .body(new NewsletterRecipientsCountRestEntity(count, newsletterCampaignService.getContentWarning(id, username)));
     } catch (ObjectNotFoundException _) {
       return ResponseEntity.notFound().cacheControl(NO_STORE).build();
+    }
+  }
+
+  @PostMapping(path = "campaigns/{id}/approve")
+  @Secured("users")
+  @Operation(summary = "Approves a newsletter campaign that waits for an approval",
+             method = "POST",
+             description = "Sends, as it was prepared, a scheduled campaign that waits for the approval of a manager of its newsletter. "
+                 + "What it lists is read again first: a content that no longer exists, a post hidden since, a content no longer "
+                 + "open to its audience, or one open to fewer people than when the campaign was prepared, leaves it unsent, "
+                 + "prepared again to wait for a new approval.")
+  @ApiResponses(value = {
+    @ApiResponse(responseCode = "204", description = "The campaign is being sent"),
+    @ApiResponse(responseCode = "404", description = "The campaign does not exist, or its newsletter is deleted or not managed by the user"),
+    @ApiResponse(responseCode = "409",
+                 description = "The campaign is not sent: the body is a message code. newsletter.campaign.notWaiting: it no longer waits for an "
+                     + "approval. newsletter.contentChanged: a content it lists fails what is read again of it, it is prepared again. "
+                     + "newsletter.campaign.lastEditorNoLongerManages: who answers for its content no longer manages the newsletter, it is "
+                     + "ended. newsletter.send.tryAgain: the approval is to make again."),
+  })
+  public ResponseEntity<String> approveCampaign(@Parameter(description = "Campaign id", required = true) @PathVariable("id") long id) {
+    try {
+      newsletterApprovalService.approve(id, RestUtils.getCurrentUser());
+      return ResponseEntity.noContent().cacheControl(NO_STORE).build();
+    } catch (ObjectNotFoundException _) {
+      return ResponseEntity.notFound().cacheControl(NO_STORE).build();
+    } catch (NewsletterCampaignRefusedException e) {
+      return refused(HttpStatus.CONFLICT, e.getMessage());
+    }
+  }
+
+  @PostMapping(path = "campaigns/{id}/cancel")
+  @Secured("users")
+  @Operation(summary = "Cancels a newsletter campaign that waits for an approval",
+             method = "POST",
+             description = "Cancels a scheduled campaign that waits for the approval of a manager of its newsletter: it is never sent. "
+                 + "The newsletter keeps its schedule.")
+  @ApiResponses(value = {
+    @ApiResponse(responseCode = "204", description = "The campaign is cancelled"),
+    @ApiResponse(responseCode = "404", description = "The campaign does not exist, or its newsletter is deleted or not managed by the user"),
+    @ApiResponse(responseCode = "409", description = "The campaign no longer waits for an approval: the body is a message code"),
+  })
+  public ResponseEntity<String> cancelCampaign(@Parameter(description = "Campaign id", required = true) @PathVariable("id") long id) {
+    try {
+      newsletterApprovalService.cancel(id, RestUtils.getCurrentUser());
+      return ResponseEntity.noContent().cacheControl(NO_STORE).build();
+    } catch (ObjectNotFoundException _) {
+      return ResponseEntity.notFound().cacheControl(NO_STORE).build();
+    } catch (NewsletterCampaignRefusedException e) {
+      return refused(HttpStatus.CONFLICT, e.getMessage());
+    }
+  }
+
+  @GetMapping(path = "campaigns/{id}/recipients/count", produces = MediaType.APPLICATION_JSON_VALUE)
+  @Secured("users")
+  @Operation(summary = "Counts the recipients of a newsletter campaign that waits for an approval",
+             method = "GET",
+             description = "Returns how many users and email addresses the approval of the campaign reaches now, those of the audience it "
+                 + "was prepared for, whether that audience is Public, and what its manager is warned of, as its preparation found it: an "
+                 + "Activity List with no space or news target selected, or Activity Lists that had nothing new to list.")
+  @ApiResponses(value = {
+    @ApiResponse(responseCode = "200", description = "Request fulfilled"),
+    @ApiResponse(responseCode = "404", description = "The campaign does not exist, or its newsletter is deleted or not managed by the user"),
+    @ApiResponse(responseCode = "409", description = "The campaign no longer waits for an approval: the body is a message code"),
+  })
+  public ResponseEntity<Object> countCampaignRecipients(@Parameter(description = "Campaign id", required = true) @PathVariable("id") long id) {
+    try {
+      String username = RestUtils.getCurrentUser();
+      long count = newsletterApprovalService.countRecipients(id, username);
+      return ResponseEntity.ok()
+                           .cacheControl(NO_STORE)
+                           .body(new NewsletterCampaignRecipientsRestEntity(count,
+                                                                            newsletterApprovalService.getContentWarning(id, username),
+                                                                            newsletterApprovalService.isPublic(id, username)));
+    } catch (ObjectNotFoundException _) {
+      return ResponseEntity.notFound().cacheControl(NO_STORE).build();
+    } catch (NewsletterCampaignRefusedException e) {
+      return ResponseEntity.status(HttpStatus.CONFLICT).cacheControl(NO_STORE).contentType(MediaType.TEXT_PLAIN).body(e.getMessage());
     }
   }
 

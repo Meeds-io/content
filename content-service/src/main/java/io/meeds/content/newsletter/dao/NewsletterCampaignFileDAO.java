@@ -25,6 +25,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import io.meeds.content.newsletter.constant.CampaignStatus;
 import io.meeds.content.newsletter.entity.NewsletterCampaignFileEntity;
 
 public interface NewsletterCampaignFileDAO extends JpaRepository<NewsletterCampaignFileEntity, Long> {
@@ -37,5 +38,24 @@ public interface NewsletterCampaignFileDAO extends JpaRepository<NewsletterCampa
   int deleteByCampaign(@Param("campaignId") long campaignId);
 
   boolean existsByCampaignIdAndFileId(Long campaignId, Long fileId);
+
+  /**
+   * @param  newsletterId a newsletter
+   * @param  status       a status
+   * @return              the copies of pictures its campaigns of that status
+   *                      still record
+   */
+  @Query("""
+      SELECT f.fileId FROM NewsletterCampaignFile f, NewsletterCampaign c
+      WHERE c.id = f.campaignId AND c.newsletterId = :newsletterId AND c.status = :status
+      """)
+  List<Long> findFileIdsOfNewsletter(@Param("newsletterId") long newsletterId, @Param("status") CampaignStatus status);
+
+  @Modifying
+  @Query("""
+      DELETE FROM NewsletterCampaignFile f
+      WHERE f.campaignId IN (SELECT c.id FROM NewsletterCampaign c WHERE c.newsletterId = :newsletterId AND c.status = :status)
+      """)
+  int deleteOfNewsletter(@Param("newsletterId") long newsletterId, @Param("status") CampaignStatus status);
 
 }

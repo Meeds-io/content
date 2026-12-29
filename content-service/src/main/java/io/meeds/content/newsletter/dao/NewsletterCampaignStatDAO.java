@@ -36,4 +36,9 @@ public interface NewsletterCampaignStatDAO extends JpaRepository<NewsletterCampa
   @Query("UPDATE NewsletterCampaignStat s SET s.statValue = s.statValue + 1 WHERE s.campaignId = :campaignId AND s.statKey = :key")
   int increment(@Param("campaignId") long campaignId, @Param("key") CampaignStat key);
 
+  /** The counters an earlier composition of the campaign started */
+  @Modifying
+  @Query("DELETE FROM NewsletterCampaignStat s WHERE s.campaignId = :campaignId")
+  int deleteByCampaign(@Param("campaignId") long campaignId);
+
 }

@@ -21,8 +21,10 @@ package io.meeds.content.newsletter.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -152,6 +154,24 @@ class NewsletterRecipientReaderTest {
     when(newsletterStorage.countEmails(List.of(ID))).thenReturn(Map.of(ID, 4L), Map.of());
     assertEquals(7, reader.count(ID, List.of(SPACE, GROUP)));
     assertEquals(0, reader.count(ID, List.of(new NewsletterAudience(NewsletterAudienceKind.PUBLIC, null))));
+  }
+
+  /**
+   * A campaign's recipients are counted as its sending lists them: its own
+   * audience, each user once, and the addresses up to the last one it was
+   * stored with, never those added since
+   */
+  @Test
+  void testTheRecipientsOfACampaignAreCountedUpToItsLastAddress() {
+    when(newsletterRecipientsService.getEnabledMembers(SPACE)).thenReturn(new TreeSet<>(List.of("u1", "u2")));
+    when(newsletterRecipientsService.getEnabledMembers(GROUP)).thenReturn(new TreeSet<>(List.of("u2", "u3")));
+    when(newsletterStorage.countEmails(ID, 44L)).thenReturn(2L);
+    // Every address the newsletter holds now, those added since included
+    lenient().when(newsletterStorage.countEmails(List.of(ID))).thenReturn(Map.of(ID, 9L));
+
+    assertEquals(5, reader.count(ID, List.of(SPACE, GROUP), 44L));
+    assertEquals(2, reader.count(ID, List.of(new NewsletterAudience(NewsletterAudienceKind.PUBLIC, null)), 44L));
+    verify(newsletterStorage, never()).countEmails(anyCollection());
   }
 
   @Test

@@ -29,6 +29,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -44,15 +45,18 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import org.exoplatform.commons.ObjectAlreadyExistsException;
@@ -74,6 +78,7 @@ import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.model.Newsletter;
+import io.meeds.content.newsletter.model.NewsletterCampaignWrite;
 import io.meeds.content.newsletter.model.NewsletterReader;
 import io.meeds.content.newsletter.model.NewsletterCampaignSummary;
 import io.meeds.content.newsletter.model.NewsletterCampaignPage;
@@ -101,6 +106,9 @@ class NewsletterServiceSaveTest {
 
   private static final Instant NOW           = Instant.parse("2026-12-16T10:15:30Z");
 
+  /** A deletion that was written, and that cancelled no campaign holding pictures */
+  private static final NewsletterCampaignWrite WRITTEN = NewsletterCampaignWrite.of(List.of());
+
   @Mock
   private NewsletterStorage    newsletterStorage;
 
@@ -127,6 +135,9 @@ class NewsletterServiceSaveTest {
 
   @Mock
   private Identity             aclIdentity;
+
+  @Mock
+  private ObjectProvider<NewsletterPictureService> newsletterPictureService;
 
   @InjectMocks
   private NewsletterService    newsletterService;
@@ -483,14 +494,41 @@ class NewsletterServiceSaveTest {
     mockPlatformAdministrator();
     when(newsletterStorage.getNewsletter(NEWSLETTER_ID)).thenReturn(stored(NewsletterAudienceType.ALL_USERS, false));
     when(newsletterWriter.update(anyLong(), any())).thenReturn(null);
-    when(newsletterWriter.delete(NEWSLETTER_ID)).thenReturn(false);
+    when(newsletterWriter.delete(NEWSLETTER_ID)).thenReturn(NewsletterCampaignWrite.REFUSED);
 
     assertThrows(ObjectNotFoundException.class,
                  () -> newsletterService.updateNewsletter(NEWSLETTER_ID, save(NewsletterAudienceType.ALL_USERS), USERNAME));
     assertThrows(ObjectNotFoundException.class, () -> newsletterService.deleteNewsletter(NEWSLETTER_ID, USERNAME));
 
-    when(newsletterWriter.delete(NEWSLETTER_ID)).thenReturn(true);
+    when(newsletterWriter.delete(NEWSLETTER_ID)).thenReturn(WRITTEN);
     newsletterService.deleteNewsletter(NEWSLETTER_ID, USERNAME);
+  }
+
+  /**
+   * The deletion cancels the campaigns that wait or are prepared and deletes
+   * the records of their pictures in one write: their files go once it is
+   * written, and none goes for a deletion that was not
+   */
+  @Test
+  void testADeletionDeletesThePicturesOfTheCampaignsItCancelledOnceItIsWritten() throws Exception {
+    mockPlatformAdministrator();
+    when(newsletterStorage.getNewsletter(NEWSLETTER_ID)).thenReturn(stored(NewsletterAudienceType.ALL_USERS, false));
+    NewsletterPictureService pictures = mock(NewsletterPictureService.class);
+    lenient().doAnswer(call -> {
+      call.<Consumer<NewsletterPictureService>> getArgument(0).accept(pictures);
+      return null;
+    }).when(newsletterPictureService).ifAvailable(any());
+    when(newsletterWriter.delete(NEWSLETTER_ID)).thenReturn(NewsletterCampaignWrite.REFUSED);
+
+    assertThrows(ObjectNotFoundException.class, () -> newsletterService.deleteNewsletter(NEWSLETTER_ID, USERNAME));
+    verifyNoInteractions(pictures);
+
+    when(newsletterWriter.delete(NEWSLETTER_ID)).thenReturn(NewsletterCampaignWrite.of(List.of(51L, 52L)));
+    newsletterService.deleteNewsletter(NEWSLETTER_ID, USERNAME);
+
+    InOrder order = inOrder(newsletterWriter, pictures);
+    order.verify(newsletterWriter, times(2)).delete(NEWSLETTER_ID);
+    order.verify(pictures).deleteCopies(List.of(51L, 52L));
   }
 
   @Test

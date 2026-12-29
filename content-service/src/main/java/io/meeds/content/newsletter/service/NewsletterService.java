@@ -30,6 +30,7 @@ import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -55,6 +56,7 @@ import io.meeds.content.newsletter.constant.NewsletterStatus;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.model.NewsletterAudience;
 import io.meeds.content.newsletter.model.NewsletterCampaign;
+import io.meeds.content.newsletter.model.NewsletterCampaignWrite;
 import io.meeds.content.newsletter.model.NewsletterCampaignPage;
 import io.meeds.content.newsletter.model.NewsletterCampaignSummary;
 import io.meeds.content.newsletter.model.NewsletterDetails;
@@ -63,6 +65,7 @@ import io.meeds.content.newsletter.model.NewsletterReader;
 import io.meeds.content.newsletter.model.NewsletterSave;
 import io.meeds.content.newsletter.model.NewsletterSchedule;
 import io.meeds.content.newsletter.model.NewsletterSummary;
+import io.meeds.content.newsletter.model.NewsletterWaitingCampaign;
 import io.meeds.content.newsletter.model.NewsletterWrite;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
 import io.meeds.content.newsletter.util.NewsletterEmailAddressUtils;
@@ -128,6 +131,10 @@ public class NewsletterService {
   @Autowired
   private OrganizationService  organizationService;
 
+  /** Campaigns are prepared, and their pictures copied, only where the layout add-on runs */
+  @Autowired
+  private ObjectProvider<NewsletterPictureService> newsletterPictureService;
+
   /**
    * @param  username the user
    * @return          whether the user may create a newsletter: a platform
@@ -180,14 +187,14 @@ public class NewsletterService {
     Map<Long, List<NewsletterAudience>> audiences = newsletterStorage.getAudiences(ids);
     Map<Long, Long> emailsCounts = newsletterStorage.countEmails(ids);
     Map<Long, Long> campaignsCounts = newsletterStorage.countSentCampaigns(ids);
-    Set<Long> waitingIds = newsletterStorage.getWaitingNewsletterIds(ids);
+    Map<Long, NewsletterWaitingCampaign> waiting = newsletterStorage.getWaitingCampaigns(ids);
     Map<Long, NewsletterCampaign> lastCampaigns = newsletterStorage.getLastSentCampaigns(ids);
     return new NewsletterPage(page.stream()
                                   .map(newsletter -> new NewsletterSummary(newsletter,
                                                                            audiences.getOrDefault(newsletter.id(), List.of()),
                                                                            emailsCounts.getOrDefault(newsletter.id(), 0L),
                                                                            campaignsCounts.getOrDefault(newsletter.id(), 0L),
-                                                                           waitingIds.contains(newsletter.id()),
+                                                                           waiting.get(newsletter.id()),
                                                                            lastCampaigns.get(newsletter.id())))
                                   .toList(),
                               hasMore);
@@ -389,7 +396,8 @@ public class NewsletterService {
 
   /**
    * Deletes a newsletter the user manages. Its row stays, so its address is
-   * never taken again.
+   * never taken again. Its campaigns being prepared or waiting for an
+   * approval are cancelled with it, and their pictures deleted.
    *
    * @param  newsletterId            the newsletter
    * @param  username                the user
@@ -399,9 +407,12 @@ public class NewsletterService {
    */
   public void deleteNewsletter(long newsletterId, String username) throws ObjectNotFoundException {
     getManagedNewsletter(newsletterId, username);
-    if (!newsletterWriter.delete(newsletterId)) {
+    NewsletterCampaignWrite deleted = newsletterWriter.delete(newsletterId);
+    if (!deleted.written()) {
       throw new ObjectNotFoundException(String.format(NOT_FOUND, newsletterId));
     }
+    // Once the deletion is committed: nothing serves the pictures of the campaigns it cancelled
+    newsletterPictureService.ifAvailable(pictures -> pictures.deleteCopies(deleted.fileIds()));
   }
 
   /**

@@ -125,14 +125,14 @@ public final class NewsletterEmailSlotUtils {
 
   /**
    * @return the email with the numbers its listed contents had as the sending
-   *         started
+   *         started; a content stored with none shows none
    */
   public static NewsletterEmailContent withNumbers(NewsletterEmailContent email, Collection<NewsletterCampaignItem> items) {
     return withNumbers(email,
                        selection -> items.stream()
                                          .filter(item -> item.toSelection().equals(selection))
-                                         .map(NewsletterCampaignItem::numbers)
                                          .findFirst()
+                                         .map(NewsletterCampaignItem::numbers)
                                          .orElse(null));
   }
 

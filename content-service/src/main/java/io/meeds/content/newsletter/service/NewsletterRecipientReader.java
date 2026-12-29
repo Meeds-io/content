@@ -105,6 +105,22 @@ public class NewsletterRecipientReader {
    * @return how many recipients a newsletter has, a user counted once
    */
   public long count(long newsletterId, List<NewsletterAudience> audience) {
+    return countUsers(audience) + newsletterStorage.countEmails(List.of(newsletterId)).getOrDefault(newsletterId, 0L);
+  }
+
+  /**
+   * @param  newsletterId the newsletter
+   * @param  audience     a campaign's audience entries
+   * @param  lastEmailId  the last email address the campaign is for
+   * @return              how many recipients the campaign has now, as its
+   *                      sending lists them: a user counted once, and the
+   *                      addresses up to that one that did not unsubscribe
+   */
+  public long count(long newsletterId, List<NewsletterAudience> audience, long lastEmailId) {
+    return countUsers(audience) + newsletterStorage.countEmails(newsletterId, lastEmailId);
+  }
+
+  private int countUsers(List<NewsletterAudience> audience) {
     Set<String> usernames = new HashSet<>();
     for (NewsletterAudience entry : audience) {
       Map<String, SortedSet<String>> members = new HashMap<>();
@@ -116,7 +132,7 @@ public class NewsletterRecipientReader {
         after = page.isEmpty() ? null : page.getLast();
       } while (page.size() == COUNT_PAGE_SIZE);
     }
-    return usernames.size() + newsletterStorage.countEmails(List.of(newsletterId)).getOrDefault(newsletterId, 0L);
+    return usernames.size();
   }
 
   private List<String> getUsernames(NewsletterAudience entry, String after, int limit, Map<String, SortedSet<String>> members) {

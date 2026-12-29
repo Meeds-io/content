@@ -36,6 +36,26 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
     </template>
     <v-list dense>
       <v-list-item
+        v-if="newsletter.waitingCampaign"
+        class="newsletterApproveMenuItem px-3"
+        dense
+        @click="$emit('approve')">
+        <v-list-item-icon class="me-2 justify-center">
+          <v-icon size="14">fa-check</v-icon>
+        </v-list-item-icon>
+        <v-list-item-title>{{ $t('newsletters.menu.approve') }}</v-list-item-title>
+      </v-list-item>
+      <v-list-item
+        v-if="newsletter.waitingCampaign"
+        class="newsletterCancelCampaignMenuItem px-3"
+        dense
+        @click="$emit('cancel-campaign')">
+        <v-list-item-icon class="me-2 justify-center">
+          <v-icon size="14" class="error--text">fa-times</v-icon>
+        </v-list-item-icon>
+        <v-list-item-title class="error--text">{{ $t('newsletters.menu.cancelCampaign') }}</v-list-item-title>
+      </v-list-item>
+      <v-list-item
         v-if="newsletter.path"
         :href="newsletter.path"
         class="newsletterOpenMenuItem px-3"
@@ -79,8 +99,9 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
   </v-menu>
 </template>
 <script>
-// The options of a row: a newsletter its manager edits or deletes, or a sent campaign, which alone has a
-// path, that its readers open and whose newsletter its manager edits
+// The options of a row: a newsletter its manager edits or deletes, and whose campaign that waits for an
+// approval they approve or cancel; or a sent campaign, which alone has a path, that its readers open and
+// whose newsletter its manager edits
 export default {
   props: {
     newsletter: {
