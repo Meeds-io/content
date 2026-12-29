@@ -56,6 +56,7 @@ class NewsletterApplicationDescriptorTest {
     Map<String, Object> application = (Map<String, Object>) descriptor.get("application");
     assertEquals("Newsletters", application.get("title"));
     assertEquals("./newsletters", application.get("url"));
+    assertEquals(Boolean.TRUE, application.get("sameTab"));
     assertEquals("fa-newspaper", application.get("icon"));
     assertTrue(ICON_PATTERN.matcher((String) application.get("icon")).matches());
     assertEquals(List.of("*:/platform/users", "*:/platform/externals"), application.get("permissions"));
