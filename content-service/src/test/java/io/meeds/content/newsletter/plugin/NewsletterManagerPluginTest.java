@@ -55,10 +55,10 @@ class NewsletterManagerPluginTest {
   void theNoticeOfASkippedCampaignNamesWhyItIsNotSent() {
     NewsletterSkippedPlugin plugin = new NewsletterSkippedPlugin(new InitParams());
 
-    NotificationInfo notification = plugin.buildNotification(context(List.of("mary"), "3", "Weekly", "1798218000000", "NOTHING_PUBLISHED"));
+    NotificationInfo notification = plugin.buildNotification(context(List.of("mary"), "3", "Weekly", "1798218000000", "FAILED"));
 
     assertEquals("NewsletterSkippedPlugin", notification.getKey().getId());
-    assertEquals("NOTHING_PUBLISHED", notification.getOwnerParameter().get("REASON"));
+    assertEquals("FAILED", notification.getOwnerParameter().get("REASON"));
   }
 
   @Test

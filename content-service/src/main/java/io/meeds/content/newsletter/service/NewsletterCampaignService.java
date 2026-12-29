@@ -53,7 +53,6 @@ import org.exoplatform.social.core.manager.IdentityManager;
 import io.meeds.content.activitylist.service.ActivityListService;
 import io.meeds.content.activitylist.util.ActivityListNumbersUtils;
 import io.meeds.content.newsletter.constant.CampaignKind;
-import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.NewsletterMessages;
 import io.meeds.content.newsletter.constant.NewsletterSendingMode;
 import io.meeds.content.newsletter.model.Newsletter;
@@ -469,11 +468,6 @@ public class NewsletterCampaignService {
     NewsletterPreparation preparation = prepared.preparation();
     NewsletterComposition composition = prepared.composition();
     requireManager(preparation.newsletterId(), prepared.editor());
-    if (preparation.isScheduled() && composition.noNewContent() != null) {
-      // Decided before a picture is copied: a skipped campaign leaves no copy
-      skipNothingNew(prepared);
-      return composition.email();
-    }
     List<Long> fileIds = newsletterPictureService.copyPictures(composition.pictures());
     boolean frozen = false;
     try {
@@ -494,7 +488,8 @@ public class NewsletterCampaignService {
                                                          email,
                                                          copies,
                                                          composition.items(),
-                                                         linkReaders);
+                                                         linkReaders,
+                                                         composition.warning());
         } else {
           frozen = newsletterCampaignWriter.startCampaign(preparation.id(),
                                                           prepared.attempt(),
@@ -502,7 +497,8 @@ public class NewsletterCampaignService {
                                                           email,
                                                           copies,
                                                           readNumbers(composition),
-                                                          linkReaders);
+                                                          linkReaders,
+                                                          composition.warning());
         }
       }
       if (!frozen) {
@@ -516,30 +512,11 @@ public class NewsletterCampaignService {
     }
   }
 
-  /**
-   * Ends a scheduled campaign whose Activity Lists all list nothing, under
-   * the claim that composed it, then tells its managers why. A design saved
-   * since it was composed, or a claim another attempt took, leaves it to be
-   * composed again.
-   */
-  private void skipNothingNew(NewsletterPreparedEmail prepared) {
-    NewsletterPreparation preparation = prepared.preparation();
-    CampaignSkipReason reason = switch (prepared.composition().noNewContent()) {
-    case NOTHING_PUBLISHED -> CampaignSkipReason.NOTHING_PUBLISHED;
-    case NOTHING_OPEN -> CampaignSkipReason.NOTHING_OPEN;
-    case LIST_CUT -> CampaignSkipReason.LIST_CUT;
-    };
-    if (!newsletterCampaignWriter.skipPrepared(preparation.id(), prepared.attempt(), prepared.designVersion(), reason)) {
-      throw new IllegalStateException(String.format("%s is no longer being prepared, or its design was saved meanwhile", preparation.id()));
-    }
-    newsletterManagerNotifier.notifySkipped(preparation.newsletterId(), preparation.scheduledRun(), reason);
-  }
-
   /** The managers of a scheduled newsletter are told that a campaign of it could not be prepared; nobody waits for one asked for, which its page shows */
   private void notifyFailed(long id) {
     NewsletterPreparation preparation = newsletterCampaignStorage.getPreparation(id);
     if (preparation != null && preparation.isScheduled()) {
-      newsletterManagerNotifier.notifySkipped(preparation.newsletterId(), preparation.scheduledRun(), CampaignSkipReason.FAILED);
+      newsletterManagerNotifier.notifySkipped(preparation.newsletterId(), preparation.scheduledRun());
     }
   }
 

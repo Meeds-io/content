@@ -22,30 +22,18 @@ package io.meeds.content.newsletter.constant;
  * What a newsletter's managers are told when a scheduled campaign is not sent
  */
 public enum NewsletterSkipNotice {
-  /** Nothing its Activity Lists admit was published in their period */
-  NOTHING_PUBLISHED,
-  /** Contents were published in the period, and its Activity Lists could show none of them to those it is read for */
-  NOTHING_OPEN,
-  /** An Activity List stopped at its bound before finding a content */
-  LIST_CUT,
   /** Who answers for its content no longer manages the newsletter: a manager saves its design */
   NOT_MANAGED,
   /** It could not be prepared */
   FAILED;
 
   /**
-   * @param  reason  why the campaign was skipped
    * @param  managed whether who answers for the newsletter's content still
    *                   manages it
-   * @return         what to tell
+   * @return         what to tell of a campaign that could not be sent
    */
-  public static NewsletterSkipNotice of(CampaignSkipReason reason, boolean managed) {
-    return switch (reason) {
-    case NOTHING_PUBLISHED -> NOTHING_PUBLISHED;
-    case NOTHING_OPEN -> NOTHING_OPEN;
-    case LIST_CUT -> LIST_CUT;
-    case FAILED -> managed ? FAILED : NOT_MANAGED;
-    };
+  public static NewsletterSkipNotice of(boolean managed) {
+    return managed ? FAILED : NOT_MANAGED;
   }
 
 }

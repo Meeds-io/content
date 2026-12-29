@@ -166,7 +166,7 @@ class ActivityListEmailRendererPluginTest {
     verify(activityListService, times(1)).getItems(any(), any(), any(), any());
   }
 
-  /** The newsletter module skips a scheduled campaign on this answer, and tells its managers the reason */
+  /** The newsletter module warns a newsletter's managers on this answer */
   @Test
   void testAPeriodThatListsNothingShowsNothingAndSaysWhy() {
     for (ActivityListType type : List.of(ActivityListType.ANY_ACTIVITY, ActivityListType.POSTS, ActivityListType.ARTICLES)) {
@@ -217,6 +217,64 @@ class ActivityListEmailRendererPluginTest {
     assertNull(block.noNewContent());
     assertTrue(block.html().contains("First"));
     verify(activityListService, times(1)).getItems(any(), any(), any(), any());
+  }
+
+  /** The newsletter module reads with it what a campaign to come would list: the period is the one that holds the day given, the reason of an empty one read on that day too */
+  @Test
+  void testAListIsRenderedForTheDayItIsGiven() {
+    settings(ActivityListType.POSTS);
+    LocalDate day = LocalDate.of(2026, 12, 28);
+    LocalDate emptyDay = day.plusDays(7);
+    when(activityListService.getItems(any(), any(), any(), eq(day))).thenReturn(new ActivityListResult(List.of(item("First", "/a", 1, 1)), false, false));
+    when(activityListService.getItems(any(), any(), any(), eq(emptyDay))).thenReturn(new ActivityListResult(List.of(), false, false));
+
+    assertTrue(plugin.render(context(AudienceAccess.editor("editor")), day).html().contains("First"));
+    assertEquals(EmailNoNewContent.NOTHING_PUBLISHED, plugin.render(context(AudienceAccess.editor("editor")), emptyDay).noNewContent());
+
+    verify(activityListService, times(1)).getItems(any(), any(), any(), eq(day));
+    // The list, then what its audience keeps out
+    verify(activityListService, times(2)).getItems(any(), any(), any(), eq(emptyDay));
+    verify(activityListService, times(3)).getItems(any(), any(), any(), any());
+    assertNull(plugin.render(context(null), day));
+  }
+
+  /** An email composed now lists the period that holds today, in the lists' zone */
+  @Test
+  void testAListRenderedWithNoDayIsRenderedForToday() {
+    settings(ActivityListType.POSTS);
+    result(false, item("First", "/a", 1, 1));
+    LocalDate before = LocalDate.now(ZONE);
+
+    plugin.render(context(AudienceAccess.editor("editor")));
+
+    LocalDate after = LocalDate.now(ZONE);
+    ArgumentCaptor<LocalDate> day = ArgumentCaptor.forClass(LocalDate.class);
+    verify(activityListService).getItems(any(), any(), any(), day.capture());
+    assertTrue(day.getValue().equals(before) || day.getValue().equals(after), day.getValue().toString());
+  }
+
+  /** Such a list lists nothing, whatever is published: news targets are read by a list of articles alone, and a list of selected items reads none */
+  @Test
+  void testAListOfAPeriodThatNamesNoSpaceNorANewsTargetForArticlesHasNoSelection() {
+    for (ActivityListType type : List.of(ActivityListType.ANY_ACTIVITY, ActivityListType.POSTS, ActivityListType.ARTICLES)) {
+      sources(type, List.of(), List.of());
+      assertTrue(plugin.hasNoSelection(PREFERENCES), type.name());
+      sources(type, List.of(5L), List.of());
+      assertFalse(plugin.hasNoSelection(PREFERENCES), type.name());
+    }
+    sources(ActivityListType.ARTICLES, List.of(), List.of("homepage"));
+    assertFalse(plugin.hasNoSelection(PREFERENCES));
+    sources(ActivityListType.POSTS, List.of(), List.of("homepage"));
+    assertTrue(plugin.hasNoSelection(PREFERENCES));
+    sources(ActivityListType.ANY_ACTIVITY, List.of(), List.of("homepage"));
+    assertTrue(plugin.hasNoSelection(PREFERENCES));
+    sources(ActivityListType.SELECTED, List.of(), List.of());
+    assertFalse(plugin.hasNoSelection(PREFERENCES));
+  }
+
+  private void sources(ActivityListType type, List<Long> spaceIds, List<String> targetNames) {
+    when(activityListSettingsService.readSettings(PREFERENCES)).thenReturn(new ActivityListSettings(type, spaceIds, targetNames, List.of(), List.of(), null, null, null,
+                                                                                                    List.of(), 2, "Title", true, null));
   }
 
   private void settings(ActivityListType type) {

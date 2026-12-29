@@ -35,6 +35,7 @@ import io.meeds.content.activitylist.model.ActivityListSelection;
 import io.meeds.content.newsletter.constant.CampaignKind;
 import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.CampaignStatus;
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.constant.NewsletterSendingMode;
 import io.meeds.content.newsletter.dao.NewsletterAudienceDAO;
 import io.meeds.content.newsletter.dao.NewsletterCampaignAudienceDAO;
@@ -302,16 +303,23 @@ public class NewsletterCampaignStorage {
    *                       otherwise
    */
   public boolean startSending(long id, int attempt, int designVersion, NewsletterEmailContent email, List<Long> fileIds) {
-    return freeze(id, attempt, designVersion, email, fileIds, CampaignStatus.SENDING);
+    return freeze(id, attempt, designVersion, email, fileIds, null, CampaignStatus.SENDING);
   }
 
-  private boolean freeze(long id, int attempt, int designVersion, NewsletterEmailContent email, List<Long> fileIds, CampaignStatus frozen) {
+  private boolean freeze(long id, // NOSONAR what a campaign or a test is frozen with
+                         int attempt,
+                         int designVersion,
+                         NewsletterEmailContent email,
+                         List<Long> fileIds,
+                         NewsletterContentWarning warning,
+                         CampaignStatus frozen) {
     if (newsletterCampaignDAO.startSending(id,
                                            CampaignStatus.PREPARING,
                                            frozen,
                                            email.subject(),
                                            email.html(),
                                            email.text(),
+                                           warning,
                                            designVersion,
                                            attempt) == 0) {
       return false;
@@ -329,14 +337,15 @@ public class NewsletterCampaignStorage {
    * @return whether it was still being prepared from the design's current
    *         version: nothing is written otherwise
    */
-  public boolean startCampaign(long id,
+  public boolean startCampaign(long id, // NOSONAR what a campaign is frozen with
                                int attempt,
                                int designVersion,
                                NewsletterEmailContent email,
                                List<Long> fileIds,
                                List<NewsletterCampaignItem> items,
-                               List<NewsletterContentLinkReader> linkReaders) {
-    return freezeCampaign(id, attempt, designVersion, email, fileIds, items, linkReaders, CampaignStatus.SENDING);
+                               List<NewsletterContentLinkReader> linkReaders,
+                               NewsletterContentWarning warning) {
+    return freezeCampaign(id, attempt, designVersion, email, fileIds, items, linkReaders, warning, CampaignStatus.SENDING);
   }
 
   /**
@@ -347,26 +356,15 @@ public class NewsletterCampaignStorage {
    * @return whether it was still being prepared from the design's current
    *         version: nothing is written otherwise
    */
-  public boolean holdCampaign(long id,
+  public boolean holdCampaign(long id, // NOSONAR what a campaign is frozen with
                               int attempt,
                               int designVersion,
                               NewsletterEmailContent email,
                               List<Long> fileIds,
                               List<NewsletterCampaignItem> items,
-                              List<NewsletterContentLinkReader> linkReaders) {
-    return freezeCampaign(id, attempt, designVersion, email, fileIds, items, linkReaders, CampaignStatus.WAITING);
-  }
-
-  /**
-   * @param  attempt       the attempt that composed it
-   * @param  designVersion the design's version it was composed from
-   * @param  reason        why it has nothing to send
-   * @return               whether it was still being prepared from the
-   *                       design's current version: nothing is written
-   *                       otherwise
-   */
-  public boolean skipPrepared(long id, int attempt, int designVersion, CampaignSkipReason reason) {
-    return newsletterCampaignDAO.skipPrepared(id, CampaignStatus.PREPARING, CampaignStatus.SKIPPED, reason, designVersion, attempt) > 0;
+                              List<NewsletterContentLinkReader> linkReaders,
+                              NewsletterContentWarning warning) {
+    return freezeCampaign(id, attempt, designVersion, email, fileIds, items, linkReaders, warning, CampaignStatus.WAITING);
   }
 
   private boolean freezeCampaign(long id, // NOSONAR what a campaign is frozen with
@@ -376,8 +374,9 @@ public class NewsletterCampaignStorage {
                                  List<Long> fileIds,
                                  List<NewsletterCampaignItem> items,
                                  List<NewsletterContentLinkReader> linkReaders,
+                                 NewsletterContentWarning warning,
                                  CampaignStatus frozen) {
-    if (!freeze(id, attempt, designVersion, email, fileIds, frozen)) {
+    if (!freeze(id, attempt, designVersion, email, fileIds, warning, frozen)) {
       return false;
     }
     newsletterDeliveryStorage.createCampaignRows(id, items, linkReaders);

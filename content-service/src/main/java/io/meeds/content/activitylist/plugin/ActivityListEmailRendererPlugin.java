@@ -21,6 +21,7 @@ package io.meeds.content.activitylist.plugin;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 import org.apache.commons.lang3.StringUtils;
@@ -81,6 +82,20 @@ public class ActivityListEmailRendererPlugin implements EmailRendererPlugin {
 
   @Override
   public EmailBlock render(EmailRenderContext context) {
+    return render(context, LocalDate.now(activityListService.getZone()));
+  }
+
+  /**
+   * Renders a window for an email composed on a given day: the newsletter
+   * module reads with it what a campaign to come would list
+   *
+   * @param  context       the window, the user it is read as and the audience
+   * @param  referenceDate the day the week, month or quarter of a list of a
+   *                         period holds
+   * @return               the block, as {@link #render(EmailRenderContext)}
+   *                       answers it on that day
+   */
+  public EmailBlock render(EmailRenderContext context, LocalDate referenceDate) {
     AudienceAccess access = context.audienceAccess();
     if (access == null) {
       return null;
@@ -88,7 +103,6 @@ public class ActivityListEmailRendererPlugin implements EmailRendererPlugin {
     ActivityListSettings settings = activityListSettingsService.readSettings(context.preferences());
     ActivityListAudience audience = access.isEveryUserRecipient() ? ActivityListAudience.everyUserRecipient(access.recipientsAccess()::noUserRecipientOutside)
                                                                   : ActivityListAudience.lastEditor(access.editor());
-    LocalDate referenceDate = LocalDate.now(activityListService.getZone());
     ActivityListResult result = activityListService.getItems(settings, audience, context.locale(), referenceDate);
     List<ActivityListItem> items = result == null || result.items() == null ? List.of() : result.items();
     if (items.isEmpty()) {
@@ -107,6 +121,17 @@ public class ActivityListEmailRendererPlugin implements EmailRendererPlugin {
                                                       .filter(item -> StringUtils.isNotBlank(item.title()) && !item.title().equals(item.url()))
                                                       .map(ActivityListItem::title)
                                                       .toList(), null, items.stream().map(this::toListedItem).toList());
+  }
+
+  /**
+   * @param  preferences a window's preferences
+   * @return             whether the window lists a period and names no space,
+   *                     nor, for a list of articles, a news target: it lists
+   *                     nothing, whatever is published
+   */
+  public boolean hasNoSelection(Map<String, String> preferences) {
+    ActivityListSettings settings = activityListSettingsService.readSettings(preferences);
+    return settings.type() != ActivityListType.SELECTED && !settings.hasSource();
   }
 
   /**

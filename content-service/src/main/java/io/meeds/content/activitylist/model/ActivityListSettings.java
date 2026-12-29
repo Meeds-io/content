@@ -60,4 +60,22 @@ public record ActivityListSettings(ActivityListType type,
                                    String title,
                                    boolean showNumbers,
                                    String seeAllUrl) implements Serializable {
+
+  /**
+   * @return whether it reads news targets: a list of articles that names one
+   */
+  public boolean hasTargets() {
+    return type == ActivityListType.ARTICLES && !targetNames.isEmpty();
+  }
+
+  /**
+   * @return whether a list of a period names where its items are read: a
+   *         space, or a news target for a list of articles. One that names
+   *         none lists nothing, whatever is published. A list of selected
+   *         items reads none.
+   */
+  public boolean hasSource() {
+    return !spaceIds.isEmpty() || hasTargets();
+  }
+
 }

@@ -50,7 +50,6 @@ import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
 import io.meeds.content.activitylist.service.ActivityListService;
-import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterSkipNotice;
 import io.meeds.content.newsletter.constant.NewsletterStatus;
@@ -123,12 +122,9 @@ class NewsletterManagerNotifierTest {
   }
 
   @Test
-  void aSkippedCampaignTellsItsCauseAndWhoNoLongerManagesBeforeAFailure() {
-    assertEquals(NewsletterSkipNotice.NOTHING_PUBLISHED, NewsletterSkipNotice.of(CampaignSkipReason.NOTHING_PUBLISHED, true));
-    assertEquals(NewsletterSkipNotice.NOTHING_OPEN, NewsletterSkipNotice.of(CampaignSkipReason.NOTHING_OPEN, false));
-    assertEquals(NewsletterSkipNotice.LIST_CUT, NewsletterSkipNotice.of(CampaignSkipReason.LIST_CUT, true));
-    assertEquals(NewsletterSkipNotice.FAILED, NewsletterSkipNotice.of(CampaignSkipReason.FAILED, true));
-    assertEquals(NewsletterSkipNotice.NOT_MANAGED, NewsletterSkipNotice.of(CampaignSkipReason.FAILED, false));
+  void aCampaignThatCouldNotBeSentTellsWhoNoLongerManagesBeforeAFailure() {
+    assertEquals(NewsletterSkipNotice.FAILED, NewsletterSkipNotice.of(true));
+    assertEquals(NewsletterSkipNotice.NOT_MANAGED, NewsletterSkipNotice.of(false));
   }
 
   /**
@@ -154,8 +150,8 @@ class NewsletterManagerNotifierTest {
     assertFalse(handed.containsValue(null));
 
     NotificationContext skippedContext = mock(NotificationContext.class, RETURNS_SELF);
-    NewsletterManagerNotifier.fill(skippedContext, List.of("mary"), newsletter(1, 5), Instant.ofEpochMilli(90), "Europe/Paris", NewsletterSkipNotice.LIST_CUT);
-    assertEquals("LIST_CUT", handed(skippedContext).get(NewsletterManagerPlugin.REASON.getKey()));
+    NewsletterManagerNotifier.fill(skippedContext, List.of("mary"), newsletter(1, 5), Instant.ofEpochMilli(90), "Europe/Paris", NewsletterSkipNotice.NOT_MANAGED);
+    assertEquals("NOT_MANAGED", handed(skippedContext).get(NewsletterManagerPlugin.REASON.getKey()));
   }
 
   /** What was appended to a context, by the key of each argument: two arguments of one type are equal, their keys tell them apart */
@@ -181,7 +177,7 @@ class NewsletterManagerNotifierTest {
 
     notifier.notifyRun(ID, Instant.EPOCH);
     notifier.notifyRun(4, Instant.EPOCH);
-    notifier.notifySkipped(ID, Instant.EPOCH, CampaignSkipReason.FAILED);
+    notifier.notifySkipped(ID, Instant.EPOCH);
 
     verify(newsletterService, never()).canManage(anyLong(), org.mockito.ArgumentMatchers.anyString());
     verify(newsletterService, never()).getManagers(anyLong(), anyInt());

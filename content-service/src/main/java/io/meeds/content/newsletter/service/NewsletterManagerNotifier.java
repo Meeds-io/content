@@ -35,7 +35,6 @@ import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
 import io.meeds.content.activitylist.service.ActivityListService;
-import io.meeds.content.newsletter.constant.CampaignSkipReason;
 import io.meeds.content.newsletter.constant.NewsletterSkipNotice;
 import io.meeds.content.newsletter.model.Newsletter;
 import io.meeds.content.newsletter.plugin.NewsletterManagerPlugin;
@@ -86,17 +85,16 @@ public class NewsletterManagerNotifier {
   }
 
   /**
-   * Tells the managers that the campaign of an occurrence is not sent
+   * Tells the managers that the campaign of an occurrence could not be sent
    *
    * @param newsletterId the newsletter
    * @param run          the occurrence
-   * @param reason       why the campaign was skipped
    */
-  public void notifySkipped(long newsletterId, Instant run, CampaignSkipReason reason) {
+  public void notifySkipped(long newsletterId, Instant run) {
     Newsletter newsletter = newsletterStorage.getNewsletter(newsletterId);
     if (newsletter != null && !newsletter.deleted()) {
       String editor = newsletterRecipientsService.getCampaignEditor(newsletter, newsletter.creatorId());
-      notify(NewsletterSkippedPlugin.ID, newsletter, run, NewsletterSkipNotice.of(reason, newsletterService.canManage(newsletterId, editor)));
+      notify(NewsletterSkippedPlugin.ID, newsletter, run, NewsletterSkipNotice.of(newsletterService.canManage(newsletterId, editor)));
     }
   }
 

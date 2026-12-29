@@ -27,5 +27,25 @@ public enum NewsletterContentWarning {
   /** An Activity List that lists a period has no space selected, nor, for one of articles, a news target */
   NO_SELECTION,
   /** An Activity List lists a period, and no Activity List lists a content */
-  NOTHING_NEW
+  NOTHING_NEW;
+
+  /**
+   * The one rule the preparation, the notice before an occurrence and the
+   * sending's confirmation read
+   *
+   * @param  noSelection whether an Activity List that lists a period names
+   *                       nothing to read
+   * @param  emptyPeriod whether an Activity List lists nothing of its period
+   * @param  listed      whether an Activity List lists a content, one of
+   *                       selected contents included
+   * @return             what to warn of, null for nothing: a newsletter with
+   *                     no Activity List of a period never warns
+   */
+  public static NewsletterContentWarning of(boolean noSelection, boolean emptyPeriod, boolean listed) {
+    if (noSelection) {
+      return NO_SELECTION;
+    }
+    return emptyPeriod && !listed ? NOTHING_NEW : null;
+  }
+
 }
