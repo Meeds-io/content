@@ -275,6 +275,32 @@ public class NewsletterCampaignService {
   }
 
   /**
+   * What a manager is warned of as they confirm a sending asked for now: the
+   * Activity Lists of the newsletter's page are read as the preparation of
+   * that campaign reads them, today. It writes nothing. A reading that fails
+   * warns of nothing: the confirmation tells the recipients all the same.
+   *
+   * @param  newsletterId            the newsletter
+   * @param  username                the requester
+   * @return                         the warning; null for nothing, for a
+   *                                 newsletter that has no design, and for
+   *                                 one whose content nobody who manages it
+   *                                 answers for: its sending is refused
+   * @throws ObjectNotFoundException when the requester does not manage the
+   *                                 newsletter
+   */
+  public NewsletterContentWarning getContentWarning(long newsletterId, String username) throws ObjectNotFoundException {
+    Newsletter newsletter = newsletterService.getNewsletter(newsletterId, username).newsletter();
+    try {
+      long requesterId = Long.parseLong(identityManager.getOrCreateUserIdentity(username).getId());
+      return readContentWarning(newsletter, requesterId, LocalDate.now(activityListService.getZone()));
+    } catch (RuntimeException e) {
+      LOG.warn("What the Activity Lists of newsletter {} would list can't be read: its sending is confirmed with no warning", newsletterId, e);
+      return null;
+    }
+  }
+
+  /**
    * What the managers of a scheduled newsletter are warned of for the
    * campaign of an occurrence to come: its Activity Lists are read as its
    * preparation reads them, on the occurrence's day. It writes nothing.

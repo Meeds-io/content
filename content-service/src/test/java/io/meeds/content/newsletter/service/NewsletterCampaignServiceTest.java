@@ -721,6 +721,46 @@ class NewsletterCampaignServiceTest {
   }
 
   /**
+   * Read as the campaign the manager asks for would read them: as who answers
+   * for its content, for the audience as last saved, today in the lists'
+   * zone
+   */
+  @Test
+  void testTheWarningOfASendingAskedForReadsTheListsAsItsCampaignWouldToday() throws Exception {
+    List<NewsletterAudience> audience = List.of(new NewsletterAudience(NewsletterAudienceKind.SPACE, "5"));
+    io.meeds.layout.model.AudienceAccess access = io.meeds.layout.model.AudienceAccess.editor("saved");
+    lenient().when(newsletterStorage.getAudience(ID)).thenReturn(audience);
+    lenient().when(newsletterRecipientsService.getCampaignAccess(audience, "editor")).thenReturn(access);
+    ArgumentCaptor<LocalDate> day = ArgumentCaptor.forClass(LocalDate.class);
+    lenient().when(newsletterCampaignComposer.getContentWarning(eq(PageKey.parse("portal::newsletters::nl3_abc")), eq(access), eq("editor"), day.capture()))
+             .thenReturn(NewsletterContentWarning.NO_SELECTION);
+    LocalDate before = LocalDate.now(ZONE);
+
+    assertEquals(NewsletterContentWarning.NO_SELECTION, service.getContentWarning(ID, "requester"));
+
+    assertTrue(day.getValue().equals(before) || day.getValue().equals(LocalDate.now(ZONE)), day.getValue().toString());
+    // The requester's own campaign: read as whoever answers for the content of a sending they ask for
+    verify(newsletterRecipientsService).getCampaignEditor(NEWSLETTER, 7);
+    verify(newsletterStorage, never()).getCampaignAudience(anyLong());
+  }
+
+  /** The confirmation tells the recipients all the same: a reading that fails is logged and warns of nothing */
+  @Test
+  void testAWarningThatCantBeReadForASendingAskedForWarnsOfNothing() throws Exception {
+    when(newsletterCampaignComposer.getContentWarning(any(), any(), anyString(), any())).thenThrow(new IllegalStateException("its page can't be read"));
+
+    assertNull(service.getContentWarning(ID, "requester"));
+  }
+
+  @Test
+  void testTheWarningOfASendingIsReadForAManagerOnly() throws Exception {
+    when(newsletterService.getNewsletter(ID, "stranger")).thenThrow(new ObjectNotFoundException("hidden"));
+
+    assertThrows(ObjectNotFoundException.class, () -> service.getContentWarning(ID, "stranger"));
+    verify(newsletterCampaignComposer, never()).getContentWarning(any(), any(), anyString(), any());
+  }
+
+  /**
    * Read as its preparation reads them: as who answers for the content of an
    * occurrence's campaign, for the audience as last saved, on the occurrence's
    * day in the lists' zone. Told the day before, an occurrence just after

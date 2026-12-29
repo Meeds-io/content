@@ -51,6 +51,7 @@ import org.exoplatform.commons.file.model.FileItem;
 
 import io.meeds.content.newsletter.rest.model.NewsletterSendRestEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterTestRestEntity;
+import io.meeds.content.newsletter.constant.NewsletterContentWarning;
 import io.meeds.content.newsletter.service.NewsletterCampaignService;
 import io.meeds.content.newsletter.service.NewsletterDesignConflictException;
 import io.meeds.content.newsletter.service.NewsletterPictureService;
@@ -114,8 +115,13 @@ class NewsletterCampaignRestTest {
     when(newsletterCampaignService.countRecipients(org.mockito.ArgumentMatchers.eq(3L), any())).thenReturn(1248L);
     MockHttpServletResponse response = mockMvc.perform(get("/newsletters/3/recipients/count")).andReturn().getResponse();
     assertEquals(200, response.getStatus());
-    assertEquals("{\"count\":1248}", response.getContentAsString());
+    assertEquals("{\"count\":1248,\"warning\":null}", response.getContentAsString());
     assertEquals("no-store, private", response.getHeader("Cache-Control"));
+
+    // What the manager is warned of as they confirm the sending comes with the count
+    when(newsletterCampaignService.getContentWarning(org.mockito.ArgumentMatchers.eq(3L), any())).thenReturn(NewsletterContentWarning.NO_SELECTION);
+    assertEquals("{\"count\":1248,\"warning\":\"NO_SELECTION\"}",
+                 mockMvc.perform(get("/newsletters/3/recipients/count")).andReturn().getResponse().getContentAsString());
 
     when(newsletterCampaignService.countRecipients(org.mockito.ArgumentMatchers.eq(3L), any())).thenThrow(new ObjectNotFoundException("hidden"));
     assertEquals(404, mockMvc.perform(get("/newsletters/3/recipients/count")).andReturn().getResponse().getStatus());
