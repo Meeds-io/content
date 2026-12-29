@@ -109,6 +109,24 @@
       "system":true
     },
     {
+      "nameId":"FeatureList",
+      "categoryNameId":"website",
+      "portletName":"FeatureList",
+      "names":{
+        "en":"layout.portletInstance.FeatureList.name"
+      },
+      "descriptions":{
+        "en":"layout.portletInstance.FeatureList.description"
+      },
+      "illustrationPath":"war:/../images/portlets/feature-list.webp",
+      "preferences":[
+      ],
+      "permissions":[
+        "*:/platform/users"
+      ],
+      "system":true
+    },
+    {
       "nameId":"ImageWall",
       "categoryNameId":"website",
       "portletName":"ImageWall",
