@@ -94,8 +94,8 @@ class NewsletterScheduleJobTest {
    * The occurrences that are due make their campaigns before the campaigns
    * left unprepared are taken, in the same run. The managers are told of the
    * coming occurrences after both: a notice reads its newsletter's Activity
-   * Lists, and holds back no campaign that is due. Each step runs though the
-   * one before it failed.
+   * Lists, and the campaigns this run claimed do not wait for it. Each step
+   * runs though the one before it failed.
    */
   @Test
   void aRunOfTheJobClaimsTheOccurrencesTakesTheCampaignsThenTellsOfTheComingOnesEvenWhenTheyFail() {

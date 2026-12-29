@@ -83,7 +83,7 @@ public class NewsletterScheduleJob {
     } catch (RuntimeException e) {
       LOG.warn("The newsletters' tests are left to the next run", e);
     }
-    // Told after them: what a notice reads of a newsletter's Activity Lists holds back no campaign already due
+    // After them: the campaigns this run claimed do not wait for what a notice reads of a newsletter's Activity Lists
     try {
       newsletterScheduleService.ifAvailable(NewsletterScheduleService::noticeComingRuns);
     } catch (RuntimeException e) {

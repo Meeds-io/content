@@ -58,8 +58,9 @@ import io.meeds.content.newsletter.util.NewsletterScheduleUtils;
  * the preparation as it hands any campaign: at most one campaign per
  * occurrence across a cluster, and of the occurrences missed while the
  * platform was stopped, only the latest makes one. The other, which the job
- * runs after that, tells the managers ahead of an occurrence, with what the
- * newsletter's Activity Lists would list when it is sent with no approval.
+ * runs after that, tells the managers ahead of an occurrence, and warns them
+ * when the newsletter is sent with no approval and its Activity Lists would
+ * list nothing new or lack a selection.
  */
 @Service
 @Profile("layout")
@@ -177,11 +178,12 @@ public class NewsletterScheduleService {
    * The managers of the newsletters whose next occurrence comes within the
    * notice's delay are told of it. Each has its own transaction, and a failing
    * one is left to the next run. A notice reads the newsletter's Activity
-   * Lists, on the job's thread: the job runs it once the occurrences already
-   * due have their campaigns and these are handed to their preparation. An
-   * occurrence that falls due while the notices are read is claimed at the
-   * job's next run, after them and the Sweep: the job never runs twice at
-   * once.
+   * Lists, on the job's thread: the job runs it after {@link #claimDueRuns()}
+   * and the hand-over of the campaigns to their preparation, so that the
+   * campaigns that run claimed do not wait for it. An occurrence that run did
+   * not claim (one past its bound, one whose claim failed, one that fell due
+   * since) is claimed at the job's next run, after the notices and the Sweep:
+   * the job never runs twice at once.
    */
   public void noticeComingRuns() {
     Instant now = Instant.now();
