@@ -576,7 +576,7 @@ public class NewsletterCampaignApprovalStorageTest extends AbstractSpringConfigu
     assertEquals(NewsletterCampaignWrite.REFUSED, newsletterWriter.delete(newsletterId));
   }
 
-  /** The records an earlier build left a cancelled campaign are still found, and deleted by the schedule job's turn */
+  /** A cancelled campaign that still holds picture records is found for the schedule job's turn, which deletes them */
   @Test
   public void testTheRecordsACancelledCampaignStillHoldsAreFound() {
     long newsletterId = createNewsletter("approval-17");

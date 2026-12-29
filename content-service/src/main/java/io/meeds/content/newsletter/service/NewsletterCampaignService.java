@@ -322,9 +322,9 @@ public class NewsletterCampaignService {
    * One run of the schedule job: the campaigns and tests nobody prepares any
    * more are queued again on this node, those whose attempts are spent end
    * with the pictures an earlier composition left them, the pictures a
-   * cancelled campaign still records are deleted, the old tests are deleted
-   * with their pictures and the deliveries of the campaigns sent long ago
-   * too. Each has its own transaction.
+   * cancelled campaign would still record are deleted, records first, then
+   * files, the old tests are deleted with their pictures and the deliveries
+   * of the campaigns sent long ago too. Each has its own transaction.
    */
   public void runScheduled() {
     Instant staleBefore = getStaleBefore();
@@ -339,7 +339,7 @@ public class NewsletterCampaignService {
         }, "the end of preparation " + id);
       }
     }
-    // Each move that cancels a campaign deletes the records of its pictures: this turn takes those an earlier build left, records first, then files
+    // The writes that cancel a campaign delete the records of its pictures themselves: this turn finds some only when one of them did not
     for (Long id : newsletterCampaignStorage.getCancelledWithPictures(RUN_LIMIT)) {
       turn(() -> newsletterPictureService.deleteCopies(newsletterCampaignWriter.deleteFiles(id)), "the pictures of cancelled campaign " + id);
     }
