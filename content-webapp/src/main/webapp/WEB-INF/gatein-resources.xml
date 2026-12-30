@@ -456,10 +456,6 @@
       <module>ContentListShared</module>
     </depends>
     <depends>
-      <module>commons-editor</module>
-      <as>editor</as>
-    </depends>
-    <depends>
       <module>suggester</module>
     </depends>
     <depends>
