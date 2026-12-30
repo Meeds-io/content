@@ -62,9 +62,9 @@ const config = {
       }
     ]
   },
-  // html2canvas + jspdf are NOT bundled here: the NewsDetail module <depends> on
-  // Social's html2canvas and jspdf modules (gatein-resources.xml), which set the
-  // window.html2canvas / window.jspdf globals that createPDF() uses directly.
+  // html2canvas + jspdf are NOT bundled here: createPDF() requires Social's
+  // html2canvas and jspdf modules at the export, which set the
+  // window.html2canvas / window.jspdf globals that it uses directly.
 };
 
 module.exports = config;

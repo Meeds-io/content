@@ -367,6 +367,22 @@ export default {
     setNewsContent(translation) {
       this.newsBodyContent = this.$noteUtils.getContentWithScrollableTables(translation);
     },
+    createPDF() {
+      const element = this.$refs.pdfContent;
+      const libraries = ['SHARED/html2canvas', 'SHARED/jspdf'];
+      document.dispatchEvent(new CustomEvent('displayTopBarLoading'));
+      new Promise((resolve, reject) => window.require(libraries, resolve, error => {
+        libraries.forEach(library => window.require.undef(library));
+        reject(error);
+      }))
+        .then(() => {
+          if (element?.isConnected) {
+            this.exportPDF();
+          }
+        })
+        .catch(e => this.displayExportError(e))
+        .finally(() => document.dispatchEvent(new CustomEvent('hideTopBarLoading')));
+    },
     // NOTE: This client-side PDF export intentionally duplicates the notes
     // webapp logic (NotePage.vue createPDF). It cannot be shared today: the
     // only light notes shared modules newsDetails depends on (NotesTreeview /
@@ -375,7 +391,7 @@ export default {
     // would require restructuring + rebuilding + redeploying the shipped notes
     // webapp (out of scope here). Unify into a shared util when such a helper
     // becomes importable by both webapps. See EXO-88356.
-    createPDF() {
+    exportPDF() {
       // Hide the extension-registry columns/footer so html2canvas captures
       // only the cover banner + title + article body (matching the note PDF).
       this.hideElementsForSavingPDF = true;
@@ -411,19 +427,20 @@ export default {
               }
             }
             pdf.save(`${title}.pdf`);
-          }).catch(e => {
-            document.dispatchEvent(new CustomEvent('alert-message', {
-              detail: {
-                alertType: 'error',
-                alertMessage: this.$t('news.details.header.menu.exportPdf.error')
-              }
-            }));
-            console.error('Error when exporting article to PDF: ', e);
-          }).finally(() => {
+          }).catch(e => this.displayExportError(e)).finally(() => {
             this.hideElementsForSavingPDF = false;
           });
         });
       }, 200);
+    },
+    displayExportError(error) {
+      document.dispatchEvent(new CustomEvent('alert-message', {
+        detail: {
+          alertType: 'error',
+          alertMessage: this.$t('news.details.header.menu.exportPdf.error')
+        }
+      }));
+      console.error('Error when exporting article to PDF: ', error);
     },
   }
 };
