@@ -53,6 +53,8 @@ public class LinkEntityBuilder {
                                      CollectionUtils.isEmpty(links) ? Collections.emptyList() :
                                                                     links.stream().map(l -> build(linkSetting, l)).toList(),
                                      linkSetting.isAllowHide(),
+                                     false,
+                                     false,
                                      false);
   }
 

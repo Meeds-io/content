@@ -121,6 +121,7 @@
           </v-icon>
         </v-btn>
       </div>
+      <show-hidden-application-dialog ref="showHiddenApplicationDialog" />
     </template>
     <template #footer>
       <div class="d-flex">
@@ -359,7 +360,11 @@ export default {
         this.initializing = false;
       }
     },
-    save() {
+    async save() {
+      const showAgain = await this.askShowAgain();
+      if (showAgain === null) {
+        return;
+      }
       this.saving = true;
       const settings = {
         viewTemplate: this.viewTemplate,
@@ -379,6 +384,9 @@ export default {
         seeAllUrl: this.seeAllUrl,
         limit: this.limit,
       };
+      if (showAgain) {
+        settings.showAgain = true;
+      }
       this.$newsListService.saveSettings(this.saveSettingsURL , settings)
         .then(() => {
           const selectedArticleIds = this.selectedArticles?.map(item => item.id) || [];
@@ -399,6 +407,7 @@ export default {
             // Turned off, the option shows the application again to every user
             this.$root.hidden = this.allowHide && this.$root.hidden;
             this.$root.allowHide = this.allowHide;
+            this.$root.hiddenByUsers = this.allowHide && !showAgain && this.$root.hiddenByUsers;
           }
           this.$root.showArticleTitle = this.showArticleTitle;
           this.$root.showArticleSummary = this.showArticleSummary;
@@ -414,6 +423,19 @@ export default {
         .finally(() => {
           this.saving = false;
         });
+    },
+    /**
+     * @returns {Promise<boolean>} whether to show the application again to the
+     *          users who hid it, null when the editor cancels the save. Asked
+     *          only when the application still allows hiding and some users
+     *          hid it: turning the option off already shows it again to them.
+     */
+    async askShowAgain() {
+      if (!this.$root.canEditNewsList || !this.$root.allowHide || !this.allowHide || !this.$root.hiddenByUsers) {
+        return false;
+      }
+      const answer = await this.$refs.showHiddenApplicationDialog.open();
+      return answer === 'cancel' ? null : answer === 'yes';
     },
     saveHeaderTranslations() {
       return this.$translationService.saveTranslations(this.translationObjectType, this.applicationId,

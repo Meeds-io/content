@@ -112,6 +112,7 @@ export function init(params) {
         settingName: params.settingName,
         allowHide: !!params.allowHide,
         hidden: !!params.hidden,
+        hiddenByUsers: !!params.hiddenByUsers,
         canManageNewsList: false,
         canManageNewsTarget,
         articlesSourceOption,

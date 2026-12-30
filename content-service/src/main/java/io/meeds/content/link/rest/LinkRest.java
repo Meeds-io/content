@@ -123,7 +123,10 @@ public class LinkRest {
     try {
       LinkSetting linkSetting = LinkEntityBuilder.toLinkSetting(linkSettingEntity);
       List<Link> linksToSave = LinkEntityBuilder.toLinks(linkSettingEntity);
-      linkSetting = linkService.saveLinkSetting(linkSetting, linksToSave, RestUtils.getCurrentUserAclIdentity());
+      linkSetting = linkService.saveLinkSetting(linkSetting,
+                                                linksToSave,
+                                                linkSettingEntity.isShowAgain(),
+                                                RestUtils.getCurrentUserAclIdentity());
       return getLinkSettingEntity(linkSetting, null);
     } catch (IllegalAccessException e) {
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, e.getMessage());
@@ -195,6 +198,7 @@ public class LinkRest {
     linkSettingEntity.getLinks()
                      .forEach(link -> link.setUnavailable(!linkService.isLinkTargetAvailable(linkSetting, link.getUrl(), identity)));
     linkSettingEntity.setHidden(linkService.isHidden(linkSetting, RestUtils.getCurrentUser()));
+    linkSettingEntity.setHiddenByUsers(linkService.isHiddenByUsers(linkSetting, identity));
     return linkSettingEntity;
   }
 
