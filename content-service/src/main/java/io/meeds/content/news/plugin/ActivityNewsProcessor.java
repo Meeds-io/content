@@ -18,14 +18,20 @@
  */
 package io.meeds.content.news.plugin;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.math.NumberUtils;
+import org.jsoup.parser.Parser;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
+import org.springframework.web.util.HtmlUtils;
 
 import org.exoplatform.container.xml.InitParams;
 import org.exoplatform.container.xml.ValueParam;
@@ -45,11 +51,24 @@ import jakarta.annotation.PostConstruct;
 @Component
 public class ActivityNewsProcessor extends BaseActivityProcessorPlugin {
 
-  private static final Log    LOG                     = ExoLogger.getLogger(ActivityNewsProcessor.class);
+  private static final Log     LOG                     = ExoLogger.getLogger(ActivityNewsProcessor.class);
 
-  private static final String ACTIVITY_PROCESSOR_NAME = "ActivityNewsProcessor";
+  private static final String  ACTIVITY_PROCESSOR_NAME = "ActivityNewsProcessor";
 
-  private static final int    processorPriority       = 30;
+  private static final int     processorPriority       = 30;
+
+  private static final int     TEXT_START_MAX_LENGTH   = 500;
+
+  /** A cut between two words is taken only when it keeps more than this */
+  private static final int     WORD_CUT_MIN_LENGTH     = 400;
+
+  private static final Pattern HTML_TAG                = Pattern.compile("<[^>]+>");
+
+  private static final Pattern SPACES                  = Pattern.compile("[\\r\\n\\t| ]+");
+
+  /** What the page trims from a text: white space, non breaking one included */
+  private static final String  BLANK_CHARS             =
+                                           " \u000B\f\u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF";
 
   @Autowired
   private NewsService         newsService;
@@ -85,9 +104,10 @@ public class ActivityNewsProcessor extends BaseActivityProcessorPlugin {
         if (!NumberUtils.isParsable(activity.getTemplateParams().get("newsId"))) {
           return;
         }
-        news = newsService.getNewsArticleById(activity.getTemplateParams().get("newsId"));
+        News article = newsService.getNewsArticleById(activity.getTemplateParams().get("newsId"));
 
-        if (news != null) {
+        if (article != null) {
+          news = toStreamNews(article);
           RealtimeListAccess<ExoSocialActivity> listAccess = activityManager.getCommentsWithListAccess(activity, true);
           news.setCommentsCount(listAccess.getSize());
           news.setLikesCount(activity.getLikeIdentityIds() == null ? 0 : activity.getLikeIdentityIds().length);
@@ -109,7 +129,7 @@ public class ActivityNewsProcessor extends BaseActivityProcessorPlugin {
           articleLanguages.stream().forEach(articleLanguage -> {
             News articleTranslation = newsService.getNewsArticleByIdAndLang(newsId, articleLanguage);
             if (articleTranslation != null) {
-              newsTranslations.put("news_" + articleLanguage, articleTranslation);
+              newsTranslations.put("news_" + articleLanguage, toStreamNews(articleTranslation));
             }
           });
           activity.getLinkedProcessedEntities().put("newsTranslations", newsTranslations);
@@ -118,6 +138,45 @@ public class ActivityNewsProcessor extends BaseActivityProcessorPlugin {
         LOG.error("Error when adding the news translation to the activity linked processed entities", exception);
       }
     }
+  }
+
+  /**
+   * A post carries a copy of its news without the article, which is read by its
+   * own request. The body holds the start of the article's text, shown by the
+   * card of the post, only when there is no summary to show instead.
+   *
+   * @param article the news given by the service, not modified
+   * @return the news to attach to the post
+   */
+  private News toStreamNews(News article) {
+    News news = new News();
+    BeanUtils.copyProperties(article, news);
+    news.setOriginalBody(null);
+    boolean hasSummary = article.getProperties() != null && StringUtils.isNotEmpty(article.getProperties().getSummary());
+    news.setBody(hasSummary ? null : getStartOfText(article.getBody()));
+    return news;
+  }
+
+  /*
+   * The text the page reads in an HTML body (htmlToText), cut at the limit, or
+   * between two words shortly before it, and encoded again since the page reads
+   * the result as HTML
+   */
+  private String getStartOfText(String html) {
+    if (html == null) {
+      return null;
+    }
+    String text = Parser.unescapeEntities(HTML_TAG.matcher(html).replaceAll(" "), false);
+    text = StringUtils.strip(SPACES.matcher(text).replaceAll(" "), BLANK_CHARS);
+    if (text.length() > TEXT_START_MAX_LENGTH) {
+      int end = Math.max(text.lastIndexOf(' ', TEXT_START_MAX_LENGTH), text.lastIndexOf('\u00A0', TEXT_START_MAX_LENGTH));
+      if (end <= WORD_CUT_MIN_LENGTH) {
+        end = Character.isHighSurrogate(text.charAt(TEXT_START_MAX_LENGTH - 1)) ? TEXT_START_MAX_LENGTH - 1
+                                                                                : TEXT_START_MAX_LENGTH;
+      }
+      text = text.substring(0, end);
+    }
+    return HtmlUtils.htmlEscape(text, StandardCharsets.UTF_8.name());
   }
 
   private static InitParams getInitParams() {

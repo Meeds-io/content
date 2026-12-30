@@ -22,7 +22,7 @@
   <exo-news-details
     v-if="news"
     :news="news"
-    :key="`activity_${news.id}${news.lang && '_' + news.lang || ''}`"
+    :key="`activity_${news.id}${news.lang && '_' + news.lang || ''}_${viewIndex}`"
     :news-id="newsId || sharedNewsId"
     :activity-id="activityId"
     :activity="activity"
@@ -47,10 +47,12 @@ export default {
   data: () => ({
     news: null,
     selectedTranslation: {value: eXo.env.portal.language},
+    // the translation of the text on the screen
+    displayedTranslation: null,
+    viewIndex: 0,
     translations: [],
     languages: [],
     originalVersion: null,
-    previousSelectedTranslation: null,
     switchTranslation: false,
   }),
   computed: {
@@ -105,14 +107,14 @@ export default {
   },
   methods: {
     handleChangeArticleTranslation(lang) {
-      this.previousSelectedTranslation = this.selectedTranslation.value;
       this.changeTranslation(lang);
     },
     handleUpdateContentSelectedTranslation(translation) {
       this.updateSelectedTranslation(translation);
-      this.previousSelectedTranslation = translation.value;
+      this.displayedTranslation = translation;
     },
     handleUrlUpdate() {
+      this.switchTranslation = false; // the browser has already changed the address
       const url = new URL(window.location.href);
       const params = new URLSearchParams(url.search);
       const langParam = params?.get('lang');
@@ -130,56 +132,66 @@ export default {
       });
     },
     retrieveNews() {
+      if (this.selectedTranslation?.value === 'autoTranslation') {
+        // made from the article on the screen: there is none to read
+        return;
+      }
       if (this.activity.news) {
         this.activityId = this.activity.news.activityId;
         const newsId = this.activity.news.id;
-        if (newsId && this.activity.news?.lang !== this.selectedTranslation.value) {
+        // the news a post carries holds no original body: it isn't the article, which is read by its own request
+        const isPostCopy = typeof this.activity.news.originalBody !== 'string';
+        if (newsId && (this.activity.news.lang !== this.selectedTranslation.value || isPostCopy)) {
           this.getArticleVersionWithLang(newsId, this.selectedTranslation.value);
           this.fetchTranslation(newsId);
         } else {
-          this.news = this.activity.news;
+          this.displayNews(this.activity.news, this.selectedTranslation);
           this.fetchTranslation(newsId);
-          if (this.news.lang) {
-            this.addParamToUrl('lang', this.news.lang);
-          } else {
-            this.removeParamFromUrl('lang');
-            this.selectedTranslation = this.originalVersion;
-          }
         }
       } else {
-        this.$newsServices.getNewsByActivityId(this.activityId, this.selectedTranslation.value)
-          .then(news => {
-            if (this.previousSelectedTranslation === 'autoTranslation') {
-              // reset the news model after the automatic translation
-              this.news = null;
-            }
-            this.news = news;
-            if (this.news.lang) {
-              this.addParamToUrl('lang', this.news.lang);
-            } else {
-              this.removeParamFromUrl('lang');
-              this.selectedTranslation = this.originalVersion;
-            }
-          })
+        const translation = this.selectedTranslation;
+        this.$newsServices.getNewsByActivityId(this.activityId, translation.value)
+          .then(news => this.displayNews(news, translation))
           .catch(() => {
             this.$root.$emit('activity-extension-abort', this.activityId);
           });
       }
     },
     getArticleVersionWithLang(id, lang) {
-      if (this.previousSelectedTranslation === 'autoTranslation') {
-        // reset the news model after the automatic translation
-        this.news = null;
-      }
+      const translation = this.selectedTranslation;
       return this.$newsServices.getNewsById(id, false, 'article', lang).then((resp) => {
-        this.news = resp;
-        if (this.news.lang) {
-          this.addParamToUrl('lang', this.news.lang);
-        } else {
-          this.removeParamFromUrl('lang');
-          this.selectedTranslation = this.originalVersion;
+        // a refused read resolves without an article
+        if (!resp?.id) {
+          throw new Error('The article could not be read');
+        }
+        // the answer of a translation that is no longer the chosen one isn't displayed
+        if (!this.news || this.selectedTranslation === translation) {
+          this.displayNews(resp, translation);
+        }
+      }).catch(() => {
+        if (!this.news) {
+          this.$root.$emit('activity-extension-abort', this.activityId);
+        } else if (this.selectedTranslation === translation) {
+          // the article on the screen stays there, and the menu shows its translation
+          this.selectedTranslation = this.displayedTranslation;
+          this.switchTranslation = false;
+          this.replaceLangInUrl(lang);
         }
       });
+    },
+    displayNews(news, translation) {
+      if (this.displayedTranslation?.value === 'autoTranslation') {
+        // the view holds the text of the automatic translation: it is created again
+        this.viewIndex++;
+      }
+      this.news = news;
+      if (this.news.lang) {
+        this.addParamToUrl('lang', this.news.lang);
+      } else {
+        this.removeParamFromUrl('lang');
+        this.selectedTranslation = this.originalVersion;
+      }
+      this.displayedTranslation = this.news.lang ? translation : this.originalVersion;
     },
     updateBrowserHistoryState(url) {
       if (this.switchTranslation) {
@@ -197,6 +209,18 @@ export default {
       url.searchParams.delete(paramName);
       this.updateBrowserHistoryState(url);
     },
+    replaceLangInUrl(refusedLang) {
+      const url = new URL(window.location.href);
+      // No language in the address, nor in the request: the original version
+      if ((url.searchParams.get('lang') || '') === (refusedLang || '')) {
+        if (this.news.lang) {
+          url.searchParams.set('lang', this.news.lang);
+        } else {
+          url.searchParams.delete('lang');
+        }
+        history.replaceState(history.state, null, url.toString());
+      }
+    },
     changeTranslation(translation) {
       this.switchTranslation = true;
       this.selectedTranslation = translation;
@@ -212,7 +236,7 @@ export default {
           this.translations.sort((a, b) => a.text.localeCompare(b.text));
         }
         this.translations.unshift(this.originalVersion);
-      });
+      }).catch(() => null); // refused with the article: the list stays as it is
     },
     updateSelectedTranslation(translation) {
       this.selectedTranslation = translation;
