@@ -37,12 +37,14 @@
     <template v-if="value.position !== 'none'">
       <div class="text-header mt-4 mb-2">{{ $t('contentBlock.button.icon.update') }}</div>
       <div class="d-flex align-center">
-        <img
+        <v-img
           v-if="hasImage"
           :src="imagePreview"
-          class="me-4 block-button-image-preview"
-          style="width: 24px; height: 24px; object-fit: contain;"
-          alt="">
+          class="me-4 flex-grow-0 flex-shrink-0 block-button-image-preview"
+          width="24"
+          height="24"
+          contain
+          eager />
         <v-icon
           v-else
           :size="24"
@@ -50,7 +52,7 @@
           {{ value.name }}
         </v-icon>
         <font-icon-input
-          :value="value.name"
+          :value="hasImage ? null : value.name"
           class="my-auto me-2 block-button-icon-choose"
           button-label="contentBlock.button.icon.choose"
           no-label
@@ -87,6 +89,7 @@
           id="blockButtonImageAltText"
           :value="value.imageAltText"
           :rules="altTextRules"
+          :placeholder="$t('contentBlock.button.icon.altText')"
           :maxlength="$buttonStyle.MAX_ALT_TEXT_LENGTH"
           drawer-title="contentBlock.button.icon.altText.translation"
           class="width-auto flex-grow-1 block-button-image-alt-text"
@@ -109,6 +112,8 @@ export default {
     uploading: false,
     // The images uploaded and not saved yet, by upload id: the settings keep the upload id alone
     previews: {},
+    // The upload whose image is still wanted: none once an icon was chosen since it started
+    currentUploadId: null,
   }),
   computed: {
     hasImage() {
@@ -128,13 +133,22 @@ export default {
     uploading() {
       this.$emit('update:uploading', this.uploading);
     },
+    'value.name'() {
+      this.dropUpload();
+    },
   },
   beforeDestroy() {
+    this.dropUpload();
     Object.values(this.previews).forEach(url => window.URL.revokeObjectURL(url));
     this.$emit('update:uploading', false);
   },
   methods: {
+    dropUpload() {
+      this.currentUploadId = null;
+      this.uploading = false;
+    },
     chooseIcon(name) {
+      this.dropUpload();
       this.$emit('input', {...this.value, name, image: null, imageAltText: {}});
     },
     uploadImage(event) {
@@ -152,9 +166,13 @@ export default {
         return;
       }
       const uploadId = this.$uploadService.generateRandomId();
+      this.currentUploadId = uploadId;
       this.uploading = true;
       return this.$uploadService.upload(file, uploadId)
         .then(receivedUploadId => {
+          if (this.currentUploadId !== uploadId) {
+            return;
+          }
           if (!receivedUploadId) {
             throw new Error('Upload refused');
           }
@@ -162,8 +180,16 @@ export default {
           // Another image has another alternative text
           this.$emit('input', {...this.value, image: {uploadId}, imageAltText: {}});
         })
-        .catch(() => this.displayError('contentBlock.button.icon.uploadError'))
-        .finally(() => this.uploading = false);
+        .catch(() => {
+          if (this.currentUploadId === uploadId) {
+            this.displayError('contentBlock.button.icon.uploadError');
+          }
+        })
+        .finally(() => {
+          if (this.currentUploadId === uploadId) {
+            this.dropUpload();
+          }
+        });
     },
     displayError(key) {
       this.$root.$emit('alert-message', this.$t(key, {0: this.$buttonStyle.MAX_IMAGE_SIZE}), 'error');

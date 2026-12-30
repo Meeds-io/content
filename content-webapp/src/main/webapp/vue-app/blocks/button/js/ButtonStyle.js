@@ -289,7 +289,8 @@ export function toEditedSettings(settings, defaultLanguage) {
       position: ICON_POSITIONS.includes(icon.position) ? icon.position : 'none',
       name: icon.name || DEFAULT_ICON,
       image: icon.image || null,
-      imageAltText: {...(icon.imageAltText || {})},
+      // The field of an image's text sets the default language when it shows, which is no change of the editor
+      imageAltText: hasIconImage(icon) ? {[defaultLanguage]: '', ...(icon.imageAltText || {})} : {},
       size: Number.isInteger(icon.size) ? icon.size : DEFAULT_ICON_SIZE,
     },
     alignment: ALIGNMENTS.includes(settings?.alignment) ? settings.alignment : 'left',
