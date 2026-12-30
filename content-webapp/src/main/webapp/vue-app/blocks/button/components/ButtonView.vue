@@ -22,6 +22,7 @@
   <div :class="alignmentClass" class="block-button d-flex">
     <component
       :is="tag"
+      ref="trigger"
       :href="url"
       :target="target"
       :rel="rel"
@@ -50,13 +51,17 @@
       v-if="playsVideo"
       v-model="videoOpened"
       :fullscreen="$vuetify.breakpoint.smAndDown"
-      :aria-label="settings.label"
       content-class="block-button-video-dialog"
       max-width="960"
       overlay-opacity="0.8">
-      <div class="block-button-video-popup position-relative black d-flex flex-column justify-center fill-height">
+      <div
+        :aria-label="settings.label"
+        class="block-button-video-popup position-relative black d-flex flex-column justify-center fill-height"
+        role="dialog"
+        aria-modal="true">
         <div class="d-flex justify-end">
           <v-btn
+            ref="close"
             :title="$t('contentBlock.button.video.close')"
             :aria-label="$t('contentBlock.button.video.close')"
             class="block-button-video-close"
@@ -88,6 +93,14 @@ export default {
   data: () => ({
     videoOpened: false,
   }),
+  watch: {
+    videoOpened() {
+      if (!this.videoOpened) {
+        // The popup opens from no activator of its own: the keyboard goes back to the Button that opened it
+        this.$nextTick(() => this.$refs.trigger?.focus?.());
+      }
+    },
+  },
   computed: {
     playsVideo() {
       return this.settings?.action === 'video';
@@ -146,6 +159,9 @@ export default {
         if (this.$refs.player && !this.$refs.player.blocked) {
           this.$refs.player.play();
         }
+        // The popup keeps the keyboard, after the player gave it to its video: a video of another site would keep
+        // the keys, Esc included, from the popup
+        this.$nextTick(() => this.$refs.close?.$el?.focus?.());
       });
     },
   },
