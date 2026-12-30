@@ -39,34 +39,8 @@
         v-model="valid"
         class="px-4 pb-4"
         @submit.prevent="save">
-        <block-choice-input
-          v-model="settings.source"
-          :choices="sources"
-          label-key="contentBlock.video.source"
-          class-prefix="block-video"
-          name="source" />
-
-        <template v-if="settings.source === 'url'">
-          <div class="text-header mt-4 mb-2">{{ $t('contentBlock.video.url') }}</div>
-          <v-text-field
-            id="blockVideoUrl"
-            v-model="settings.url"
-            :rules="rules.url"
-            :placeholder="$t('contentBlock.video.url.placeholder')"
-            :aria-label="$t('contentBlock.video.url')"
-            :maxlength="$videoStyle.MAX_URL_LENGTH"
-            class="pt-0 mt-0 block-video-url"
-            type="url"
-            outlined
-            dense />
-        </template>
-        <block-video-document-input
-          v-else-if="settings.source === $videoStyle.DOCUMENTS_SOURCE"
-          v-model="settings.document"
-          :documents-source="documentsSource" />
-        <block-video-file-input
-          v-else
-          v-model="settings.video"
+        <block-video-source-input
+          v-model="settings"
           :name="$root.name"
           @update:uploading="uploading = $event" />
 
@@ -109,6 +83,8 @@
   </exo-drawer>
 </template>
 <script>
+import {hasChosenVideo} from '../../js/VideoSource.js';
+
 export default {
   data: () => ({
     drawer: false,
@@ -119,39 +95,16 @@ export default {
     coverTooLarge: false,
     settings: null,
     originalSettings: null,
-    documentsSource: null,
   }),
   computed: {
-    rules() {
-      return {
-        url: [
-          v => !!v?.trim()?.length || ' ',
-          v => !v?.trim()?.length || this.$videoStyle.VIDEO_URL.test(v.trim()) || this.$t('contentBlock.video.url.invalid'),
-        ],
-      };
-    },
     modified() {
       return !!this.settings && JSON.stringify(this.settings) !== this.originalSettings;
     },
-    sources() {
-      // The documents are offered where an application contributes them, and stay shown for a video already chosen there
-      return this.$videoStyle.SOURCES.filter(source => source !== this.$videoStyle.DOCUMENTS_SOURCE
-        || this.documentsSource
-        || this.settings?.source === source);
-    },
     hasVideo() {
-      if (this.settings?.source === 'upload') {
-        return !!(this.settings.video?.fileId || this.settings.video?.uploadId);
-      } else if (this.settings?.source === this.$videoStyle.DOCUMENTS_SOURCE) {
-        return !!this.$videoStyle.getDocumentUrl(this.settings);
-      }
-      return !!this.settings?.url?.trim()?.length;
+      return hasChosenVideo(this.settings);
     },
     disabled() {
       return !this.valid || !this.modified || !this.hasVideo || this.uploading || this.coverTooLarge;
-    },
-    sourceExtensionEvent() {
-      return `extension-${this.$videoStyle.SOURCE_EXTENSION_APP}-${this.$videoStyle.SOURCE_EXTENSION_TYPE}-updated`;
     },
     confirmCloseLabels() {
       return {
@@ -172,25 +125,12 @@ export default {
       });
     },
   },
-  created() {
-    this.refreshDocumentsSource();
-    document.addEventListener(this.sourceExtensionEvent, this.refreshDocumentsSource);
-  },
   mounted() {
     document.querySelector('#vuetify-apps').appendChild(this.$el);
   },
-  beforeDestroy() {
-    document.removeEventListener(this.sourceExtensionEvent, this.refreshDocumentsSource);
-  },
   methods: {
-    refreshDocumentsSource() {
-      this.documentsSource = this.$videoStyle.getDocumentsSource();
-    },
     open() {
       this.reset();
-      this.refreshDocumentsSource();
-      // The modules that contribute a source are asked for at the first opening: their extension refreshes the choice
-      this.$utils?.includeExtensions?.(this.$videoStyle.SOURCE_EXTENSION_MODULE)?.then?.(this.refreshDocumentsSource);
       this.loading = true;
       this.$refs.drawer.open();
       return this.$blockService.getBlockForEdit(this.$root.name)

@@ -58,37 +58,14 @@
           class-prefix="block-button"
           name="action" />
 
-        <template v-if="playsVideo">
-          <block-choice-input
-            v-model="settings.video.source"
-            :choices="videoSources"
-            label-key="contentBlock.button.video"
-            class-prefix="block-button-video"
-            name="source" />
-          <template v-if="settings.video.source === 'url'">
-            <div class="text-header mt-4 mb-2">{{ $t('contentBlock.video.url') }}</div>
-            <v-text-field
-              id="blockButtonVideoUrl"
-              v-model="settings.video.url"
-              :rules="rules.videoUrl"
-              :placeholder="$t('contentBlock.video.url.placeholder')"
-              :aria-label="$t('contentBlock.video.url')"
-              :maxlength="$videoStyle.MAX_URL_LENGTH"
-              class="pt-0 mt-0 block-button-video-url"
-              type="url"
-              outlined
-              dense />
-          </template>
-          <block-video-document-input
-            v-else-if="settings.video.source === $videoStyle.DOCUMENTS_SOURCE"
-            v-model="settings.video.document"
-            :documents-source="documentsSource" />
-          <block-video-file-input
-            v-else
-            v-model="settings.video.video"
-            :name="$root.name"
-            @update:uploading="uploading = $event" />
-        </template>
+        <block-video-source-input
+          v-if="playsVideo"
+          v-model="settings.video"
+          :name="$root.name"
+          label-key="contentBlock.button.video"
+          class-prefix="block-button-video"
+          url-id="blockButtonVideoUrl"
+          @update:uploading="uploading = $event" />
         <block-link-input
           v-else
           :url="settings.url"
@@ -160,6 +137,8 @@
   </exo-drawer>
 </template>
 <script>
+import {hasChosenVideo} from '../../../video/js/VideoSource.js';
+
 export default {
   data: () => ({
     drawer: false,
@@ -170,7 +149,6 @@ export default {
     settings: null,
     originalSettings: null,
     maxLabelLength: 100,
-    documentsSource: null,
     // The icon the Button had before 'Play a video' gave it the play icon, given back with 'Open a link'
     iconBeforeVideo: null,
   }),
@@ -181,32 +159,13 @@ export default {
           v => !!v?.length || ' ',
           v => !v?.length || v.length <= this.maxLabelLength || this.$t('contentBlock.error.textTooLong'),
         ],
-        videoUrl: [
-          v => !!v?.trim()?.length || ' ',
-          v => !v?.trim()?.length || this.$videoStyle.VIDEO_URL.test(v.trim()) || this.$t('contentBlock.video.url.invalid'),
-        ],
       };
     },
     playsVideo() {
       return this.settings?.action === 'video';
     },
-    videoSources() {
-      // The documents are offered where an application contributes them, and stay shown for a video already chosen there
-      return this.$videoStyle.SOURCES.filter(source => source !== this.$videoStyle.DOCUMENTS_SOURCE
-        || this.documentsSource
-        || this.settings?.video?.source === source);
-    },
     hasVideo() {
-      const video = this.settings?.video;
-      if (video?.source === 'upload') {
-        return !!(video.video?.fileId || video.video?.uploadId);
-      } else if (video?.source === this.$videoStyle.DOCUMENTS_SOURCE) {
-        return !!this.$videoStyle.getDocumentUrl(video);
-      }
-      return !!video?.url?.trim()?.length;
-    },
-    sourceExtensionEvent() {
-      return `extension-${this.$videoStyle.SOURCE_EXTENSION_APP}-${this.$videoStyle.SOURCE_EXTENSION_TYPE}-updated`;
+      return hasChosenVideo(this.settings?.video);
     },
     modified() {
       return !!this.settings && JSON.stringify(this.settings) !== this.originalSettings;
@@ -267,25 +226,12 @@ export default {
       }
     },
   },
-  created() {
-    document.addEventListener(this.sourceExtensionEvent, this.refreshDocumentsSource);
-  },
   mounted() {
     document.querySelector('#vuetify-apps').appendChild(this.$el);
   },
-  beforeDestroy() {
-    document.removeEventListener(this.sourceExtensionEvent, this.refreshDocumentsSource);
-  },
   methods: {
-    refreshDocumentsSource() {
-      this.documentsSource = this.$videoStyle.getDocumentsSource();
-    },
     open() {
       this.reset();
-      this.refreshDocumentsSource();
-      // The modules that contribute a source of the video are asked for at the first opening: their extension
-      // refreshes the choice
-      this.$utils?.includeExtensions?.(this.$videoStyle.SOURCE_EXTENSION_MODULE)?.then?.(this.refreshDocumentsSource);
       this.loading = true;
       this.$refs.drawer.open();
       return this.$blockService.getBlockForEdit(this.$root.name)
