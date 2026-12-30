@@ -96,8 +96,10 @@ export default {
   watch: {
     videoOpened() {
       if (!this.videoOpened) {
+        // The popup opens from no activator of its own: the keyboard goes back to the Button that opened it, and the
+        // keystroke that closed the popup, Enter held included, does not press the Button again
         this.$openingKeystrokeGuard?.stop?.(this.guardOpeningKeystroke);
-        // The popup opens from no activator of its own: the keyboard goes back to the Button that opened it
+        this.$openingKeystrokeGuard?.ignore?.(this.guardOpeningKeystroke);
         this.$nextTick(() => this.$refs.trigger?.focus?.());
       }
     },
@@ -169,9 +171,9 @@ export default {
         if (this.$refs.player && !this.$refs.player.blocked) {
           this.$refs.player.play();
         }
-        // A video of another site plays in a frame of its own, which keeps the keys, Esc included, from the popup:
-        // the popup keeps the keyboard when it opens, until its visitor goes into the video. A video of this site
-        // keeps it, the player's controls taking the keys
+        // The video of a platform plays in that platform's frame, which keeps the keys, Esc included, from the popup:
+        // the popup keeps the keyboard when it opens, until its visitor goes into the frame. A video file plays in
+        // the page's own player, whose controls take the keys
         this.$nextTick(() => {
           if (this.$refs.player?.playerUrl || this.$refs.player?.blocked) {
             this.$refs.close?.$el?.focus?.();
