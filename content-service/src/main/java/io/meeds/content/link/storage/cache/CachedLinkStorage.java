@@ -183,7 +183,8 @@ public class CachedLinkStorage extends LinkStorage {
                     link.getIcon(),
                     link.isSameTab(),
                     link.getOrder(),
-                    link.getIconFileId());
+                    link.getIconFileId(),
+                    link.getColor());
   }
 
 }
