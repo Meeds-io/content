@@ -33,13 +33,14 @@ import io.meeds.content.block.service.ContentBlockSiteService;
 import jakarta.annotation.PostConstruct;
 
 /**
- * Keeps the languages of a site in step with its layout once it changed: the
- * Language Switcher's languages while the published layout holds it, none
- * once it is removed. Synchronous, so that the next page of the site already
- * shows them.
+ * Keeps the properties a site has from the blocks of its layout in step with it
+ * once it changed, such as the Language Switcher's languages or the Cookie
+ * Consent's rules: those of the blocks the published layout holds, none once
+ * they are removed. Synchronous, so that the next page of the site already
+ * follows them.
  */
 @Component
-public class SiteLanguagesListener extends Listener<String, SiteKey> {
+public class SitePropertiesListener extends Listener<String, SiteKey> {
 
   /** Broadcast by layout's SiteLayoutService once a draft is published over a site */
   public static final String       SITE_PUBLISHED_EVENT = "layout.site.published";
@@ -50,7 +51,7 @@ public class SiteLanguagesListener extends Listener<String, SiteKey> {
    */
   public static final String       SITE_UPDATED_EVENT   = "layout.site.updated";
 
-  private static final Log         LOG                  = ExoLogger.getLogger(SiteLanguagesListener.class);
+  private static final Log         LOG                  = ExoLogger.getLogger(SitePropertiesListener.class);
 
   @Autowired
   private ContentBlockSiteService contentBlockSiteService;
@@ -67,9 +68,9 @@ public class SiteLanguagesListener extends Listener<String, SiteKey> {
   @Override
   public void onEvent(Event<String, SiteKey> event) {
     try {
-      contentBlockSiteService.updateSiteLanguages(event.getData());
+      contentBlockSiteService.updateSiteProperties(event.getData());
     } catch (RuntimeException e) {
-      LOG.warn("The languages of site {} could not be updated after its layout changed", event.getData(), e);
+      LOG.warn("The properties of site {} could not be updated after its layout changed", event.getData(), e);
     }
   }
 

@@ -57,6 +57,8 @@ const config = {
     blockImageSlideshowSettings: './src/main/webapp/vue-app/blocks/image-slideshow/settings.js',
     blockAnnouncementBar: './src/main/webapp/vue-app/blocks/announcement-bar/main.js',
     blockAnnouncementBarSettings: './src/main/webapp/vue-app/blocks/announcement-bar/settings.js',
+    blockCookieConsent: './src/main/webapp/vue-app/blocks/cookie-consent/main.js',
+    blockCookieConsentSettings: './src/main/webapp/vue-app/blocks/cookie-consent/settings.js',
   },
   output: {
     filename: 'js/[name].bundle.js',

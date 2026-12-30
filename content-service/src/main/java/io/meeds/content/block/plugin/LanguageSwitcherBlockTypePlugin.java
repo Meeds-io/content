@@ -22,10 +22,24 @@ import static io.meeds.content.block.model.ContentBlockField.color;
 import static io.meeds.content.block.model.ContentBlockField.enumeration;
 import static io.meeds.content.block.model.ContentBlockField.languages;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import org.exoplatform.portal.localization.LocaleContextInfoUtils;
+import org.exoplatform.services.log.ExoLogger;
+import org.exoplatform.services.log.Log;
+import org.exoplatform.services.resources.LocaleConfig;
+import org.exoplatform.services.resources.LocaleConfigService;
+import org.exoplatform.services.resources.LocaleContextInfo;
+
+import io.meeds.content.block.model.ContentBlock;
 import io.meeds.content.block.model.ContentBlockSchema;
 
 /**
@@ -34,7 +48,7 @@ import io.meeds.content.block.model.ContentBlockSchema;
  * become the site's own while its window is in the published site layout.
  */
 @Component
-public class LanguageSwitcherBlockTypePlugin implements ContentBlockTypePlugin {
+public class LanguageSwitcherBlockTypePlugin implements SiteBlockTypePlugin {
 
   public static final String              TYPE          = "language-switcher";
 
@@ -42,6 +56,8 @@ public class LanguageSwitcherBlockTypePlugin implements ContentBlockTypePlugin {
 
   /** The most languages a switcher lists */
   public static final int                 MAX_LANGUAGES = 50;
+
+  private static final Log                LOG           = ExoLogger.getLogger(LanguageSwitcherBlockTypePlugin.class);
 
   private static final ContentBlockSchema SCHEMA        = new ContentBlockSchema(TYPE,
                                                                                  List.of(languages(LANGUAGES, MAX_LANGUAGES),
@@ -51,6 +67,9 @@ public class LanguageSwitcherBlockTypePlugin implements ContentBlockTypePlugin {
                                                                                          color("backgroundColor"),
                                                                                          color("selectedColor")));
 
+  @Autowired
+  private LocaleConfigService             localeConfigService;
+
   @Override
   public String getType() {
     return TYPE;
@@ -59,6 +78,43 @@ public class LanguageSwitcherBlockTypePlugin implements ContentBlockTypePlugin {
   @Override
   public ContentBlockSchema getSchema() {
     return SCHEMA;
+  }
+
+  @Override
+  public String getContentId() {
+    return "content/LanguageSwitcher";
+  }
+
+  @Override
+  public String getSiteProperty() {
+    return LocaleContextInfoUtils.SITE_LANGUAGES_PROPERTY;
+  }
+
+  /**
+   * @return the platform languages of the settings, in their order, joined
+   *         by commas; null with fewer than two of them, so that a switcher
+   *         hidden for offering one language leaves the site as it is
+   *         without one
+   */
+  @Override
+  public String toSiteProperty(ContentBlock block, Map<String, Object> settings) {
+    Object value = settings == null ? null : settings.get(LANGUAGES);
+    if (!(value instanceof Collection<?> languages)) {
+      return null;
+    }
+    Collection<LocaleConfig> configs = localeConfigService.getLocalConfigs();
+    List<Locale> configuredLocales = configs == null ? List.of() : configs.stream().map(LocaleConfig::getLocale).toList();
+    List<String> siteLanguages = new ArrayList<>();
+    for (Object language : languages) {
+      Locale locale = language instanceof String name ? LocaleContextInfoUtils.getConfiguredLocale(name, configuredLocales) : null;
+      String siteLanguage = locale == null ? null : LocaleContextInfo.getLocaleAsString(locale);
+      if (siteLanguage != null && !siteLanguages.contains(siteLanguage)) {
+        siteLanguages.add(siteLanguage);
+      } else if (siteLanguage == null) {
+        LOG.debug("Language {} of a language switcher isn't a platform language, the site doesn't offer it", language);
+      }
+    }
+    return siteLanguages.size() < 2 ? null : StringUtils.join(siteLanguages, ',');
   }
 
 }

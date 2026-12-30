@@ -50,6 +50,7 @@ import org.exoplatform.portal.config.model.Application;
 import org.exoplatform.portal.config.model.Container;
 import org.exoplatform.portal.config.model.PortalConfig;
 import org.exoplatform.portal.config.model.TransientApplicationState;
+import org.exoplatform.portal.localization.LocaleContextInfoUtils;
 import org.exoplatform.portal.mop.SiteKey;
 import org.exoplatform.portal.mop.service.LayoutService;
 import org.exoplatform.portal.pom.spi.portlet.Portlet;
@@ -59,7 +60,10 @@ import org.exoplatform.services.security.MembershipEntry;
 
 import io.meeds.content.AbstractSpringConfigurationTest;
 import io.meeds.content.block.constant.ContentBlockScope;
+import io.meeds.content.block.model.ConsentEmbeddedContent;
 import io.meeds.content.block.model.ContentBlockView;
+import io.meeds.content.block.model.SiteConsentItems;
+import io.meeds.content.block.plugin.CookieConsentBlockTypePlugin;
 import io.meeds.content.block.plugin.LanguageSwitcherBlockTypePlugin;
 import io.meeds.layout.service.LayoutDraftService;
 
@@ -196,12 +200,12 @@ public class ContentBlockSiteServiceTest extends AbstractSpringConfigurationTest
 
     // Published with the switcher
     setLayout(siteKey, "lsFollowSwitcher");
-    updateSiteLanguages(siteKey);
+    updateSiteProperties(siteKey);
     assertEquals("en,fr", getSiteLanguages(siteKey));
 
     // Published without it: each signed-in user sees their own language again
     setLayout(siteKey);
-    updateSiteLanguages(siteKey);
+    updateSiteProperties(siteKey);
     assertNull(getSiteLanguages(siteKey));
   }
 
@@ -216,7 +220,7 @@ public class ContentBlockSiteServiceTest extends AbstractSpringConfigurationTest
     save("lsSecondSwitcher", List.of("fr", "en"));
 
     setLayout(siteKey, "lsFirstSwitcher", "lsSecondSwitcher");
-    updateSiteLanguages(siteKey);
+    updateSiteProperties(siteKey);
     assertEquals("en,fr", getSiteLanguages(siteKey));
 
     // Saving the second switcher writes its block alone: the site keeps the
@@ -228,8 +232,129 @@ public class ContentBlockSiteServiceTest extends AbstractSpringConfigurationTest
     // Each order is asserted, so a lookup that ignores the layout order fails
     // one of them
     setLayout(siteKey, "lsSecondSwitcher", "lsFirstSwitcher");
-    updateSiteLanguages(siteKey);
+    updateSiteProperties(siteKey);
     assertEquals("fr,en", getSiteLanguages(siteKey));
+  }
+
+  @Test
+  public void testTheConsentRulesFollowTheLayoutBesideTheLanguages() throws Exception {
+    SiteKey siteKey = newSite("ccSite");
+    newSwitcher(siteKey, "ccSwitcher");
+    contentBlockService.initBlock("ccConsent", CookieConsentBlockTypePlugin.TYPE, siteKey);
+    restartTransaction();
+    save("ccSwitcher", List.of("en", "fr"));
+    assertNull(getSiteConsent(siteKey));
+
+    // Published without its settings saved: the default categories rule
+    setLayout(siteKey, "ccSwitcher", "ccConsent");
+    updateSiteProperties(siteKey);
+    String defaultRules = getSiteConsent(siteKey);
+    assertTrue(defaultRules, defaultRules.contains("\"embed-video\""));
+    assertEquals("en,fr", getSiteLanguages(siteKey));
+
+    saveConsent("ccConsent", Map.of("duration", "3"));
+    assertTrue(getSiteConsent(siteKey).contains("\"months\":3"));
+    assertEquals("en,fr", getSiteLanguages(siteKey));
+
+    // Removed: the site has no rule, and keeps its languages
+    setLayout(siteKey, "ccSwitcher");
+    updateSiteProperties(siteKey);
+    assertNull(getSiteConsent(siteKey));
+    assertEquals("en,fr", getSiteLanguages(siteKey));
+
+    // Saved while it is not in the published layout: still none
+    saveConsent("ccConsent", Map.of("duration", "12"));
+    assertNull(getSiteConsent(siteKey));
+  }
+
+  @Test
+  public void testAConsentPublishedBeforeItsFirstRenderRulesTheSite() throws Exception {
+    SiteKey siteKey = newSite("ccPendingSite");
+    // Published by a tool that renders nothing: its window has no block yet
+    setLayout(siteKey, "ccPending");
+    updateSiteProperties(siteKey);
+    assertTrue(getSiteConsent(siteKey).contains("\"embed-video\""));
+    assertFalse(getSiteConsent(siteKey).contains("ccPending"));
+
+    // Its first render creates the block
+    commitTransaction();
+    try {
+      contentBlockService.initBlock("ccPending", CookieConsentBlockTypePlugin.TYPE, siteKey);
+      contentBlockService.updateSiteProperty("ccPending");
+    } finally {
+      restartTransaction();
+    }
+    assertTrue(getSiteConsent(siteKey).contains("\"embed-video\""));
+    saveConsent("ccPending", Map.of("duration", "3"));
+    assertTrue(getSiteConsent(siteKey).contains("\"block\":\"ccPending\""));
+  }
+
+  @Test
+  public void testASwitcherNeverSavedDoesNotKeepTheLanguagesOfTheOneItReplaces() throws Exception {
+    SiteKey siteKey = newSite("lsReplacedSite");
+    newSwitcher(siteKey, "lsReplaced");
+    setLayout(siteKey, "lsReplaced");
+    save("lsReplaced", List.of("en", "fr"));
+    updateSiteProperties(siteKey);
+    assertEquals("en,fr", getSiteLanguages(siteKey));
+
+    // Added in place of the first one, rendered by the editor, never saved
+    newSwitcher(siteKey, "lsReplacing");
+    setLayout(siteKey, "lsReplacing");
+    updateSiteProperties(siteKey);
+    assertNull(getSiteLanguages(siteKey));
+  }
+
+  @Test
+  public void testACopiedSiteKeepsItsConsentRulesUntilItsFirstRender() throws Exception {
+    SiteKey siteKey = newSite("ccCopiedSite");
+    setLayout(siteKey, "ccCopied");
+    commitTransaction();
+    layoutService.updateSiteProperty(siteKey, CookieConsentBlockTypePlugin.SITE_CONSENT_PROPERTY, "{\"hash\":\"source\"}", null);
+    restartTransaction();
+
+    updateSiteProperties(siteKey);
+    assertEquals("{\"hash\":\"source\"}", getSiteConsent(siteKey));
+
+    // A copy that received no content, its source being one its maker may not
+    // read: neither its first render nor a publication changes the rules
+    commitTransaction();
+    try {
+      contentBlockService.initBlock("ccCopied", CookieConsentBlockTypePlugin.TYPE, siteKey);
+      contentBlockService.updateSiteProperty("ccCopied");
+    } finally {
+      restartTransaction();
+    }
+    updateSiteProperties(siteKey);
+    assertEquals("{\"hash\":\"source\"}", getSiteConsent(siteKey));
+
+    commitTransaction();
+    try {
+      contentBlockService.initBlock("ccCopied", CookieConsentBlockTypePlugin.TYPE, siteKey);
+      // Between the two writes, another visitor's page still waits for the consent
+      assertEquals("{\"hash\":\"source\"}",
+                   layoutService.getPortalConfig(siteKey).getProperty(CookieConsentBlockTypePlugin.SITE_CONSENT_PROPERTY));
+      contentBlockService.writeCopiedBlock("ccCopied", Map.of("duration", "12"), Map.of(), 0);
+    } finally {
+      restartTransaction();
+    }
+    assertTrue(getSiteConsent(siteKey).contains("\"months\":12"));
+  }
+
+  @Test
+  public void testOnlyAnEditorListsWhatAConsentCanCover() throws Exception {
+    SiteKey siteKey = newSite("ccItemsSite");
+    newSwitcher(siteKey, "ccItemsSwitcher");
+    contentBlockService.initBlock("ccItemsConsent", CookieConsentBlockTypePlugin.TYPE, siteKey);
+    restartTransaction();
+
+    SiteConsentItems items = contentBlockService.getConsentItems("ccItemsConsent", ADMINISTRATOR);
+    assertEquals("ccItemsSite", items.siteName());
+    assertEquals(siteKey.getTypeName(), items.siteType());
+    assertEquals(List.of("embed-video"), items.embeddedContents().stream().map(ConsentEmbeddedContent::id).toList());
+    assertThrows(IllegalAccessException.class, () -> contentBlockService.getConsentItems("ccItemsConsent", READER));
+    assertThrows(ObjectNotFoundException.class, () -> contentBlockService.getConsentItems("ccItemsSwitcher", ADMINISTRATOR));
+    assertThrows(ObjectNotFoundException.class, () -> contentBlockService.getConsentItems("ccMissing", ADMINISTRATOR));
   }
 
   @Test
@@ -267,10 +392,24 @@ public class ContentBlockSiteServiceTest extends AbstractSpringConfigurationTest
     }
   }
 
-  private void updateSiteLanguages(SiteKey siteKey) {
+  private void saveConsent(String name, Map<String, Object> settings) throws Exception {
     commitTransaction();
     try {
-      contentBlockSiteService.updateSiteLanguages(siteKey);
+      contentBlockService.saveBlock(name, settings, ADMINISTRATOR);
+    } finally {
+      restartTransaction();
+    }
+  }
+
+  private String getSiteConsent(SiteKey siteKey) {
+    restartTransaction();
+    return layoutService.getPortalConfig(siteKey).getProperty(CookieConsentBlockTypePlugin.SITE_CONSENT_PROPERTY);
+  }
+
+  private void updateSiteProperties(SiteKey siteKey) {
+    commitTransaction();
+    try {
+      contentBlockSiteService.updateSiteProperties(siteKey);
     } finally {
       restartTransaction();
     }
@@ -285,7 +424,7 @@ public class ContentBlockSiteServiceTest extends AbstractSpringConfigurationTest
 
   private String getSiteLanguages(SiteKey siteKey) {
     restartTransaction();
-    return layoutService.getPortalConfig(siteKey).getProperty(ContentBlockSiteService.SITE_LANGUAGES_PROPERTY);
+    return layoutService.getPortalConfig(siteKey).getProperty(LocaleContextInfoUtils.SITE_LANGUAGES_PROPERTY);
   }
 
   private void newSwitcher(SiteKey siteKey, String name) {
@@ -314,7 +453,7 @@ public class ContentBlockSiteServiceTest extends AbstractSpringConfigurationTest
     List<Application> windows = new ArrayList<>();
     for (String blockName : blockNames) {
       Application application = Application.createPortletApplication();
-      application.setState(new TransientApplicationState("content/LanguageSwitcher",
+      application.setState(new TransientApplicationState(blockName.startsWith("cc") ? "content/CookieConsent" : "content/LanguageSwitcher",
                                                          new Portlet().putPreference(new Preference("name", blockName, false))));
       windows.add(application);
     }

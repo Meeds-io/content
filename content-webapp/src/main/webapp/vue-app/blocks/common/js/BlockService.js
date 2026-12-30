@@ -44,6 +44,23 @@ export function getBlockForEdit(name) {
   });
 }
 
+/**
+ * @param {string} name the name of a cookie consent
+ * @returns {Promise<object>} its site and the embedded contents its categories can cover, for a user who may edit it
+ */
+export function getConsentItems(name) {
+  return fetch(`/content/rest/blocks/${encodeURIComponent(name)}/consentItems`, {
+    method: 'GET',
+    credentials: 'include',
+  }).then(resp => {
+    if (resp?.ok) {
+      return resp.json();
+    } else {
+      throw new Error('Error retrieving what the cookie consent can cover');
+    }
+  });
+}
+
 export function saveBlock(name, settings) {
   return fetch(`/content/rest/blocks/${encodeURIComponent(name)}`, {
     method: 'PUT',

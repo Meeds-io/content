@@ -118,7 +118,9 @@ class BlockPortletTest {
   void testBindingRenderCreatesTheBlockOfItsType() {
     portlet.postSettingInit(null, NAME);
 
-    verify(CONTENT_BLOCK_SERVICE).initBlock(NAME, "button", null);
+    InOrder inOrder = Mockito.inOrder(CONTENT_BLOCK_SERVICE);
+    inOrder.verify(CONTENT_BLOCK_SERVICE).initBlock(NAME, "button", null);
+    inOrder.verify(CONTENT_BLOCK_SERVICE).updateSiteProperty(NAME);
   }
 
   @Test
@@ -142,6 +144,8 @@ class BlockPortletTest {
       inOrder.verify(CONTENT_BLOCK_SERVICE).initBlock(eq(NAME), any(), nullable(SiteKey.class));
       inOrder.verify(CONTENT_BLOCK_COPY_SERVICE).importBlock(NAME, "{\"type\":\"button\"}", 5L);
       assertEquals(List.of(CMSPortlet.DATA_INIT_PREFERENCE_NAME + "=null"), savedPreferences);
+      // Its site keeps the property it was copied with, whether its content is imported or refused
+      verify(CONTENT_BLOCK_SERVICE, never()).updateSiteProperty(any());
 
       // A window that was not copied gives its block nothing
       clearInvocations(CONTENT_BLOCK_COPY_SERVICE);
@@ -170,7 +174,7 @@ class BlockPortletTest {
     }
 
     // A block application with no plugin keeps the name of its block when its window is copied, and shares it
-    assertEquals(13, blockPortletNames.size());
+    assertEquals(14, blockPortletNames.size());
     assertEquals(new TreeSet<>(blockPortletNames), new TreeSet<>(ContentBlockCopyService.BLOCK_PORTLET_NAMES));
   }
 

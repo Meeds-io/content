@@ -135,7 +135,7 @@ class ContentBlockPortletInstancePreferencePluginTest {
 
     plugins.init();
 
-    assertEquals(List.of("Button", "CardsGrid", "Accordion", "Tabs", "Video", "KeyFigures", "FeatureList", "ImageWall", "ComparisonTable", "ResourceList", "LanguageSwitcher", "ImageSlideshow", "AnnouncementBar"),
+    assertEquals(List.of("Button", "CardsGrid", "Accordion", "Tabs", "Video", "KeyFigures", "FeatureList", "ImageWall", "ComparisonTable", "ResourceList", "LanguageSwitcher", "ImageSlideshow", "AnnouncementBar", "CookieConsent"),
                  registered);
   }
 

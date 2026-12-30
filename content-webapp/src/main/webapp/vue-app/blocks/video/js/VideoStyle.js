@@ -40,6 +40,8 @@ export const FORMATS = [
   {value: '9:16', name: 'portrait', ratio: 9 / 16},
 ];
 export const DEFAULT_FORMAT = '16:9';
+// What the cookie consent of a site knows the videos of other sites by (consent-embedded-contents.json)
+export const CONSENT_ITEM = 'embed-video';
 // The types an uploaded video is accepted in (ContentBlockVideoUtils)
 export const VIDEO_TYPES = ['video/mp4', 'video/webm'];
 export const VIDEO_URL = /^https?:\/\/[^\s/]\S*$/i;

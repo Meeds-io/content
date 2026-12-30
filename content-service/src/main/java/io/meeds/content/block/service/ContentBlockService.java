@@ -52,6 +52,8 @@ import io.meeds.content.block.exception.ContentBlockSaveInProgressException;
 import io.meeds.content.block.model.ContentBlock;
 import io.meeds.content.block.model.ContentBlockSchema;
 import io.meeds.content.block.model.ContentBlockView;
+import io.meeds.content.block.model.SiteConsentItems;
+import io.meeds.content.block.plugin.CookieConsentBlockTypePlugin;
 import io.meeds.content.block.storage.ContentBlockStorage;
 import io.meeds.content.block.util.ContentBlockImageUtils;
 import io.meeds.content.block.util.ContentBlockVideoUtils;
@@ -115,6 +117,9 @@ public class ContentBlockService {
 
   @Autowired
   private ContentBlockSiteService  contentBlockSiteService;
+
+  @Autowired
+  private ConsentEmbeddedContentService consentEmbeddedContentService;
 
   @Autowired
   private LocaleConfigService      localeConfigService;
@@ -204,6 +209,18 @@ public class ContentBlockService {
   }
 
   /**
+   * Gives the site of a block the property it gives it, such as its cookie
+   * consent rules: the window may have been published before its first render
+   * created the block. Not called for a copy until its content is imported: its
+   * site keeps the property it was copied with meanwhile.
+   *
+   * @param name the block name
+   */
+  public void updateSiteProperty(String name) {
+    contentBlockSiteService.updateSiteProperty(getBlock(name));
+  }
+
+  /**
    * @param  name                    the block name
    * @param  language                the language to read the texts in,
    *                                   null for the platform's default one
@@ -269,9 +286,9 @@ public class ContentBlockService {
     List<Map<String, Object>> videos = ContentBlockSettingsUtils.getVideos(schema, validSettings);
     ContentBlock savedBlock;
     if (images.isEmpty() && videos.isEmpty() && attachmentService.getAttachmentFileIds(CONTENT_TYPE, block.name()).isEmpty()) {
-      // A Language Switcher of a site's published layout is written with the
-      // languages it gives the site
-      savedBlock = contentBlockSiteService.writeWithSiteLanguages(block, validSettings);
+      // A block that rules its site, such as a Language Switcher, is written with
+      // the property it gives the site
+      savedBlock = contentBlockSiteService.writeWithSiteProperty(block, validSettings);
       if (savedBlock == null) {
         savedBlock = writeRow(block.name(), validSettings);
       }
@@ -283,6 +300,23 @@ public class ContentBlockService {
     }
     broadcast(BLOCK_UPDATED_EVENT, identity.getUserId(), savedBlock);
     return new ContentBlockView(savedBlock.name(), savedBlock.type(), savedBlock.scope(), validSettings, true, toMillis(savedBlock));
+  }
+
+  /**
+   * @param  name                    the name of a Cookie Consent
+   * @param  identity                the user who edits it
+   * @return                         what its categories can cover, but for the
+   *                                 scripts
+   * @throws ObjectNotFoundException when no Cookie Consent the user may view has
+   *                                   this name
+   * @throws IllegalAccessException  when the user may not edit it
+   */
+  public SiteConsentItems getConsentItems(String name, Identity identity) throws ObjectNotFoundException, IllegalAccessException {
+    ContentBlock block = getEditableBlock(name, identity);
+    if (!CookieConsentBlockTypePlugin.TYPE.equals(block.type())) {
+      throw new ObjectNotFoundException(String.format(BLOCK_NOT_FOUND, name));
+    }
+    return new SiteConsentItems(block.siteType(), block.siteName(), consentEmbeddedContentService.getEmbeddedContents());
   }
 
   /**
@@ -379,6 +413,7 @@ public class ContentBlockService {
     }
     if (savedBlock != null) {
       broadcast(BLOCK_UPDATED_EVENT, null, savedBlock);
+      contentBlockSiteService.updateSiteProperty(savedBlock);
     }
   }
 

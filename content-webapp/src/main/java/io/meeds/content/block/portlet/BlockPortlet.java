@@ -72,6 +72,8 @@ public class BlockPortlet extends CMSPortlet {
     if (StringUtils.isNotBlank(data)) {
       getContentBlockCopyService().importBlock(name, data, RestUtils.getCurrentUserIdentityId());
       savePreference(DATA_INIT_PREFERENCE_NAME, null);
+    } else {
+      getContentBlockService().updateSiteProperty(name);
     }
   }
 

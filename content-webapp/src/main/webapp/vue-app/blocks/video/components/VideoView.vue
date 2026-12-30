@@ -57,7 +57,20 @@
         class="block-video-cover-image position-absolute"
         style="top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;"
         loading="lazy">
+      <div
+        v-if="blocked"
+        class="block-video-blocked z-index-one text-center white--text pa-4"
+        style="background: rgba(0, 0, 0, .45); border-radius: 8px;">
+        <div class="font-weight-bold mb-3">{{ $t('contentBlock.video.blocked') }}</div>
+        <v-btn
+          class="block-video-load white primary--text"
+          elevation="0"
+          @click="load">
+          {{ $t('contentBlock.video.load') }}
+        </v-btn>
+      </div>
       <v-btn
+        v-else
         :title="playLabel"
         :aria-label="playLabel"
         class="block-video-play white z-index-one"
@@ -87,6 +100,8 @@ export default {
   data: () => ({
     // The video is asked for once its visitor plays it: until then, only its cover loads
     playing: false,
+    // Whether the visitor's cookie choice lets the page embed videos of other sites
+    embedsAccepted: true,
   }),
   computed: {
     aspectRatio() {
@@ -104,6 +119,19 @@ export default {
     },
     fromDocuments() {
       return this.settings?.source === this.$videoStyle.DOCUMENTS_SOURCE;
+    },
+    fromOtherSite() {
+      if (this.uploaded || this.fromDocuments || !this.hasVideo) {
+        return false;
+      }
+      try {
+        return new URL(this.settings.url, window.location.href).origin !== window.location.origin;
+      } catch (e) {
+        return true;
+      }
+    },
+    blocked() {
+      return this.fromOtherSite && !this.embedsAccepted;
     },
     videoUrl() {
       if (this.fromDocuments) {
@@ -134,7 +162,35 @@ export default {
       this.stop();
     },
   },
+  mounted() {
+    // The layout editors block nothing, nor does a site without consent rules
+    if (window.eXo?.env?.portal?.siteConsent && !this.$el.closest('.layout-application[data-storage-id]')) {
+      this.refreshConsent();
+      if (window.eXo.consent) {
+        document.addEventListener(window.eXo.consent.CHANGE_EVENT, this.refreshConsent);
+      }
+    }
+  },
+  beforeDestroy() {
+    if (window.eXo?.consent) {
+      document.removeEventListener(window.eXo.consent.CHANGE_EVENT, this.refreshConsent);
+    }
+  },
   methods: {
+    refreshConsent() {
+      // Without the script that holds the visitor's choice, nothing is accepted
+      this.embedsAccepted = !!window.eXo.consent?.isItemAccepted(this.$videoStyle.CONSENT_ITEM);
+    },
+    load() {
+      // Accepts the category of the embedded videos, for the whole site, then plays this one. Without the script that
+      // holds the choice, this video alone is accepted
+      if (window.eXo.consent) {
+        window.eXo.consent.accept(window.eXo.consent.getItemCategory(this.$videoStyle.CONSENT_ITEM));
+      } else {
+        this.embedsAccepted = true;
+      }
+      this.play();
+    },
     play() {
       if (!this.hasVideo) {
         // No video yet: the press asks for one
