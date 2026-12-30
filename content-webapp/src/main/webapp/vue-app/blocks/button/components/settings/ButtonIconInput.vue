@@ -37,18 +37,42 @@
     <template v-if="value.position !== 'none'">
       <div class="text-header mt-4 mb-2">{{ $t('contentBlock.button.icon.update') }}</div>
       <div class="d-flex align-center">
-        <v-icon :size="24" class="me-4 icon-default-color">{{ value.name }}</v-icon>
+        <img
+          v-if="hasImage"
+          :src="imagePreview"
+          class="me-4 block-button-image-preview"
+          style="width: 24px; height: 24px; object-fit: contain;"
+          alt="">
+        <v-icon
+          v-else
+          :size="24"
+          class="me-4 icon-default-color">
+          {{ value.name }}
+        </v-icon>
         <font-icon-input
           :value="value.name"
-          class="my-auto block-button-icon-choose"
+          class="my-auto me-2 block-button-icon-choose"
           button-label="contentBlock.button.icon.choose"
           no-label
           no-icon
           no-default
-          @input="set('name', $event)" />
+          @input="chooseIcon" />
+        <v-btn
+          :loading="uploading"
+          class="btn block-button-image-upload"
+          @click="$refs.fileInput.click()">
+          {{ $t('contentBlock.button.icon.upload') }}
+        </v-btn>
+        <input
+          ref="fileInput"
+          :accept="$buttonStyle.IMAGE_TYPES.join(',')"
+          :aria-label="$t('contentBlock.button.icon.upload')"
+          class="d-none block-button-image-file"
+          type="file"
+          @change="uploadImage">
       </div>
       <div class="d-flex align-center mt-2">
-        <div class="flex-grow-1 text-start text-color">{{ $t('contentBlock.button.icon.size') }}</div>
+        <div class="flex-grow-1 text-start text-color">{{ hasImage ? $t('contentBlock.button.icon.imageSize') : $t('contentBlock.button.icon.size') }}</div>
         <number-input
           :value="value.size"
           :min="8"
@@ -57,6 +81,19 @@
           class="ms-auto block-button-icon-size"
           @input="set('size', $event)" />
       </div>
+      <template v-if="hasImage">
+        <div class="text-header mt-4 mb-2">{{ $t('contentBlock.button.icon.altText') }}</div>
+        <translation-text-field
+          id="blockButtonImageAltText"
+          :value="value.imageAltText"
+          :rules="altTextRules"
+          :maxlength="$buttonStyle.MAX_ALT_TEXT_LENGTH"
+          drawer-title="contentBlock.button.icon.altText.translation"
+          class="width-auto flex-grow-1 block-button-image-alt-text"
+          no-expand-icon
+          back-icon
+          @input="set('imageAltText', $event)" />
+      </template>
     </template>
   </div>
 </template>
@@ -68,7 +105,69 @@ export default {
       default: null,
     },
   },
+  data: () => ({
+    uploading: false,
+    // The images uploaded and not saved yet, by upload id: the settings keep the upload id alone
+    previews: {},
+  }),
+  computed: {
+    hasImage() {
+      return this.$buttonStyle.hasIconImage(this.value);
+    },
+    imagePreview() {
+      const image = this.value.image;
+      return image.uploadId ? this.previews[image.uploadId] : this.$buttonStyle.getImageUrl(this.$root.name, image.fileId);
+    },
+    altTextRules() {
+      return [
+        v => !v?.length || v.length <= this.$buttonStyle.MAX_ALT_TEXT_LENGTH || this.$t('contentBlock.error.textTooLong'),
+      ];
+    },
+  },
+  watch: {
+    uploading() {
+      this.$emit('update:uploading', this.uploading);
+    },
+  },
+  beforeDestroy() {
+    Object.values(this.previews).forEach(url => window.URL.revokeObjectURL(url));
+    this.$emit('update:uploading', false);
+  },
   methods: {
+    chooseIcon(name) {
+      this.$emit('input', {...this.value, name, image: null, imageAltText: {}});
+    },
+    uploadImage(event) {
+      const file = event?.target?.files?.[0];
+      // The same file can be picked again after an error
+      event.target.value = '';
+      if (!file || this.uploading) {
+        return;
+      }
+      if (!this.$buttonStyle.IMAGE_TYPES.includes(file.type)) {
+        this.displayError('contentBlock.button.icon.invalidImageType');
+        return;
+      } else if (file.size > this.$buttonStyle.MAX_IMAGE_SIZE * 1024) {
+        this.displayError('contentBlock.button.icon.imageTooLarge');
+        return;
+      }
+      const uploadId = this.$uploadService.generateRandomId();
+      this.uploading = true;
+      return this.$uploadService.upload(file, uploadId)
+        .then(receivedUploadId => {
+          if (!receivedUploadId) {
+            throw new Error('Upload refused');
+          }
+          this.$set(this.previews, uploadId, window.URL.createObjectURL(file));
+          // Another image has another alternative text
+          this.$emit('input', {...this.value, image: {uploadId}, imageAltText: {}});
+        })
+        .catch(() => this.displayError('contentBlock.button.icon.uploadError'))
+        .finally(() => this.uploading = false);
+    },
+    displayError(key) {
+      this.$root.$emit('alert-message', this.$t(key, {0: this.$buttonStyle.MAX_IMAGE_SIZE}), 'error');
+    },
     set(field, fieldValue) {
       this.$emit('input', {...this.value, [field]: fieldValue});
     },

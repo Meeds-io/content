@@ -28,6 +28,8 @@ import {DOCUMENTS_SOURCE, SOURCES as VIDEO_SOURCES} from '../../video/js/VideoSt
 
 export {DARK_TEXT_COLOR, FALLBACK_PRIMARY_COLOR, LIGHT_TEXT_COLOR, getPrimaryColor} from '../../common/js/BlockColors.js';
 
+export {MAX_ALT_TEXT_LENGTH, getImageUrl} from '../../common/js/BlockImages.js';
+
 export const STYLES = ['primary', 'secondary', 'outline', 'text'];
 export const BACKGROUND_TYPES = ['color', 'linear', 'radial', 'angular'];
 export const CENTERS = ['center', 'top', 'bottom'];
@@ -43,10 +45,21 @@ export const DIRECTIONS = [
 
 export const DEFAULT_ICON = 'fas fa-arrow-right';
 export const DEFAULT_ICON_SIZE = 16;
+// The images a Button shows instead of an icon: the types a block keeps, and the largest file, in kilobytes
+export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml'];
+export const MAX_IMAGE_SIZE = 10;
 // The icon a Button that plays a video gets before its label
 export const PLAY_ICON = 'fas fa-play';
 export const DEFAULT_ANGLE = 90;
 export const FALLBACK_SECONDARY_COLOR = '#E1E8EE';
+
+/**
+ * @param {object} icon the icon of a Button
+ * @returns {boolean} true when it is an uploaded image, not an icon of the library
+ */
+export function hasIconImage(icon) {
+  return !!(icon?.image?.fileId || icon?.image?.uploadId);
+}
 
 /**
  * @returns {string} the secondary color of the site's branding, as a hex color
@@ -220,7 +233,13 @@ export function toStoredSettings(settings) {
   }
   const icon = settings.icon || {};
   if (icon.position === 'before' || icon.position === 'after') {
-    stored.icon = {position: icon.position, name: icon.name || DEFAULT_ICON, size: icon.size || DEFAULT_ICON_SIZE};
+    stored.icon = {position: icon.position, size: icon.size || DEFAULT_ICON_SIZE};
+    if (hasIconImage(icon)) {
+      stored.icon.image = icon.image.uploadId ? {uploadId: icon.image.uploadId} : {fileId: icon.image.fileId};
+      stored.icon.imageAltText = icon.imageAltText || null;
+    } else {
+      stored.icon.name = icon.name || DEFAULT_ICON;
+    }
   } else {
     stored.icon = {position: 'none'};
   }
@@ -269,6 +288,8 @@ export function toEditedSettings(settings, defaultLanguage) {
     icon: {
       position: ICON_POSITIONS.includes(icon.position) ? icon.position : 'none',
       name: icon.name || DEFAULT_ICON,
+      image: icon.image || null,
+      imageAltText: {...(icon.imageAltText || {})},
       size: Number.isInteger(icon.size) ? icon.size : DEFAULT_ICON_SIZE,
     },
     alignment: ALIGNMENTS.includes(settings?.alignment) ? settings.alignment : 'left',
