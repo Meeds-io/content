@@ -60,6 +60,7 @@ import org.exoplatform.upload.UploadResource;
 import org.exoplatform.upload.UploadService;
 
 import io.meeds.content.AbstractSpringConfigurationTest;
+import io.meeds.content.block.plugin.TabsBlockTypePlugin;
 import io.meeds.content.block.plugin.VideoBlockTypePlugin;
 import io.meeds.social.cms.service.CMSService;
 
@@ -124,6 +125,20 @@ public class ContentBlockUploadedVideoServiceTest extends AbstractSpringConfigur
     // The block of a window that left the page does not count
     setChildren(pageReference, section(window(linked)));
     assertFalse(contentBlockUploadedVideoService.hasUploadedVideoInPage(pageReference, null, ADMINISTRATOR));
+  }
+
+  @Test
+  public void testAPageTellsTheUploadedVideoOfATab() throws Exception {
+    String pageReference = newPage(SITE, "videoTabsPage");
+    String name = "videoTabsUploaded";
+    cmsService.saveSettingName(ContentBlockService.CONTENT_TYPE, name, pageReference, 0L, 1L);
+    contentBlockService.initBlock(name, TabsBlockTypePlugin.TYPE);
+    setChildren(pageReference, section(window(name)));
+    saveTab(name, Map.of("source", "url", "url", "https://example.com/video.mp4"));
+    assertFalse(contentBlockUploadedVideoService.hasUploadedVideoInPage(pageReference, null, ADMINISTRATOR));
+
+    saveTab(name, Map.of("source", "upload", "video", Map.of(IMAGE_UPLOAD_ID, upload(MP4, "video/mp4"))));
+    assertTrue(contentBlockUploadedVideoService.hasUploadedVideoInPage(pageReference, null, ADMINISTRATOR));
   }
 
   @Test
@@ -231,6 +246,13 @@ public class ContentBlockUploadedVideoServiceTest extends AbstractSpringConfigur
     restartTransaction();
 
     assertTrue(contentBlockUploadedVideoService.hasUploadedVideoInSite(siteId("portal", site), ADMINISTRATOR));
+  }
+
+  private void saveTab(String name, Map<String, Object> video) throws Exception {
+    contentBlockService.saveBlock(name,
+                                  Map.of("tabs", List.of(Map.of("id", "tab-1", "media", "video", "video", video))),
+                                  ADMINISTRATOR);
+    restartTransaction();
   }
 
   private String newVideo(String pageReference, String name, boolean uploaded) throws Exception {

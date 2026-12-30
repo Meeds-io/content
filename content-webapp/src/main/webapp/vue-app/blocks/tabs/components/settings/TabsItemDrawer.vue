@@ -110,12 +110,12 @@
           label-key="contentBlock.tabs.tab.mediaPosition"
           class-prefix="block-tabs-tab"
           name="mediaPosition" />
-        <!-- Kept while the media is changed: each image input holds the preview of an image uploaded in this session -->
         <div v-show="tab.media === 'image'" class="block-tabs-tab-image-media">
           <block-tabs-image-input
             v-model="tab.image"
             :active="tab.media === 'image'"
             :name="name"
+            :upload-previews="uploadPreviews"
             :too-large.sync="imageTooLarge" />
         </div>
         <!-- Not kept: a hidden address with no value would hold the form invalid -->
@@ -131,6 +131,7 @@
             v-model="tab.video.cover"
             :active="playsVideo"
             :name="name"
+            :upload-previews="uploadPreviews"
             @update:too-large="coverTooLarge = $event" />
         </div>
 
@@ -194,6 +195,8 @@ export default {
     imageTooLarge: false,
     coverTooLarge: false,
     uploading: false,
+    // Previews of the images uploaded and not saved yet, by upload id: a tab applied and opened again shows them
+    uploadPreviews: {},
   }),
   computed: {
     hasName() {

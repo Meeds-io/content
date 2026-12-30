@@ -58,6 +58,7 @@ import org.exoplatform.upload.UploadService;
 
 import io.meeds.content.AbstractSpringConfigurationTest;
 import io.meeds.content.block.model.ContentBlockView;
+import io.meeds.content.block.plugin.TabsBlockTypePlugin;
 import io.meeds.content.block.plugin.VideoBlockTypePlugin;
 import io.meeds.content.block.util.ContentBlockSettingsUtils;
 import io.meeds.social.cms.service.CMSService;
@@ -171,6 +172,25 @@ public class ContentBlockVideosTest extends AbstractSpringConfigurationTest { //
     contentBlockService.saveBlock(name, urlSettings, ADMINISTRATOR);
     restartTransaction();
     assertEquals(List.of(coverFileId), attachmentService.getAttachmentFileIds(ContentBlockService.CONTENT_TYPE, name));
+  }
+
+  @Test
+  public void testTheVideoAndTheCoverOfATabAreRemovedWhenItsMediaChanges() throws Exception {
+    String name = initBlock("videosTabsBlock", TabsBlockTypePlugin.TYPE);
+    Map<String, Object> video = video(newFile(upload(WRITER, MP4, "video/mp4")));
+    video.put("cover", newFile(upload(WRITER, PNG, "image/png")));
+    Map<String, Object> otherVideo = video(newFile(upload(WRITER, WEBM, "video/webm")));
+    ContentBlockView view = contentBlockService.saveBlock(name, tabs(tab("tab-1", video), tab("tab-2", otherVideo)), ADMINISTRATOR);
+    restartTransaction();
+    assertEquals(3, attachmentService.getAttachmentFileIds(ContentBlockService.CONTENT_TYPE, name).size());
+
+    Map<?, ?> otherTab = (Map<?, ?>) ((List<?>) view.settings().get("tabs")).get(1);
+    String otherFileId = (String) ((Map<?, ?>) ((Map<?, ?>) otherTab.get("video")).get("video")).get(IMAGE_FILE_ID);
+    contentBlockService.saveBlock(name,
+                                  tabs(Map.of("id", "tab-1", "media", "none"), tab("tab-2", video(keptFile(otherFileId)))),
+                                  ADMINISTRATOR);
+    restartTransaction();
+    assertEquals(List.of(otherFileId), attachmentService.getAttachmentFileIds(ContentBlockService.CONTENT_TYPE, name));
   }
 
   @Test
@@ -352,7 +372,20 @@ public class ContentBlockVideosTest extends AbstractSpringConfigurationTest { //
     return file;
   }
 
+  private static Map<String, Object> tab(String id, Map<String, Object> video) {
+    return Map.of("id", id, "media", "video", "video", video);
+  }
+
+  @SafeVarargs
+  private static Map<String, Object> tabs(Map<String, Object>... tabs) {
+    return Map.of("tabs", List.of(tabs));
+  }
+
   private String initBlock(String name) throws Exception {
+    return initBlock(name, VideoBlockTypePlugin.TYPE);
+  }
+
+  private String initBlock(String name, String type) throws Exception {
     String siteName = "videoBlocks";
     if (layoutService.getPortalConfig("portal", siteName) == null) {
       PortalConfig portal = new PortalConfig();
@@ -368,7 +401,7 @@ public class ContentBlockVideosTest extends AbstractSpringConfigurationTest { //
     PageState pageState = new PageState(name, null, false, null, Collections.singletonList(UserACL.EVERYONE), ADMINISTRATORS_GROUP);
     layoutService.save(new PageContext(pageKey, pageState));
     cmsService.saveSettingName(ContentBlockService.CONTENT_TYPE, name, pageKey.format(), 0L, 1L);
-    contentBlockService.initBlock(name, VideoBlockTypePlugin.TYPE);
+    contentBlockService.initBlock(name, type);
     return name;
   }
 

@@ -114,7 +114,7 @@
           :name="name"
           :mobile="mobile"
           :selected="isSelected(tab)"
-          @update:video-running="videoRunning = $event" />
+          @update:video-in-use="videoInUse = $event" />
       </div>
     </div>
   </div>

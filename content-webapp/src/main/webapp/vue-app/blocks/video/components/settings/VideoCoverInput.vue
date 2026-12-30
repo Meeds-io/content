@@ -99,19 +99,21 @@ export default {
       type: String,
       default: null,
     },
+    // The previews of the images uploaded and not saved yet, by upload id: given by a host that outlives this input
+    uploadPreviews: {
+      type: Object,
+      default: () => ({}),
+    },
   },
-  data: () => ({
-    newPreview: null,
-  }),
   computed: {
     preview() {
       if (this.value?.uploadId) {
-        return this.newPreview;
+        return this.uploadPreviews[this.value.uploadId] || null;
       }
       return this.value?.fileId ? this.$videoStyle.getImageUrl(this.name, this.value.fileId) : null;
     },
     tooLarge() {
-      return !!this.value?.uploadId && this.$videoStyle.isOverUploadLimit(this.newPreview, this.$root.imageUploadLimit);
+      return !!this.value?.uploadId && this.$videoStyle.isOverUploadLimit(this.preview, this.$root.imageUploadLimit);
     },
     altTextRules() {
       // The image drawer takes a longer text than a block keeps: the block keeps the trimmed text
@@ -139,12 +141,11 @@ export default {
     updateImage(data) {
       // The image drawer uploads the image again whenever it is applied, its alternative text changed alone included
       if (data?.uploadId) {
-        this.newPreview = data.src || data.data || null;
+        this.$set(this.uploadPreviews, data.uploadId, data.src || data.data || null);
         this.$emit('input', {uploadId: data.uploadId, altText: data.altText || null});
       }
     },
     deleteImage() {
-      this.newPreview = null;
       this.$emit('input', null);
     },
   },

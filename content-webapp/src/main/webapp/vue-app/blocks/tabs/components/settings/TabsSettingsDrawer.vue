@@ -90,7 +90,7 @@
               class="my-0 ms-auto block-tabs-show-progress"
               hide-details />
           </div>
-          <div class="caption text-sub-title mt-4 block-tabs-autoplay-help">{{ $t('contentBlock.tabs.autoplay.help') }}</div>
+          <div class="caption text-sub-title mt-4 block-tabs-autoplay-help">{{ $t('contentBlock.tabs.autoplay.rotationHelp') }}</div>
           <div class="caption text-sub-title mt-4 block-tabs-anchors-help">{{ $t('contentBlock.tabs.anchors.help') }}</div>
         </v-form>
       </template>

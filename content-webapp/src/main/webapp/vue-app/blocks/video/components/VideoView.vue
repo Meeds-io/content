@@ -23,7 +23,9 @@
     :aspect-ratio="aspectRatio"
     :max-width="maxWidth"
     class="block-video-view mx-auto overflow-hidden border-radius"
-    style="background: linear-gradient(90deg, #1f2a3a, var(--allPagesPrimaryColor, #476a9c));">
+    style="background: linear-gradient(90deg, #1f2a3a, var(--allPagesPrimaryColor, #476a9c));"
+    @pointerenter.native="pointed = true"
+    @pointerleave.native="pointed = false">
     <iframe
       v-if="playing && playerUrl"
       ref="embed"
@@ -102,13 +104,19 @@ export default {
   data: () => ({
     // The video is asked for once its visitor plays it: until then, only its cover loads
     playing: false,
-    // Whether the video runs, for the host to know: the frame of another site does not tell when its video ends or is
-    // paused, it runs until it leaves
+    // Whether the video runs: the frame of another site does not tell when its video ends or is paused, it runs until
+    // it leaves
     running: false,
+    pointed: false,
     // Whether the visitor's cookie choice lets the page embed videos of other sites
     embedsAccepted: true,
   }),
   computed: {
+    inUse() {
+      // For the host to know. A browser pauses the video while its seek bar is held, and keeps the events of its
+      // controls from the page: the pointer over the player tells its visitor is not done with it
+      return this.playing && (this.running || this.pointed);
+    },
     aspectRatio() {
       return this.$videoStyle.getAspectRatio(this.settings?.format);
     },
@@ -166,8 +174,8 @@ export default {
     source() {
       this.stop();
     },
-    running() {
-      this.$emit('update:running', this.running);
+    inUse() {
+      this.$emit('update:in-use', this.inUse);
     },
   },
   mounted() {
@@ -180,8 +188,8 @@ export default {
     }
   },
   beforeDestroy() {
-    if (this.running) {
-      this.$emit('update:running', false);
+    if (this.inUse) {
+      this.$emit('update:in-use', false);
     }
     if (window.eXo?.consent) {
       document.removeEventListener(window.eXo.consent.CHANGE_EVENT, this.refreshConsent);

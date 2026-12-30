@@ -60,7 +60,7 @@
         :name="name"
         :settings="tab.video"
         class="block-tabs-video"
-        @update:running="$emit('update:video-running', $event)" />
+        @update:in-use="$emit('update:video-in-use', $event)" />
       <figcaption
         v-if="hasCaption"
         class="block-tabs-caption d-flex flex-wrap align-center py-3 px-4">
