@@ -258,10 +258,11 @@ export default {
       if (action === 'video') {
         this.iconBeforeVideo = {...this.settings.icon};
         this.settings.icon = {...this.settings.icon, position: 'before', name: this.$buttonStyle.PLAY_ICON};
-      } else if (this.iconBeforeVideo && this.settings.icon.position === 'before'
-          && this.settings.icon.name === this.$buttonStyle.PLAY_ICON) {
-        // The play icon the editor kept leaves with the video
-        this.settings.icon = {...this.settings.icon, position: this.iconBeforeVideo.position, name: this.iconBeforeVideo.name};
+      } else if (this.settings.icon.position === 'before' && this.settings.icon.name === this.$buttonStyle.PLAY_ICON) {
+        // The play icon the editor kept leaves with the video: the icon chosen before it comes back, none when the
+        // video was chosen in an earlier opening
+        const icon = this.iconBeforeVideo || {position: 'none', name: this.$buttonStyle.DEFAULT_ICON};
+        this.settings.icon = {...this.settings.icon, position: icon.position, name: icon.name};
         this.iconBeforeVideo = null;
       }
     },

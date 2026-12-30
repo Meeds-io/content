@@ -134,9 +134,14 @@ export default {
   },
   methods: {
     openVideo() {
+      if (!this.$videoStyle.hasVideo(this.settings.video)) {
+        // No video to play, as in a copy that could not take its uploaded video: the press asks for one
+        this.$emit('set-up');
+        return;
+      }
       this.videoOpened = true;
-      // Played within the press that opened the popup, which lets a browser start a video with sound. A video the
-      // visitor's cookie choice blocks waits for its 'Load video'
+      // Played within the press that opened the popup, which lets a browser start a video with sound. A player that
+      // tells its video is blocked (the cookie consent of EXO-95194) is left for its visitor to load
       this.$nextTick(() => {
         if (this.$refs.player && !this.$refs.player.blocked) {
           this.$refs.player.play();
