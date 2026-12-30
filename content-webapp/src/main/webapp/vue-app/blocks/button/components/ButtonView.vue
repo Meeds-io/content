@@ -96,6 +96,7 @@ export default {
   watch: {
     videoOpened() {
       if (!this.videoOpened) {
+        this.$openingKeystrokeGuard?.stop?.(this.guardOpeningKeystroke);
         // The popup opens from no activator of its own: the keyboard goes back to the Button that opened it
         this.$nextTick(() => this.$refs.trigger?.focus?.());
       }
@@ -145,13 +146,22 @@ export default {
       }
     },
   },
+  beforeDestroy() {
+    this.$openingKeystrokeGuard?.stop?.(this.guardOpeningKeystroke);
+  },
   methods: {
+    guardOpeningKeystroke(event) {
+      this.$openingKeystrokeGuard.handle(event, this.guardOpeningKeystroke);
+    },
     openVideo() {
       if (!this.$videoStyle.hasVideo(this.settings.video)) {
         // No video to play, as in a copy that could not take its uploaded video: the press asks for one
         this.$emit('set-up');
         return;
       }
+      // The keystroke that pressed the Button, Enter held included, does not press the button the popup gives the
+      // keyboard to
+      this.$openingKeystrokeGuard?.ignore?.(this.guardOpeningKeystroke);
       this.videoOpened = true;
       // Played within the press that opened the popup, which lets a browser start a video with sound. A player that
       // tells its video is blocked (the cookie consent of EXO-95194) is left for its visitor to load
@@ -159,9 +169,14 @@ export default {
         if (this.$refs.player && !this.$refs.player.blocked) {
           this.$refs.player.play();
         }
-        // The popup keeps the keyboard, after the player gave it to its video: a video of another site would keep
-        // the keys, Esc included, from the popup
-        this.$nextTick(() => this.$refs.close?.$el?.focus?.());
+        // A video of another site plays in a frame of its own, which keeps the keys, Esc included, from the popup:
+        // the popup keeps the keyboard when it opens, until its visitor goes into the video. A video of this site
+        // keeps it, the player's controls taking the keys
+        this.$nextTick(() => {
+          if (this.$refs.player?.playerUrl || this.$refs.player?.blocked) {
+            this.$refs.close?.$el?.focus?.();
+          }
+        });
       });
     },
   },
