@@ -220,7 +220,7 @@ export default {
       const {EXTENSION_APP, EXTENSION_TYPE, EXTENSION_MODULE} = this.$cookieConsentSettings;
       this.loadingItems = true;
       this.itemsError = false;
-      return Promise.resolve(this.$utils?.includeExtensions?.(EXTENSION_MODULE))
+      Promise.resolve(this.$utils?.includeExtensions?.(EXTENSION_MODULE))
         .then(() => Promise.all((extensionRegistry.loadExtensions(EXTENSION_APP, EXTENSION_TYPE) || [])
           .map(extension => extension.getItems(siteType, siteName))))
         .then(lists => {
