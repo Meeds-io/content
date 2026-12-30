@@ -30,6 +30,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 
@@ -49,8 +51,11 @@ import org.exoplatform.services.security.MembershipEntry;
 import org.exoplatform.social.rest.api.RestUtils;
 
 import io.meeds.content.AbstractSpringConfigurationTest;
+import io.meeds.content.newsletter.constant.CampaignKind;
+import io.meeds.content.newsletter.constant.CampaignStatus;
 import io.meeds.content.newsletter.constant.NewsletterAudienceType;
 import io.meeds.content.newsletter.constant.NewsletterMessages;
+import io.meeds.content.newsletter.entity.NewsletterCampaignEntity;
 import io.meeds.content.newsletter.entity.NewsletterEntity;
 import io.meeds.content.newsletter.rest.model.NewsletterSaveRestEntity;
 
@@ -245,6 +250,42 @@ public class NewsletterRestTest extends AbstractSpringConfigurationTest { // NOS
   public void testTheTemplatePickIsNotServedWithoutTheLayoutAddOn() throws Exception {
     mockMvc.perform(put(REST_PATH + "/1/template").content("{\"templateId\":1}").contentType(MediaType.APPLICATION_JSON))
            .andExpect(status().isNotFound());
+  }
+
+  /** Asked with the campaigns it has sent, a deletion deletes them; asked alone, it keeps them */
+  @Test
+  public void testADeletionDeletesTheSentCampaignsOnlyWhenAsked() throws Exception {
+    signIn(ADMINISTRATOR, ADMINISTRATORS_GROUP, USERS_GROUP);
+    long kept = createWithASentCampaign("Kept news");
+    long deleted = createWithASentCampaign("Deleted news");
+
+    mockMvc.perform(delete(REST_PATH + "/" + kept).with(administrator())).andExpect(status().isNoContent());
+    mockMvc.perform(delete(REST_PATH + "/" + deleted + "?deleteCampaigns=true").with(administrator())).andExpect(status().isNoContent());
+    restartTransaction();
+
+    org.junit.Assert.assertEquals(List.of(kept), newsletterCampaignDAO.findAll().stream().map(NewsletterCampaignEntity::getNewsletterId).toList());
+    org.junit.Assert.assertTrue(newsletterDAO.findById(kept).orElseThrow().isDeleted());
+    org.junit.Assert.assertTrue(newsletterDAO.findById(deleted).orElseThrow().isDeleted());
+  }
+
+  private long createWithASentCampaign(String name) throws Exception {
+    mockMvc.perform(post(REST_PATH).content(toJsonString(save(name, NewsletterAudienceType.ALL_USERS)))
+                                   .contentType(MediaType.APPLICATION_JSON)
+                                   .with(administrator()))
+           .andExpect(status().isOk());
+    restartTransaction();
+    long id = newsletterDAO.findAll().stream().filter(newsletter -> name.equals(newsletter.getName())).findFirst().orElseThrow().getId();
+    newsletterCampaignDAO.save(new NewsletterCampaignEntity(null,
+                                                            id,
+                                                            CampaignKind.CAMPAIGN,
+                                                            LocalDate.of(2026, 12, 25),
+                                                            1,
+                                                            null,
+                                                            CampaignStatus.SENT,
+                                                            null,
+                                                            Instant.parse("2026-12-25T17:00:00Z")));
+    restartTransaction();
+    return id;
   }
 
   private void assertDeleted(NewsletterEntity newsletter) {

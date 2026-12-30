@@ -209,15 +209,17 @@ public class NewsletterRest {
   @Secured("users")
   @Operation(summary = "Deletes a newsletter",
              method = "DELETE",
-             description = "Deletes a newsletter the authenticated user manages. Its address is never given to another one.")
+             description = "Deletes a newsletter the authenticated user manages. Its address is never given to another one. "
+                 + "The campaigns it has sent stay readable unless their deletion is asked.")
   @ApiResponses(value = {
     @ApiResponse(responseCode = "204", description = "Request fulfilled"),
     @ApiResponse(responseCode = "404",
                  description = "The newsletter does not exist, is deleted already or is not managed by the user"),
   })
-  public ResponseEntity<Void> deleteNewsletter(@Parameter(description = "Newsletter id", required = true) @PathVariable("id") long id) {
+  public ResponseEntity<Void> deleteNewsletter(@Parameter(description = "Newsletter id", required = true) @PathVariable("id") long id,
+                                               @Parameter(description = "Whether the campaigns it has sent are deleted with it") @RequestParam(name = "deleteCampaigns", required = false, defaultValue = "false") boolean deleteCampaigns) {
     try {
-      newsletterService.deleteNewsletter(id, RestUtils.getCurrentUser());
+      newsletterService.deleteNewsletter(id, deleteCampaigns, RestUtils.getCurrentUser());
       return ResponseEntity.noContent().cacheControl(CACHE_CONTROL).build();
     } catch (ObjectNotFoundException _) {
       return refused(HttpStatus.NOT_FOUND);

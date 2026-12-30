@@ -151,8 +151,24 @@ export function sendTest(id, requestId, emailAddresses) {
   }).then(resp => resp?.ok || refuse(resp));
 }
 
-export function deleteNewsletter(id) {
-  return fetch(`${BASE_URL}/${id}`, {
+/**
+ * @param {number} id a newsletter
+ * @param {boolean} deleteCampaigns whether the campaigns it has sent are deleted with it
+ * @returns {Promise} resolved once it is deleted
+ */
+export function deleteNewsletter(id, deleteCampaigns) {
+  return fetch(`${BASE_URL}/${id}${deleteCampaigns ? '?deleteCampaigns=true' : ''}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  }).then(resp => resp?.ok || refuse(resp));
+}
+
+/**
+ * @param {number} campaignId a sent campaign
+ * @returns {Promise} resolved once it is deleted; refused with a message code when it is not sent
+ */
+export function deleteCampaign(campaignId) {
+  return fetch(`${BASE_URL}/campaigns/${campaignId}`, {
     method: 'DELETE',
     credentials: 'include',
   }).then(resp => resp?.ok || refuse(resp));

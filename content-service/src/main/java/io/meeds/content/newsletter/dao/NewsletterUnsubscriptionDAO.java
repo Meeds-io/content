@@ -18,7 +18,12 @@
  */
 package io.meeds.content.newsletter.dao;
 
+import java.util.Collection;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import io.meeds.content.newsletter.constant.DeliveryRecipientType;
 import io.meeds.content.newsletter.entity.NewsletterUnsubscriptionEntity;
@@ -26,5 +31,13 @@ import io.meeds.content.newsletter.entity.NewsletterUnsubscriptionEntity;
 public interface NewsletterUnsubscriptionDAO extends JpaRepository<NewsletterUnsubscriptionEntity, Long> {
 
   boolean existsByCampaignIdAndRecipientTypeAndRecipientId(Long campaignId, DeliveryRecipientType recipientType, Long recipientId);
+
+  /**
+   * Who unsubscribed from the emails of deleted campaigns: the setting or
+   * the address that keeps them unsubscribed is not this record
+   */
+  @Modifying
+  @Query("DELETE FROM NewsletterUnsubscription u WHERE u.campaignId IN :campaignIds")
+  int deleteByCampaigns(@Param("campaignIds") Collection<Long> campaignIds);
 
 }

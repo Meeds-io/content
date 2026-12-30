@@ -135,8 +135,8 @@ public class NewsletterStorage {
   }
 
   /**
-   * @return the ids of those newsletters the user manages and that are not
-   *         deleted
+   * @return the ids of those newsletters the user manages, the deleted ones
+   *         included
    */
   public List<Long> getManagedNewsletterIds(Collection<Long> newsletterIds, Collection<Long> spaceIds, long publicManagerId) {
     return newsletterIds.isEmpty() ? List.of() : newsletterDAO.findManagedIds(newsletterIds, orNoId(spaceIds), publicManagerId);

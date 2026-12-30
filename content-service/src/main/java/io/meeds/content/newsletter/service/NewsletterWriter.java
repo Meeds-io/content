@@ -19,6 +19,8 @@
 package io.meeds.content.newsletter.service;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Predicate;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,7 +38,8 @@ import io.meeds.content.newsletter.util.NewsletterAddressUtils;
 /**
  * Writes a newsletter in one transaction: every row of a save is written, or
  * none. It is a bean of its own so that {@link NewsletterService} runs a
- * refused creation again in a new transaction.
+ * refused creation, or a refused deletion with its campaigns, again in a new
+ * transaction.
  */
 @Component
 public class NewsletterWriter {
@@ -103,14 +106,17 @@ public class NewsletterWriter {
    * Deletes a newsletter and cancels its campaigns being prepared or waiting
    * for an approval, with the records of their pictures, or writes nothing
    *
-   * @param  newsletterId the newsletter
-   * @return              whether it was deleted, false when it does not exist
-   *                      or was deleted already, with the pictures' files,
-   *                      which nothing serves any more
+   * @param  newsletterId    the newsletter
+   * @param  deleteCampaigns whether the campaigns it has sent are deleted
+   *                           with it; one still being sent is kept either
+   *                           way
+   * @return                 whether it was deleted, false when it does not
+   *                         exist or was deleted already, with the pictures'
+   *                         files, which nothing serves any more
    */
   @ContainerTransactional(atomic = true)
-  public NewsletterCampaignWrite delete(long newsletterId) {
-    return deleteNewsletter(newsletterId, Instant.now());
+  public NewsletterCampaignWrite delete(long newsletterId, boolean deleteCampaigns) {
+    return deleteNewsletter(newsletterId, deleteCampaigns, Instant.now());
   }
 
   /**
@@ -151,11 +157,15 @@ public class NewsletterWriter {
   }
 
   /** A deleted newsletter sends nothing more: its campaigns being prepared or waiting for an approval are cancelled with it */
-  NewsletterCampaignWrite deleteNewsletter(long newsletterId, Instant now) {
+  NewsletterCampaignWrite deleteNewsletter(long newsletterId, boolean deleteCampaigns, Instant now) {
     if (!newsletterStorage.markDeleted(newsletterId, now)) {
       return NewsletterCampaignWrite.REFUSED;
     }
-    return NewsletterCampaignWrite.of(newsletterCampaignStorage.cancelUnsent(newsletterId));
+    List<Long> fileIds = new ArrayList<>(newsletterCampaignStorage.cancelUnsent(newsletterId));
+    if (deleteCampaigns) {
+      fileIds.addAll(newsletterCampaignStorage.deleteSentOfNewsletter(newsletterId));
+    }
+    return NewsletterCampaignWrite.of(fileIds);
   }
 
 }

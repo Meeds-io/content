@@ -114,4 +114,9 @@ public interface NewsletterDeliveryDAO extends JpaRepository<NewsletterDeliveryE
   @Query("DELETE FROM NewsletterDelivery e WHERE e.campaignId = :campaignId")
   int deleteByCampaign(@Param("campaignId") long campaignId);
 
+  /** The deliveries of deleted campaigns that no purge has deleted yet */
+  @Modifying
+  @Query("DELETE FROM NewsletterDelivery e WHERE e.campaignId IN :campaignIds")
+  int deleteByCampaigns(@Param("campaignIds") Collection<Long> campaignIds);
+
 }

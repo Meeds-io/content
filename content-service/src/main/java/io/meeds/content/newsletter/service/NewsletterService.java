@@ -67,6 +67,7 @@ import io.meeds.content.newsletter.model.NewsletterSchedule;
 import io.meeds.content.newsletter.model.NewsletterSummary;
 import io.meeds.content.newsletter.model.NewsletterWaitingCampaign;
 import io.meeds.content.newsletter.model.NewsletterWrite;
+import io.meeds.content.newsletter.storage.NewsletterCampaignStorage;
 import io.meeds.content.newsletter.storage.NewsletterStorage;
 import io.meeds.content.newsletter.util.NewsletterEmailAddressUtils;
 import io.meeds.social.space.template.service.SpaceTemplateService;
@@ -109,6 +110,9 @@ public class NewsletterService {
   private static final Log     LOG                      = ExoLogger.getLogger(NewsletterService.class);
 
   private static final String  NOT_FOUND                = "Newsletter %s not found";
+
+  @Autowired
+  private NewsletterCampaignStorage newsletterCampaignStorage;
 
   @Autowired
   private NewsletterStorage    newsletterStorage;
@@ -234,6 +238,8 @@ public class NewsletterService {
                                                                                          audiences.getOrDefault(campaign.id(), List.of()),
                                                                                          emailsCounts.getOrDefault(campaign.newsletterId(), 0L),
                                                                                          counts.getOrDefault(campaign.newsletterId(), 0L),
+                                                                                         managed.contains(campaign.newsletterId())
+                                                                                             && !newsletters.get(campaign.newsletterId()).deleted(),
                                                                                          managed.contains(campaign.newsletterId())))
                                           .toList(),
                                       hasMore);
@@ -397,22 +403,52 @@ public class NewsletterService {
   /**
    * Deletes a newsletter the user manages. Its row stays, so its address is
    * never taken again. Its campaigns being prepared or waiting for an
-   * approval are cancelled with it, and their pictures deleted.
+   * approval are cancelled with it, and their pictures deleted. The
+   * campaigns it has sent stay readable unless their deletion is asked; one
+   * still being sent stops and stays, as a sent campaign.
    *
    * @param  newsletterId            the newsletter
+   * @param  deleteCampaigns         whether the campaigns it has sent are
+   *                                   deleted with it
    * @param  username                the user
    * @throws ObjectNotFoundException when the newsletter does not exist, is
    *                                   deleted already or is not managed by
    *                                   the user
    */
-  public void deleteNewsletter(long newsletterId, String username) throws ObjectNotFoundException {
+  public void deleteNewsletter(long newsletterId, boolean deleteCampaigns, String username) throws ObjectNotFoundException {
     getManagedNewsletter(newsletterId, username);
-    NewsletterCampaignWrite deleted = newsletterWriter.delete(newsletterId);
+    NewsletterCampaignWrite deleted = delete(newsletterId, deleteCampaigns);
     if (!deleted.written()) {
       throw new ObjectNotFoundException(String.format(NOT_FOUND, newsletterId));
     }
-    // Once the deletion is committed: nothing serves the pictures of the campaigns it cancelled
+    // Once the deletion is committed: nothing serves the pictures of the campaigns it cancelled or deleted
     newsletterPictureService.ifAvailable(pictures -> pictures.deleteCopies(deleted.fileIds()));
+    if (deleteCampaigns) {
+      try {
+        newsletterCampaignStorage.evictPageNumbers();
+      } catch (RuntimeException e) {
+        LOG.warn("The numbers kept for the pages of the deleted campaigns of newsletter {} can't be forgotten: nothing reads them, and they stay until the cache drops them", newsletterId, e);
+      }
+    }
+  }
+
+  /**
+   * A deletion with its campaigns that throws is rolled back and made again
+   * once, for an unsubscription from one of them that crosses it: a row it
+   * did not see, which the database refuses to orphan. When a commit went
+   * through and its answer was lost, the second write finds the newsletter
+   * deleted: the deletion answers not found, and the pictures' files stay.
+   */
+  private NewsletterCampaignWrite delete(long newsletterId, boolean deleteCampaigns) {
+    try {
+      return newsletterWriter.delete(newsletterId, deleteCampaigns);
+    } catch (RuntimeException e) {
+      if (!deleteCampaigns) {
+        throw e;
+      }
+      LOG.debug("The deletion of newsletter {} with its campaigns was refused, as when a recipient unsubscribes meanwhile: it is made again", newsletterId, e);
+      return newsletterWriter.delete(newsletterId, true);
+    }
   }
 
   /**
@@ -689,9 +725,10 @@ public class NewsletterService {
                                 spaceService.isSuperManager(username));
   }
 
+  /** Those of the newsletters the reader manages, deleted or not: a deleted one is no longer edited, and its kept campaigns are still deleted */
   private Set<Long> getManagedIds(NewsletterReader reader, Map<Long, Newsletter> newsletters) {
     if (reader.administrator()) {
-      return newsletters.values().stream().filter(newsletter -> !newsletter.deleted()).map(Newsletter::id).collect(Collectors.toSet());
+      return Set.copyOf(newsletters.keySet());
     } else if (reader.managedSpaceIds().isEmpty() && reader.publicManagerId() == 0) {
       return Set.of();
     }

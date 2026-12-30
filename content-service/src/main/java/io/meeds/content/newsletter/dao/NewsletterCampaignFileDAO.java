@@ -18,6 +18,7 @@
  */
 package io.meeds.content.newsletter.dao;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -36,6 +37,14 @@ public interface NewsletterCampaignFileDAO extends JpaRepository<NewsletterCampa
   @Modifying
   @Query("DELETE FROM NewsletterCampaignFile f WHERE f.campaignId = :campaignId")
   int deleteByCampaign(@Param("campaignId") long campaignId);
+
+  /** The copies of pictures those campaigns record, campaign by campaign and in the order of each one's pictures */
+  @Query("SELECT f.fileId FROM NewsletterCampaignFile f WHERE f.campaignId IN :campaignIds ORDER BY f.campaignId ASC, f.fileIndex ASC")
+  List<Long> findFileIdsOfCampaigns(@Param("campaignIds") Collection<Long> campaignIds);
+
+  @Modifying
+  @Query("DELETE FROM NewsletterCampaignFile f WHERE f.campaignId IN :campaignIds")
+  int deleteByCampaigns(@Param("campaignIds") Collection<Long> campaignIds);
 
   boolean existsByCampaignIdAndFileId(Long campaignId, Long fileId);
 

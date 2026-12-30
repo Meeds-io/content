@@ -165,6 +165,49 @@ public interface NewsletterCampaignDAO extends JpaRepository<NewsletterCampaignE
   @Query("DELETE FROM NewsletterCampaign c WHERE c.id = :id")
   int deleteCampaign(@Param("id") long id);
 
+  /**
+   * Takes sent campaigns for their deletion, before any of their rows is
+   * deleted: it writes only to those that are sent, and holds each until the
+   * deletion ends, so a second deletion of one waits and then finds none.
+   * The secret it forgets is deleted with the row: who reads the campaign
+   * meanwhile still reads it whole.
+   *
+   * @param  ids campaigns, one at least
+   * @return     how many of them are sent campaigns, a test never being one
+   */
+  @Modifying
+  @Query("""
+      UPDATE NewsletterCampaign c
+      SET c.secret = NULL
+      WHERE c.id IN :ids
+        AND c.kind = io.meeds.content.newsletter.constant.CampaignKind.CAMPAIGN
+        AND c.status = io.meeds.content.newsletter.constant.CampaignStatus.SENT
+      """)
+  int revokeSent(@Param("ids") Collection<Long> ids);
+
+  /**
+   * @param  ids campaigns, one at least
+   * @return     how many of them, sent campaigns, were deleted
+   */
+  @Modifying
+  @Query("""
+      DELETE FROM NewsletterCampaign c
+      WHERE c.id IN :ids
+        AND c.kind = io.meeds.content.newsletter.constant.CampaignKind.CAMPAIGN
+        AND c.status = io.meeds.content.newsletter.constant.CampaignStatus.SENT
+      """)
+  int deleteSent(@Param("ids") Collection<Long> ids);
+
+  /** The sent campaigns of a newsletter, the oldest first */
+  @Query("""
+      SELECT c.id FROM NewsletterCampaign c
+      WHERE c.newsletterId = :newsletterId
+        AND c.kind = io.meeds.content.newsletter.constant.CampaignKind.CAMPAIGN
+        AND c.status = io.meeds.content.newsletter.constant.CampaignStatus.SENT
+      ORDER BY c.id ASC
+      """)
+  List<Long> findSentIds(@Param("newsletterId") long newsletterId);
+
   /** Leaves a preparation that failed to a next attempt */
   @Modifying
   @Query("UPDATE NewsletterCampaign c SET c.claimDate = NULL WHERE c.id = :id AND c.status = :preparing AND c.attempts = :attempt")

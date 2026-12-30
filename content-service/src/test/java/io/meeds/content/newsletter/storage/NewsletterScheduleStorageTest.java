@@ -200,7 +200,7 @@ public class NewsletterScheduleStorageTest extends AbstractSpringConfigurationTe
     schedule(ahead, WEEKLY, FRIDAY.plusSeconds(60));
     schedule(deleted, WEEKLY, FRIDAY);
     restartTransaction();
-    newsletterWriter.delete(deleted);
+    newsletterWriter.delete(deleted, false);
     restartTransaction();
 
     // Due at its very instant
@@ -230,7 +230,7 @@ public class NewsletterScheduleStorageTest extends AbstractSpringConfigurationTe
     long deleted = createNewsletter("schedule-6-deleted");
     schedule(deleted, WEEKLY, FRIDAY);
     restartTransaction();
-    newsletterWriter.delete(deleted);
+    newsletterWriter.delete(deleted, false);
     restartTransaction();
     assertFalse(claim(deleted, FRIDAY, NEXT_FRIDAY));
     restartTransaction();
@@ -263,7 +263,7 @@ public class NewsletterScheduleStorageTest extends AbstractSpringConfigurationTe
     assertTrue(newsletterScheduleWriter.markNoticed(id, NEXT_FRIDAY));
     restartTransaction();
 
-    newsletterWriter.delete(id);
+    newsletterWriter.delete(id, false);
     restartTransaction();
     assertFalse(newsletterScheduleWriter.markNoticed(id, NEXT_FRIDAY));
   }

@@ -253,7 +253,8 @@ public class NewsletterRestEntityBuilder {
                                                    .toList(),
                                             summary.emailsCount(),
                                             summary.campaignsCount(),
-                                            summary.manager());
+                                            summary.manager(),
+                                            summary.deletable());
   }
 
   /** The audience the campaign was sent to, which its newsletter may no longer have */

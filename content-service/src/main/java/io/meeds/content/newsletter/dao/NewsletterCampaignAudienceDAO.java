@@ -22,6 +22,9 @@ import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import io.meeds.content.newsletter.entity.NewsletterCampaignAudienceEntity;
 
@@ -30,5 +33,10 @@ public interface NewsletterCampaignAudienceDAO extends JpaRepository<NewsletterC
   List<NewsletterCampaignAudienceEntity> findByCampaignIdOrderByIdAsc(Long campaignId);
 
   List<NewsletterCampaignAudienceEntity> findByCampaignIdInOrderByIdAsc(Collection<Long> campaignIds);
+
+  /** Whom deleted campaigns were for */
+  @Modifying
+  @Query("DELETE FROM NewsletterCampaignAudience a WHERE a.campaignId IN :campaignIds")
+  int deleteByCampaigns(@Param("campaignIds") Collection<Long> campaignIds);
 
 }

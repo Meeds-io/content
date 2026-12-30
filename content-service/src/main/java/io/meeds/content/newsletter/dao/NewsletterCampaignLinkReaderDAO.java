@@ -18,6 +18,7 @@
  */
 package io.meeds.content.newsletter.dao;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -48,5 +49,10 @@ public interface NewsletterCampaignLinkReaderDAO extends JpaRepository<Newslette
   @Modifying
   @Query("DELETE FROM NewsletterCampaignLinkReader r WHERE r.campaignId = :campaignId")
   int deleteByCampaign(@Param("campaignId") long campaignId);
+
+  /** Whom the content links of deleted campaigns were for */
+  @Modifying
+  @Query("DELETE FROM NewsletterCampaignLinkReader r WHERE r.campaignId IN :campaignIds")
+  int deleteByCampaigns(@Param("campaignIds") Collection<Long> campaignIds);
 
 }

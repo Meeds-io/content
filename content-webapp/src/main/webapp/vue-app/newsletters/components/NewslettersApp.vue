@@ -112,7 +112,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
             @cancel-campaign="$refs.campaignDecision.cancel(item)"
             @edit="$refs.drawer.open(item.newsletterId || item.id)"
             @copy-link="copyLink(item)"
-            @delete="confirmDelete(item)" />
+            @delete="item.path ? $refs.deletion.confirmCampaign(item) : $refs.deletion.confirmNewsletter(item)" />
         </template>
       </v-data-table>
       <v-btn
@@ -133,17 +133,11 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
       @scheduled="showScheduled" />
     <newsletter-filter-drawer ref="filterDrawer" @apply="applyStatus" />
     <newsletter-campaign-decision ref="campaignDecision" @decided="load()" />
-    <exo-confirm-dialog
-      ref="deleteDialog"
-      :title="$t('newsletters.delete.title')"
-      :message="deleteMessage"
-      :ok-label="$t('newsletters.delete.confirm')"
-      :cancel-label="$t('newsletters.delete.cancel')"
-      @ok="deleteNewsletter" />
+    <newsletter-deletion ref="deletion" @deleted="load()" />
   </v-app>
 </template>
 <script>
-import {escapeHtml, formatNumber, scheduleLabel, stepperOfUrl, toLocalTime} from '../js/NewsletterForm.js';
+import {formatNumber, scheduleLabel, stepperOfUrl, toLocalTime} from '../js/NewsletterForm.js';
 
 export default {
   data: () => ({
@@ -158,7 +152,6 @@ export default {
     pageSize: 20,
     loadSequence: 0,
     readCount: 0,
-    toDelete: null,
   }),
   computed: {
     published() {
@@ -196,10 +189,6 @@ export default {
         {text: this.$t('newsletters.column.status'), value: 'status'},
         {text: this.$t('newsletters.column.actions'), value: 'actions', align: 'end', class: 'newslettersActionsHeader'},
       ];
-    },
-    deleteMessage() {
-      // The dialog renders its message as HTML: the name is text
-      return this.toDelete && this.$t('newsletters.delete.message', {0: escapeHtml(this.toDelete.name)}) || '';
     },
   },
   mounted() {
@@ -331,17 +320,6 @@ export default {
         .then(() => navigator.clipboard.writeText(`${window.location.origin}${item.path}`))
         .then(() => this.alert(this.$t('newsletters.linkCopied'), 'success'))
         .catch(() => this.alert(this.$t('newsletters.error'), 'error'));
-    },
-    confirmDelete(item) {
-      this.toDelete = item;
-      this.$refs.deleteDialog.open();
-    },
-    deleteNewsletter() {
-      const newsletter = this.toDelete;
-      return this.$newsletterService.deleteNewsletter(newsletter.id)
-        .then(() => this.alert(this.$t('newsletters.deleted', {0: newsletter.name}), 'success'))
-        .catch(() => this.alert(this.$t('newsletters.error'), 'error'))
-        .finally(() => this.load());
     },
     // The table's name goes on its <table>: v-data-table puts its own attributes on a wrapper
     nameTable() {

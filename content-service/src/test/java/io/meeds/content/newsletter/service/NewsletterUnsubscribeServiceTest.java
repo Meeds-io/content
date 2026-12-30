@@ -199,7 +199,7 @@ public class NewsletterUnsubscribeServiceTest extends AbstractSpringConfiguratio
   @Test
   public void testTheLinkOutlivesThePurgeOfTheDeliveriesAndTheDeletionOfTheNewsletter() throws Exception {
     newsletterDeliveryWriter.deleteDeliveries(campaignId);
-    newsletterWriter.delete(newsletterId);
+    newsletterWriter.delete(newsletterId, false);
     restartTransaction();
 
     service.unsubscribe(token(DeliveryRecipientType.USER, 11));
@@ -273,6 +273,27 @@ public class NewsletterUnsubscribeServiceTest extends AbstractSpringConfiguratio
 
     verify(refusing, times(2)).unsubscribe(campaignId, DeliveryRecipientType.USER, 11);
     assertEquals(1, getUnsubscribed(campaignId));
+  }
+
+  /**
+   * Its campaign is deleted between the reading of the token and the record:
+   * the record is refused once and not made again, and the link answers as
+   * any link of a deleted campaign
+   */
+  @Test
+  public void testAnUnsubscriptionWhoseCampaignIsDeletedMeanwhileIsNotFound() {
+    assertTrue(newsletterCampaignWriter.markSent(campaignId));
+    restartTransaction();
+    NewsletterDeliveryWriter crossed = spy(newsletterDeliveryWriter);
+    ReflectionTestUtils.setField(service, "newsletterDeliveryWriter", crossed);
+    doAnswer(call -> {
+      assertTrue(newsletterCampaignWriter.deleteSent(campaignId).written());
+      return call.callRealMethod();
+    }).when(crossed).unsubscribe(anyLong(), any(), anyLong());
+
+    assertThrows(ObjectNotFoundException.class, () -> service.unsubscribe(token(DeliveryRecipientType.USER, 11)));
+
+    verify(crossed).unsubscribe(campaignId, DeliveryRecipientType.USER, 11);
   }
 
   /** Both calls read that nothing is recorded before either writes: the unique key refuses one, which is made again */
