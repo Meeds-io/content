@@ -98,7 +98,6 @@ export default {
       if (!this.videoOpened) {
         // The popup opens from no activator of its own: the keyboard goes back to the Button that opened it, and the
         // keystroke that closed the popup, Enter held included, does not press the Button again
-        this.$openingKeystrokeGuard?.stop?.(this.guardOpeningKeystroke);
         this.$openingKeystrokeGuard?.ignore?.(this.guardOpeningKeystroke);
         this.$nextTick(() => this.$refs.trigger?.focus?.());
       }
