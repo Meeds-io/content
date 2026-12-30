@@ -18,10 +18,12 @@
  */
 import ButtonApp from './components/ButtonApp.vue';
 import ButtonView from './components/ButtonView.vue';
+import VideoView from '../video/components/VideoView.vue';
 
 const components = {
   'block-button-app': ButtonApp,
   'block-button-view': ButtonView,
+  'block-video-view': VideoView,
 };
 
 for (const key in components) {

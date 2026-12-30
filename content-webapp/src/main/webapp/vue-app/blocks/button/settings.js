@@ -22,6 +22,8 @@ import ButtonIconInput from './components/settings/ButtonIconInput.vue';
 import BlockChoiceInput from '../common/components/BlockChoiceInput.vue';
 import BlockLinkInput from '../common/components/BlockLinkInput.vue';
 import BlockRadiusInput from '../common/components/BlockRadiusInput.vue';
+import VideoFileInput from '../video/components/settings/VideoFileInput.vue';
+import VideoDocumentInput from '../video/components/settings/VideoDocumentInput.vue';
 
 const components = {
   'block-button-settings-drawer': ButtonSettingsDrawer,
@@ -30,6 +32,8 @@ const components = {
   'block-choice-input': BlockChoiceInput,
   'block-link-input': BlockLinkInput,
   'block-radius-input': BlockRadiusInput,
+  'block-video-file-input': VideoFileInput,
+  'block-video-document-input': VideoDocumentInput,
 };
 
 for (const key in components) {

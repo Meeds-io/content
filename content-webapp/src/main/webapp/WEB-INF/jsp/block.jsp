@@ -11,8 +11,8 @@
   ContentBlockService contentBlockService = ExoContainerContext.getService(ContentBlockService.class);
   int imageUploadLimit = contentBlockService.getImageUploadLimit();
   int videoUploadLimit = contentBlockService.getVideoUploadLimit();
-  // Read for the one application whose settings tell a page anyone may view apart
-  boolean publicPage = canEdit && "Video".equals(portletName) && contentBlockService.isPublic(name);
+  // Read for the applications whose settings tell a page anyone may view apart: the video of a document warns there
+  boolean publicPage = canEdit && ("Video".equals(portletName) || "Button".equals(portletName)) && contentBlockService.isPublic(name);
 %>
 <div class="VuetifyApp">
   <div data-app="true"

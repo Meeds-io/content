@@ -22,13 +22,17 @@ import './services.js';
 const lang = eXo.env.portal.language;
 const url = `/social/i18n/locale.portlet.ContentBlocks?lang=${lang}`;
 
-export function init(appId, name, canEdit) {
+export function init(appId, name, canEdit, imageUploadLimit, videoUploadLimit, publicPage) {
   exoi18n.loadLanguageAsync(lang, url)
     .then(i18n => {
       Vue.createApp({
         data: {
           name,
           canEdit,
+          // The largest video a block keeps, in megabytes: 0 when the platform sets none
+          videoUploadLimit: Math.max(videoUploadLimit || 0, 0),
+          // Whether anyone may view the block's page without signing in
+          publicPage: !!publicPage,
           settings: null,
           language: lang,
           defaultLanguage: eXo.env.portal.defaultLanguage,

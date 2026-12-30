@@ -382,6 +382,10 @@
       <depends>
         <module>extensionRegistry</module>
       </depends>
+      <depends>
+        <!-- The player of the video a press plays tells the address of a video platform -->
+        <module>videoEmbed</module>
+      </depends>
     </module>
   </portlet>
 

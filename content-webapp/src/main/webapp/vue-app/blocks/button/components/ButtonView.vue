@@ -21,12 +21,15 @@
 <template>
   <div :class="alignmentClass" class="block-button d-flex">
     <component
-      :is="url ? 'a' : 'span'"
+      :is="tag"
       :href="url"
       :target="target"
       :rel="rel"
+      :type="playsVideo ? 'button' : null"
+      :aria-haspopup="playsVideo ? 'dialog' : null"
       :style="buttonStyle"
-      class="block-button-link d-inline-flex align-center justify-center px-4 py-2 font-weight-bold text-decoration-none">
+      class="block-button-link d-inline-flex align-center justify-center px-4 py-2 font-weight-bold text-decoration-none"
+      @click="playsVideo && openVideo()">
       <v-icon
         v-if="iconPosition === 'before'"
         :size="iconSize"
@@ -43,6 +46,35 @@
         {{ iconName }}
       </v-icon>
     </component>
+    <v-dialog
+      v-if="playsVideo"
+      v-model="videoOpened"
+      :fullscreen="$vuetify.breakpoint.smAndDown"
+      :aria-label="settings.label"
+      content-class="block-button-video-dialog"
+      max-width="960"
+      overlay-opacity="0.8">
+      <div class="block-button-video-popup position-relative black d-flex flex-column justify-center fill-height">
+        <div class="d-flex justify-end">
+          <v-btn
+            :title="$t('contentBlock.button.video.close')"
+            :aria-label="$t('contentBlock.button.video.close')"
+            class="block-button-video-close"
+            dark
+            icon
+            @click="videoOpened = false">
+            <v-icon size="20">fa-times</v-icon>
+          </v-btn>
+        </div>
+        <!-- The player leaves with the popup, which stops its video -->
+        <block-video-view
+          v-if="videoOpened"
+          ref="player"
+          :name="$root.name"
+          :settings="settings.video"
+          class="block-button-video-player" />
+      </div>
+    </v-dialog>
   </div>
 </template>
 <script>
@@ -53,9 +85,21 @@ export default {
       default: null,
     },
   },
+  data: () => ({
+    videoOpened: false,
+  }),
   computed: {
+    playsVideo() {
+      return this.settings?.action === 'video';
+    },
+    tag() {
+      if (this.playsVideo) {
+        return 'button';
+      }
+      return this.url ? 'a' : 'span';
+    },
     url() {
-      return this.settings?.url || null;
+      return this.playsVideo ? null : (this.settings?.url || null);
     },
     target() {
       return this.url && !this.settings?.sameTab && !this.url.startsWith('#') ? '_blank' : null;
@@ -86,6 +130,18 @@ export default {
       } else {
         return 'justify-start';
       }
+    },
+  },
+  methods: {
+    openVideo() {
+      this.videoOpened = true;
+      // Played within the press that opened the popup, which lets a browser start a video with sound. A video the
+      // visitor's cookie choice blocks waits for its 'Load video'
+      this.$nextTick(() => {
+        if (this.$refs.player && !this.$refs.player.blocked) {
+          this.$refs.player.play();
+        }
+      });
     },
   },
 };
