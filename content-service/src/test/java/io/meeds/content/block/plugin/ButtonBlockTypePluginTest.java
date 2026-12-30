@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,9 @@ import io.meeds.content.block.util.ContentBlockSettingsUtils;
 
 class ButtonBlockTypePluginTest {
 
-  private final ButtonBlockTypePlugin plugin = new ButtonBlockTypePlugin();
+  private static final String         DOCUMENT_URL = "/portal/rest/v1/documents/content/3f2a-91";
+
+  private final ButtonBlockTypePlugin plugin       = new ButtonBlockTypePlugin();
 
   @Test
   void testButtonSettingsAreAccepted() {
@@ -62,6 +65,60 @@ class ButtonBlockTypePluginTest {
     assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, "icon", Map.of("position", "above"));
     assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, "alignment", "justify");
     assertRefused(ContentBlockSettingsUtils.UNKNOWN_FIELD, "html", "<b>x</b>");
+  }
+
+  @Test
+  void testButtonPlaysAVideoOfTheVideoAppSources() {
+    Map<String, Object> byUrl = new LinkedHashMap<>();
+    byUrl.put("action", "video");
+    byUrl.put("video", Map.of("source", "url", "url", "https://www.youtube.com/watch?v=abcdefghijk"));
+    assertEquals(byUrl, ContentBlockSettingsUtils.validate(plugin.getSchema(), byUrl));
+
+    Map<String, Object> fromDocuments = Map.of("action",
+                                               "video",
+                                               "video",
+                                               Map.of("source", "documents", "document", Map.of("url", DOCUMENT_URL, "name", "Film.mp4")));
+    assertEquals(fromDocuments, ContentBlockSettingsUtils.validate(plugin.getSchema(), fromDocuments));
+
+    // The uploaded video of the popup is a video of the block: it is checked,
+    // kept, copied and noticed in templates as the Video app's
+    Map<String, Object> uploaded = ContentBlockSettingsUtils.validate(plugin.getSchema(),
+                                                                      Map.of("action",
+                                                                             "video",
+                                                                             "video",
+                                                                             Map.of("source",
+                                                                                    "upload",
+                                                                                    "video",
+                                                                                    Map.of("uploadId", "4521-1765700000000"))));
+    assertEquals(List.of(Map.of("uploadId", "4521-1765700000000")),
+                 ContentBlockSettingsUtils.getVideos(plugin.getSchema(), uploaded));
+    assertEquals(List.of(), ContentBlockSettingsUtils.getImages(plugin.getSchema(), uploaded));
+  }
+
+  @Test
+  void testButtonVideoFollowsTheVideoAppRules() {
+    assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, "video", Map.of("source", "library"));
+    // A link of the page is no video: a video address is a web address only
+    assertRefused(ContentBlockSettingsUtils.INVALID_URL, "video", Map.of("url", "#video"));
+    assertRefused(ContentBlockSettingsUtils.INVALID_URL, "video", Map.of("url", "/portal/rest/files/a.mp4"));
+    assertRefused(ContentBlockSettingsUtils.INVALID_URL, "video", Map.of("url", "javascript:alert(1)"));
+    assertRefused(ContentBlockSettingsUtils.INVALID_VIDEO, "video", Map.of("video", Map.of("fileId", "../12")));
+    assertRefused(ContentBlockSettingsUtils.INVALID_FILE_LINK, "video", Map.of("document", Map.of("url", "/portal/rest/files/a.mp4")));
+    assertRefused(ContentBlockSettingsUtils.UNKNOWN_FIELD, "video", Map.of("cover", Map.of("fileId", "13")));
+    // The link of the button keeps its own rules: an anchor of the page
+    assertEquals(Map.of("url", "#contact"), ContentBlockSettingsUtils.validate(plugin.getSchema(), Map.of("url", "#contact")));
+  }
+
+  @Test
+  void testAReaderGetsThePathOfTheButtonDocumentWithoutItsName() {
+    Map<String, Object> settings = ContentBlockSettingsUtils.validate(plugin.getSchema(),
+                                                                      Map.of("video",
+                                                                             Map.of("source",
+                                                                                    "documents",
+                                                                                    "document",
+                                                                                    Map.of("url", DOCUMENT_URL, "name", "Film.mp4"))));
+    assertEquals(Map.of("video", Map.of("source", "documents", "document", Map.of("url", DOCUMENT_URL))),
+                 ContentBlockSettingsUtils.resolve(plugin.getSchema(), settings, List.of("en")));
   }
 
   private void assertRefused(String messageCode, String key, Object value) {

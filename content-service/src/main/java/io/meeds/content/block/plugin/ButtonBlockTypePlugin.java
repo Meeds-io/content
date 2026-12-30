@@ -21,11 +21,13 @@ package io.meeds.content.block.plugin;
 import static io.meeds.content.block.model.ContentBlockField.bool;
 import static io.meeds.content.block.model.ContentBlockField.color;
 import static io.meeds.content.block.model.ContentBlockField.enumeration;
+import static io.meeds.content.block.model.ContentBlockField.fileLink;
 import static io.meeds.content.block.model.ContentBlockField.icon;
 import static io.meeds.content.block.model.ContentBlockField.integer;
 import static io.meeds.content.block.model.ContentBlockField.object;
 import static io.meeds.content.block.model.ContentBlockField.text;
 import static io.meeds.content.block.model.ContentBlockField.url;
+import static io.meeds.content.block.model.ContentBlockField.video;
 
 import java.util.List;
 
@@ -41,9 +43,21 @@ public class ButtonBlockTypePlugin implements ContentBlockTypePlugin {
   private static final ContentBlockSchema SCHEMA =
                                                  new ContentBlockSchema(TYPE,
                                                                         List.of(text("label", 100),
-                                                                                enumeration("action", "link"),
+                                                                                enumeration("action", "link", "video"),
                                                                                 url("url"),
                                                                                 bool("sameTab"),
+                                                                                // The video a press plays in a popup:
+                                                                                // the sources of the Video app, under
+                                                                                // its rules
+                                                                                object("video",
+                                                                                       enumeration("source",
+                                                                                                   "url",
+                                                                                                   "documents",
+                                                                                                   "upload"),
+                                                                                       url("url", "http", "https"),
+                                                                                       video("video"),
+                                                                                       fileLink("document",
+                                                                                                VideoBlockTypePlugin.DOCUMENT_SERVICE)),
                                                                                 enumeration("style",
                                                                                             "primary",
                                                                                             "secondary",
