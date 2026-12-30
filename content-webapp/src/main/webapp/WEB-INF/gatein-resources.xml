@@ -382,6 +382,10 @@
       <depends>
         <module>extensionRegistry</module>
       </depends>
+      <depends>
+        <!-- The player of the video a press plays tells the address of a video platform -->
+        <module>videoEmbed</module>
+      </depends>
     </module>
   </portlet>
 
@@ -823,6 +827,8 @@
     <!-- The settings drawer of the Button application, loaded when an editor opens it: a visitor's page
          does not load the styling inputs, the translation field nor the icon picker it uses. -->
     <name>blockButtonSettings</name>
+    <!-- In the group of the Video settings: the modules that contribute a source of the video are served with it -->
+    <load-group>blockVideoSettingsGRP</load-group>
     <script>
       <minify>false</minify>
       <path>/js/blockButtonSettings.bundle.js</path>
@@ -946,7 +952,8 @@
   <module>
     <name>blockVideoSettings</name>
     <!-- A module of another application that contributes a source of the video joins this group under a name
-         holding ContentBlockVideoSourceExtension: it is then served with the drawer, which runs it -->
+         holding ContentBlockVideoSourceExtension: it is then served with the drawers of the Video and of the
+         Button, which run it -->
     <load-group>blockVideoSettingsGRP</load-group>
     <script>
       <minify>false</minify>

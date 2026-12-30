@@ -24,7 +24,8 @@
       <div class="block-button-application position-relative">
         <block-button-view
           v-if="$root.hasLabel"
-          :settings="$root.settings" />
+          :settings="$root.settings"
+          @set-up="canEdit && editSettings()" />
         <div
           v-else-if="canEdit"
           class="block-button-empty d-flex align-center justify-center pa-4">
@@ -70,7 +71,11 @@ export default {
       return !this.previewMode && this.$root.canEdit;
     },
     canView() {
-      return this.canEdit || (this.$root.initialized && this.$root.hasLabel);
+      return this.canEdit || (this.$root.initialized && this.$root.hasLabel && this.playable);
+    },
+    playable() {
+      // A Button that plays a video is shown to its visitors once it has one
+      return this.$root.settings?.action !== 'video' || this.$videoStyle.hasVideo(this.$root.settings.video);
     },
   },
   watch: {

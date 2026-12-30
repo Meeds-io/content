@@ -24,6 +24,8 @@ import {
   getThemeColor,
 } from '../../common/js/BlockColors.js';
 
+import {DOCUMENTS_SOURCE, SOURCES as VIDEO_SOURCES} from '../../video/js/VideoStyle.js';
+
 export {DARK_TEXT_COLOR, FALLBACK_PRIMARY_COLOR, LIGHT_TEXT_COLOR, getPrimaryColor} from '../../common/js/BlockColors.js';
 
 export const STYLES = ['primary', 'secondary', 'outline', 'text'];
@@ -31,6 +33,8 @@ export const BACKGROUND_TYPES = ['color', 'linear', 'radial', 'angular'];
 export const CENTERS = ['center', 'top', 'bottom'];
 export const ALIGNMENTS = ['left', 'center', 'right'];
 export const ICON_POSITIONS = ['none', 'before', 'after'];
+// What a press does: open the link, or play the video in a popup
+export const ACTIONS = ['link', 'video'];
 export const DIRECTIONS = [
   {name: 'leftToRight', angle: 90},
   {name: 'topToBottom', angle: 180},
@@ -39,6 +43,8 @@ export const DIRECTIONS = [
 
 export const DEFAULT_ICON = 'fas fa-arrow-right';
 export const DEFAULT_ICON_SIZE = 16;
+// The icon a Button that plays a video gets before its label
+export const PLAY_ICON = 'fas fa-play';
 export const DEFAULT_ANGLE = 90;
 export const FALLBACK_SECONDARY_COLOR = '#E1E8EE';
 
@@ -183,11 +189,20 @@ export function getButtonStyle(settings) {
  *          branding.
  */
 export function toStoredSettings(settings) {
+  const playsVideo = settings.action === 'video';
+  const video = settings.video || {};
   const stored = {
     label: settings.label,
-    action: 'link',
-    url: settings.url || null,
-    sameTab: !!settings.sameTab,
+    action: playsVideo ? 'video' : 'link',
+    url: playsVideo ? null : (settings.url || null),
+    sameTab: !playsVideo && !!settings.sameTab,
+    // The video of the chosen source only, as the Video app stores it
+    video: playsVideo ? {
+      source: video.source,
+      url: video.source === 'url' ? (video.url?.trim() || null) : null,
+      video: video.source === 'upload' ? (video.video || null) : null,
+      document: video.source === DOCUMENTS_SOURCE ? (video.document || null) : null,
+    } : null,
     style: settings.style,
     textColor: settings.textColor || null,
     radius: settings.radius || null,
@@ -226,11 +241,18 @@ export function toEditedSettings(settings, defaultLanguage) {
   const background = settings?.background || {};
   const radius = settings?.radius;
   const icon = settings?.icon || {};
+  const video = settings?.video || {};
   return {
     label,
-    action: 'link',
+    action: ACTIONS.includes(settings?.action) ? settings.action : 'link',
     url: settings?.url || '',
     sameTab: !!settings?.sameTab,
+    video: {
+      source: VIDEO_SOURCES.includes(video.source) ? video.source : 'url',
+      url: video.url || '',
+      video: video.video || null,
+      document: video.document || null,
+    },
     style,
     background: {
       type: BACKGROUND_TYPES.includes(background.type) ? background.type : 'color',

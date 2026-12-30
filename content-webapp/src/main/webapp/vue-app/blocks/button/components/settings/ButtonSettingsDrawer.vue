@@ -51,7 +51,23 @@
           back-icon
           required />
 
+        <block-choice-input
+          v-model="settings.action"
+          :choices="$buttonStyle.ACTIONS"
+          label-key="contentBlock.button.action"
+          class-prefix="block-button"
+          name="action" />
+
+        <block-video-source-input
+          v-if="playsVideo"
+          v-model="settings.video"
+          :name="$root.name"
+          label-key="contentBlock.button.video"
+          class-prefix="block-button-video"
+          url-id="blockButtonVideoUrl"
+          @update:uploading="uploading = $event" />
         <block-link-input
+          v-else
           :url="settings.url"
           :same-tab="settings.sameTab"
           label-key="contentBlock.button.link"
@@ -121,15 +137,20 @@
   </exo-drawer>
 </template>
 <script>
+import {hasChosenVideo} from '../../../video/js/VideoSource.js';
+
 export default {
   data: () => ({
     drawer: false,
     loading: false,
     saving: false,
     valid: false,
+    uploading: false,
     settings: null,
     originalSettings: null,
     maxLabelLength: 100,
+    // The icon the Button had before 'Play a video' gave it the play icon, given back with 'Open a link'
+    iconBeforeVideo: null,
   }),
   computed: {
     rules() {
@@ -140,6 +161,12 @@ export default {
         ],
       };
     },
+    playsVideo() {
+      return this.settings?.action === 'video';
+    },
+    hasVideo() {
+      return hasChosenVideo(this.settings?.video);
+    },
     modified() {
       return !!this.settings && JSON.stringify(this.settings) !== this.originalSettings;
     },
@@ -147,7 +174,8 @@ export default {
       return !!this.settings?.label?.[this.$root.defaultLanguage]?.trim()?.length;
     },
     disabled() {
-      return !this.valid || !this.modified || !this.hasLabel;
+      // A Button that plays a video is saved with its video
+      return !this.valid || !this.modified || !this.hasLabel || (this.playsVideo && (!this.hasVideo || this.uploading));
     },
     settingsToStore() {
       if (!this.settings) {
@@ -178,6 +206,24 @@ export default {
         ok: this.$t('confirm.yes'),
         cancel: this.$t('confirm.no'),
       };
+    },
+  },
+  watch: {
+    'settings.action'(action, previousAction) {
+      // Only a choice of the editor changes the icon, not the opening of the drawer
+      if (!previousAction || !action) {
+        return;
+      }
+      if (action === 'video') {
+        this.iconBeforeVideo = {...this.settings.icon};
+        this.settings.icon = {...this.settings.icon, position: 'before', name: this.$buttonStyle.PLAY_ICON};
+      } else if (this.settings.icon.position === 'before' && this.settings.icon.name === this.$buttonStyle.PLAY_ICON) {
+        // The play icon the editor kept leaves with the video: the icon chosen before it comes back, none when the
+        // video was chosen in an earlier opening
+        const icon = this.iconBeforeVideo || {position: 'none', name: this.$buttonStyle.DEFAULT_ICON};
+        this.settings.icon = {...this.settings.icon, position: icon.position, name: icon.name};
+        this.iconBeforeVideo = null;
+      }
     },
   },
   mounted() {
@@ -223,6 +269,8 @@ export default {
     reset() {
       this.settings = null;
       this.originalSettings = null;
+      this.uploading = false;
+      this.iconBeforeVideo = null;
     },
   },
 };
