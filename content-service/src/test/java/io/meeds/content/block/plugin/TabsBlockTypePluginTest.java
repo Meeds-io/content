@@ -47,6 +47,8 @@ class TabsBlockTypePluginTest {
 
   private static final int MAX_LINK_LABEL_LENGTH = 50;
 
+  private static final String DOCUMENT_URL = "/portal/rest/v1/documents/content/3f2a-91";
+
   private final TabsBlockTypePlugin plugin = new TabsBlockTypePlugin();
 
   @Test
@@ -79,10 +81,8 @@ class TabsBlockTypePluginTest {
     assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, Map.of("timePerTab", "4"));
     assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, Map.of("timePerTab", 5));
     assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, Map.of("autoplay", "true"));
-    // The video of a tab comes with the Video application's field: until then a tab offers no video
-    assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, Map.of("tabs", List.of(Map.of("media", "video"))));
+    assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, Map.of("tabs", List.of(Map.of("media", "audio"))));
     assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, Map.of("tabs", List.of(Map.of("mediaPosition", "top"))));
-    assertRefused(ContentBlockSettingsUtils.UNKNOWN_FIELD, Map.of("tabs", List.of(Map.of("video", "https://example.org/a.mp4"))));
     assertRefused(ContentBlockSettingsUtils.INVALID_COLOR, Map.of("tabs", List.of(Map.of("activeColor", "red"))));
     assertRefused(ContentBlockSettingsUtils.INVALID_URL,
                   Map.of("tabs", List.of(Map.of("captionLinkUrl", "javascript:alert(1)"))));
@@ -93,6 +93,68 @@ class TabsBlockTypePluginTest {
     assertRefused(ContentBlockSettingsUtils.INVALID_IMAGE, Map.of("tabs", List.of(Map.of("image", "photo.png"))));
     assertRefused(ContentBlockSettingsUtils.TOO_MANY_ITEMS,
                   Map.of("tabs", new ArrayList<>(Collections.nCopies(MAX_TABS + 1, Map.of()))));
+  }
+
+  @Test
+  void testATabShowsAVideoOfTheVideoAppSources() {
+    for (Map<String, Object> video : List.of(Map.<String, Object> of("source", "url", "url", "https://www.youtube.com/watch?v=abcdefghijk"),
+                                             Map.<String, Object> of("source",
+                                                                     "documents",
+                                                                     "document",
+                                                                     Map.of("url", DOCUMENT_URL, "name", "Film.mp4")),
+                                             Map.<String, Object> of("source",
+                                                                     "upload",
+                                                                     "video",
+                                                                     Map.of("fileId", "12"),
+                                                                     "cover",
+                                                                     Map.of("fileId", "13", "altText", "The dashboard")))) {
+      Map<String, Object> settings = tabWithVideo(video);
+      assertEquals(settings, ContentBlockSettingsUtils.validate(plugin.getSchema(), settings));
+    }
+  }
+
+  @Test
+  void testTheFilesOfATabVideoAreThoseOfTheBlock() {
+    // Found there, they are checked, kept, copied and deleted as the Video app's, and the notice of the templates
+    // tells the uploaded video is not included
+    Map<String, Object> settings = tabWithVideo(Map.of("source",
+                                                       "upload",
+                                                       "video",
+                                                       Map.of("uploadId", "4521-1765700000000"),
+                                                       "cover",
+                                                       Map.of("fileId", "13")));
+    settings = ContentBlockSettingsUtils.validate(plugin.getSchema(), settings);
+    assertEquals(List.of(Map.of("uploadId", "4521-1765700000000")),
+                 ContentBlockSettingsUtils.getVideos(plugin.getSchema(), settings));
+    assertEquals(List.of(Map.of("fileId", "13")), ContentBlockSettingsUtils.getImages(plugin.getSchema(), settings));
+  }
+
+  @Test
+  void testATabVideoFollowsTheVideoAppRules() {
+    assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, tabWithVideo(Map.of("source", "library")));
+    assertRefused(ContentBlockSettingsUtils.INVALID_URL, tabWithVideo(Map.of("url", "/portal/rest/files/a.mp4")));
+    assertRefused(ContentBlockSettingsUtils.INVALID_URL, tabWithVideo(Map.of("url", "javascript:alert(1)")));
+    assertRefused(ContentBlockSettingsUtils.INVALID_VIDEO, tabWithVideo(Map.of("video", Map.of("fileId", "../12"))));
+    assertRefused(ContentBlockSettingsUtils.INVALID_FILE_LINK,
+                  tabWithVideo(Map.of("document", Map.of("url", "/portal/rest/files/a.mp4"))));
+    assertRefused(ContentBlockSettingsUtils.INVALID_IMAGE, tabWithVideo(Map.of("cover", "photo.png")));
+    // A tab's video is always 16:9
+    assertRefused(ContentBlockSettingsUtils.UNKNOWN_FIELD, tabWithVideo(Map.of("format", "4:3")));
+  }
+
+  @Test
+  void testAReaderGetsThePathOfATabDocumentWithoutItsName() {
+    Map<String, Object> settings = ContentBlockSettingsUtils.validate(plugin.getSchema(),
+                                                                      tabWithVideo(Map.of("source",
+                                                                                          "documents",
+                                                                                          "document",
+                                                                                          Map.of("url",
+                                                                                                 DOCUMENT_URL,
+                                                                                                 "name",
+                                                                                                 "Film.mp4"))));
+    Map<?, ?> tab = (Map<?, ?>) ((List<?>) ContentBlockSettingsUtils.resolve(plugin.getSchema(), settings, List.of("en"))
+                                                                   .get("tabs")).get(0);
+    assertEquals(Map.of("source", "documents", "document", Map.of("url", DOCUMENT_URL)), tab.get("video"));
   }
 
   @Test
@@ -135,6 +197,10 @@ class TabsBlockTypePluginTest {
     tab.put("captionLinkSameTab", true);
     tab.put("anchor", anchor);
     return tab;
+  }
+
+  private Map<String, Object> tabWithVideo(Map<String, Object> video) {
+    return Map.of("tabs", List.of(Map.of("id", "tab-1", "media", "video", "video", video)));
   }
 
   private Map<String, Object> tabWithText(String key, int length) {

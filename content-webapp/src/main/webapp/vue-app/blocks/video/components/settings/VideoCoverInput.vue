@@ -64,7 +64,7 @@
       <div class="text-header mt-4 mb-2">{{ $t('contentBlock.video.cover.altText') }}</div>
       <v-text-field
         :value="value.altText"
-        :rules="altTextRules"
+        :rules="active ? altTextRules : []"
         :counter="$videoStyle.MAX_ALT_TEXT_LENGTH"
         :aria-label="$t('contentBlock.video.cover.altText')"
         class="pt-0 mt-0 block-video-cover-alt-text"
@@ -88,6 +88,11 @@ export default {
     value: {
       type: Object,
       default: null,
+    },
+    // Whether the host shows the input: a hidden one does not hold the drawer's form invalid
+    active: {
+      type: Boolean,
+      default: true,
     },
     // The block name, which a kept image is read from
     name: {

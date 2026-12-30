@@ -44,7 +44,7 @@
       </a>
     </div>
     <figure
-      v-if="hasImage || hasCaption"
+      v-if="hasImage || hasVideo || hasCaption"
       class="block-tabs-media flex-grow-1 ma-0"
       style="flex-basis: 0; min-width: 0;">
       <img
@@ -54,6 +54,13 @@
         class="block-tabs-image d-block"
         style="width: 100%; height: auto;"
         loading="lazy">
+      <block-video-view
+        v-else-if="hasVideo"
+        ref="video"
+        :name="name"
+        :settings="tab.video"
+        class="block-tabs-video"
+        @update:running="$emit('update:video-running', $event)" />
       <figcaption
         v-if="hasCaption"
         class="block-tabs-caption d-flex flex-wrap align-center py-3 px-4">
@@ -85,6 +92,11 @@ export default {
       type: Boolean,
       default: false,
     },
+    // Whether the panel is the one shown
+    selected: {
+      type: Boolean,
+      default: false,
+    },
   },
   computed: {
     mediaLeft() {
@@ -92,6 +104,9 @@ export default {
     },
     hasImage() {
       return this.$tabsStyle.hasImage(this.tab);
+    },
+    hasVideo() {
+      return this.$tabsStyle.hasVideo(this.tab);
     },
     hasLink() {
       return !!this.tab.captionLinkUrl && !!this.tab.captionLinkLabel?.trim?.();
@@ -109,6 +124,14 @@ export default {
       // The skin's button is grey and its hover and focus color is important: the link takes the site's primary color
       const primary = `var(--allPagesPrimaryColor, ${this.$blockColors.FALLBACK_PRIMARY_COLOR})`;
       return {'border-color': primary, 'color': `${primary} !important`, 'max-width': '100%'};
+    },
+  },
+  watch: {
+    selected() {
+      // The panel stays in the page once hidden: its video would go on being heard
+      if (!this.selected) {
+        this.$refs.video?.stop();
+      }
     },
   },
 };

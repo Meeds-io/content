@@ -19,11 +19,13 @@
 import TabsApp from './components/TabsApp.vue';
 import TabsView from './components/TabsView.vue';
 import TabsPanel from './components/TabsPanel.vue';
+import VideoView from '../video/components/VideoView.vue';
 
 const components = {
   'block-tabs-app': TabsApp,
   'block-tabs-view': TabsView,
   'block-tabs-panel': TabsPanel,
+  'block-video-view': VideoView,
 };
 
 for (const key in components) {

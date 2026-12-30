@@ -19,6 +19,11 @@
 
 import {DARK_TEXT_COLOR, LIGHT_TEXT_COLOR, getPrimaryColor, resolveColor} from '../../common/js/BlockColors.js';
 import {newId, toStoredText} from '../../common/js/BlockTexts.js';
+import {
+  hasVideo as isPlayable,
+  toEditedSettings as toEditedVideoSettings,
+  toStoredSettings as toStoredVideoSettings,
+} from '../../video/js/VideoStyle.js';
 
 export {ANCHOR_PATTERN, MAX_ANCHOR_LENGTH, getText, toAnchor} from '../../common/js/BlockTexts.js';
 export {IMAGE_MAX_WIDTH, MAX_ALT_TEXT_LENGTH, getImageUrl, isOverUploadLimit} from '../../common/js/BlockImages.js';
@@ -32,7 +37,7 @@ export const MAX_LINK_LABEL_LENGTH = 50;
 export const TAB_POSITIONS = ['top', 'left'];
 // Seconds, as the block stores them
 export const TIMES_PER_TAB = ['3', '5', '8'];
-export const MEDIA = ['none', 'image'];
+export const MEDIA = ['none', 'image', 'video'];
 export const MEDIA_POSITIONS = ['left', 'right'];
 // The line under a tab in a row, along its start edge in a column, which its progress fills
 export const TRACK_COLOR = 'var(--allPagesGreyColor, #e1e8ee)';
@@ -76,6 +81,7 @@ export function toEditedTab(tab) {
   TEXTS.forEach(text => edited[text] = edited[text] || {});
   edited.activeColor = edited.activeColor || null;
   edited.image = edited.image || null;
+  edited.video = withoutFormat(toEditedVideoSettings(edited.video));
   edited.captionLinkUrl = edited.captionLinkUrl || '';
   edited.captionLinkSameTab = !!edited.captionLinkSameTab;
   edited.anchor = edited.anchor || '';
@@ -111,6 +117,8 @@ function toStoredTab(tab) {
   } else {
     stored.image = null;
   }
+  // The same for its video: an uploaded one is deleted with the save that turns it off
+  stored.video = tab.media === 'video' ? withoutFormat(toStoredVideoSettings(tab.video)) : null;
   stored.captionLinkUrl = tab.captionLinkUrl?.trim() || null;
   stored.captionLinkSameTab = !!tab.captionLinkSameTab;
   stored.anchor = tab.anchor?.trim() || null;
@@ -139,6 +147,24 @@ export function getActiveColor(tab) {
  */
 export function hasImage(tab) {
   return tab?.media === 'image' && !!tab.image?.fileId;
+}
+
+/**
+ * @param {object} tab a tab of the stored settings
+ * @returns {boolean} whether the tab shows a video that can be played
+ */
+export function hasVideo(tab) {
+  return tab?.media === 'video' && isPlayable(tab.video);
+}
+
+/**
+ * @param {object} video the settings of the Video app
+ * @returns {object} the same with no format: the video of a tab is always 16:9
+ */
+function withoutFormat(video) {
+  const tabVideo = {...video};
+  delete tabVideo.format;
+  return tabVideo;
 }
 
 /**

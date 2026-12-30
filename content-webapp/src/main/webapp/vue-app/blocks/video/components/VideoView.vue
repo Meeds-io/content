@@ -45,6 +45,8 @@
       preload="none"
       controls
       playsinline
+      @play="running = true"
+      @pause="running = false"
       @error="stop"></video>
     <div
       v-if="!playing"
@@ -100,6 +102,9 @@ export default {
   data: () => ({
     // The video is asked for once its visitor plays it: until then, only its cover loads
     playing: false,
+    // Whether the video runs, for the host to know: the frame of another site does not tell when its video ends or is
+    // paused, it runs until it leaves
+    running: false,
     // Whether the visitor's cookie choice lets the page embed videos of other sites
     embedsAccepted: true,
   }),
@@ -161,6 +166,9 @@ export default {
     source() {
       this.stop();
     },
+    running() {
+      this.$emit('update:running', this.running);
+    },
   },
   mounted() {
     // The layout editors block nothing, nor does a site without consent rules
@@ -172,6 +180,9 @@ export default {
     }
   },
   beforeDestroy() {
+    if (this.running) {
+      this.$emit('update:running', false);
+    }
     if (window.eXo?.consent) {
       document.removeEventListener(window.eXo.consent.CHANGE_EVENT, this.refreshConsent);
     }
@@ -203,6 +214,8 @@ export default {
         // that starts once the press is over
         video.src = this.videoUrl;
         video.play()?.catch?.(() => null);
+      } else {
+        this.running = true;
       }
       this.playing = true;
       // The play button leaves with the cover: the keyboard goes on from the player
@@ -216,6 +229,7 @@ export default {
         video.load();
       }
       this.playing = false;
+      this.running = false;
     },
   },
 };

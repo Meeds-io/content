@@ -23,6 +23,10 @@ import TabsCaptionInput from './components/settings/TabsCaptionInput.vue';
 import BlockItemList from '../common/components/BlockItemList.vue';
 import BlockChoiceInput from '../common/components/BlockChoiceInput.vue';
 import BlockLinkInput from '../common/components/BlockLinkInput.vue';
+import VideoFileInput from '../video/components/settings/VideoFileInput.vue';
+import VideoDocumentInput from '../video/components/settings/VideoDocumentInput.vue';
+import VideoCoverInput from '../video/components/settings/VideoCoverInput.vue';
+import VideoSourceInput from '../video/components/settings/VideoSourceInput.vue';
 
 const components = {
   'block-tabs-settings-drawer': TabsSettingsDrawer,
@@ -32,6 +36,10 @@ const components = {
   'block-item-list': BlockItemList,
   'block-choice-input': BlockChoiceInput,
   'block-link-input': BlockLinkInput,
+  'block-video-file-input': VideoFileInput,
+  'block-video-document-input': VideoDocumentInput,
+  'block-video-cover-input': VideoCoverInput,
+  'block-video-source-input': VideoSourceInput,
 };
 
 for (const key in components) {
