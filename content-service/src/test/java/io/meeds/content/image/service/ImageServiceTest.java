@@ -36,13 +36,19 @@ import static org.mockito.Mockito.when;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
+import java.net.URL;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -104,6 +110,7 @@ class ImageServiceTest {
     ArgumentCaptor<UploadedAttachmentDetail> detail = ArgumentCaptor.forClass(UploadedAttachmentDetail.class);
     verify(attachmentService).saveAttachment(detail.capture(), eq(OBJECT_TYPE), eq("name"), eq(null), eq(IDENTITY_ID));
     UploadResource resource = detail.getValue().getUploadedResource();
+    assertEquals(new File(resource.getStoreLocation()).getName(), resource.getFileName());
     assertEquals("image/png", resource.getMimeType());
     assertEquals(UploadResource.UPLOADED_STATUS, resource.getStatus());
     assertArrayEquals(new byte[] { 1, 2, 3 }, stored.getFirst());
@@ -123,16 +130,46 @@ class ImageServiceTest {
   }
 
   @Test
-  void testImportImageFileStoresTheFileOfThePath() throws Exception {
-    imageService.importImageFile("name", "/images/banner.png", IDENTITY_ID);
+  void testImportImageResourceStoresAPackedImageAndDeletesItsTemporaryFile(@TempDir Path folder) throws Exception {
+    List<byte[]> stored = new ArrayList<>();
+    doAnswer(invocation -> {
+      UploadedAttachmentDetail detail = invocation.getArgument(0);
+      stored.add(Files.readAllBytes(new File(detail.getUploadedResource().getStoreLocation()).toPath()));
+      return null;
+    }).when(attachmentService).saveAttachment(any(), eq(OBJECT_TYPE), eq("name"), eq(null), eq(IDENTITY_ID));
+
+    imageService.importImageResource("name", packedImage(folder), IDENTITY_ID);
 
     ArgumentCaptor<UploadedAttachmentDetail> detail = ArgumentCaptor.forClass(UploadedAttachmentDetail.class);
     verify(attachmentService).saveAttachment(detail.capture(), eq(OBJECT_TYPE), eq("name"), eq(null), eq(IDENTITY_ID));
     UploadResource resource = detail.getValue().getUploadedResource();
-    assertEquals("banner.png", resource.getFileName());
-    assertEquals("/images/banner.png", resource.getStoreLocation());
+    assertEquals("banner.jpg", resource.getFileName());
     assertEquals("image/png", resource.getMimeType());
     assertEquals(UploadResource.UPLOADED_STATUS, resource.getStatus());
+    assertArrayEquals(new byte[] { 4, 5, 6 }, stored.getFirst());
+    assertFalse(new File(resource.getStoreLocation()).exists());
+  }
+
+  @Test
+  void testImportImageResourceDeletesItsTemporaryFileWhenTheSaveFails(@TempDir Path folder) throws Exception {
+    doThrow(new IOException("disk")).when(attachmentService).saveAttachment(any(), any(), any(), any(), anyLong());
+    URL image = packedImage(folder);
+
+    assertThrows(IOException.class, () -> imageService.importImageResource("name", image, IDENTITY_ID));
+
+    ArgumentCaptor<UploadedAttachmentDetail> detail = ArgumentCaptor.forClass(UploadedAttachmentDetail.class);
+    verify(attachmentService).saveAttachment(detail.capture(), any(), any(), any(), anyLong());
+    assertFalse(new File(detail.getValue().getUploadedResource().getStoreLocation()).exists());
+  }
+
+  private URL packedImage(Path folder) throws IOException {
+    Path archive = folder.resolve("platform.jar");
+    try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(archive))) {
+      jar.putNextEntry(new JarEntry("images/banner.jpg"));
+      jar.write(new byte[] { 4, 5, 6 });
+      jar.closeEntry();
+    }
+    return URI.create("jar:" + archive.toUri() + "!/images/banner.jpg").toURL();
   }
 
 }
