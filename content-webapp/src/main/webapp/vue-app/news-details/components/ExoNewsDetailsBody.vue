@@ -232,6 +232,7 @@ export default {
     newsSummaryContent: null,
     newsBodyContent: null,
     hideElementsForSavingPDF: false,
+    pdfPending: false,
     mdAndDown: false,
   }),
   watch: {
@@ -368,6 +369,10 @@ export default {
       this.newsBodyContent = this.$noteUtils.getContentWithScrollableTables(translation);
     },
     createPDF() {
+      if (this.pdfPending) {
+        return;
+      }
+      this.pdfPending = true;
       const element = this.$refs.pdfContent;
       const libraries = ['SHARED/html2canvas', 'SHARED/jspdf'];
       document.dispatchEvent(new CustomEvent('displayTopBarLoading'));
@@ -381,7 +386,10 @@ export default {
           }
         })
         .catch(e => this.displayExportError(e))
-        .finally(() => document.dispatchEvent(new CustomEvent('hideTopBarLoading')));
+        .finally(() => {
+          this.pdfPending = false;
+          document.dispatchEvent(new CustomEvent('hideTopBarLoading'));
+        });
     },
     // NOTE: This client-side PDF export intentionally duplicates the notes
     // webapp logic (NotePage.vue createPDF). It cannot be shared today: the
