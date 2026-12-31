@@ -48,3 +48,28 @@ export function isOverUploadLimit(dataUrl, limit) {
   const size = base64.length * 3 / 4 - (base64.endsWith('==') ? 2 : (base64.endsWith('=') ? 1 : 0));
   return size > limit * 1024 * 1024;
 }
+
+// The formats that show an image in the screen of a device, and the way it is held: those of the image drawer, whose
+// module is loaded by a view only to draw a device
+export const DEVICE_FORMATS = ['phone', 'tablet', 'laptop', 'browser'];
+export const ORIENTATIONS = ['horizontal', 'vertical'];
+
+/**
+ * @param {string} format the format of an image
+ * @returns {boolean} whether the image shows in the screen of a device
+ */
+export function isDeviceFormat(format) {
+  return DEVICE_FORMATS.includes(format);
+}
+
+/**
+ * @param {string} format the format of an image
+ * @param {string} orientation the way its device is held, when it is set
+ * @returns {string} the way its device is held, horizontal when it is not set, nothing for an image outside a device
+ */
+export function getDeviceOrientation(format, orientation) {
+  if (!isDeviceFormat(format)) {
+    return null;
+  }
+  return ORIENTATIONS.includes(orientation) ? orientation : ORIENTATIONS[0];
+}

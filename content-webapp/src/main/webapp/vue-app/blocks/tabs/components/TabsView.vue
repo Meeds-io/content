@@ -112,6 +112,7 @@
         <block-tabs-panel
           :tab="tab"
           :name="name"
+          :settings="settings"
           :mobile="mobile"
           :selected="isSelected(tab)"
           @update:video-in-use="videoInUse = $event" />

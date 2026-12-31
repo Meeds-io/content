@@ -47,20 +47,13 @@
       v-if="hasImage || hasVideo || hasCaption"
       class="block-tabs-media flex-grow-1 ma-0"
       style="flex-basis: 0; min-width: 0;">
-      <img
-        v-if="hasImage"
-        :src="$tabsStyle.getImageUrl(name, tab.image.fileId)"
-        :alt="tab.image.altText || ''"
-        class="block-tabs-image d-block"
-        style="width: 100%; height: auto;"
-        loading="lazy">
-      <block-video-view
-        v-else-if="hasVideo"
-        ref="video"
+      <block-tabs-media
+        v-if="hasImage || hasVideo"
+        ref="media"
+        :tab="tab"
         :name="name"
-        :settings="tab.video"
-        class="block-tabs-video"
-        @update:in-use="$emit('update:video-in-use', $event)" />
+        :settings="settings"
+        @update:video-in-use="$emit('update:video-in-use', $event)" />
       <figcaption
         v-if="hasCaption"
         class="block-tabs-caption d-flex flex-wrap align-center py-3 px-4">
@@ -86,6 +79,10 @@ export default {
     },
     name: {
       type: String,
+      default: null,
+    },
+    settings: {
+      type: Object,
       default: null,
     },
     mobile: {
@@ -130,7 +127,7 @@ export default {
     selected() {
       // The panel stays in the page once hidden: its video would go on being heard
       if (!this.selected) {
-        this.$refs.video?.stop();
+        this.$refs.media?.stop();
       }
     },
   },

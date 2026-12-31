@@ -113,6 +113,9 @@
         <div v-show="tab.media === 'image'" class="block-tabs-tab-image-media">
           <block-tabs-image-input
             v-model="tab.image"
+            :format.sync="tab.format"
+            :orientation.sync="tab.orientation"
+            :frame-color="frameColor"
             :active="tab.media === 'image'"
             :name="name"
             :upload-previews="uploadPreviews"
@@ -183,6 +186,18 @@
 import {hasChosenVideo} from '../../../video/js/VideoSource.js';
 
 export default {
+  props: {
+    // Previews of the images uploaded and not saved yet, by upload id: a tab applied and opened again shows them
+    uploadPreviews: {
+      type: Object,
+      default: () => ({}),
+    },
+    // The color of the devices, one for every tab
+    frameColor: {
+      type: String,
+      default: null,
+    },
+  },
   data: () => ({
     drawer: false,
     valid: true,
@@ -195,8 +210,6 @@ export default {
     imageTooLarge: false,
     coverTooLarge: false,
     uploading: false,
-    // Previews of the images uploaded and not saved yet, by upload id: a tab applied and opened again shows them
-    uploadPreviews: {},
   }),
   computed: {
     hasName() {

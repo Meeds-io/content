@@ -68,6 +68,8 @@
       ref="imageDrawer"
       :max-image-width="$tabsStyle.IMAGE_MAX_WIDTH"
       can-upload
+      use-format
+      device-formats
       back-icon
       embedded
       @update="updateImage" />
@@ -79,6 +81,20 @@ export default {
     // The image: {fileId} kept, or {uploadId} new, with its altText
     value: {
       type: Object,
+      default: null,
+    },
+    format: {
+      type: String,
+      default: null,
+    },
+    // The way the device of a device format is held
+    orientation: {
+      type: String,
+      default: null,
+    },
+    // The color of the devices, one for every tab
+    frameColor: {
+      type: String,
       default: null,
     },
     // Whether the tab shows its image: a hidden input does not hold the drawer's form invalid
@@ -124,13 +140,22 @@ export default {
   methods: {
     openImageDrawer(edit) {
       // Upload takes a new image; Edit opens 'Edit your picture' on the tab's image
-      this.$refs.imageDrawer.open(edit && this.value ? {src: this.preview, altText: this.value.altText} : null, true);
+      const frame = {frameColor: this.frameColor};
+      this.$refs.imageDrawer.open(edit && this.value ? {
+        src: this.preview,
+        altText: this.value.altText,
+        format: this.format,
+        orientation: this.orientation,
+        frame,
+      } : {frame}, true);
     },
     updateImage(data) {
       // The image drawer uploads the image again whenever it is applied, its alternative text changed alone included
       if (data?.uploadId) {
         this.$set(this.uploadPreviews, data.uploadId, data.src || data.data || null);
         this.$emit('input', {uploadId: data.uploadId, altText: data.altText || null});
+        this.$emit('update:format', data.format || null);
+        this.$emit('update:orientation', data.orientation || null);
       }
     },
   },

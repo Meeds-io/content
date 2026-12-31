@@ -96,6 +96,41 @@ class TabsBlockTypePluginTest {
   }
 
   @Test
+  void testTheMediaOfTheTabsShowInAFrame() {
+    Map<String, Object> frame = new LinkedHashMap<>();
+    frame.put("frameColor", "dark");
+    frame.put("backgroundColor", "#f0f4f8");
+    frame.put("accentPosition", "bottom-left");
+    frame.put("radius", 200);
+    frame.put("marginTop", 24);
+    frame.put("marginRight", 24);
+    frame.put("marginBottom", 0);
+    frame.put("marginLeft", 24);
+    Map<String, Object> settings = Map.of("frame", frame);
+    assertEquals(settings, ContentBlockSettingsUtils.validate(plugin.getSchema(), settings));
+
+    for (Map<String, Object> refused : List.of(Map.<String, Object> of("frameColor", "red"),
+                                               Map.<String, Object> of("accentPosition", "top-left"),
+                                               Map.<String, Object> of("radius", 201),
+                                               Map.<String, Object> of("marginTop", -1),
+                                               Map.<String, Object> of("marginLeft", "24px"))) {
+      assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, Map.of("frame", refused));
+    }
+    assertRefused(ContentBlockSettingsUtils.INVALID_COLOR, Map.of("frame", Map.of("backgroundColor", "red")));
+  }
+
+  @Test
+  void testTheImageOfATabHasAFormatAndAnOrientation() {
+    for (String format : List.of("custom", "landscape", "portrait", "square", "phone", "tablet", "laptop", "browser")) {
+      Map<String, Object> settings = Map.of("tabs",
+                                            List.of(Map.of("id", "tab-1", "format", format, "orientation", "vertical")));
+      assertEquals(settings, ContentBlockSettingsUtils.validate(plugin.getSchema(), settings));
+    }
+    assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, Map.of("tabs", List.of(Map.of("format", "watch"))));
+    assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, Map.of("tabs", List.of(Map.of("orientation", "diagonal"))));
+  }
+
+  @Test
   void testATabShowsAVideoOfTheVideoAppSources() {
     for (Map<String, Object> video : List.of(Map.<String, Object> of("source", "url", "url", "https://www.youtube.com/watch?v=abcdefghijk"),
                                              Map.<String, Object> of("source",

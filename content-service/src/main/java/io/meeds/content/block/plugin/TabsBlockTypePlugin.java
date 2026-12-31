@@ -24,6 +24,7 @@ import static io.meeds.content.block.model.ContentBlockField.color;
 import static io.meeds.content.block.model.ContentBlockField.enumeration;
 import static io.meeds.content.block.model.ContentBlockField.fileLink;
 import static io.meeds.content.block.model.ContentBlockField.image;
+import static io.meeds.content.block.model.ContentBlockField.integer;
 import static io.meeds.content.block.model.ContentBlockField.list;
 import static io.meeds.content.block.model.ContentBlockField.object;
 import static io.meeds.content.block.model.ContentBlockField.richText;
@@ -35,11 +36,14 @@ import java.util.List;
 
 import org.springframework.stereotype.Component;
 
+import io.meeds.content.block.model.ContentBlockField;
 import io.meeds.content.block.model.ContentBlockSchema;
+import io.meeds.content.image.util.ImagePropertiesUtils;
 
 /**
  * The Tabs: content split into tabs, each with a rich text and an optional
- * image or video, its own color and its anchor; the tabs can play automatically
+ * image or video, its own color and its anchor; the tabs can play automatically,
+ * and show their media in a same frame
  */
 @Component
 public class TabsBlockTypePlugin implements ContentBlockTypePlugin {
@@ -63,6 +67,19 @@ public class TabsBlockTypePlugin implements ContentBlockTypePlugin {
                                                                                 // Seconds, the choices the drawer offers
                                                                                 enumeration("timePerTab", "3", "5", "8"),
                                                                                 bool("showProgress"),
+                                                                                // The frame of every tab's media, under the
+                                                                                // rules of the Image's: its accent takes the
+                                                                                // color of the tab
+                                                                                object("frame",
+                                                                                       enumeration("frameColor", toArray(ImagePropertiesUtils.FRAME_COLORS)),
+                                                                                       color("backgroundColor"),
+                                                                                       enumeration("accentPosition",
+                                                                                                   toArray(ImagePropertiesUtils.ACCENT_POSITIONS)),
+                                                                                       frameSize("radius"),
+                                                                                       frameSize("marginTop"),
+                                                                                       frameSize("marginRight"),
+                                                                                       frameSize("marginBottom"),
+                                                                                       frameSize("marginLeft")),
                                                                                 list("tabs",
                                                                                      MAX_TABS,
                                                                                      text("name", MAX_NAME_LENGTH),
@@ -71,6 +88,11 @@ public class TabsBlockTypePlugin implements ContentBlockTypePlugin {
                                                                                      enumeration("media", "none", "image", "video"),
                                                                                      enumeration("mediaPosition", "left", "right"),
                                                                                      image("image"),
+                                                                                     // The format of the image, and the way
+                                                                                     // its device is held
+                                                                                     enumeration("format", toArray(ImagePropertiesUtils.FORMATS)),
+                                                                                     enumeration("orientation",
+                                                                                                 toArray(ImagePropertiesUtils.ORIENTATIONS)),
                                                                                      // The sources of the Video app,
                                                                                      // under its rules, and its cover
                                                                                      object("video",
@@ -97,6 +119,14 @@ public class TabsBlockTypePlugin implements ContentBlockTypePlugin {
   @Override
   public ContentBlockSchema getSchema() {
     return SCHEMA;
+  }
+
+  private static ContentBlockField frameSize(String name) {
+    return integer(name, 0, ImagePropertiesUtils.MAX_FRAME_SIZE);
+  }
+
+  private static String[] toArray(List<String> values) {
+    return values.toArray(String[]::new);
   }
 
 }

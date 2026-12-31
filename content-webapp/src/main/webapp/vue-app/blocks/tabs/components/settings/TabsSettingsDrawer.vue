@@ -62,6 +62,19 @@
             name="tabPosition" />
 
           <div class="d-flex align-center mt-4">
+            <div class="text-header text-start flex-grow-1">{{ $t('contentBlock.tabs.mediaFrame') }}</div>
+            <v-btn
+              :title="$t('contentBlock.tabs.mediaFrame.edit')"
+              :aria-label="$t('contentBlock.tabs.mediaFrame.edit')"
+              class="block-tabs-edit-frame"
+              icon
+              small
+              @click="editFrame">
+              <v-icon size="16" class="icon-default-color">fas fa-edit</v-icon>
+            </v-btn>
+          </div>
+
+          <div class="d-flex align-center mt-4">
             <div class="text-header text-start flex-grow-1">{{ $t('contentBlock.tabs.autoplay') }}</div>
             <v-switch
               ref="autoplay"
@@ -113,7 +126,14 @@
     </exo-drawer>
     <block-tabs-item-drawer
       ref="itemDrawer"
+      :upload-previews="uploadPreviews"
+      :frame-color="settings && settings.frame && settings.frame.frameColor"
       @apply="applyTab" />
+    <image-frame-drawer
+      ref="frameDrawer"
+      :accent-color="$tabsStyle.getActiveColor(framedTab)"
+      use-frame-color
+      @apply="settings.frame = $event" />
   </div>
 </template>
 <script>
@@ -125,10 +145,16 @@ export default {
     valid: false,
     settings: null,
     originalSettings: null,
+    // Previews of the images uploaded and not saved yet, by upload id
+    uploadPreviews: {},
   }),
   computed: {
     modified() {
       return !!this.settings && JSON.stringify(this.settings) !== this.originalSettings;
+    },
+    // The tab whose image the frame is previewed around
+    framedTab() {
+      return this.settings?.tabs.find(tab => tab.media === 'image' && (tab.image?.fileId || tab.image?.uploadId));
     },
     disabled() {
       return !this.valid || !this.modified;
@@ -157,6 +183,7 @@ export default {
     // Each drawer moves itself under the page's applications root: it is removed with this component
     this.$refs.drawer?.$el?.remove();
     this.$refs.itemDrawer?.$el?.remove();
+    this.$refs.frameDrawer?.$el?.remove();
   },
   methods: {
     open() {
@@ -184,6 +211,14 @@ export default {
     editTab(index) {
       const tab = this.settings.tabs[index];
       this.$refs.itemDrawer.open(tab, this.$root.name, this.usedAnchors(tab));
+    },
+    editFrame() {
+      const tab = this.framedTab;
+      const preview = tab && (tab.image.uploadId
+        ? this.uploadPreviews[tab.image.uploadId]
+        : this.$tabsStyle.getImageUrl(this.$root.name, tab.image.fileId));
+      const format = this.$tabsStyle.isDeviceImage(tab) ? tab.format : null;
+      this.$refs.frameDrawer.open(this.settings.frame, preview, format, this.$tabsStyle.getOrientation(tab));
     },
     usedAnchors(tab) {
       return this.settings.tabs.filter(other => other !== tab && other.anchor).map(other => other.anchor);

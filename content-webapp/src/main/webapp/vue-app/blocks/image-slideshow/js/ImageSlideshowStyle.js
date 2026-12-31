@@ -16,6 +16,7 @@
  * along with this program; if not, write to the Free Software Foundation,
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
+import {DEVICE_FORMATS, getDeviceOrientation, isDeviceFormat} from '../../common/js/BlockImages.js';
 import {ALLOWED_LINK, newId} from '../../common/js/BlockTexts.js';
 
 export {IMAGE_MAX_WIDTH, MAX_ALT_TEXT_LENGTH, getImageUrl, isOverUploadLimit} from '../../common/js/BlockImages.js';
@@ -26,11 +27,7 @@ export const FRAME_COLORS = ['light', 'dark'];
 // The seconds an image shows before the next one, with autoplay
 export const INTERVALS = ['3', '5', '8'];
 export const TRANSITIONS = ['fade', 'slide'];
-// The formats that show an image in the screen of a device
-export const DEVICE_FORMATS = ['phone', 'tablet', 'laptop', 'browser'];
 export const FORMATS = ['custom', 'landscape', 'portrait', 'square', ...DEVICE_FORMATS];
-// The way a device is held
-export const ORIENTATIONS = ['horizontal', 'vertical'];
 
 // The shape of the frame until its first image is read: its width divided by its height
 export const DEFAULT_RATIO = 16 / 9;
@@ -157,7 +154,7 @@ export function getVisibleImages(settings) {
  * @returns {boolean} whether it shows in the screen of a device
  */
 export function isDeviceImage(image) {
-  return DEVICE_FORMATS.includes(image?.format);
+  return isDeviceFormat(image?.format);
 }
 
 /**
@@ -166,10 +163,7 @@ export function isDeviceImage(image) {
  *          image outside a device
  */
 export function getOrientation(image) {
-  if (!isDeviceImage(image)) {
-    return null;
-  }
-  return ORIENTATIONS.includes(image.orientation) ? image.orientation : ORIENTATIONS[0];
+  return getDeviceOrientation(image?.format, image?.orientation);
 }
 
 /**
