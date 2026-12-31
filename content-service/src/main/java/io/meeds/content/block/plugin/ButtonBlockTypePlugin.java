@@ -23,6 +23,7 @@ import static io.meeds.content.block.model.ContentBlockField.color;
 import static io.meeds.content.block.model.ContentBlockField.enumeration;
 import static io.meeds.content.block.model.ContentBlockField.fileLink;
 import static io.meeds.content.block.model.ContentBlockField.icon;
+import static io.meeds.content.block.model.ContentBlockField.image;
 import static io.meeds.content.block.model.ContentBlockField.integer;
 import static io.meeds.content.block.model.ContentBlockField.object;
 import static io.meeds.content.block.model.ContentBlockField.text;
@@ -34,6 +35,7 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 import io.meeds.content.block.model.ContentBlockSchema;
+import io.meeds.content.block.util.ContentBlockSettingsUtils;
 
 @Component
 public class ButtonBlockTypePlugin implements ContentBlockTypePlugin {
@@ -90,6 +92,11 @@ public class ButtonBlockTypePlugin implements ContentBlockTypePlugin {
                                                                                                    "before",
                                                                                                    "after"),
                                                                                        icon("name"),
+                                                                                       // An uploaded image, shown instead of the
+                                                                                       // icon of the library
+                                                                                       image("image"),
+                                                                                       text("imageAltText",
+                                                                                            ContentBlockSettingsUtils.MAX_ALT_TEXT_LENGTH),
                                                                                        integer("size", 8, 96)),
                                                                                 enumeration("alignment",
                                                                                             "left",

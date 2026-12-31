@@ -17,11 +17,13 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
 import ButtonApp from './components/ButtonApp.vue';
+import ButtonIcon from './components/ButtonIcon.vue';
 import ButtonView from './components/ButtonView.vue';
 import VideoView from '../video/components/VideoView.vue';
 
 const components = {
   'block-button-app': ButtonApp,
+  'block-button-icon': ButtonIcon,
   'block-button-view': ButtonView,
   'block-video-view': VideoView,
 };

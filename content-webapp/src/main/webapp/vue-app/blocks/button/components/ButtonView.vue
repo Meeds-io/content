@@ -31,21 +31,17 @@
       :style="buttonStyle"
       class="block-button-link d-inline-flex align-center justify-center px-4 py-2 font-weight-bold text-decoration-none"
       @click="playsVideo && openVideo()">
-      <v-icon
+      <block-button-icon
         v-if="iconPosition === 'before'"
-        :size="iconSize"
+        :icon="settings.icon"
         :color="textColor"
-        class="block-button-icon me-2">
-        {{ iconName }}
-      </v-icon>
+        class="me-2" />
       <span class="block-button-label">{{ settings.label }}</span>
-      <v-icon
+      <block-button-icon
         v-if="iconPosition === 'after'"
-        :size="iconSize"
+        :icon="settings.icon"
         :color="textColor"
-        class="block-button-icon ms-2">
-        {{ iconName }}
-      </v-icon>
+        class="ms-2" />
     </component>
     <v-dialog
       v-if="playsVideo"
@@ -130,12 +126,6 @@ export default {
     },
     iconPosition() {
       return this.settings?.icon?.position || 'none';
-    },
-    iconName() {
-      return this.settings?.icon?.name || this.$buttonStyle.DEFAULT_ICON;
-    },
-    iconSize() {
-      return this.settings?.icon?.size || this.$buttonStyle.DEFAULT_ICON_SIZE;
     },
     alignmentClass() {
       if (this.settings?.alignment === 'center') {

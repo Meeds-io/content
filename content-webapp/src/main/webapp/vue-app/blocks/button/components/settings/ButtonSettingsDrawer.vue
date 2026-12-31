@@ -108,7 +108,7 @@
 
         <block-radius-input v-model="settings.radius" class-prefix="block-button" />
 
-        <block-button-icon-input v-model="settings.icon" />
+        <block-button-icon-input v-model="settings.icon" @update:uploading="uploadingImage = $event" />
 
         <block-choice-input
           v-model="settings.alignment"
@@ -146,6 +146,7 @@ export default {
     saving: false,
     valid: false,
     uploading: false,
+    uploadingImage: false,
     settings: null,
     originalSettings: null,
     maxLabelLength: 100,
@@ -175,7 +176,7 @@ export default {
     },
     disabled() {
       // A Button that plays a video is saved with its video
-      return !this.valid || !this.modified || !this.hasLabel || (this.playsVideo && (!this.hasVideo || this.uploading));
+      return !this.valid || !this.modified || !this.hasLabel || this.uploadingImage || (this.playsVideo && (!this.hasVideo || this.uploading));
     },
     settingsToStore() {
       if (!this.settings) {
@@ -216,12 +217,13 @@ export default {
       }
       if (action === 'video') {
         this.iconBeforeVideo = {...this.settings.icon};
-        this.settings.icon = {...this.settings.icon, position: 'before', name: this.$buttonStyle.PLAY_ICON};
-      } else if (this.settings.icon.position === 'before' && this.settings.icon.name === this.$buttonStyle.PLAY_ICON) {
+        this.settings.icon = {...this.settings.icon, position: 'before', name: this.$buttonStyle.PLAY_ICON, image: null, imageAltText: {}};
+      } else if (this.settings.icon.position === 'before' && this.settings.icon.name === this.$buttonStyle.PLAY_ICON
+        && !this.$buttonStyle.hasIconImage(this.settings.icon)) {
         // The play icon the editor kept leaves with the video: the icon chosen before it comes back, none when the
         // video was chosen in an earlier opening
-        const icon = this.iconBeforeVideo || {position: 'none', name: this.$buttonStyle.DEFAULT_ICON};
-        this.settings.icon = {...this.settings.icon, position: icon.position, name: icon.name};
+        const icon = this.iconBeforeVideo || {position: 'none', name: this.$buttonStyle.DEFAULT_ICON, image: null, imageAltText: {}};
+        this.settings.icon = {...icon, size: this.settings.icon.size};
         this.iconBeforeVideo = null;
       }
     },
@@ -270,6 +272,7 @@ export default {
       this.settings = null;
       this.originalSettings = null;
       this.uploading = false;
+      this.uploadingImage = false;
       this.iconBeforeVideo = null;
     },
   },

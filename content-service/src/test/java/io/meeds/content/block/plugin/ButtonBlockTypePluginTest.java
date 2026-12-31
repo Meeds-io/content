@@ -54,6 +54,27 @@ class ButtonBlockTypePluginTest {
   }
 
   @Test
+  void testButtonShowsAnUploadedImageInsteadOfAnIcon() {
+    Map<String, Object> settings = Map.of("icon",
+                                          Map.of("position",
+                                                 "before",
+                                                 "image",
+                                                 Map.of("uploadId", "4521-1765700000000"),
+                                                 "imageAltText",
+                                                 Map.of("en", "LinkedIn", "fr", "Page LinkedIn"),
+                                                 "size",
+                                                 20));
+    Map<String, Object> validated = ContentBlockSettingsUtils.validate(plugin.getSchema(), settings);
+    assertEquals(settings, validated);
+    // An image of the block: it is checked, kept and copied as those of the other applications
+    assertEquals(List.of(Map.of("uploadId", "4521-1765700000000")),
+                 ContentBlockSettingsUtils.getImages(plugin.getSchema(), validated));
+
+    assertRefused(ContentBlockSettingsUtils.INVALID_IMAGE, "icon", Map.of("image", Map.of("fileId", "../12")));
+    assertRefused(ContentBlockSettingsUtils.TEXT_TOO_LONG, "icon", Map.of("imageAltText", Map.of("en", "a".repeat(251))));
+  }
+
+  @Test
   void testButtonRefusesWhatItsSettingsDoNotOffer() {
     assertRefused(ContentBlockSettingsUtils.TEXT_TOO_LONG, "label", Map.of("en", "a".repeat(101)));
     assertRefused(ContentBlockSettingsUtils.INVALID_VALUE, "action", "script");
