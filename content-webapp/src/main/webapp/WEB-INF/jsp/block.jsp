@@ -1,5 +1,6 @@
 <%@ page import="org.apache.commons.text.StringEscapeUtils" %>
 <%@ page import="org.exoplatform.container.ExoContainerContext" %>
+<%@ page import="java.util.Set" %>
 <%@ page import="io.meeds.content.block.service.ContentBlockService" %>
 <%@ taglib uri="http://java.sun.com/portlet_2_0" prefix="portlet" %>
 <portlet:defineObjects />
@@ -12,7 +13,7 @@
   int imageUploadLimit = contentBlockService.getImageUploadLimit();
   int videoUploadLimit = contentBlockService.getVideoUploadLimit();
   // Read for the applications whose settings tell a page anyone may view apart: the video of a document warns there
-  boolean publicPage = canEdit && ("Video".equals(portletName) || "Button".equals(portletName)) && contentBlockService.isPublic(name);
+  boolean publicPage = canEdit && Set.of("Video", "Button", "Tabs").contains(portletName) && contentBlockService.isPublic(name);
 %>
 <div class="VuetifyApp">
   <div data-app="true"

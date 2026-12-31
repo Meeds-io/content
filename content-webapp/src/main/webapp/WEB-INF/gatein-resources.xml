@@ -461,6 +461,9 @@
       <depends>
         <module>extensionRegistry</module>
       </depends>
+      <depends>
+        <module>videoEmbed</module>
+      </depends>
     </module>
   </portlet>
 
@@ -922,6 +925,8 @@
        does not load the styling inputs nor the translation field they use. -->
   <module>
     <name>blockTabsSettings</name>
+    <!-- In the group of the Video settings: the modules that contribute a source of the video are served with it -->
+    <load-group>blockVideoSettingsGRP</load-group>
     <script>
       <minify>false</minify>
       <path>/js/blockTabsSettings.bundle.js</path>
@@ -952,8 +957,8 @@
   <module>
     <name>blockVideoSettings</name>
     <!-- A module of another application that contributes a source of the video joins this group under a name
-         holding ContentBlockVideoSourceExtension: it is then served with the drawers of the Video and of the
-         Button, which run it -->
+         holding ContentBlockVideoSourceExtension: it is then served with the drawers of the Video, of the
+         Button and of the Tabs, which run it -->
     <load-group>blockVideoSettingsGRP</load-group>
     <script>
       <minify>false</minify>

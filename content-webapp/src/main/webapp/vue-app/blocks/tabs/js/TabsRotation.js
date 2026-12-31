@@ -23,7 +23,8 @@ const TICK = 100;
 /**
  * The automatic rotation of the tabs: the component gives `rotating` (whether its tabs rotate), `duration` (the time
  * per tab, in milliseconds) and `next()` (selects the next tab, and resets `elapsed`). The rotation stops while the
- * pointer is over the tabs or the keyboard focus is in them, and when the visitor pauses it.
+ * pointer is over the tabs or the keyboard focus is in them, when the visitor pauses it, while the component says that
+ * its visitor watches the video of the selected tab (`videoInUse`), and while an element of the page fills the screen.
  */
 export default {
   data: () => ({
@@ -32,6 +33,8 @@ export default {
     paused: false,
     hovered: false,
     focused: false,
+    // Whether the video of the selected tab runs, or is paused under the pointer
+    videoInUse: false,
     reducedMotion: false,
     reducedMotionQuery: null,
     timer: null,
@@ -39,13 +42,17 @@ export default {
   }),
   computed: {
     running() {
-      return this.rotating && !this.paused && !this.hovered && !this.focused;
+      return this.rotating && !this.paused && !this.hovered && !this.focused && !this.videoInUse;
     },
     progress() {
       return this.duration > 0 ? Math.min(1, this.elapsed / this.duration) : 0;
     },
   },
   watch: {
+    videoInUse() {
+      // A tab whose video ended or was paused is given its whole time again
+      this.elapsed = 0;
+    },
     rotating() {
       this.updateTimer();
     },
@@ -100,8 +107,9 @@ export default {
     },
     tick() {
       const now = Date.now();
-      // A hidden page throttles the timer: the time it was hidden does not count
-      if (this.running && !document.hidden) {
+      // A hidden page throttles the timer: the time it was hidden does not count,
+      // nor does the time a video fills the screen, paused included: leaving its tab would take it away
+      if (this.running && !document.hidden && !document.fullscreenElement) {
         this.elapsed += Math.min(now - this.lastTick, TICK * 2);
         if (this.elapsed >= this.duration) {
           this.next();

@@ -112,7 +112,9 @@
         <block-tabs-panel
           :tab="tab"
           :name="name"
-          :mobile="mobile" />
+          :mobile="mobile"
+          :selected="isSelected(tab)"
+          @update:video-in-use="videoInUse = $event" />
       </div>
     </div>
   </div>

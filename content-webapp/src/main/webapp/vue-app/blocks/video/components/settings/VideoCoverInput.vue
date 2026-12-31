@@ -64,7 +64,7 @@
       <div class="text-header mt-4 mb-2">{{ $t('contentBlock.video.cover.altText') }}</div>
       <v-text-field
         :value="value.altText"
-        :rules="altTextRules"
+        :rules="active ? altTextRules : []"
         :counter="$videoStyle.MAX_ALT_TEXT_LENGTH"
         :aria-label="$t('contentBlock.video.cover.altText')"
         class="pt-0 mt-0 block-video-cover-alt-text"
@@ -89,24 +89,31 @@ export default {
       type: Object,
       default: null,
     },
+    // Whether the host shows the input: a hidden one does not hold the drawer's form invalid
+    active: {
+      type: Boolean,
+      default: true,
+    },
     // The block name, which a kept image is read from
     name: {
       type: String,
       default: null,
     },
+    // The previews of the images uploaded and not saved yet, by upload id: given by a host that outlives this input
+    uploadPreviews: {
+      type: Object,
+      default: () => ({}),
+    },
   },
-  data: () => ({
-    newPreview: null,
-  }),
   computed: {
     preview() {
       if (this.value?.uploadId) {
-        return this.newPreview;
+        return this.uploadPreviews[this.value.uploadId] || null;
       }
       return this.value?.fileId ? this.$videoStyle.getImageUrl(this.name, this.value.fileId) : null;
     },
     tooLarge() {
-      return !!this.value?.uploadId && this.$videoStyle.isOverUploadLimit(this.newPreview, this.$root.imageUploadLimit);
+      return !!this.value?.uploadId && this.$videoStyle.isOverUploadLimit(this.preview, this.$root.imageUploadLimit);
     },
     altTextRules() {
       // The image drawer takes a longer text than a block keeps: the block keeps the trimmed text
@@ -134,12 +141,11 @@ export default {
     updateImage(data) {
       // The image drawer uploads the image again whenever it is applied, its alternative text changed alone included
       if (data?.uploadId) {
-        this.newPreview = data.src || data.data || null;
+        this.$set(this.uploadPreviews, data.uploadId, data.src || data.data || null);
         this.$emit('input', {uploadId: data.uploadId, altText: data.altText || null});
       }
     },
     deleteImage() {
-      this.newPreview = null;
       this.$emit('input', null);
     },
   },

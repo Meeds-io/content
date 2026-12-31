@@ -19,6 +19,7 @@
 import * as blockService from '../common/js/BlockService.js';
 import * as blockColors from '../common/js/BlockColors.js';
 import * as tabsStyle from './js/TabsStyle.js';
+import * as videoStyle from '../video/js/VideoStyle.js';
 
 if (!Vue.prototype.$blockService) {
   window.Object.defineProperty(Vue.prototype, '$blockService', {
@@ -33,5 +34,12 @@ if (!Vue.prototype.$blockColors) {
 if (!Vue.prototype.$tabsStyle) {
   window.Object.defineProperty(Vue.prototype, '$tabsStyle', {
     value: tabsStyle,
+  });
+}
+
+// The player of the Video app plays the video of a tab
+if (!Vue.prototype.$videoStyle) {
+  window.Object.defineProperty(Vue.prototype, '$videoStyle', {
+    value: videoStyle,
   });
 }

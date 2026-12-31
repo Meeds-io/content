@@ -66,6 +66,7 @@ import org.exoplatform.upload.UploadService;
 
 import io.meeds.content.AbstractSpringConfigurationTest;
 import io.meeds.content.block.plugin.ImageWallBlockTypePlugin;
+import io.meeds.content.block.plugin.TabsBlockTypePlugin;
 import io.meeds.content.block.plugin.VideoBlockTypePlugin;
 import io.meeds.social.cms.service.CMSService;
 import io.meeds.social.util.JsonUtils;
@@ -450,6 +451,34 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
   }
 
   @Test
+  public void testACopyOfTabsHasTheVideoOfEachTabOnThePageOfItsSourceOnly() throws Exception {
+    String source = newBlock("portal", SITE, "copyTabsPage", "copyTabsSource", TabsBlockTypePlugin.TYPE);
+    byte[] otherMp4 = (new String(MP4, StandardCharsets.ISO_8859_1) + "other").getBytes(StandardCharsets.ISO_8859_1);
+    contentBlockService.saveBlock(source,
+                                  Map.of("tabs", List.of(videoTab("tab-1", MP4), videoTab("tab-2", otherMp4))),
+                                  ADMINISTRATOR);
+    restartTransaction();
+    String data = contentBlockCopyService.exportBlock(source, false, ADMINISTRATOR);
+
+    String copy = newBlock("portal", SITE, "copyTabsPage", "copyTabsCopy", TabsBlockTypePlugin.TYPE);
+    contentBlockCopyService.importBlock(copy, data, 1L);
+    restartTransaction();
+    assertEquals(2, fileIds(copy).size());
+    assertTrue(Collections.disjoint(fileIds(copy), fileIds(source)));
+    // Each tab has its own video
+    assertEquals(MP4.length, tabVideoSize(copy, 0));
+    assertEquals(otherMp4.length, tabVideoSize(copy, 1));
+
+    String otherPageCopy = newBlock("portal", SITE, "copyTabsOtherPage", "copyTabsOtherCopy", TabsBlockTypePlugin.TYPE);
+    contentBlockCopyService.importBlock(otherPageCopy, data, 1L);
+    restartTransaction();
+    assertEquals(List.of(), fileIds(otherPageCopy));
+    Map<?, ?> tab = (Map<?, ?>) ((List<?>) contentBlockService.getStoredSettings(otherPageCopy).get("tabs")).get(0);
+    assertEquals(Map.of("en", "tab-1"), tab.get("name"));
+    assertNull(((Map<?, ?>) tab.get("video")).get("video"));
+  }
+
+  @Test
   public void testACopyOfABlockOfATemplateSiteHasItsVideo() throws Exception {
     String source = newSource("portal_template", "copiedBlocksTemplate", "home", "copyTemplateSource");
     String copy = newBlock("portal", SITE, "copyFromTemplate", "copyTemplateCopy");
@@ -689,6 +718,23 @@ public class ContentBlockCopyServiceTest extends AbstractSpringConfigurationTest
     restartTransaction();
     assertEquals(2, fileIds(name).size());
     return name;
+  }
+
+  private Map<String, Object> videoTab(String id, byte[] video) throws Exception {
+    return Map.of("id",
+                  id,
+                  "name",
+                  Map.of("en", id),
+                  "media",
+                  "video",
+                  "video",
+                  Map.of("source", "upload", "video", Map.of(IMAGE_UPLOAD_ID, upload(video, "video/mp4"))));
+  }
+
+  private long tabVideoSize(String name, int index) throws Exception {
+    Map<?, ?> tab = (Map<?, ?>) ((List<?>) contentBlockService.getStoredSettings(name).get("tabs")).get(index);
+    String fileId = (String) ((Map<?, ?>) ((Map<?, ?>) tab.get("video")).get("video")).get(IMAGE_FILE_ID);
+    return attachmentService.getAttachment(ContentBlockService.CONTENT_TYPE, name, fileId).getSize();
   }
 
   private String newBlock(String siteType, String siteName, String pageName, String name) throws Exception {

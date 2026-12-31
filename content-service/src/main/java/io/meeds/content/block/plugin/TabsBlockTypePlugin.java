@@ -22,11 +22,14 @@ import static io.meeds.content.block.model.ContentBlockField.anchor;
 import static io.meeds.content.block.model.ContentBlockField.bool;
 import static io.meeds.content.block.model.ContentBlockField.color;
 import static io.meeds.content.block.model.ContentBlockField.enumeration;
+import static io.meeds.content.block.model.ContentBlockField.fileLink;
 import static io.meeds.content.block.model.ContentBlockField.image;
 import static io.meeds.content.block.model.ContentBlockField.list;
+import static io.meeds.content.block.model.ContentBlockField.object;
 import static io.meeds.content.block.model.ContentBlockField.richText;
 import static io.meeds.content.block.model.ContentBlockField.text;
 import static io.meeds.content.block.model.ContentBlockField.url;
+import static io.meeds.content.block.model.ContentBlockField.video;
 
 import java.util.List;
 
@@ -36,7 +39,7 @@ import io.meeds.content.block.model.ContentBlockSchema;
 
 /**
  * The Tabs: content split into tabs, each with a rich text and an optional
- * image, its own color and its anchor; the tabs can play automatically
+ * image or video, its own color and its anchor; the tabs can play automatically
  */
 @Component
 public class TabsBlockTypePlugin implements ContentBlockTypePlugin {
@@ -65,9 +68,21 @@ public class TabsBlockTypePlugin implements ContentBlockTypePlugin {
                                                                                      text("name", MAX_NAME_LENGTH),
                                                                                      richText("content", MAX_CONTENT_LENGTH),
                                                                                      color("activeColor"),
-                                                                                     enumeration("media", "none", "image"),
+                                                                                     enumeration("media", "none", "image", "video"),
                                                                                      enumeration("mediaPosition", "left", "right"),
                                                                                      image("image"),
+                                                                                     // The sources of the Video app,
+                                                                                     // under its rules, and its cover
+                                                                                     object("video",
+                                                                                            enumeration("source",
+                                                                                                        "url",
+                                                                                                        "documents",
+                                                                                                        "upload"),
+                                                                                            url("url", "http", "https"),
+                                                                                            video("video"),
+                                                                                            fileLink("document",
+                                                                                                     VideoBlockTypePlugin.DOCUMENT_SERVICE),
+                                                                                            image("cover")),
                                                                                      text("caption", MAX_CAPTION_LENGTH),
                                                                                      text("captionLinkLabel", MAX_LINK_LABEL_LENGTH),
                                                                                      url("captionLinkUrl"),

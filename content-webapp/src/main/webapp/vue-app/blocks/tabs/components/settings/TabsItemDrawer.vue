@@ -103,19 +103,36 @@
           label-key="contentBlock.tabs.tab.media"
           class-prefix="block-tabs-tab"
           name="media" />
-        <!-- Kept while the media is changed: the input holds the preview of an image uploaded in this session -->
+        <block-choice-input
+          v-if="tab.media !== 'none'"
+          v-model="tab.mediaPosition"
+          :choices="$tabsStyle.MEDIA_POSITIONS"
+          label-key="contentBlock.tabs.tab.mediaPosition"
+          class-prefix="block-tabs-tab"
+          name="mediaPosition" />
         <div v-show="tab.media === 'image'" class="block-tabs-tab-image-media">
-          <block-choice-input
-            v-model="tab.mediaPosition"
-            :choices="$tabsStyle.MEDIA_POSITIONS"
-            label-key="contentBlock.tabs.tab.mediaPosition"
-            class-prefix="block-tabs-tab"
-            name="mediaPosition" />
           <block-tabs-image-input
             v-model="tab.image"
             :active="tab.media === 'image'"
             :name="name"
+            :upload-previews="uploadPreviews"
             :too-large.sync="imageTooLarge" />
+        </div>
+        <!-- Not kept: a hidden address with no value would hold the form invalid -->
+        <block-video-source-input
+          v-if="playsVideo"
+          v-model="tab.video"
+          :name="name"
+          class-prefix="block-tabs-tab-video"
+          url-id="blockTabsVideoUrl"
+          @update:uploading="uploading = $event" />
+        <div v-show="playsVideo" class="block-tabs-tab-video-cover">
+          <block-video-cover-input
+            v-model="tab.video.cover"
+            :active="playsVideo"
+            :name="name"
+            :upload-previews="uploadPreviews"
+            @update:too-large="coverTooLarge = $event" />
         </div>
 
         <block-tabs-caption-input
@@ -163,6 +180,8 @@
   </exo-drawer>
 </template>
 <script>
+import {hasChosenVideo} from '../../../video/js/VideoSource.js';
+
 export default {
   data: () => ({
     drawer: false,
@@ -174,6 +193,10 @@ export default {
     content: null,
     anchorEdited: false,
     imageTooLarge: false,
+    coverTooLarge: false,
+    uploading: false,
+    // Previews of the images uploaded and not saved yet, by upload id: a tab applied and opened again shows them
+    uploadPreviews: {},
   }),
   computed: {
     hasName() {
@@ -183,8 +206,16 @@ export default {
       // The block keeps a text of at most this length in each language, its HTML markup included
       return Object.values(this.tab?.content || {}).some(value => (value?.length || 0) > this.$tabsStyle.MAX_CONTENT_LENGTH);
     },
+    playsVideo() {
+      return this.tab?.media === 'video';
+    },
+    videoIncomplete() {
+      // A tab that shows a video is applied with its video
+      return this.playsVideo && (!hasChosenVideo(this.tab.video) || this.uploading || this.coverTooLarge);
+    },
     disabled() {
-      return !this.valid || !this.hasName || this.contentTooLong || (this.tab?.media === 'image' && this.imageTooLarge);
+      return !this.valid || !this.hasName || this.contentTooLong || this.videoIncomplete
+        || (this.tab?.media === 'image' && this.imageTooLarge);
     },
     defaultActiveColor() {
       return this.tab && this.$blockColors.getPrimaryColor();
@@ -225,6 +256,8 @@ export default {
       this.name = name;
       this.usedAnchors = usedAnchors || [];
       this.imageTooLarge = false;
+      this.coverTooLarge = false;
+      this.uploading = false;
       this.tab = this.$tabsStyle.toEditedTab(tab);
       // A tab with no anchor gets the one of its name, until its editor writes one
       this.anchorEdited = !!this.tab.anchor;
