@@ -96,6 +96,7 @@ import org.exoplatform.wiki.service.WikiService;
 import org.exoplatform.wiki.service.plugin.WikiDraftPageAttachmentPlugin;
 
 import io.meeds.content.news.exception.InvalidPublicationStateException;
+import io.meeds.content.news.exception.NotePublicationNotAllowedException;
 import io.meeds.content.news.model.ArticleTarget;
 import io.meeds.content.news.model.ContentPublishEvent;
 import io.meeds.content.news.model.News;
@@ -318,14 +319,17 @@ public class NewsService {
    * and that a draft already exists with this id, the draft is updated and
    * published. A news that carries a schedule date acts on the scheduled
    * article its id names, only when that article is in the news' space and the
-   * user can schedule it.
+   * user can schedule it. An existing note is published in its own space, by a
+   * user who can open and edit it. A note that is already an article keeps the
+   * calls of an article. An id that names no note creates a new article.
    *
    * @param news The news to create
    * @param currentIdentity
    * @return created News object
    * @throws IllegalAccessException when the news carries a schedule date and
    *           its id does not name a scheduled article that the user can
-   *           schedule in the news' space
+   *           schedule in the news' space, or when its id names a note that is
+   *           already an article or that the user can't publish in that space
    * @throws Exception when error
    */
   public News createNews(News news, Identity currentIdentity) throws Exception {
@@ -336,8 +340,15 @@ public class NewsService {
     News namedArticle = null;
     if (canCreate) {
       // Checked outside the try below, which logs what it catches and returns
-      // null: this refusal reaches the caller
+      // null: these refusals reach the caller
       namedArticle = getArticleNamedByScheduleRequest(news, currentIdentity);
+      if (POSTED.equals(news.getPublicationState()) && news.getSchedulePostDate() == null && !news.isFromDraft()) {
+        // The request that postNews turns into the article of an existing note
+        Page note = getNamedNote(news);
+        if (note != null) {
+          checkNotePublication(note, news, currentIdentity);
+        }
+      }
     }
     try {
       if (!canCreate) {
@@ -1215,12 +1226,17 @@ public class NewsService {
   }
 
   /**
-   * Schedule publishing a News
+   * Schedule publishing a News. An existing note is published in its own space,
+   * by a user who can open and edit it. A note that is already an article keeps
+   * the calls of an article. A schedule that names no note is refused.
    * 
    * @param news
    * @param currentIdentity
    * @param newsObjectType
    * @return the published news
+   * @throws IllegalAccessException when the user can't schedule the news, or
+   *           when its id names no note, a note that is already an article or a
+   *           note that the user can't publish in the news' space
    * @throws Exception when error occurs
    */
   public News scheduleNews(News news, Identity currentIdentity, String newsObjectType) throws Exception {
@@ -1253,6 +1269,9 @@ public class NewsService {
       }
     } else if (!canScheduleNews(news.getSpaceId(), currentIdentity, news)) {
       throw new IllegalAccessException("User " + currentIdentity.getUserId() + " is not authorized to schedule news");
+    }
+    if (newsObjectType.equalsIgnoreCase(NewsObjectType.EXISTING_PAGE.name())) {
+      checkNotePublication(getNamedNote(news), news, currentIdentity);
     }
     if (newsObjectType.equalsIgnoreCase(NewsObjectType.DRAFT.name())
         || newsObjectType.equalsIgnoreCase(NewsObjectType.EXISTING_PAGE.name())) {
@@ -2267,6 +2286,41 @@ public class NewsService {
           + news.getId());
     }
     return storedArticle;
+  }
+
+  /**
+   * @param request publication request
+   * @return the note its id names, looked up as createArticleFromExistingPage
+   *         does, or null: an id that is not a number names no note
+   */
+  private Page getNamedNote(News request) {
+    return NumberUtils.toLong(request.getId(), -1L) < 0 ? null : noteService.getNoteById(request.getId());
+  }
+
+  /**
+   * An existing note is published in its own space, by a user who can open and
+   * edit it. A note that is already an article keeps the calls of an article.
+   *
+   * @param note the note the request names, or null when it names none
+   * @param request publication request
+   * @param currentIdentity identity of the user publishing
+   * @throws NotePublicationNotAllowedException when there is no note, when it
+   *           is already an article, or when the user can't publish it in the
+   *           space of the request
+   */
+  private void checkNotePublication(Page note,
+                                    News request,
+                                    Identity currentIdentity) throws NotePublicationNotAllowedException {
+    Space noteSpace = note == null ? null : spaceService.getSpaceByGroupId(note.getWikiOwner());
+    if (noteSpace == null
+        || note.isDeleted()
+        || !StringUtils.equals(noteSpace.getId(), request.getSpaceId())
+        || !noteService.canViewNote(note, currentIdentity.getUserId())
+        || !noteService.canEditNote(note, currentIdentity.getUserId())
+        || isArticlePage(note.getId())) {
+      throw new NotePublicationNotAllowedException("User " + currentIdentity.getUserId()
+          + " is not authorized to publish the note " + request.getId());
+    }
   }
 
   /**
