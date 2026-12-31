@@ -63,14 +63,15 @@ import io.meeds.social.category.service.CategoryService;
 @Service
 public class ContentService {
 
-  private static final Log LOG = ExoLogger.getLogger(ContentService.class);
-
   // Upper bound on how many objects linked to a category are considered when
   // filtering the merged list by category. Combining a category filter with
   // each content type's own independent pagination has no exact solution
   // without a shared index; this cap keeps it correct for any reasonably-sized
-  // category.
-  private static final int CATEGORY_LINKS_FETCH_CAP = 500;
+  // category. The content category tree reads the same window, over all the
+  // content types.
+  public static final int CATEGORY_LINKS_FETCH_CAP = 500;
+
+  private static final Log LOG = ExoLogger.getLogger(ContentService.class);
 
   // Upper bound on how many raw rows are fetched per content type on the
   // non-category path, independent of CATEGORY_LINKS_FETCH_CAP (that one is
