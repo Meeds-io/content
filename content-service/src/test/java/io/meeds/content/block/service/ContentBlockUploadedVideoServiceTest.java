@@ -21,6 +21,7 @@ package io.meeds.content.block.service;
 import static io.meeds.content.block.util.ContentBlockSettingsUtils.IMAGE_UPLOAD_ID;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -49,6 +50,7 @@ import org.exoplatform.portal.config.model.PortalConfig;
 import org.exoplatform.portal.config.model.TransientApplicationState;
 import org.exoplatform.portal.mop.page.PageContext;
 import org.exoplatform.portal.mop.page.PageKey;
+import org.exoplatform.portal.mop.SiteKey;
 import org.exoplatform.portal.mop.page.PageState;
 import org.exoplatform.portal.mop.service.LayoutService;
 import org.exoplatform.portal.pom.spi.portlet.Portlet;
@@ -252,6 +254,48 @@ public class ContentBlockUploadedVideoServiceTest extends AbstractSpringConfigur
     contentBlockService.saveBlock(name,
                                   Map.of("tabs", List.of(Map.of("id", "tab-1", "media", "video", "video", video))),
                                   ADMINISTRATOR);
+    restartTransaction();
+  }
+
+  @Test
+  public void testASiteTellsTheUploadedVideoOfABlockOfItsLayout() throws Exception {
+    String site = "videoNoticesTopBar";
+    long siteId = siteId("portal", site);
+    // A site whose name starts the name of the other one
+    long prefixSiteId = siteId("portal", "videoNoticesTop");
+    String uploaded = newSiteVideo(new SiteKey("portal", site), "videoTopBarUploaded");
+    setLayout("portal", site, window(uploaded));
+
+    // Bound to the site and to no page, as the windows of a top bar are
+    assertNull(contentBlockService.getPageReference(uploaded));
+    assertTrue(contentBlockUploadedVideoService.hasUploadedVideoInSite(siteId, ADMINISTRATOR));
+
+    // A window of another site's layout that names the block tells nothing of it
+    setLayout("portal", "videoNoticesTop", window(uploaded));
+    assertFalse(contentBlockUploadedVideoService.hasUploadedVideoInSite(prefixSiteId, ADMINISTRATOR));
+    // Nor a site of another type of the same name
+    long groupSiteId = siteId("group", site);
+    setLayout("group", site, window(uploaded));
+    assertFalse(contentBlockUploadedVideoService.hasUploadedVideoInSite(groupSiteId, ADMINISTRATOR));
+  }
+
+  private String newSiteVideo(SiteKey siteKey, String name) throws Exception {
+    contentBlockService.initBlock(name, VideoBlockTypePlugin.TYPE, siteKey);
+    Map<String, Object> settings = new HashMap<>();
+    settings.put("format", "16:9");
+    settings.put("source", "upload");
+    settings.put("video", new HashMap<>(Map.of(IMAGE_UPLOAD_ID, upload(MP4, "video/mp4"))));
+    contentBlockService.saveBlock(name, settings, ADMINISTRATOR);
+    restartTransaction();
+    return name;
+  }
+
+  private void setLayout(String siteType, String siteName, ModelObject... children) {
+    PortalConfig portalConfig = layoutService.getPortalConfig(siteType, siteName);
+    Container siteLayout = new Container();
+    siteLayout.setChildren(new ArrayList<>(List.of(children)));
+    portalConfig.setPortalLayout(siteLayout);
+    layoutService.save(portalConfig);
     restartTransaction();
   }
 

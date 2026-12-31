@@ -117,7 +117,8 @@ public class ContentBlockUploadedVideoService {
     }
     String sitePrefix = site.getType() + "::" + site.getName() + "::";
     // The windows of the site's layout and of each of its pages: a window
-    // names its block, and only a block of a page of this site counts
+    // names its block, and only a block of a page of this site, or of this
+    // site's layout, counts
     Set<String> names = new HashSet<>();
     if (site.getPortalLayout() != null) {
       names.addAll(PageContentBlockUtils.collectWidgetSettingNames(layoutService, site.getPortalLayout()));
@@ -131,8 +132,20 @@ public class ContentBlockUploadedVideoService {
       }
     }
     return names.stream()
-                .filter(name -> StringUtils.startsWith(contentBlockService.getPageReference(name), sitePrefix))
+                .filter(name -> StringUtils.startsWith(contentBlockService.getPageReference(name), sitePrefix)
+                                || isBlockOfSiteLayout(name, site))
                 .anyMatch(this::holdsUploadedVideo);
+  }
+
+  /**
+   * A block of a site's layout, such as its top bar, is bound to the site and
+   * to no page: only such a block records a site
+   */
+  private boolean isBlockOfSiteLayout(String name, PortalConfig site) {
+    ContentBlock block = contentBlockService.getBlock(name);
+    return block != null
+           && StringUtils.equalsIgnoreCase(block.siteType(), site.getType())
+           && StringUtils.equals(block.siteName(), site.getName());
   }
 
   /**
