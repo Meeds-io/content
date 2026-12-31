@@ -96,7 +96,8 @@ export default {
     }
     this.originalVersion = { value: '', text: this.$root.$t('article.label.translation.originalVersion') };
     this.$root.$on('change-article-translation', this.handleChangeArticleTranslation);
-    this.markAsRead();
+    // the first load waits for the read marker
+    this.markAsRead()?.then(() => this.retrieveNews());
     this.$root.$on('update-content-selected-translation', this.handleUpdateContentSelectedTranslation);
     window.addEventListener('popstate', this.handleUrlUpdate);
   },
@@ -225,6 +226,7 @@ export default {
       this.switchTranslation = true;
       this.selectedTranslation = translation;
       this.getArticleVersionWithLang(this.news.id, this.selectedTranslation.value);
+      this.fetchTranslation(this.news.id);
       this.$forceUpdate();
       this.markAsRead();
     },
@@ -243,9 +245,8 @@ export default {
     },
     markAsRead() {
       if (this.newsId || this.sharedNewsId) {
-        return this.$newsServices.markNewsAsRead(this.newsId || this.sharedNewsId, this.selectedTranslation?.value || '').then(() => {
-          this.retrieveNews();
-        }).catch(() => this.retrieveNews());
+        return this.$newsServices.markNewsAsRead(this.newsId || this.sharedNewsId, this.selectedTranslation?.value || '')
+          .catch(() => null); // not marked: the article is read all the same
       }
     }
   },
